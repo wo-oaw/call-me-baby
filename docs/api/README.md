@@ -17,9 +17,9 @@
 
 ## 현재 문서의 기준
 
-- Base API는 `/api/v1`입니다.
+- Base API는 `/api`입니다.
 - 일반 API 응답은 `{ "success": true, "data": {}, "error": null }` 형태입니다.
 - `204 No Content` 응답은 body가 없습니다.
-- `/actuator/health`는 Spring Boot Actuator 기본 경로라 `/api/v1` 밖에 있습니다.
+- `/actuator/health`는 Spring Boot Actuator 기본 경로라 `/api` 밖에 있습니다.
 - LiveKit Webhook은 일반 Bearer 인증이 아니라 LiveKit 서명 검증을 사용합니다.
 - WebSocket/SSE 이벤트 계약은 아직 별도 파일로 확정되지 않았습니다.

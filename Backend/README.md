@@ -1,1 +1,263 @@
-# Backend
+# CallMeBaby Backend 개발 안내
+
+`S15P11B101` 저장소의 백엔드 프로젝트입니다.
+
+전체 서비스 설계와 데이터 정책은 루트 [`README.md`](../README.md)를 확인하고, API 구현은 [`docs/api/openapi.yaml`](../docs/api/openapi.yaml)과 [`docs/api/API_REVIEW.md`](../docs/api/API_REVIEW.md)를 기준으로 합니다.
+
+이 문서는 백엔드 팀원이 저장소를 받은 뒤 같은 환경을 구성하고 애플리케이션을 실행할 수 있도록 정리한 실행 안내서입니다.
+
+## 1. 현재 개발 환경
+
+| 항목 | 값 |
+|---|---|
+| Java | 21 LTS |
+| Spring Boot | 4.1.0 |
+| Gradle | Wrapper 9.5.1 사용 |
+| 빌드 | Gradle Groovy |
+| 패키징 | Jar |
+| 설정 파일 | YAML |
+| 개발 DB | H2 in-memory |
+| 운영 DB | MySQL 8.4 LTS |
+| 캐시·임시 데이터 | Redis 7.4.x |
+| ORM | Spring Data JPA |
+| 마이그레이션 | Flyway |
+| 인증 방향 | Spring Security + JWT |
+
+패키지 루트는 `com.callmebaby`이며 현재 메인 클래스는 다음입니다.
+
+```text
+com.callmebaby.BackendApplication
+```
+
+> 상위 README에 이전 버전이 기록되어 있을 수 있습니다. 현재 `Backend/build.gradle`과 Gradle Wrapper가 실제 기준입니다. 모든 팀원은 Java 21과 Spring Boot 4.1.0을 사용합니다.
+
+## 2. 프로젝트 열기
+
+저장소 전체를 열어도 되지만, 백엔드를 실행할 때는 `Backend`의 Gradle 프로젝트를 IntelliJ에 연결해야 합니다.
+
+1. `File` → `Open`
+2. 다음 파일 선택
+
+```text
+C:\Users\SSAFY\IdeaProjects\S15P11B101\Backend\build.gradle
+```
+
+3. `Open as Project` 또는 Gradle 프로젝트로 가져오기를 선택합니다.
+4. Gradle 동기화가 끝날 때까지 기다립니다.
+5. JDK를 Java 21로 설정합니다.
+
+루트 저장소와 `Backend`는 별도 Git 저장소가 아닙니다. `Backend` 안에 `.git`을 새로 만들지 않습니다. Git 루트는 다음 경로입니다.
+
+```text
+C:\Users\SSAFY\IdeaProjects\S15P11B101
+```
+
+## 3. 실행 방법
+
+### IntelliJ에서 실행
+
+`BackendApplication.java`의 실행 버튼을 누르거나 Spring Boot 실행 설정을 만듭니다.
+
+```text
+Main class: com.callmebaby.BackendApplication
+Classpath module: callmebaby.main
+JRE: Java 21
+Working directory: ...\S15P11B101\Backend
+```
+
+`application.yaml`의 기본 프로파일이 `dev`이므로 별도 프로파일을 지정하지 않아도 개발 설정으로 실행됩니다.
+
+### 터미널에서 실행
+
+```powershell
+cd C:\Users\SSAFY\IdeaProjects\S15P11B101\Backend
+.\gradlew.bat bootRun
+```
+
+Gradle Wrapper를 사용하므로 별도의 Gradle 설치나 버전 설정이 필요하지 않습니다.
+
+## 4. 실행 확인 주소
+
+애플리케이션 기본 주소:
+
+```text
+http://localhost:8080
+```
+
+현재 Controller가 없으므로 `/`에서 404가 나오는 것은 정상입니다.
+
+### Actuator 상태 확인
+
+```text
+http://localhost:8080/actuator/health
+```
+
+다음처럼 나오면 정상 실행입니다.
+
+```json
+{
+  "status": "UP"
+}
+```
+
+### H2 Console
+
+개발 프로파일에서 H2 Console을 활성화해 두었습니다.
+
+```text
+http://localhost:8080/h2-console
+```
+
+접속 정보:
+
+```text
+JDBC URL: jdbc:h2:mem:callmebaby;MODE=MySQL;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE
+User Name: sa
+Password: 비워 둠
+```
+
+H2는 in-memory 데이터베이스이므로 애플리케이션을 재시작하면 데이터가 사라집니다. H2 Console이 Spring Security 로그인 화면으로 이동하면, 아직 H2 Console 접근을 허용하는 `SecurityConfig`를 만들지 않은 상태입니다.
+
+### 기본 `/login` 화면
+
+`spring-boot-starter-security`만 추가하고 인증 설정을 만들지 않은 초기 상태에서는 Spring Security가 기본 로그인 화면을 자동으로 제공합니다.
+
+```text
+http://localhost:8080/login
+```
+
+이 화면은 애플리케이션의 회원 로그인 기능이 아닙니다. 실행 콘솔의 `Using generated security password`는 개발용 임시 인증 정보입니다. 실제 회원 로그인은 다음 API로 구현합니다.
+
+```text
+POST /api/auth/login
+```
+
+## 5. 개발 프로파일 설정
+
+```text
+src/main/resources
+├─ application.yaml
+├─ application-dev.yaml
+└─ application-prod.yaml
+```
+
+### `application.yaml`
+
+공통 애플리케이션 이름과 기본 프로파일을 관리합니다.
+
+```yaml
+spring:
+  application:
+    name: callmebaby
+
+  profiles:
+    default: dev
+```
+
+### `application-dev.yaml`
+
+- H2 in-memory 사용
+- JPA `create-drop` 사용
+- Flyway 비활성화
+- Redis 주소는 `localhost:6379`
+- Redis 서버가 없어도 초기 실행을 확인할 수 있도록 Redis health check 비활성화
+
+Redis 기능을 구현하는 시점에는 Redis를 실행하고 health check 비활성화 설정을 제거해야 합니다.
+
+### `application-prod.yaml`
+
+- MySQL 사용
+- JPA `validate` 사용
+- Flyway 활성화
+- DB 접속 정보는 환경 변수 사용
+
+필요한 환경 변수:
+
+```text
+DB_HOST
+DB_USERNAME
+DB_PASSWORD
+```
+
+비밀번호, JWT secret, S3 secret, LiveKit secret을 YAML이나 Git에 직접 작성하지 않습니다.
+
+## 6. 현재 패키지 방향
+
+기능별로 Controller, DTO, Entity, Repository, Service를 함께 관리합니다.
+
+```text
+src/main/java/com/callmebaby
+├─ BackendApplication.java
+├─ common
+│  ├─ config
+│  ├─ exception
+│  ├─ response
+│  ├─ security
+│  └─ redis
+├─ auth
+├─ parent
+├─ child
+├─ interest
+├─ callroom
+├─ diary
+└─ integration
+   ├─ ai
+   ├─ livekit
+   └─ s3
+```
+
+새 기능은 전역 `controller`, `service`, `repository` 패키지에 섞지 않고 해당 도메인 패키지 안에 추가합니다.
+
+## 7. API 구현 시 확인할 것
+
+- 일반 API Prefix는 `/api`입니다.
+- URL, HTTP method, request/response schema, status code는 OpenAPI를 기준으로 합니다.
+- OpenAPI의 `operationId`는 코드의 메소드명과 연결합니다.
+- 일반 성공 응답은 `{ success, data, error }` envelope을 사용합니다.
+- `204 No Content` 응답에는 body를 반환하지 않습니다.
+- `/actuator/health`는 일반 API envelope을 사용하지 않습니다.
+- API 계약을 변경할 때는 `openapi.yaml`을 먼저 수정합니다.
+- 공통 규칙이나 상태 전이를 변경하면 `API_REVIEW.md`도 수정합니다.
+
+## 8. 작업 순서
+
+1. 공통 응답과 전역 예외 처리
+2. JWT 인증과 Security 설정
+3. Flyway migration 작성
+4. JPA Entity와 Repository 작성
+5. 부모·아이·관심사 API
+6. 통화방과 Redis 잠금
+7. S3 presigned URL
+8. LiveKit Token과 Webhook
+9. WebSocket 또는 SSE 이벤트 방식 결정
+10. AI 대화 제안과 그림일기 생성 연결
+
+처음부터 모든 API를 만들지 않고 공통 기반과 MVP 핵심 흐름을 우선 구현합니다.
+
+## 9. 테스트와 커밋
+
+```powershell
+cd C:\Users\SSAFY\IdeaProjects\S15P11B101\Backend
+.\gradlew.bat test
+.\gradlew.bat build
+```
+
+Git 명령은 저장소 루트에서 실행합니다.
+
+```powershell
+cd C:\Users\SSAFY\IdeaProjects\S15P11B101
+git status
+git add Backend
+git commit -m "feat: initialize backend project"
+git push
+```
+
+다음 파일은 커밋하지 않습니다.
+
+```text
+.idea/
+*.iml
+.gradle/
+build/
+개인 비밀번호와 secret이 들어간 설정 파일
+```

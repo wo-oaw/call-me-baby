@@ -28,7 +28,7 @@ API를 구현하거나 프론트 API client를 만들 때는 다음 순서로 �
 ### 현재 API 계약 범위
 
 - OpenAPI operation 49개
-- 일반 API base path: `/api/v1`
+- 일반 API base path: `/api`
 - Actuator health check: `/actuator/health`
 - 일반 성공 응답: `{ "success": true, "data": {}, "error": null }`
 - 일반 오류 응답: `{ "success": false, "data": null, "error": { "code": "...", "message": "...", "details": null } }`
@@ -96,7 +96,7 @@ Next.js는 사용하지 않는다. 프론트는 React SPA로 구현한다.
 | 기술 | 버전·방향 |
 |---|---|
 | Java | 21 LTS |
-| Spring Boot | 3.5.16 |
+| Spring Boot | 4.1.0 |
 | Gradle | 8.14.5 |
 | 인증 | Spring Security + JWT |
 | ORM | Spring Data JPA |
@@ -476,7 +476,7 @@ child_id=7, interest_id=2
 다음 요청은 `interests` 테이블을 수정하는 것이 아니다.
 
 ```http
-PUT /api/v1/children/7/interests
+PUT /api/children/7/interests
 ```
 
 ```json
@@ -518,7 +518,7 @@ WHERE is_default = TRUE
 기본 API Prefix:
 
 ```text
-/api/v1
+/api
 ```
 
 ---

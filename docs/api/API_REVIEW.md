@@ -16,7 +16,7 @@
 
 ### 기본 경로와 인증
 
-- 일반 API Base URL은 `/api/v1`입니다.
+- 일반 API Base URL은 `/api`입니다.
 - Spring Boot Actuator health check만 예외로 `/actuator/health`를 사용합니다.
 - 로그인 필요 API는 `Authorization: Bearer {accessToken}`을 사용합니다.
 - 아이 초대 참여 후 API는 `Authorization: Bearer {guestSessionToken}`을 사용할 수 있습니다.
