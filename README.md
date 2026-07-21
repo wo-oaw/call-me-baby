@@ -10,10 +10,13 @@
 - OpenAPI 계약 파일 작성 완료
 - endpoint별 request schema와 response schema 작성 완료
 - 공통 응답 envelope·오류·인증·저장 규칙 검토 완료
-- Spring Boot 백엔드 소스 코드는 아직 구현 전
+- Spring Boot 백엔드 기본 프로젝트 생성 완료: `Backend/`
+- 백엔드 기능 소스 코드와 도메인 패키지는 아직 구현 전
 - React 프론트엔드 소스 코드는 아직 구현 전
 - AI Worker 및 실시간 WebSocket/SSE 이벤트 계약은 아직 구현 전
-- JPA Entity, Repository, Redis 설정, S3 연동, LiveKit 연동은 아직 구현 전
+- JPA Entity, Repository, Redis key/TTL, S3 연동, LiveKit 연동은 아직 구현 전
+- 개발 프로파일에서 H2 in-memory로 애플리케이션 실행 확인 완료
+- 개발 프로파일의 Redis health check는 Redis 미실행 상태에서도 기본 실행을 확인할 수 있도록 임시 비활성화
 
 ### 현재 문서 기준
 
@@ -97,9 +100,10 @@ Next.js는 사용하지 않는다. 프론트는 React SPA로 구현한다.
 |---|---|
 | Java | 21 LTS |
 | Spring Boot | 4.1.0 |
-| Gradle | 8.14.5 |
+| Gradle | Gradle Wrapper 9.5.1 |
 | 인증 | Spring Security + JWT |
 | ORM | Spring Data JPA |
+| 개발 DB | H2 in-memory |
 | DB | MySQL 8.4 LTS |
 | 캐시 | Redis 7.4.x |
 | 파일 저장 | Amazon S3 |
@@ -712,14 +716,15 @@ MVP에서는 다음 방향을 우선한다.
 1. ~~전체 API 명세 확정~~ 완료: `docs/api/openapi.yaml`
 2. ~~API별 Request/Response schema 작성~~ 완료: OpenAPI request/response schema에 반영
 3. ~~공통 성공·오류 응답 규격 작성~~ 완료: `docs/api/API_REVIEW.md`와 OpenAPI에 반영
-4. Spring Boot 프로젝트와 패키지 구조 생성
-5. JPA Entity·Repository 및 Flyway migration 작성
-6. Redis Key 규칙과 TTL 구현
-7. 공통 예외 처리·JWT 인증·Refresh Token rotation 구현
-8. 아이·관심사·통화방 Controller/Service 구현
-9. S3 presigned upload와 최종 그림 확정 구현
-10. LiveKit 참여 Token 및 Webhook 구현
-11. SSE 또는 WebSocket 이벤트 계약 확정 및 AI 질문 추천 연결
-12. 그림일기 비동기 생성·재시도·확정 흐름 구현
+4. ~~Spring Boot 기본 프로젝트 생성~~ 완료: `Backend/`
+5. 백엔드 도메인 패키지 구조 생성
+6. JPA Entity·Repository 및 Flyway migration 작성
+7. Redis Key 규칙과 TTL 구현
+8. 공통 예외 처리·JWT 인증·Refresh Token rotation 구현
+9. 아이·관심사·통화방 Controller/Service 구현
+10. S3 presigned upload와 최종 그림 확정 구현
+11. LiveKit 참여 Token 및 Webhook 구현
+12. SSE 또는 WebSocket 이벤트 계약 확정 및 AI 질문 추천 연결
+13. 그림일기 비동기 생성·재시도·확정 흐름 구현
 
 새로운 작업을 시작하기 전에 이 문서와 충돌하는 부분이 있다면 임의로 변경하지 말고 충돌 내용을 먼저 알려 주세요.

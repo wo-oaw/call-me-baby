@@ -29,7 +29,7 @@
 com.callmebaby.BackendApplication
 ```
 
-> 상위 README에 이전 버전이 기록되어 있을 수 있습니다. 현재 `Backend/build.gradle`과 Gradle Wrapper가 실제 기준입니다. 모든 팀원은 Java 21과 Spring Boot 4.1.0을 사용합니다.
+모든 팀원은 Java 21과 Spring Boot 4.1.0을 사용합니다. Gradle은 저장소에 포함된 Wrapper를 사용합니다.
 
 ## 2. 프로젝트 열기
 
