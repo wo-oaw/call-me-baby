@@ -4,3 +4,10 @@ spring:
 
   profiles:
     default: dev
+
+  jackson:
+    time-zone: UTC
+
+app:
+  cors:
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173}

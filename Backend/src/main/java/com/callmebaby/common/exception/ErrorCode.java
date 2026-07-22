@@ -1,0 +1,38 @@
+package com.callmebaby.common.exception;
+
+import org.springframework.http.HttpStatus;
+
+public enum ErrorCode {
+    INVALID_REQUEST("INVALID_REQUEST", "요청이 올바르지 않습니다.", HttpStatus.BAD_REQUEST),
+    UNAUTHORIZED("UNAUTHORIZED", "인증이 필요합니다.", HttpStatus.UNAUTHORIZED),
+    FORBIDDEN("FORBIDDEN", "접근 권한이 없습니다.", HttpStatus.FORBIDDEN),
+    RESOURCE_NOT_FOUND("RESOURCE_NOT_FOUND", "요청한 리소스를 찾을 수 없습니다.", HttpStatus.NOT_FOUND),
+    DUPLICATE_RESOURCE("DUPLICATE_RESOURCE", "이미 존재하는 리소스입니다.", HttpStatus.CONFLICT),
+    CHILD_ALREADY_IN_CALL("CHILD_ALREADY_IN_CALL", "아이가 이미 통화 중입니다.", HttpStatus.CONFLICT),
+    INVITE_EXPIRED("INVITE_EXPIRED", "초대 링크가 만료되었습니다.", HttpStatus.GONE),
+    INVALID_STATUS_TRANSITION("INVALID_STATUS_TRANSITION", "허용되지 않는 상태 변경입니다.", HttpStatus.BAD_REQUEST),
+    TOO_MANY_REQUESTS("TOO_MANY_REQUESTS", "요청이 너무 많습니다.", HttpStatus.TOO_MANY_REQUESTS),
+    INTERNAL_SERVER_ERROR("INTERNAL_SERVER_ERROR", "서버 내부 오류가 발생했습니다.", HttpStatus.INTERNAL_SERVER_ERROR);
+
+    private final String code;
+    private final String message;
+    private final HttpStatus status;
+
+    ErrorCode(String code, String message, HttpStatus status) {
+        this.code = code;
+        this.message = message;
+        this.status = status;
+    }
+
+    public String code() {
+        return code;
+    }
+
+    public String message() {
+        return message;
+    }
+
+    public HttpStatus status() {
+        return status;
+    }
+}
