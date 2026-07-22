@@ -235,7 +235,7 @@ src/main/java/com/callmebaby
 6. 통화방과 Redis 잠금
 7. S3 presigned URL
 8. LiveKit Token과 Webhook
-9. WebSocket 또는 SSE 이벤트 방식 결정
+9. fetch 기반 SSE 이벤트와 LiveKit Data Packet 공동 그림판 연결
 10. AI 대화 제안과 그림일기 생성 연결
 
 처음부터 모든 API를 만들지 않고 공통 기반과 MVP 핵심 흐름을 우선 구현합니다.

@@ -534,6 +534,34 @@ paths:
         '200': { $ref: '#/components/responses/SuggestionListSuccess' }
         '400': { $ref: '#/components/responses/Error' }
         default: { $ref: '#/components/responses/Error' }
+  /call-rooms/{callRoomId}/events:
+    parameters:
+      - { $ref: '#/components/parameters/CallRoomId' }
+    get:
+      tags: [Conversation Suggestions]
+      operationId: subscribeCallRoomEvents
+      summary: 통화방 실시간 이벤트 구독
+      description: |
+        부모 참가자가 fetch streaming 방식으로 연결하는 SSE endpoint입니다.
+        새 AI 대화 제안은 이 연결을 통해 전달하며, 질문 선택·숨기기는 REST API를 사용합니다.
+        브라우저 기본 EventSource 대신 Authorization Bearer header를 설정할 수 있는 fetch 기반 클라이언트를 사용합니다.
+      responses:
+        '200':
+          description: 통화방 실시간 이벤트 스트림
+          content:
+            text/event-stream:
+              schema: { type: string }
+              examples:
+                conversationSuggestionCreated:
+                  value: |
+                    id: evt-1001
+                    event: CONVERSATION_SUGGESTION_CREATED
+                    data: {"callRoomId":15,"suggestionId":"sug_101","question":"공룡은 어디에서 살고 있을까?"}
+
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
 
   /children/{childId}/diaries:
     parameters:

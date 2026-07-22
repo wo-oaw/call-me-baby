@@ -32,7 +32,7 @@ API를 구현하거나 프론트 API client를 만들 때는 다음 순서로 �
 
 ### 현재 API 계약 범위
 
-- OpenAPI operation 49개
+- OpenAPI operation 50개
 - 일반 API base path: `/api`
 - Actuator health check: `/actuator/health`
 - 일반 성공 응답: `{ "success": true, "data": {}, "error": null }`
@@ -124,7 +124,8 @@ AI 기능도 백엔드 영역에서 처리한다. MVP에서는 Spring Boot가 �
 ```text
 React + TypeScript + Vite
 ├─ REST API ───────────────> Spring Boot
-├─ WebSocket 또는 SSE ─────> Spring Boot
+├─ SSE (fetch streaming) ──> Spring Boot
+├─ Data Packet ────────────> LiveKit Cloud
 └─ WebRTC ─────────────────> LiveKit Cloud
                                   │
                                   └─ 아이 음성 Track
@@ -298,7 +299,7 @@ Streaming STT
     ↓
 부모 질문 2~3개 생성
     ↓
-WebSocket 또는 SSE로 부모에게 전달
+fetch 기반 SSE로 부모에게 전달
     ↓
 통화 종료
     ↓
@@ -602,6 +603,7 @@ WHERE is_default = TRUE
 | 최종 그림 확정 | PUT | `/call-rooms/{callRoomId}/drawing` |
 
 그림 주제와 캔버스 스냅샷은 Redis에 저장한다. 그림 주제를 `call_rooms`에 영구 저장하지 않는다.
+공동 그림 이벤트는 LiveKit Data Packet의 `canvas` topic으로 전달하고, 캔버스 스냅샷만 REST·Redis에 저장한다.
 
 ### AI 대화 제안
 
@@ -610,6 +612,7 @@ WHERE is_default = TRUE
 | 현재 대화 제안 조회 | GET | `/call-rooms/{callRoomId}/conversation-suggestions` |
 | 제안 선택·숨기기 | PATCH | `/call-rooms/{callRoomId}/conversation-suggestions/{suggestionId}` |
 | 사용한 제안 목록 조회 | GET | `/call-rooms/{callRoomId}/used-suggestions` |
+| 실시간 AI 이벤트 구독 | GET | `/call-rooms/{callRoomId}/events` |
 
 상태 예시:
 
@@ -625,7 +628,7 @@ WHERE is_default = TRUE
 }
 ```
 
-새로운 질문의 자동 전달은 REST Polling이 아니라 WebSocket 또는 SSE를 사용한다.
+새로운 질문은 fetch 기반 SSE로 전달한다. 공동 그림판은 LiveKit Data Packet을 사용한다.
 
 ### 그림일기
 

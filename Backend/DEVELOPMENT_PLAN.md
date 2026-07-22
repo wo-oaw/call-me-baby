@@ -8,7 +8,7 @@
 
 1. [`../README.md`](../README.md): 전체 서비스, ERD, 기술 스택, 저장 정책
 2. [`../docs/api/openapi.yaml`](../docs/api/openapi.yaml): REST API의 URL, method, request/response, status code
-3. [`../docs/api/API_REVIEW.md`](../docs/api/API_REVIEW.md): 공통 응답, 보안, 상태 전이, 미확정 항목
+3. [`../docs/api/API_REVIEW.md`](../docs/api/API_REVIEW.md): 공통 응답, 보안, 상태 전이, 구현 기준
 4. [`../CONTRIBUTING.md`](../CONTRIBUTING.md): 브랜치, 커밋, MR, Java/Spring 규칙
 
 API를 변경할 때는 항상 다음 순서를 따른다.
@@ -53,9 +53,9 @@ SSE로 부모에게 AI 질문 전달
 
 5주 MVP에서는 위 핵심 흐름을 먼저 완성한다. 관리자 기능, 소셜 로그인, 음성 원본 저장, 복잡한 그림 분석, 별도 AI Worker, 다중 사용자 협업 확장은 MVP 범위에서 제외한다.
 
-## 3. 다시 결정해야 하는 항목
+## 3. 1단계에서 확정한 구현 기준
 
-아래 항목은 구현 전에 팀에서 확정해야 한다. 특히 1~5번은 API와 프론트 구현 방식에 영향을 주므로 먼저 결정한다.
+아래 기준을 MVP의 공통 계약으로 사용한다. 구현 중 계약을 바꿔야 하면 `openapi.yaml`, `API_REVIEW.md`, 실시간 계약 문서를 함께 수정한다.
 
 ### 3.1 Refresh Token 전달 방식
 
@@ -71,7 +71,7 @@ HttpOnly Cookie 방식으로 확정한다. Refresh Token은 API request body나 
 
 Cookie 설정:
 
-권장 기본값:
+확정 기본값:
 
 ```text
 Access Token: 15분
@@ -80,42 +80,23 @@ Cookie name: refresh_token
 Refresh Token Cookie: HttpOnly, 운영 환경 Secure, SameSite=Lax, Path=/api/auth
 ```
 
-추가로 구현 전에 다음을 확정한다.
-
-- 여러 기기 로그인을 허용할지
-- 로그아웃 시 현재 기기만 로그아웃할지, 전체 기기를 로그아웃할지
-- Cookie 인증을 사용하는 `/refresh`, `/logout` 요청의 CSRF Token 전달 방식
+MVP에서는 여러 기기 로그인을 허용하고, 로그아웃은 현재 기기의 Refresh Token만 폐기한다. Cookie 인증 요청에는 Spring Security의 `CookieCsrfTokenRepository`를 사용한다. 프론트는 `XSRF-TOKEN` Cookie 값을 `X-XSRF-TOKEN` 헤더로 전송한다.
 
 ### 3.2 SSE 인증 방식
 
-AI 질문은 SSE로 부모에게 전달하는 방향을 사용한다. 다만 브라우저의 기본 `EventSource`는 임의의 `Authorization` 헤더를 설정하기 어렵다.
+AI 질문은 `fetch`의 ReadableStream을 이용한 SSE로 부모에게 전달한다. 기본 `EventSource` 대신 `fetch`를 사용하는 이유는 `Authorization: Bearer {accessToken}` 헤더를 직접 설정하기 위해서다.
 
-다음 중 하나를 선택해야 한다.
-
-1. `fetch`의 ReadableStream으로 SSE를 직접 구현하고 Bearer Token을 헤더에 포함
-2. SSE 연결 전 REST API에서 짧은 만료시간의 일회용 SSE Ticket 발급
-3. Access Token을 Query String으로 전달
-4. Cookie 인증으로 SSE 연결
-
-권장 방식은 1번 또는 2번이다.
-
-Query String에 Access Token을 직접 넣는 방식은 서버 로그, 브라우저 기록, 프록시 로그에 남을 수 있으므로 사용하지 않는다.
-
-결정할 내용:
-
-- SSE endpoint 경로
-- SSE 연결 인증 방식
-- 통화방 참가자 검증 방식
-- 연결 종료·재연결 정책
-- 마지막 이벤트 재수신을 위한 `eventId` 또는 `Last-Event-ID` 사용 여부
-
-권장 endpoint 예시:
+확정 규칙:
 
 ```text
 GET /api/call-rooms/{callRoomId}/events
+Authorization: Bearer {accessToken}
+Accept: text/event-stream
 ```
 
-권장 이벤트:
+서버는 통화방 참가자 권한을 확인한 뒤 이벤트를 전송한다. Access Token이 만료되면 프론트는 `/api/auth/refresh`로 재발급받고 SSE를 다시 연결한다. Access Token을 Query String이나 URL에 넣지 않는다. MVP에서는 이벤트 재생을 구현하지 않으며, 재연결 직후 현재 질문 목록을 REST로 다시 조회한다.
+
+이벤트 형식:
 
 ```json
 {
@@ -131,75 +112,57 @@ GET /api/call-rooms/{callRoomId}/events
 
 ### 3.3 공동 그림판 메시지 규격
 
-공동 그림판의 실시간 전송 수단은 Spring WebSocket이 아니라 LiveKit Data Packet을 우선 사용한다.
+공동 그림판의 실시간 전송 수단은 Spring WebSocket이 아니라 LiveKit Data Packet을 사용한다.
 
 LiveKit Data Packet은 참가자 간 데이터를 `reliable` 또는 `lossy` 방식으로 전달할 수 있다. Reliable Packet은 순서와 재전송을 지원하지만, 연결이 끊긴 동안의 데이터를 서버에 보관해 주지는 않는다. 따라서 스냅샷 복구가 반드시 필요하다.
 
-결정할 내용:
+상세 payload와 복구 규칙은 [`../docs/realtime/REALTIME_CONTRACT.md`](../docs/realtime/REALTIME_CONTRACT.md)를 단일 기준으로 사용한다.
 
-- Data Packet의 topic 이름
-- 그림 이벤트 종류
-- 점 좌표를 한 점씩 보낼지, 여러 점을 묶어서 보낼지
-- Reliable과 Lossy 적용 범위
-- 이벤트 중복 제거 방식
-- 이벤트 순서 관리 방식
-- 재접속 시 스냅샷과 누락 이벤트 처리 방식
-
-권장 기본값:
+확정 기본값:
 
 ```text
 topic: canvas
 operationId: UUID
 strokeId: UUID
-sequence: 통화방 기준 증가 번호
+senderSequence: 참가자별 증가 번호
 ```
 
-권장 이벤트 종류:
+확정 이벤트 종류:
 
 ```text
 STROKE_STARTED
 STROKE_POINTS
 STROKE_ENDED
 CANVAS_CLEARED
-CURSOR_MOVED        # 선택 사항
 ```
 
-권장 전송 규칙:
+전송 규칙:
 
-- `STROKE_STARTED`, `STROKE_ENDED`, `CANVAS_CLEARED`: Reliable
+- 모든 MVP 이벤트는 Reliable
 - `STROKE_POINTS`: 여러 좌표를 짧게 묶어서 전송
-- 고빈도 중간 좌표는 Lossy를 사용할 수 있으나, 최종 선 모양은 스냅샷으로 보정
-- 하나의 Data Packet에 너무 많은 좌표를 넣지 않음
-- 모든 이벤트에 `operationId`를 부여해 중복 적용 방지
+- Data Packet payload는 12 KiB 이하를 목표로 함
+- 모든 이벤트에 `operationId`와 참가자별 `senderSequence`를 부여
+- 서버의 전역 순서 번호는 두지 않으며, 재접속은 스냅샷으로 복구
 
 LiveKit Data Packet 참고: [LiveKit Data Packets](https://docs.livekit.io/transport/data/packets/)
 
 ### 3.4 캔버스 저장·복구 정책
 
-Data Packet은 실시간 전달용이지 영구 저장소가 아니다. 현재 설계대로 Redis에 캔버스 스냅샷을 저장하고, 통화 종료 시 최종 그림을 S3에 저장한다.
+Data Packet은 실시간 전달용이지 영구 저장소가 아니다. Redis에는 캔버스 스냅샷만 저장하고, 통화 종료 시 최종 그림을 S3에 저장한다.
 
-결정할 내용:
+확정 규칙:
 
-- 스냅샷 저장 주기
-- 스냅샷 저장 시점
-- 캔버스 `version` 증가 규칙
-- 재접속 시 최신 스냅샷을 가져오는 방법
-- 마지막 저장 이후의 Data Packet을 복구할지 여부
-- 통화 종료 중 저장 요청이 중복될 때의 처리
-
-권장 기본값:
-
-- 그림 이벤트 발생 후 1~2초 debounce하여 Redis 저장
-- 통화방 입장 직후 Redis 스냅샷 조회
-- 브라우저 이탈·통화 종료 직전에 한 번 더 저장
-- `version`과 `savedAt`을 함께 관리
-- 최종 그림 확정 시 S3 object key와 통화방 소유권 검증
+- 통화방 입장 직후 최신 Redis 스냅샷을 조회한 다음 Data Packet을 구독
+- 부모를 기본 snapshot writer로 사용
+- 부모가 나가면 아이가 snapshot writer를 이어받음
+- 그림 이벤트가 끝난 뒤 2초 debounce하여 snapshot 저장
+- 서버가 `version`을 증가시키고 더 오래된 version의 저장 요청은 거절
+- version 충돌 시 클라이언트가 최신 스냅샷을 다시 조회
+- 통화 종료·최종 그림 확정 전에 마지막 snapshot을 저장
 
 ### 3.5 LiveKit Token 권한
 
-부모와 아이의 Token에 어떤 권한을 넣을지 확정해야 한다.
-
-권장 기본값:
+역할별 Token grant는 다음과 같이 고정한다.
 
 | 역할 | Publish Media | Subscribe Media | Publish Data |
 |---|---:|---:|---:|
@@ -207,11 +170,11 @@ Data Packet은 실시간 전달용이지 영구 저장소가 아니다. 현재 �
 | CHILD | 가능 | 가능 | 가능 |
 | AI_AGENT | 불필요 | 아이 오디오만 | 불필요 |
 
-AI Agent는 부모 오디오를 STT 처리하지 않고, 아이 역할의 오디오 Track만 구독한다.
+AI Agent는 부모 오디오를 STT 처리하지 않고 아이 역할의 오디오 Track만 구독한다. 부모와 아이는 영상·음성 Media와 Data Packet을 publish하고 서로의 Media를 subscribe한다.
 
 ### 3.6 그림일기 상태 전이
 
-다음 상태 전이를 확정해야 한다.
+그림일기는 다음 상태 전이를 사용한다.
 
 ```text
 PENDING
@@ -225,28 +188,23 @@ PROCESSING
     PROCESSING  # retry
 ```
 
-결정할 내용:
-
-- `CONFIRMED` 상태를 실제로 사용할지
-- 생성 완료 후 부모 확인 없이 바로 노출할지
-- 그림일기 본문 수정 기능을 넣을지
-- AI 생성 실패 시 자동 재시도할지
-- 통화 내용과 임시 STT를 언제 삭제할지
-
-MVP 권장값:
+MVP 확정값:
 
 - `CONFIRMED` 사용
+- 생성 완료 후 부모가 확인하면 `CONFIRMED`
 - 본문 직접 수정은 제외
-- 실패 시 부모가 수동 retry
+- `FAILED` 상태에서만 부모가 수동 retry
+- `COMPLETED` 상태에서만 confirm
+- 통화방 하나당 그림일기 하나만 생성
 - 일기 생성에 필요한 임시 STT만 처리 후 삭제
 
-## 4. 다시 결정하지 않아도 되는 항목
+## 4. 계속 유지할 공통 설계
 
 다음 항목은 현재 설계를 유지한다.
 
 - 공동 그림판의 영상·음성 전달은 LiveKit 사용
 - 공동 그림판 실시간 이벤트는 LiveKit Data Packet 사용
-- AI 질문 전달은 SSE 우선 검토
+- AI 질문 전달은 fetch 기반 SSE
 - 별도의 Spring WebSocket은 MVP에서 만들지 않음
 - 그림 원본은 DB가 아니라 S3 저장
 - 캔버스 임시 스냅샷은 Redis 저장
@@ -286,21 +244,20 @@ Backend build 성공
 Actuator health가 UP 반환
 ```
 
-### 1단계. API 계약과 결정사항 확정
+### 1단계. API 계약과 결정사항 확정 — 완료
 
 작업:
 
-- Refresh Token Cookie의 CSRF 전달 방식 확정
-- SSE 인증 방식 확정
+- Refresh Token Cookie, CSRF 전달 방식 확정
+- SSE 인증 방식, endpoint, 재연결 규칙 확정
 - SSE endpoint와 이벤트 schema 추가
 - LiveKit Data Packet topic과 payload 확정
-- 캔버스 snapshot version 정책 확정
+- 캔버스 snapshot version·복구 정책 확정
 - LiveKit Token 권한 확정
-- 그림일기 상태 전이 확정
-- `openapi.yaml` 수정
-- `API_REVIEW.md` 수정
+- 그림일기 상태 전이와 운영 정책 확정
+- `openapi.yaml`, `API_REVIEW.md`, `REALTIME_CONTRACT.md` 반영
 
-이 단계가 끝나기 전에는 프론트와 백엔드가 서로 다른 실시간 계약으로 구현하지 않는다.
+이 단계의 문서 작업은 완료되었다. 이제 프론트와 백엔드는 위 계약을 기준으로 병렬 구현할 수 있다.
 
 ### 2단계. Spring 공통 기반
 
@@ -695,7 +652,7 @@ SSE 전송
 
 | 주차 | 목표 |
 |---|---|
-| 1주차 | 미확정 항목 결정, H2 테스트 수정, 공통 응답·예외·Security, 프론트 초기화 |
+| 1주차 | API·실시간 계약 확정, H2 테스트 수정, 공통 응답·예외·Security, 프론트 초기화 |
 | 2주차 | Flyway, Entity, 인증, 부모·아이·관심사 API |
 | 3주차 | Redis, 통화방, 초대 링크, LiveKit Token, 기본 영상통화 |
 | 4주차 | LiveKit Data Packet 공동 그림판, S3, SSE Mock, AI 질문 연결 |

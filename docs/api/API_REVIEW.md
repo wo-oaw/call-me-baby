@@ -2,15 +2,16 @@
 
 ## 결론
 
-현재 계약으로 다음 범위는 바로 병렬 개발을 시작해도 됩니다.
+현재 REST·실시간 계약으로 다음 범위는 바로 병렬 개발을 시작해도 됩니다.
 
 - 회원가입·로그인·회원 관리
 - 아이 CRUD와 관심사 조회·변경
 - 통화방 생성·초대 링크·종료 상태 관리
 - 그림 주제·캔버스 스냅샷·S3 업로드 URL·최종 그림 확정
 - 그림일기 CRUD와 생성 상태 관리
+- 통화방 SSE 이벤트와 LiveKit Data Packet 공동 그림판
 
-다만 영상통화와 AI 실시간 기능까지 프론트-백엔드 통합을 완료하려면 아래 결정이 먼저 필요합니다. 이 결정 없이도 Controller와 DTO의 뼈대는 만들 수 있지만, 실제 연동을 시작하면 계약 변경 가능성이 큽니다.
+남은 항목은 API 설계 결정이 아니라 실제 SDK payload·외부 서비스 연결·통합 테스트로 검증할 구현 항목입니다.
 
 ## 공통 API 규칙
 
@@ -23,6 +24,7 @@
 - 회원가입, 로그인, 비밀번호 재설정, 초대 링크 확인·참여는 별도 인증 없이 시작할 수 있습니다.
 - 로그인·회원가입 성공 응답은 Access Token을 JSON으로 반환하고 Refresh Token은 `HttpOnly` Cookie로 설정합니다.
 - `/auth/refresh`와 `/auth/logout`은 request body 없이 `refresh_token` Cookie를 사용합니다.
+- Cookie 기반 refresh·logout 요청은 `CookieCsrfTokenRepository`와 `X-XSRF-TOKEN` 요청 헤더 방식으로 CSRF를 방어합니다.
 - LiveKit Webhook은 Bearer 인증이 아니라 LiveKit 서명 검증을 사용합니다.
 
 ### 공통 JSON 응답
@@ -79,7 +81,7 @@
 
 | 점검 항목 | 결과 |
 |---|---|
-| 원문 API 목록 | 49개 모두 OpenAPI에 포함 |
+| 원문 API 목록 | 50개 모두 OpenAPI에 포함 |
 | HTTP method와 path | 원문 목록과 일치 |
 | PK 형식 | `INT` 기준 |
 | 일시 데이터 저장 위치 | Redis/S3와 MySQL 역할 구분 유지 |
@@ -90,28 +92,18 @@
 | 일기 생성 상태 | DB 기본 `PENDING`에서 비동기 처리하도록 수정 |
 | `/children/callable` 충돌 | Spring path variable 충돌 주의사항 추가 |
 
-## 구현 전에 확정할 항목
+## 확정된 구현 기준
 
-### 1. Refresh Token 전달 방식 — HttpOnly Cookie로 확정
+### 1. Refresh Token과 CSRF
 
-Refresh Token은 JSON response나 request body로 전달하지 않고 `HttpOnly` Cookie에 저장합니다.
+- Access Token은 JSON으로 반환하고 프론트 메모리에 저장합니다.
+- Refresh Token은 `refresh_token` HttpOnly Cookie로 전달합니다.
+- `/auth/refresh`, `/auth/logout`은 request body 없이 Cookie를 사용합니다.
+- DB에는 Refresh Token hash만 저장하고 재발급 시 rotation합니다.
+- CSRF는 Spring Security `CookieCsrfTokenRepository`를 사용합니다.
+- 프론트는 `XSRF-TOKEN` Cookie를 읽어 `X-XSRF-TOKEN` header로 전송합니다.
 
-확정 규칙:
-
-- Access Token: 로그인·재발급 응답 JSON으로 반환하고 프론트 메모리에 저장
-- Refresh Token: `refresh_token` Cookie로 전달
-- Cookie 속성: `HttpOnly`, 운영 환경 `Secure`, `SameSite=Lax`, `Path=/api/auth`
-- DB: Refresh Token 원문이 아니라 hash만 저장
-- `/auth/refresh`: request body 없이 Cookie를 읽어 Access Token과 새 Refresh Token을 발급
-- `/auth/logout`: Cookie를 폐기하고 DB의 Refresh Token hash를 삭제
-- 재발급 시 Refresh Token rotation을 적용
-- Cookie가 자동 전송되는 refresh·logout 요청에는 CSRF 방어를 적용
-
-OpenAPI에서는 로그인·재발급 응답의 `Set-Cookie` header로 Refresh Token 전달을 표현하고, JSON schema에는 Refresh Token 원문을 포함하지 않습니다.
-
-CSRF Token을 Cookie와 헤더 중 어떤 방식으로 전달할지는 Spring Security 구현 전에 확정합니다.
-
-### 2. 프로필 이미지 입력 — 현재 API에 업로드 흐름 없음
+### 2. 프로필 이미지
 
 현재 `children` API는 `profileImageKey`를 받지만 프로필 이미지 업로드 URL 발급 API는 없습니다. MVP가 고정 이미지라면 `profileImageKey`를 다음처럼 서버 허용 목록으로 제한해야 합니다.
 
@@ -121,11 +113,11 @@ CSRF Token을 Cookie와 헤더 중 어떤 방식으로 전달할지는 Spring Se
 }
 ```
 
-사용자 업로드를 지원하려면 별도의 presigned URL API가 필요합니다. 이는 현재 확정 API 목록 밖이므로 MVP에서는 고정 이미지 방식을 권장합니다.
+사용자 업로드는 MVP에서 제외하고 고정 이미지 방식을 사용합니다.
 
-### 3. 실시간 질문 전달 — 별도 계약 필요
+### 3. 실시간 질문 전달
 
-현재 REST API는 부모 화면에 이미 생성된 제안을 조회·선택·숨기기만 정의합니다. 새 제안의 실시간 전달은 WebSocket 또는 SSE 중 하나를 선택해야 합니다.
+새 질문은 `GET /call-rooms/{callRoomId}/events` SSE endpoint로 전달합니다. 브라우저 기본 EventSource 대신 Authorization header를 포함할 수 있는 fetch streaming을 사용합니다.
 
 최소 이벤트 예시는 다음과 같습니다.
 
@@ -140,15 +132,19 @@ CSRF Token을 Cookie와 헤더 중 어떤 방식으로 전달할지는 Spring Se
 }
 ```
 
-### 4. LiveKit Webhook — 실제 SDK payload로 검증 필요
+### 4. 공동 그림판
+
+공동 그림판은 Spring WebSocket이 아니라 LiveKit Data Packet을 사용합니다. 상세 payload·topic·snapshot 정책은 [`docs/realtime/REALTIME_CONTRACT.md`](../realtime/REALTIME_CONTRACT.md)를 따릅니다.
+
+### 5. LiveKit Webhook — SDK payload 검증
 
 OpenAPI에는 대표적인 webhook object만 정의되어 있습니다. LiveKit SDK 버전의 실제 event payload, 서명 검증 방식, `room_finished`·`participant_joined`·`participant_left`별 DB 상태 전이 테스트가 필요합니다.
 
-### 5. 그림 URL 만료 정책 — 프론트 사용 방식 결정 필요
+### 6. 그림 URL 정책
 
-S3 객체가 private이면 `drawingUrl`은 영구 URL이 아니라 만료되는 조회용 presigned URL입니다. 목록·상세 조회 때마다 URL을 새로 발급할지, CloudFront를 사용할지 결정해야 합니다. MVP는 조회 응답 시 짧은 만료시간의 presigned GET URL을 발급하는 방식을 권장합니다.
+S3 Bucket은 private으로 유지합니다. `drawingUrl`은 목록·상세 조회 응답을 만들 때마다 10분 만료의 presigned GET URL을 발급합니다. CloudFront는 MVP에서 사용하지 않습니다.
 
-### 6. 상태 전이와 중복 요청 — 백엔드 멱등성 필요
+### 7. 상태 전이와 중복 요청 — 백엔드 멱등성 필요
 
 다음 요청은 네트워크 재시도로 중복될 수 있으므로 Service에서 현재 상태를 검사해야 합니다.
 
@@ -159,11 +155,19 @@ S3 객체가 private이면 `drawingUrl`은 영구 URL이 아니라 만료되는 
 - 그림일기 confirm: `COMPLETED`에서만 허용
 - 최종 그림 확정: object key가 해당 통화방의 업로드 URL로 발급된 값인지 검증
 
+### 8. 그림일기 운영 정책
+
+- `CONFIRMED` 상태를 사용합니다.
+- 그림일기 본문 직접 수정은 MVP에서 제외합니다.
+- `FAILED` 상태에서만 부모가 retry할 수 있습니다.
+- `COMPLETED` 상태에서만 부모가 confirm할 수 있습니다.
+- 통화방 하나당 그림일기 하나만 허용합니다.
+
 ## 시작해도 되는 순서
 
-1. `openapi.yaml` 기준으로 공통 response/error, auth, parent, child, interest DTO 작성
+1. `openapi.yaml`과 `docs/realtime/REALTIME_CONTRACT.md` 기준으로 공통 response/error, auth, parent, child, interest DTO 작성
 2. Controller mock 응답과 프론트 API client 연결
 3. MySQL Entity/Repository 및 Redis key/TTL 구현
 4. S3 presigned upload와 drawing 확정 연결
-5. LiveKit 토큰·Webhook 연결
-6. WebSocket/SSE 이벤트 계약을 확정한 뒤 AI 실시간 기능 연결
+5. LiveKit 토큰·Webhook·Data Packet 연결
+6. SSE 이벤트와 AI 실시간 기능 연결
