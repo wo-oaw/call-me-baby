@@ -4,6 +4,8 @@
 
 전체 서비스 설계와 데이터 정책은 루트 [`README.md`](../README.md)를 확인하고, API 구현은 [`docs/api/openapi.yaml`](../docs/api/openapi.yaml)과 [`docs/api/API_REVIEW.md`](../docs/api/API_REVIEW.md)를 기준으로 합니다.
 
+브랜치·커밋·MR·Java/Spring 코드 규칙은 루트 [`CONTRIBUTING.md`](../CONTRIBUTING.md)를 확인합니다.
+
 이 문서는 백엔드 팀원이 저장소를 받은 뒤 같은 환경을 구성하고 애플리케이션을 실행할 수 있도록 정리한 실행 안내서입니다.
 
 ## 1. 현재 개발 환경

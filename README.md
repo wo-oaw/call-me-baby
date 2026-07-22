@@ -26,6 +26,8 @@ API를 구현하거나 프론트 API client를 만들 때는 다음 순서로 �
 2. [`docs/api/API_REVIEW.md`](./docs/api/API_REVIEW.md): 공통 규칙, 보안·정합성 검토, 구현 전 결정사항
 3. 이 README: 프로젝트 전체 설계, ERD, 기술 스택, MVP 범위와 작업 원칙
 
+협업 규칙과 브랜치·커밋·MR·코드 컨벤션은 [`CONTRIBUTING.md`](./CONTRIBUTING.md)를 확인합니다.
+
 `openapi.yaml`의 `operationId`는 코드에서 사용할 영문 메소드명이고, `summary`는 Swagger 화면에 표시할 한글 기능명입니다. API 계약을 변경할 때는 OpenAPI를 먼저 수정하고, 공통 규칙이나 상태 전이는 `API_REVIEW.md`에도 반영합니다.
 
 ### 현재 API 계약 범위
