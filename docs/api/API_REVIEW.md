@@ -21,6 +21,8 @@
 - 로그인 필요 API는 `Authorization: Bearer {accessToken}`을 사용합니다.
 - 아이 초대 참여 후 API는 `Authorization: Bearer {guestSessionToken}`을 사용할 수 있습니다.
 - 회원가입, 로그인, 비밀번호 재설정, 초대 링크 확인·참여는 별도 인증 없이 시작할 수 있습니다.
+- 로그인·회원가입 성공 응답은 Access Token을 JSON으로 반환하고 Refresh Token은 `HttpOnly` Cookie로 설정합니다.
+- `/auth/refresh`와 `/auth/logout`은 request body 없이 `refresh_token` Cookie를 사용합니다.
 - LiveKit Webhook은 Bearer 인증이 아니라 LiveKit 서명 검증을 사용합니다.
 
 ### 공통 JSON 응답
@@ -66,6 +68,9 @@
 
 - Access Token은 DB에 저장하지 않습니다.
 - Refresh Token은 원문이 아니라 hash만 저장합니다.
+- Refresh Token Cookie 이름은 `refresh_token`으로 사용합니다.
+- Refresh Token Cookie는 운영 환경에서 `HttpOnly`, `Secure`, `SameSite=Lax`, `Path=/api/auth`를 사용합니다.
+- Cookie를 자동 전송하는 `/auth/refresh`, `/auth/logout`은 CSRF 방어를 적용해야 합니다.
 - 초대 링크, 게스트 세션, 캔버스 스냅샷, 실시간 제안, 임시 STT 데이터는 Redis TTL로 관리합니다.
 - 부모·아이·일기 삭제 시 연결된 S3 객체는 Spring Service에서 별도로 삭제합니다.
 - 동일 아이의 중복 통화는 `POST /call-rooms`에서 Redis 분산 lock으로 원자적으로 방지합니다.
@@ -87,16 +92,24 @@
 
 ## 구현 전에 확정할 항목
 
-### 1. Refresh Token 전달 방식 — 보안상 결정 필요
+### 1. Refresh Token 전달 방식 — HttpOnly Cookie로 확정
 
-현재 예시는 JSON body로 refresh token을 주고받습니다. SPA에서 localStorage에 저장하면 XSS에 노출될 수 있으므로 실제 서비스에서는 다음을 권장합니다.
+Refresh Token은 JSON response나 request body로 전달하지 않고 `HttpOnly` Cookie에 저장합니다.
 
-- Access Token: 응답 JSON, 메모리 저장
-- Refresh Token: `HttpOnly`, `Secure`, `SameSite` cookie
-- `/auth/refresh`: request body 없이 cookie 사용
-- `/auth/logout`: cookie 삭제 및 DB hash 삭제
+확정 규칙:
 
-팀이 JSON 방식을 유지하기로 하면 현재 명세 그대로 구현하되, 프론트에서 localStorage 대신 메모리 또는 안전한 저장 전략을 별도로 정해야 합니다.
+- Access Token: 로그인·재발급 응답 JSON으로 반환하고 프론트 메모리에 저장
+- Refresh Token: `refresh_token` Cookie로 전달
+- Cookie 속성: `HttpOnly`, 운영 환경 `Secure`, `SameSite=Lax`, `Path=/api/auth`
+- DB: Refresh Token 원문이 아니라 hash만 저장
+- `/auth/refresh`: request body 없이 Cookie를 읽어 Access Token과 새 Refresh Token을 발급
+- `/auth/logout`: Cookie를 폐기하고 DB의 Refresh Token hash를 삭제
+- 재발급 시 Refresh Token rotation을 적용
+- Cookie가 자동 전송되는 refresh·logout 요청에는 CSRF 방어를 적용
+
+OpenAPI에서는 로그인·재발급 응답의 `Set-Cookie` header로 Refresh Token 전달을 표현하고, JSON schema에는 Refresh Token 원문을 포함하지 않습니다.
+
+CSRF Token을 Cookie와 헤더 중 어떤 방식으로 전달할지는 Spring Security 구현 전에 확정합니다.
 
 ### 2. 프로필 이미지 입력 — 현재 API에 업로드 흐름 없음
 

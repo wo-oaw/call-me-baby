@@ -218,6 +218,10 @@ src/main/java/com/callmebaby
 - 일반 성공 응답은 `{ success, data, error }` envelope을 사용합니다.
 - `204 No Content` 응답에는 body를 반환하지 않습니다.
 - `/actuator/health`는 일반 API envelope을 사용하지 않습니다.
+- 로그인·회원가입 응답에는 Access Token만 JSON으로 반환하고, Refresh Token은 `refresh_token` HttpOnly Cookie로 설정합니다.
+- `/api/auth/refresh`와 `/api/auth/logout`은 request body 없이 `refresh_token` Cookie를 사용합니다.
+- Refresh Token 원문은 DB에 저장하지 않고 hash만 저장하며, 재발급 시 rotation합니다.
+- Cookie를 자동 전송하는 refresh·logout 요청에는 CSRF 방어를 적용합니다.
 - API 계약을 변경할 때는 `openapi.yaml`을 먼저 수정합니다.
 - 공통 규칙이나 상태 전이를 변경하면 `API_REVIEW.md`도 수정합니다.
 

@@ -40,6 +40,7 @@ API를 구현하거나 프론트 API client를 만들 때는 다음 순서로 �
 - 204 응답은 body 없음
 - 이미지 원본은 JSON이나 DB에 저장하지 않고 S3 presigned URL로 처리
 - Access Token은 DB에 저장하지 않고 Refresh Token은 hash만 저장
+- Access Token은 JSON으로 반환하고 Refresh Token은 `refresh_token` HttpOnly Cookie로 전달
 
 ### 다음 Codex가 작업을 시작할 때
 
@@ -50,7 +51,7 @@ API를 구현하거나 프론트 API client를 만들 때는 다음 순서로 �
 - 새로운 테이블이나 기술을 제안할 때 `필수 / 선택 / MVP 제외`를 구분합니다.
 - API 구현 시 OpenAPI의 request/response schema와 status code를 기준으로 DTO와 Controller를 작성합니다.
 - 프론트 구현 시 `operationId`를 API client 함수명과 연결하고, 응답 타입은 OpenAPI schema에서 생성하거나 동일하게 유지합니다.
-- 구현 전 `API_REVIEW.md`에 적힌 Refresh Token, 프로필 이미지, SSE/WebSocket, LiveKit Webhook, S3 URL 정책의 결정 여부를 확인합니다.
+- 구현 전 `API_REVIEW.md`에 적힌 Refresh Token Cookie·CSRF, 프로필 이미지, SSE/WebSocket, LiveKit Webhook, S3 URL 정책을 확인합니다.
 - 변경 후 OpenAPI lint와 관련 테스트를 실행하고, 문서와 구현의 불일치를 기록합니다.
 
 이 섹션과 원문 본문의 내용이 충돌하면, 현재 저장소의 실제 파일과 `docs/api/openapi.yaml`·`docs/api/API_REVIEW.md`를 우선 확인합니다.

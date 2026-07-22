@@ -7,7 +7,8 @@ info:
     identifier: Proprietary
   description: |
     CallMeBaby의 프론트엔드와 Spring Boot 백엔드가 공유하는 API 계약입니다.
-    일반 API는 JSON request/response를 사용하며, S3 파일 업로드만 presigned URL에 바이너리를 PUT합니다.
+    일반 API는 JSON request/response를 사용하며, 인증 API의 Refresh Token은 HttpOnly Cookie로 전달합니다.
+    S3 파일 업로드만 presigned URL에 바이너리를 PUT합니다.
 servers:
   - url: /api
     description: API base path
@@ -68,12 +69,9 @@ paths:
       tags: [Auth]
       operationId: refreshAccessToken
       summary: 액세스 토큰 재발급
-      security: []
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: '#/components/schemas/RefreshTokenRequest' }
+      description: HttpOnly refresh_token cookie를 사용해 새 Access Token을 발급합니다.
+      security:
+        - refreshTokenCookie: []
       responses:
         '200': { $ref: '#/components/responses/TokenSuccess' }
         '400': { $ref: '#/components/responses/Error' }
@@ -83,13 +81,11 @@ paths:
       tags: [Auth]
       operationId: logout
       summary: 로그아웃
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: '#/components/schemas/RefreshTokenRequest' }
+      description: HttpOnly refresh_token cookie를 폐기하고 저장된 Refresh Token hash를 삭제합니다.
+      security:
+        - refreshTokenCookie: []
       responses:
-        '204': { $ref: '#/components/responses/NoContent' }
+        '204': { $ref: '#/components/responses/LogoutSuccess' }
         '400': { $ref: '#/components/responses/Error' }
         default: { $ref: '#/components/responses/Error' }
   /auth/password-reset/requests:
@@ -696,6 +692,11 @@ components:
       scheme: bearer
       bearerFormat: JWT
       description: 부모 Access Token 또는 아이 guestSessionToken
+    refreshTokenCookie:
+      type: apiKey
+      in: cookie
+      name: refresh_token
+      description: HttpOnly·Secure·SameSite Cookie로 전달되는 Refresh Token입니다. API request body나 JSON response에 원문을 포함하지 않습니다.
   parameters:
     ChildId:
       name: childId
@@ -736,15 +737,29 @@ components:
     NoContent:
       description: No response body
     AuthSuccess:
-      description: 회원 정보와 인증 토큰
+      description: 회원 정보와 Access Token. Refresh Token은 Set-Cookie response header로 전달됩니다.
+      headers:
+        Set-Cookie:
+          description: HttpOnly refresh_token cookie
+          schema: { type: string }
       content:
         application/json:
           schema: { $ref: '#/components/schemas/AuthResponse' }
     TokenSuccess:
-      description: 액세스 토큰 재발급 결과
+      description: 새 Access Token. Refresh Token rotation 결과는 Set-Cookie response header로 전달됩니다.
+      headers:
+        Set-Cookie:
+          description: HttpOnly refresh_token cookie
+          schema: { type: string }
       content:
         application/json:
           schema: { $ref: '#/components/schemas/TokenResponse' }
+    LogoutSuccess:
+      description: Refresh Token 폐기 및 Cookie 삭제 완료
+      headers:
+        Set-Cookie:
+          description: 만료된 refresh_token cookie
+          schema: { type: string }
     PasswordResetRequestAccepted:
       description: 비밀번호 재설정 요청 접수 결과
       content:
@@ -1137,19 +1152,17 @@ components:
             details: { type: [object, array, string, 'null'] }
     AuthData:
       type: object
-      required: [parent, accessToken, refreshToken, accessTokenExpiresIn, refreshTokenExpiresIn]
+      required: [parent, accessToken, accessTokenExpiresIn, refreshTokenExpiresIn]
       properties:
         parent: { $ref: '#/components/schemas/Parent' }
         accessToken: { type: string }
-        refreshToken: { type: string }
         accessTokenExpiresIn: { type: integer, minimum: 1 }
         refreshTokenExpiresIn: { type: integer, minimum: 1 }
     TokenData:
       type: object
-      required: [accessToken, refreshToken, accessTokenExpiresIn, refreshTokenExpiresIn]
+      required: [accessToken, accessTokenExpiresIn, refreshTokenExpiresIn]
       properties:
         accessToken: { type: string }
-        refreshToken: { type: string }
         accessTokenExpiresIn: { type: integer, minimum: 1 }
         refreshTokenExpiresIn: { type: integer, minimum: 1 }
     PasswordResetRequestData:
@@ -1487,11 +1500,6 @@ components:
       properties:
         email: { type: string, format: email }
         password: { type: string, format: password }
-    RefreshTokenRequest:
-      type: object
-      required: [refreshToken]
-      properties:
-        refreshToken: { type: string, minLength: 1 }
     EmailRequest:
       type: object
       required: [email]
