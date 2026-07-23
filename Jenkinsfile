@@ -79,23 +79,25 @@ pipeline {
         stage('Health Check') {
             steps {
                 withCredentials([sshUserPrivateKey(credentialsId: env.EC2_SSH_CREDENTIALS_ID, keyFileVariable: 'SSH_KEY', usernameVariable: 'SSH_USER')]) {
-                    timeout(time: 5, unit: 'MINUTES') {
-                        waitUntil {
-                            def status = sh(
-                                script: '''
-                                    ssh -i "$SSH_KEY" -o StrictHostKeyChecking=no "$SSH_USER@$EC2_HOST" "curl -fsS '$HEALTH_URL' | grep -q '\\\"status\\\":\\\"UP\\\"'"
-                                ''',
-                                returnStatus: true
-                            )
+                    script {
+                        timeout(time: 5, unit: 'MINUTES') {
+                            waitUntil {
+                                def status = sh(
+                                    script: '''
+                                        ssh -i "$SSH_KEY" -o StrictHostKeyChecking=no "$SSH_USER@$EC2_HOST" "curl -fsS '$HEALTH_URL' | grep -q '\\\"status\\\":\\\"UP\\\"'"
+                                    ''',
+                                    returnStatus: true
+                                )
 
-                            if (status == 0) {
-                                echo 'Health check passed'
-                                return true
+                                if (status == 0) {
+                                    echo 'Health check passed'
+                                    return true
+                                }
+
+                                echo 'Health check failed. retrying...'
+                                sleep 10
+                                return false
                             }
-
-                            echo 'Health check failed. retrying...'
-                            sleep 10
-                            return false
                         }
                     }
                 }
