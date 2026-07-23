@@ -12,6 +12,8 @@ services:
       DB_USERNAME: ${DB_USERNAME:?DB_USERNAME is required}
       DB_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is required}
       JAVA_OPTS: ${JAVA_OPTS:-}
+      # Redis 도입 전까지 Actuator Redis health check 임시 비활성화
+      MANAGEMENT_HEALTH_REDIS_ENABLED: "false"
     ports:
       - "${BACKEND_PORT:-8080}:8080"
     networks:
