@@ -24,7 +24,7 @@ services:
     container_name: callmebaby-mysql
     restart: unless-stopped
     environment:
-      MYSQL_DATABASE: callmebaby
+      MYSQL_DATABASE: call_me_baby
       MYSQL_USER: ${DB_USERNAME:?DB_USERNAME is required}
       MYSQL_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is required}
       MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?MYSQL_ROOT_PASSWORD is required}

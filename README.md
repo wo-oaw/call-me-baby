@@ -11,10 +11,13 @@
 - endpoint별 request schema와 response schema 작성 완료
 - 공통 응답 envelope·오류·인증·저장 규칙 검토 완료
 - Spring Boot 백엔드 기본 프로젝트 생성 완료: `Backend/`
-- 백엔드 기능 소스 코드와 도메인 패키지는 아직 구현 전
+- 백엔드 공통 기반과 OAuth 기반 JPA Entity·Repository 구현 완료
+- OAuth 기준 Flyway V1 migration과 API 문서 수정 완료
+- OAuth 기준 `SocialAccount` Entity·Repository와 기존 JPA 동기화 완료
 - React 프론트엔드 소스 코드는 아직 구현 전
-- AI Worker 및 실시간 WebSocket/SSE 이벤트 계약은 아직 구현 전
-- JPA Entity, Repository, Redis key/TTL, S3 연동, LiveKit 연동은 아직 구현 전
+- AI Worker 및 실시간 WebSocket/SSE 이벤트 실행 코드는 아직 구현 전이며, 계약 문서는 작성 완료
+- JPA Entity, Repository, Flyway V1 migration 구현 완료
+- Redis key/TTL, S3 연동, LiveKit 연동은 아직 구현 전
 - 개발 프로파일에서 H2 in-memory로 애플리케이션 실행 확인 완료
 - 개발 프로파일의 Redis health check는 Redis 미실행 상태에서도 기본 실행을 확인할 수 있도록 임시 비활성화
 
@@ -32,7 +35,7 @@ API를 구현하거나 프론트 API client를 만들 때는 다음 순서로 �
 
 ### 현재 API 계약 범위
 
-- OpenAPI operation 50개
+- OpenAPI operation 47개
 - 일반 API base path: `/api`
 - Actuator health check: `/actuator/health`
 - 일반 성공 응답: `{ "success": true, "data": {}, "error": null }`
@@ -41,6 +44,8 @@ API를 구현하거나 프론트 API client를 만들 때는 다음 순서로 �
 - 이미지 원본은 JSON이나 DB에 저장하지 않고 S3 presigned URL로 처리
 - Access Token은 DB에 저장하지 않고 Refresh Token은 hash만 저장
 - Access Token은 JSON으로 반환하고 Refresh Token은 `refresh_token` HttpOnly Cookie로 전달
+- 회원가입·로그인은 카카오·네이버·구글 OAuth Authorization Code 흐름으로 처리
+- OAuth 제공자 사용자 식별자는 `provider + providerUserId` 조합으로 처리하고 이메일로 자동 계정 통합하지 않음
 
 ### 다음 Codex가 작업을 시작할 때
 
@@ -51,7 +56,7 @@ API를 구현하거나 프론트 API client를 만들 때는 다음 순서로 �
 - 새로운 테이블이나 기술을 제안할 때 `필수 / 선택 / MVP 제외`를 구분합니다.
 - API 구현 시 OpenAPI의 request/response schema와 status code를 기준으로 DTO와 Controller를 작성합니다.
 - 프론트 구현 시 `operationId`를 API client 함수명과 연결하고, 응답 타입은 OpenAPI schema에서 생성하거나 동일하게 유지합니다.
-- 구현 전 `API_REVIEW.md`에 적힌 Refresh Token Cookie·CSRF, 프로필 이미지, SSE/WebSocket, LiveKit Webhook, S3 URL 정책을 확인합니다.
+- 구현 전 `API_REVIEW.md`에 적힌 OAuth callback·state, Refresh Token Cookie·CSRF, 프로필 이미지, SSE/WebSocket, LiveKit Webhook, S3 URL 정책을 확인합니다.
 - 변경 후 OpenAPI lint와 관련 테스트를 실행하고, 문서와 구현의 불일치를 기록합니다.
 
 이 섹션과 원문 본문의 내용이 충돌하면, 현재 저장소의 실제 파일과 `docs/api/openapi.yaml`·`docs/api/API_REVIEW.md`를 우선 확인합니다.
@@ -104,7 +109,7 @@ Next.js는 사용하지 않는다. 프론트는 React SPA로 구현한다.
 | Java | 21 LTS |
 | Spring Boot | 4.1.0 |
 | Gradle | Gradle Wrapper 9.5.1 |
-| 인증 | Spring Security + JWT |
+| 인증 | Spring Security OAuth2 Client + 자체 JWT |
 | ORM | Spring Data JPA |
 | 개발 DB | H2 in-memory |
 | DB | MySQL 8.4 LTS |
@@ -189,7 +194,6 @@ drawing_analyses
 media_objects
 ai_jobs
 consents
-user_social_accounts
 parent_memos
 ```
 
@@ -198,6 +202,7 @@ parent_memos
 | 데이터 | 저장 위치 |
 |---|---|
 | 부모 계정 | MySQL |
+| OAuth 계정 연결(`provider`, `provider_user_id`) | MySQL |
 | Refresh Token Hash | MySQL |
 | 아이 프로필 | MySQL |
 | 관심사 사전 | MySQL |
@@ -211,12 +216,13 @@ parent_memos
 
 - Access Token은 DB에 저장하지 않는다.
 - Refresh Token은 원문이 아닌 Hash만 DB에 저장한다.
-- 로그아웃 시 Refresh Token을 삭제한다.
+- 로그아웃 시 현재 기기의 Refresh Token을 삭제한다.
+- 카카오·네이버·구글 Access Token과 Refresh Token은 MVP에서 저장하지 않는다.
 - 초대 링크 Token은 Hash 또는 안전한 임의 값을 Redis에 TTL과 함께 저장한다.
 
 ### 약관 동의
 
-모든 핵심 데이터 처리가 서비스 사용에 필수라는 전제로 회원가입 시 필수 약관 전체 동의를 받는다.
+OAuth 제공자 동의 화면은 우리 서비스 약관 동의를 대신하지 않는다. OAuth 최초 가입 완료 단계에서 서비스 필수 약관 전체 동의를 별도로 받고, 서버는 동의하지 않은 신규 가입을 거절한다. MVP에서는 동의 이력을 별도 컬럼이나 테이블에 저장하지 않는다.
 
 현재 MVP ERD에는 아이별 `consent` 테이블을 두지 않는다. 다만 실제 출시 전에는 약관 버전과 동의 증빙에 대한 법률 검토가 필요하다.
 
@@ -303,9 +309,9 @@ fetch 기반 SSE로 부모에게 전달
     ↓
 통화 종료
     ↓
-전사 + 그림 + 날짜 + 부모 메모
+    전사 + 그림 + 날짜 + 부모 메모
     ↓
-그림일기 생성
+그림일기 제목·본문 생성
     ↓
 MySQL diaries 저장
 ```
@@ -335,19 +341,33 @@ MySQL diaries 저장
 - MySQL `utf8mb4` 사용
 - 시간은 UTC 기준으로 저장
 - `memo_content`는 `diaries`에 포함
-- 그림일기 제목은 만들지 않음
+- 그림일기 제목은 AI 생성 결과로 저장하며 생성 전에는 `NULL`일 수 있음
 - 그림일기에 최종 토픽을 저장하거나 표시하지 않음
 
 ```sql
 CREATE TABLE `parents` (
     `id` INT NOT NULL AUTO_INCREMENT,
-    `email` VARCHAR(255) NOT NULL,
-    `password_hash` VARCHAR(255) NOT NULL,
     `name` VARCHAR(100) NOT NULL,
     `account_status` BOOLEAN NOT NULL DEFAULT TRUE,
 
+    PRIMARY KEY (`id`)
+);
+
+CREATE TABLE `social_accounts` (
+    `id` INT NOT NULL AUTO_INCREMENT,
+    `parent_id` INT NOT NULL,
+    `provider` ENUM('KAKAO', 'NAVER', 'GOOGLE') NOT NULL,
+    `provider_user_id` VARCHAR(255) NOT NULL,
+
     PRIMARY KEY (`id`),
-    UNIQUE KEY `UK_parents_email` (`email`)
+    UNIQUE KEY `UK_social_accounts_provider_user` (`provider`, `provider_user_id`),
+    UNIQUE KEY `UK_social_accounts_parent_provider` (`parent_id`, `provider`),
+    KEY `IX_social_accounts_parent_id` (`parent_id`),
+
+    CONSTRAINT `FK_parents_TO_social_accounts`
+        FOREIGN KEY (`parent_id`)
+        REFERENCES `parents` (`id`)
+        ON DELETE CASCADE
 );
 
 CREATE TABLE `refresh_tokens` (
@@ -440,6 +460,7 @@ CREATE TABLE `call_rooms` (
 CREATE TABLE `diaries` (
     `id` INT NOT NULL AUTO_INCREMENT,
     `call_room_id` INT NOT NULL,
+    `title` VARCHAR(100) NULL,
     `body` TEXT NULL,
     `diary_date` DATE NOT NULL,
     `diary_status` ENUM(
@@ -537,16 +558,13 @@ WHERE is_default = TRUE
 
 | 기능 | Method | URL |
 |---|---|---|
-| 회원가입 | POST | `/auth/signup` |
-| 로그인 | POST | `/auth/login` |
+| OAuth 로그인 시작 | GET | `/auth/oauth/{provider}/authorize` |
+| OAuth callback | GET | `/auth/oauth/{provider}/callback` |
+| OAuth 로그인 완료·토큰 발급 | POST | `/auth/oauth/exchange` |
 | 토큰 재발급 | POST | `/auth/refresh` |
 | 로그아웃 | POST | `/auth/logout` |
-| 비밀번호 재설정 요청 | POST | `/auth/password-reset/requests` |
-| 인증번호 확인 | POST | `/auth/password-reset/verifications` |
-| 비밀번호 재설정 | POST | `/auth/password-resets` |
 | 회원 정보 조회 | GET | `/parents/me` |
 | 회원 정보 수정 | PATCH | `/parents/me` |
-| 로그인 상태 비밀번호 변경 | PATCH | `/parents/me/password` |
 | 회원 탈퇴 | DELETE | `/parents/me` |
 
 ### 아이 및 관심사
@@ -662,7 +680,8 @@ WHERE is_default = TRUE
 | 통화방 참여 토큰 별도 발급 | 참여 API 응답에 통합 |
 | 통화방 재접속 API | 제거, LiveKit 자동 재연결 사용 |
 | 통화방 취소 DELETE | `POST /cancel` 사용 |
-| 비밀번호 재설정 PATCH | 일회용 작업이므로 POST 사용 |
+| 이메일·비밀번호 회원가입·로그인 | OAuth 로그인으로 통합 |
+| 비밀번호 재설정·변경 | OAuth 전용 서비스이므로 제거 |
 | 메모 POST와 PATCH | PUT 하나로 통합 |
 | 토픽 선택과 숨기기 API 분리 | 상태 변경 PATCH로 통합 |
 | 프로필 이미지 목록 API | 고정 이미지면 제거 |
@@ -684,9 +703,20 @@ WHERE is_default = TRUE
 8. AI Worker를 Spring Boot 내부에 둘지 별도 Python 서버로 분리할지
 9. 배포 환경과 CI/CD 방식
 
+OAuth 인증 방식은 다음과 같이 확정했다.
+
+- 카카오·네이버·구글 OAuth만 사용한다.
+- 백엔드 Authorization Code 흐름으로 provider 토큰을 교환한다.
+- OAuth callback에서 provider 사용자 정보를 확인한 뒤 `social_accounts`를 조회·생성한다.
+- OAuth provider의 Access Token과 Refresh Token은 MVP에서 저장하지 않는다.
+- OAuth callback query에는 자체 Access Token을 넣지 않고, 일회용 로그인 코드로 교환한다.
+- 이메일은 프로필 정보일 뿐 로그인 식별자가 아니며, 이메일로 자동 계정 통합하지 않는다.
+- OAuth 최초 가입 시 서비스 약관 동의를 별도로 받고, 동의하지 않으면 계정을 생성하지 않는다. MVP에서는 동의 이력을 저장하지 않는다.
+
 MVP에서는 다음 방향을 우선한다.
 
 - 초대 링크 사용
+- 카카오·네이버·구글 OAuth 로그인
 - Spring Boot에서 외부 AI API 호출
 - LiveKit Cloud 사용
 - 일기 본문 직접 수정 기능 제외
@@ -709,9 +739,12 @@ MVP에서는 다음 방향을 우선한다.
 9. 이미지 원본을 DB에 넣지 않고 S3 Object Key만 저장한다.
 10. 프론트에서 LiveKit API Secret을 사용하지 않는다.
 11. 동일 아이 중복 통화는 Redis 잠금으로 방지한다.
-12. 5주 MVP 범위를 넘어서는 기능은 명확하게 선택 사항이라고 표시한다.
-13. 기존 설계에 문제가 있다면 무조건 동의하지 말고 구체적인 실패 상황을 들어 지적한다.
-14. 설계를 평가할 때 구현 가능성, 중복 요청, 보안, 재접속, 데이터 정합성을 꼼꼼히 확인한다.
+12. OAuth provider Client Secret은 백엔드에만 둔다.
+13. OAuth 로그인 사용자는 `provider + provider_user_id`로 식별하고 이메일로 자동 병합하지 않는다.
+14. OAuth provider 동의와 서비스 약관 동의를 구분한다.
+15. 5주 MVP 범위를 넘어서는 기능은 명확하게 선택 사항이라고 표시한다.
+16. 기존 설계에 문제가 있다면 무조건 동의하지 말고 구체적인 실패 상황을 들어 지적한다.
+17. 설계를 평가할 때 구현 가능성, 중복 요청, 보안, 재접속, 데이터 정합성을 꼼꼼히 확인한다.
 
 ---
 
@@ -723,10 +756,10 @@ MVP에서는 다음 방향을 우선한다.
 2. ~~API별 Request/Response schema 작성~~ 완료: OpenAPI request/response schema에 반영
 3. ~~공통 성공·오류 응답 규격 작성~~ 완료: `docs/api/API_REVIEW.md`와 OpenAPI에 반영
 4. ~~Spring Boot 기본 프로젝트 생성~~ 완료: `Backend/`
-5. 백엔드 도메인 패키지 구조 생성
-6. JPA Entity·Repository 및 Flyway migration 작성
+5. ~~백엔드 도메인별 controller/dto/entity/repository/service 패키지 구조 생성~~ 완료
+6. ~~OAuth 기준 JPA Entity·Repository 및 Flyway migration 동기화~~ 완료
 7. Redis Key 규칙과 TTL 구현
-8. 공통 예외 처리·JWT 인증·Refresh Token rotation 구현
+8. OAuth 인증·provider 사용자 매핑·JWT 인증·Refresh Token rotation 구현
 9. 아이·관심사·통화방 Controller/Service 구현
 10. S3 presigned upload와 최종 그림 확정 구현
 11. LiveKit 참여 Token 및 Webhook 구현

@@ -139,6 +139,8 @@ LiveKit canvas Data Packet 구독
 
 SSE endpoint는 [`openapi.yaml`](../api/openapi.yaml)의 `subscribeCallRoomEvents` 계약을 따른다.
 
+부모 Access Token은 카카오·네이버·구글 OAuth callback 이후 `/api/auth/oauth/exchange`에서 발급받은 자체 JWT다. OAuth provider Access Token을 SSE Authorization header에 사용하지 않는다.
+
 ```text
 GET /api/call-rooms/{callRoomId}/events
 Authorization: Bearer {accessToken}

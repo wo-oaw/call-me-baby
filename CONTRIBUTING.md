@@ -24,7 +24,7 @@ CallMeBaby 저장소의 브랜치, 커밋, Merge Request, 코드 작성 기준�
 예시:
 
 ```text
-feature/be-auth-login
+feature/be-auth-oauth
 fix/be-call-room-lock
 docs/update-contributing-guide
 ```
@@ -53,7 +53,7 @@ docs/update-contributing-guide
 예시:
 
 ```text
-feat(auth): add login endpoint
+feat(auth): add OAuth login flow
 fix(call-room): release child lock when call ends
 docs: update backend setup guide
 chore: update Gradle wrapper
@@ -111,12 +111,18 @@ MR에는 다음 내용을 포함합니다.
 - Boolean 필드: `isActive`처럼 의미가 드러나는 이름 사용
 - 약어는 팀에서 합의한 경우가 아니면 풀어 씁니다.
 
-기능별 패키지를 우선합니다.
+도메인별 패키지를 우선하고, 각 도메인 안에서 계층을 분리합니다.
 
 ```text
 com.callmebaby
 ├─ common
 ├─ auth
+│  ├─ controller
+│  ├─ dto
+│  ├─ entity
+│  ├─ repository
+│  └─ service
+├─ social
 ├─ parent
 ├─ child
 ├─ interest
@@ -127,6 +133,8 @@ com.callmebaby
    ├─ livekit
    └─ s3
 ```
+
+각 도메인은 동일하게 `controller`, `dto`, `entity`, `repository`, `service` 하위 패키지를 사용한다. 전역 계층 패키지에 도메인 코드를 섞지 않는다.
 
 ### 계층별 책임
 
@@ -159,6 +167,11 @@ Entity 생성자는 외부에서 임의로 호출하지 못하도록 제한하�
 - 운영 DB 스키마 변경은 Flyway migration으로 관리합니다.
 - 운영 환경에서 `ddl-auto`로 스키마를 변경하지 않습니다.
 - Access Token, 비밀번호, API Secret, DB 비밀번호를 저장소에 올리지 않습니다.
+- OAuth provider Client ID·Secret과 callback 설정은 환경 변수로 관리합니다.
+- OAuth provider 사용자 식별은 이메일이 아니라 `provider + provider_user_id`를 사용합니다.
+- 동일 부모 계정의 동일 provider 중복 연결은 `(parent_id, provider)` unique 제약으로 방지합니다.
+- `Parent`에는 email·password·`terms_agreed`를 저장하지 않습니다. 신규 OAuth 가입의 서비스 약관 동의는 exchange 단계에서 확인합니다.
+- 그림일기 `title`은 최대 100자이며 AI 생성 전에는 `NULL`일 수 있습니다. `body`도 생성 전에는 `NULL`일 수 있습니다.
 - 이미지 원본은 DB에 저장하지 않고 S3 Object Key를 사용합니다.
 - Redis 데이터는 용도별 Key Prefix와 TTL을 명확히 정합니다.
 - 시간은 UTC 기준으로 저장하고 API 직렬화 형식을 문서와 맞춥니다.
