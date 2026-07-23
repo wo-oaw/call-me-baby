@@ -2,7 +2,7 @@ pipeline {
     agent any
 
     parameters {
-        string(name: 'DOCKER_IMAGE', defaultValue: 'your-dockerhub-username/callmebaby-backend', description: 'Docker Hub image name without tag')
+        string(name: 'DOCKER_IMAGE', defaultValue: 'wooaw/callmebaby-backend', description: 'Docker Hub image name without tag')
         string(name: 'EC2_HOST', defaultValue: 'i15B101.p.ssafy.io', description: 'EC2 host or domain')
         string(name: 'DEPLOY_DIR', defaultValue: '/opt/callmebaby/backend', description: 'Deployment directory on EC2')
         string(name: 'HEALTH_URL', defaultValue: 'http://localhost:8080/actuator/health', description: 'Health check URL from EC2')
@@ -81,13 +81,15 @@ pipeline {
                 withCredentials([sshUserPrivateKey(credentialsId: env.EC2_SSH_CREDENTIALS_ID, keyFileVariable: 'SSH_KEY', usernameVariable: 'SSH_USER')]) {
                     sh '''
                         ssh -i "$SSH_KEY" -o StrictHostKeyChecking=no "$SSH_USER@$EC2_HOST" "
-                            for i in \$(seq 1 30); do
+                            i=1
+                            while [ \"\$i\" -le 30 ]; do
                                 if curl -fsS '$HEALTH_URL' | grep -q '\\\"status\\\":\\\"UP\\\"'; then
                                     echo 'Health check passed'
                                     exit 0
                                 fi
 
                                 echo \"Health check failed. retry=\$i\"
+                                i=\$((i + 1))
                                 sleep 10
                             done
 
