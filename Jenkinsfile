@@ -80,7 +80,22 @@ pipeline {
             steps {
                 withCredentials([sshUserPrivateKey(credentialsId: env.EC2_SSH_CREDENTIALS_ID, keyFileVariable: 'SSH_KEY', usernameVariable: 'SSH_USER')]) {
                     sh '''
-                        ssh -i "$SSH_KEY" -o StrictHostKeyChecking=no "$SSH_USER@$EC2_HOST" "curl -fsS '$HEALTH_URL' | grep -q '\\\"status\\\":\\\"UP\\\"'"
+                        ssh -i "$SSH_KEY" -o StrictHostKeyChecking=no "$SSH_USER@$EC2_HOST" "
+                            for i in \$(seq 1 30); do
+                                if curl -fsS '$HEALTH_URL' | grep -q '\\\"status\\\":\\\"UP\\\"'; then
+                                    echo 'Health check passed'
+                                    exit 0
+                                fi
+
+                                echo \"Health check failed. retry=\$i\"
+                                sleep 10
+                            done
+
+                            echo 'Health check failed after retries'
+                            docker compose -f '$DEPLOY_DIR/compose.yml' --env-file '$DEPLOY_DIR/.env' ps
+                            docker compose -f '$DEPLOY_DIR/compose.yml' --env-file '$DEPLOY_DIR/.env' logs backend --tail=100
+                            exit 1
+                        "
                     '''
                 }
             }
