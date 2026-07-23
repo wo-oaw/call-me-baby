@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>CallMeBaby LiveKit Test</title>
+    <style>
+        :root { color-scheme: dark; font-family: system-ui, sans-serif; }
+        body { max-width: 1100px; margin: 0 auto; padding: 24px; background: #121212; color: #f5f5f5; }
+        form { display: grid; grid-template-columns: repeat(3, 1fr) auto; gap: 8px; margin-bottom: 12px; }
+        input, button { padding: 10px; border: 1px solid #555; border-radius: 6px; font: inherit; }
+        button { cursor: pointer; background: #2563eb; color: white; border: 0; }
+        button:disabled { cursor: not-allowed; opacity: .5; }
+        #status { min-height: 24px; margin: 12px 0; color: #93c5fd; }
+        #videos { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px; }
+        .tile { min-height: 190px; padding: 8px; background: #242424; border-radius: 8px; }
+        .tile strong { display: block; margin-bottom: 6px; }
+        video { width: 100%; min-height: 160px; background: black; border-radius: 6px; object-fit: cover; }
+        audio { width: 100%; }
+        @media (max-width: 760px) { form { grid-template-columns: 1fr; } }
+    </style>
+</head>
+<body>
+<h1>LiveKit 영상통화 테스트</h1>
+<p>같은 방 이름으로 이 페이지를 두 탭에서 열고, 서로 다른 참가자 ID로 접속하세요.</p>
+
+<form id="connect-form">
+    <input id="room-name" value="call-room-test" maxlength="100" placeholder="Room name" required>
+    <input id="identity" value="browser-test-1" maxlength="100" placeholder="Participant identity" required>
+    <input id="participant-name" value="Browser Test 1" maxlength="100" placeholder="Participant name">
+    <button id="connect-button" type="submit">접속 및 카메라 켜기</button>
+</form>
+<button id="disconnect-button" type="button" disabled>연결 종료</button>
+<div id="status">대기 중</div>
+<div id="videos">
+    <div class="tile" id="local-tile"><strong>내 화면</strong></div>
+    <div class="tile" id="remote-tile"><strong>상대방 화면</strong></div>
+</div>
+
+<script type="module">
+    import { Room, RoomEvent, Track } from 'https://cdn.jsdelivr.net/npm/livekit-client@2.20.2/+esm';
+    let room;
+
+    const form = document.getElementById('connect-form');
+    const connectButton = document.getElementById('connect-button');
+    const disconnectButton = document.getElementById('disconnect-button');
+    const status = document.getElementById('status');
+    const localTile = document.getElementById('local-tile');
+    const remoteTile = document.getElementById('remote-tile');
+
+    function setStatus(message) {
+        status.textContent = message;
+    }
+
+    function appendTrack(container, track, label) {
+        const element = track.attach();
+        element.dataset.trackSid = track.sid;
+        if (track.kind === Track.Kind.Video) {
+            element.autoplay = true;
+            element.playsInline = true;
+        }
+        container.appendChild(element);
+        return element;
+    }
+
+    function clearTracks(container) {
+        [...container.querySelectorAll('video, audio')].forEach(element => element.remove());
+    }
+
+    async function fetchTestToken(roomName, identity, name) {
+        const params = new URLSearchParams({ roomName, identity });
+        if (name) params.set('name', name);
+
+        const response = await fetch(`/api/livekit/test-token?${params}`);
+        const payload = await response.json();
+        if (!response.ok || !payload.success) {
+            throw new Error(payload.error?.message || 'LiveKit 테스트 토큰 발급에 실패했습니다.');
+        }
+        return payload.data;
+    }
+
+    async function connect() {
+        const roomName = document.getElementById('room-name').value.trim();
+        const identity = document.getElementById('identity').value.trim();
+        const name = document.getElementById('participant-name').value.trim();
+
+        connectButton.disabled = true;
+        setStatus('토큰 발급 중...');
+
+        try {
+            const data = await fetchTestToken(roomName, identity, name);
+            room = new Room({ adaptiveStream: true, dynacast: true });
+
+            room.on(RoomEvent.TrackSubscribed, (track, publication, participant) => {
+                appendTrack(remoteTile, track, participant.identity);
+                setStatus(`${participant.identity}의 ${track.kind} 트랙을 수신했습니다.`);
+            });
+
+            room.on(RoomEvent.TrackUnsubscribed, (track) => {
+                track.detach().forEach(element => element.remove());
+            });
+
+            room.on(RoomEvent.Disconnected, () => {
+                clearTracks(localTile);
+                clearTracks(remoteTile);
+                disconnectButton.disabled = true;
+                connectButton.disabled = false;
+                setStatus('연결이 종료되었습니다.');
+            });
+
+            await room.connect(data.serverUrl, data.token);
+            await room.localParticipant.enableCameraAndMicrophone();
+
+            for (const publication of room.localParticipant.videoTrackPublications.values()) {
+                if (publication.track) appendTrack(localTile, publication.track, identity);
+            }
+            for (const publication of room.localParticipant.audioTrackPublications.values()) {
+                if (publication.track) appendTrack(localTile, publication.track, identity);
+            }
+
+            disconnectButton.disabled = false;
+            setStatus(`접속 성공: ${data.roomName} / ${data.identity}`);
+        } catch (error) {
+            if (room) room.disconnect();
+            room = undefined;
+            connectButton.disabled = false;
+            setStatus(`실패: ${error.message}`);
+            console.error(error);
+        }
+    }
+
+    form.addEventListener('submit', (event) => {
+        event.preventDefault();
+        connect();
+    });
+
+    disconnectButton.addEventListener('click', () => {
+        if (room) room.disconnect();
+    });
+</script>
+</body>
+</html>
