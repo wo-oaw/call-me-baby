@@ -51,27 +51,45 @@ SSE로 부모에게 AI 질문 전달
 통화 내용과 그림으로 그림일기 생성
 ```
 
-5주 MVP에서는 위 핵심 흐름을 먼저 완성한다. 관리자 기능, 소셜 로그인, 음성 원본 저장, 복잡한 그림 분석, 별도 AI Worker, 다중 사용자 협업 확장은 MVP 범위에서 제외한다.
+5주 MVP에서는 위 핵심 흐름을 먼저 완성한다. 관리자 기능, 음성 원본 저장, 복잡한 그림 분석, 별도 AI Worker, 다중 사용자 협업 확장은 MVP 범위에서 제외한다. 부모 인증은 카카오·네이버·구글 OAuth만 사용한다.
 
 ## 3. 1단계에서 확정한 구현 기준
 
 아래 기준을 MVP의 공통 계약으로 사용한다. 구현 중 계약을 바꿔야 하면 `openapi.yaml`, `API_REVIEW.md`, 실시간 계약 문서를 함께 수정한다.
 
-### 3.1 Refresh Token 전달 방식
+### 3.1 OAuth 인증과 Refresh Token 전달 방식
 
-HttpOnly Cookie 방식으로 확정한다. Refresh Token은 API request body나 JSON response에 포함하지 않는다.
+부모 회원가입·로그인은 카카오·네이버·구글 OAuth Authorization Code 흐름으로 확정한다. OAuth provider의 인증 결과를 그대로 서비스 인증으로 사용하지 않고, 백엔드가 provider 사용자 정보를 확인한 뒤 자체 JWT를 발급한다.
+
+확정 흐름:
+
+```text
+GET /api/auth/oauth/{provider}/authorize
+    ↓
+OAuth provider 로그인·동의
+    ↓
+GET /api/auth/oauth/{provider}/callback?code=...&state=...
+    ↓
+provider token·사용자 정보 확인
+    ↓
+Redis에 일회용 loginCode 저장 후 프론트 callback으로 redirect
+    ↓
+POST /api/auth/oauth/exchange
+    ↓
+Access Token JSON + refresh_token HttpOnly Cookie
+```
 
 확정 규칙은 다음과 같다.
 
-- Access Token: 로그인 응답 JSON으로 전달하고 프론트 메모리에 저장
-- Refresh Token: `HttpOnly`, `Secure`, `SameSite` Cookie로 전달
-- DB: Refresh Token 원문이 아닌 hash만 저장
-- 재발급: 기존 Refresh Token 폐기 후 새 Refresh Token 발급
-- 로그아웃: DB의 hash 삭제와 Cookie 만료 처리
+- OAuth provider 식별자는 `provider + provider_user_id`로 저장한다.
+- 이메일은 프로필 정보이며 provider 사용자 식별자나 자동 계정 병합 키로 사용하지 않는다.
+- OAuth provider Client Secret은 백엔드 환경 변수에만 저장한다.
+- provider Access Token과 Refresh Token은 MVP에서 저장하지 않는다.
+- callback URL query에는 자체 Access Token이나 Refresh Token을 넣지 않는다.
+- `state`, authorization code, loginCode는 검증·일회성·TTL 정책을 적용한다.
+- OAuth 최초 가입 시 provider 동의와 별도로 서비스 약관 동의를 받는다.
 
-Cookie 설정:
-
-확정 기본값:
+HttpOnly Cookie 방식도 유지한다. Refresh Token은 API request body나 JSON response에 포함하지 않는다.
 
 ```text
 Access Token: 15분
@@ -212,6 +230,9 @@ MVP 확정값:
 - Access Token은 DB에 저장하지 않음
 - Refresh Token은 DB에 hash만 저장
 - Refresh Token은 `refresh_token` HttpOnly Cookie로 전달
+- OAuth provider 계정은 `social_accounts`에 저장
+- OAuth provider 토큰은 MVP에서 저장하지 않음
+- OAuth callback의 state·loginCode는 Redis TTL 또는 보안 Cookie로 관리
 - 모든 ID는 `INT`
 - 운영 DB 스키마 변경은 Flyway 사용
 - 프로필 이미지는 MVP에서 고정 이미지 식별자 사용
@@ -259,9 +280,9 @@ Actuator health가 UP 반환
 
 이 단계의 문서 작업은 완료되었다. 이제 프론트와 백엔드는 위 계약을 기준으로 병렬 구현할 수 있다.
 
-### 2단계. Spring 공통 기반
+### 2단계. Spring 공통 기반 — 완료
 
-패키지 구조:
+공통 패키지와 도메인별 계층 구조:
 
 ```text
 com.callmebaby
@@ -272,6 +293,11 @@ com.callmebaby
 │  ├─ security
 │  └─ redis
 ├─ auth
+│  ├─ controller
+│  ├─ dto
+│  ├─ entity
+│  ├─ repository
+│  └─ service
 ├─ parent
 ├─ child
 ├─ interest
@@ -282,6 +308,8 @@ com.callmebaby
    ├─ livekit
    └─ s3
 ```
+
+`social`, `parent`, `child`, `interest`, `callroom`, `diary`도 동일하게 `controller`, `dto`, `entity`, `repository`, `service`를 둔다.
 
 작업:
 
@@ -302,25 +330,37 @@ com.callmebaby
 - `204 No Content`는 body를 반환하지 않음
 - Validation 오류가 동일한 형식으로 반환됨
 
-### 3단계. 데이터베이스와 JPA
+현재 상태:
+
+- 공통 `ApiResponse`·`ApiError` 구현 완료
+- `BusinessException`·`ErrorCode`·`GlobalExceptionHandler` 구현 완료
+- CORS와 Stateless Security 기본 설정 완료
+- 인증 실패·인가 실패도 공통 오류 응답으로 변환
+- Cookie 기반 CSRF 토큰 저장소와 프론트용 CORS 헤더 설정 완료
+
+위 공통 기반을 바탕으로 3단계 데이터베이스·JPA 구현을 진행한다.
+
+### 3단계. 데이터베이스와 JPA — 완료
 
 Flyway migration과 Entity를 만든다.
 
 권장 순서:
 
 1. `parents`
-2. `refresh_tokens`
-3. `children`
-4. `interests`
-5. `child_interests`
-6. `call_rooms`
-7. `diaries`
+2. `social_accounts`
+3. `refresh_tokens`
+4. `children`
+5. `interests`
+6. `child_interests`
+7. `call_rooms`
+8. `diaries`
 
 작업:
 
-- Flyway V1 migration 작성
-- JPA Entity 작성
-- Repository 작성
+- OAuth 기준 Flyway V1 migration 수정
+- `Parent`에서 password·email 기반 필드 제거
+- `SocialAccount` Entity·Repository 추가
+- 기존 JPA Entity·Repository를 OAuth 스키마에 맞게 수정
 - Entity enum 매핑
 - Foreign Key와 Unique 제약 확인
 - H2와 MySQL의 schema 차이 확인
@@ -332,26 +372,39 @@ Flyway migration과 Entity를 만든다.
 - 불필요한 `created_at`, `updated_at`, `deleted_at`을 습관적으로 추가하지 않음
 - S3 파일은 DB Cascade만으로 삭제되지 않으므로 Service에서 삭제 처리
 
+현재 상태:
+
+- OAuth 기준 SQL, API 문서, Java Entity·Repository·H2 테스트 동기화 완료
+- `Parent`에는 email·password·terms 동의 상태를 저장하지 않음
+- `Diary`에는 생성 전 `NULL`을 허용하는 `title VARCHAR(100)`과 `body TEXT`가 있음
+- Flyway V1, JPA Entity·Repository, 관계·Unique 제약 검증 완료
+- 다음 단계는 4단계 인증·부모 API 구현임
+
 ### 4단계. 인증·부모 API
 
 구현 순서:
 
-1. 회원가입
-2. 로그인
-3. Access Token 발급
-4. Refresh Token 저장·rotation
-5. 토큰 재발급
-6. 로그아웃
-7. 내 정보 조회
-8. 내 정보 수정
-9. 비밀번호 변경
-10. 회원 탈퇴
-11. 비밀번호 재설정
+1. OAuth authorize redirect
+2. provider callback과 state 검증
+3. provider 사용자 정보 정규화
+4. `social_accounts` 조회·생성
+5. OAuth 최초 가입 약관 동의 확인
+6. Access Token 발급
+7. Refresh Token 저장·rotation
+8. 토큰 재발급
+9. 로그아웃
+10. 내 정보 조회
+11. 내 정보 수정
+12. 회원 탈퇴
 
 필수 보안 테스트:
 
-- 중복 이메일
-- 잘못된 비밀번호
+- 중복 `(provider, providerUserId)`
+- 잘못된 state
+- authorization code 재사용
+- 일회용 loginCode 재사용
+- provider 사용자 정보 누락
+- 약관 미동의 신규 가입
 - 만료된 Access Token
 - 폐기된 Refresh Token
 - Refresh Token 재사용
@@ -604,8 +657,8 @@ SSE 전송
 최종 Happy Path:
 
 ```text
-회원가입
-→ 로그인
+OAuth 로그인
+→ 서비스 약관 동의
 → 아이 등록
 → 관심사 등록
 → 통화방 생성
@@ -653,7 +706,7 @@ SSE 전송
 | 주차 | 목표 |
 |---|---|
 | 1주차 | API·실시간 계약 확정, H2 테스트 수정, 공통 응답·예외·Security, 프론트 초기화 |
-| 2주차 | Flyway, Entity, 인증, 부모·아이·관심사 API |
+| 2주차 | OAuth 인증, social_accounts, Flyway·Entity 동기화, 부모·아이·관심사 API |
 | 3주차 | Redis, 통화방, 초대 링크, LiveKit Token, 기본 영상통화 |
 | 4주차 | LiveKit Data Packet 공동 그림판, S3, SSE Mock, AI 질문 연결 |
 | 5주차 | 그림일기, 전체 통합 테스트, 보안·예외 처리, 배포·발표 준비 |
@@ -662,7 +715,9 @@ SSE 전송
 
 ### 백엔드
 
-- 공통 응답과 인증을 먼저 구현
+- 공통 응답과 OAuth 인증 기반을 먼저 구현
+- provider별 사용자 정보는 공통 내부 모델로 정규화
+- OAuth state·loginCode는 Redis TTL 또는 보안 Cookie로 관리
 - Entity와 API DTO를 OpenAPI 기준으로 작성
 - LiveKit 연동 전 Token·Webhook 계약 확정
 - Data Packet은 백엔드가 중계하지 않고 프론트 LiveKit SDK에서 처리

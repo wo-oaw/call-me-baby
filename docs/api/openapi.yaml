@@ -7,14 +7,14 @@ info:
     identifier: Proprietary
   description: |
     CallMeBaby의 프론트엔드와 Spring Boot 백엔드가 공유하는 API 계약입니다.
-    일반 API는 JSON request/response를 사용하며, 인증 API의 Refresh Token은 HttpOnly Cookie로 전달합니다.
+    일반 API는 JSON request/response를 사용하며, OAuth 인증 완료 후 Refresh Token은 HttpOnly Cookie로 전달합니다.
     S3 파일 업로드만 presigned URL에 바이너리를 PUT합니다.
 servers:
   - url: /api
     description: API base path
 tags:
   - name: Auth
-    description: 회원가입, 로그인, 토큰, 비밀번호 관리
+    description: 카카오·네이버·구글 OAuth 로그인과 토큰 관리
   - name: Parent
     description: 로그인한 부모 계정 관리
   - name: Children
@@ -34,35 +34,58 @@ tags:
 security:
   - bearerAuth: []
 paths:
-  /auth/signup:
-    post:
+  /auth/oauth/{provider}/authorize:
+    parameters:
+      - { $ref: '#/components/parameters/OAuthProvider' }
+    get:
       tags: [Auth]
-      operationId: signup
-      summary: 회원가입
+      operationId: startOAuthLogin
+      summary: OAuth 로그인 시작
       security: []
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: '#/components/schemas/SignupRequest' }
       responses:
-        '201': { $ref: '#/components/responses/AuthSuccess' }
+        '302': { $ref: '#/components/responses/OAuthRedirect' }
         '400': { $ref: '#/components/responses/Error' }
         default: { $ref: '#/components/responses/Error' }
-  /auth/login:
+  /auth/oauth/{provider}/callback:
+    parameters:
+      - { $ref: '#/components/parameters/OAuthProvider' }
+      - name: code
+        in: query
+        required: false
+        schema: { type: string }
+      - name: state
+        in: query
+        required: false
+        schema: { type: string }
+      - name: error
+        in: query
+        required: false
+        schema: { type: string }
+    get:
+      tags: [Auth]
+      operationId: handleOAuthCallback
+      summary: OAuth callback 처리
+      security: []
+      responses:
+        '302': { $ref: '#/components/responses/OAuthRedirect' }
+        '400': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+  /auth/oauth/exchange:
     post:
       tags: [Auth]
-      operationId: login
-      summary: 로그인
+      operationId: exchangeOAuthLoginCode
+      summary: OAuth 로그인 완료 및 자체 토큰 발급
+      description: callback이 전달한 일회용 loginCode를 Access Token과 Refresh Token으로 교환합니다.
       security: []
       requestBody:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/LoginRequest' }
+            schema: { $ref: '#/components/schemas/OAuthExchangeRequest' }
       responses:
         '200': { $ref: '#/components/responses/AuthSuccess' }
         '400': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
         default: { $ref: '#/components/responses/Error' }
   /auth/refresh:
     post:
@@ -88,52 +111,6 @@ paths:
         '204': { $ref: '#/components/responses/LogoutSuccess' }
         '400': { $ref: '#/components/responses/Error' }
         default: { $ref: '#/components/responses/Error' }
-  /auth/password-reset/requests:
-    post:
-      tags: [Auth]
-      operationId: requestPasswordReset
-      summary: 비밀번호 재설정 요청
-      security: []
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: '#/components/schemas/EmailRequest' }
-      responses:
-        '202': { $ref: '#/components/responses/PasswordResetRequestAccepted' }
-        '400': { $ref: '#/components/responses/Error' }
-        default: { $ref: '#/components/responses/Error' }
-  /auth/password-reset/verifications:
-    post:
-      tags: [Auth]
-      operationId: verifyPasswordResetCode
-      summary: 비밀번호 재설정 인증번호 확인
-      security: []
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: '#/components/schemas/PasswordResetVerificationRequest' }
-      responses:
-        '200': { $ref: '#/components/responses/PasswordResetVerificationSuccess' }
-        '400': { $ref: '#/components/responses/Error' }
-        default: { $ref: '#/components/responses/Error' }
-  /auth/password-resets:
-    post:
-      tags: [Auth]
-      operationId: resetPassword
-      summary: 비밀번호 재설정
-      security: []
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: '#/components/schemas/PasswordResetRequest' }
-      responses:
-        '204': { $ref: '#/components/responses/NoContent' }
-        '400': { $ref: '#/components/responses/Error' }
-        default: { $ref: '#/components/responses/Error' }
-
   /parents/me:
     get:
       tags: [Parent]
@@ -160,25 +137,6 @@ paths:
       tags: [Parent]
       operationId: deleteMyAccount
       summary: 회원 탈퇴
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: '#/components/schemas/PasswordOnlyRequest' }
-      responses:
-        '204': { $ref: '#/components/responses/NoContent' }
-        '400': { $ref: '#/components/responses/Error' }
-        default: { $ref: '#/components/responses/Error' }
-  /parents/me/password:
-    patch:
-      tags: [Parent]
-      operationId: changeMyPassword
-      summary: 로그인 상태 비밀번호 변경
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: '#/components/schemas/ChangePasswordRequest' }
       responses:
         '204': { $ref: '#/components/responses/NoContent' }
         '400': { $ref: '#/components/responses/Error' }
@@ -726,6 +684,11 @@ components:
       name: refresh_token
       description: HttpOnly·Secure·SameSite Cookie로 전달되는 Refresh Token입니다. API request body나 JSON response에 원문을 포함하지 않습니다.
   parameters:
+    OAuthProvider:
+      name: provider
+      in: path
+      required: true
+      schema: { type: string, enum: [KAKAO, NAVER, GOOGLE] }
     ChildId:
       name: childId
       in: path
@@ -762,6 +725,12 @@ components:
       content:
         application/json:
           schema: { $ref: '#/components/schemas/ErrorResponse' }
+    OAuthRedirect:
+      description: OAuth provider 또는 프론트 callback으로 redirect합니다.
+      headers:
+        Location:
+          description: Redirect target
+          schema: { type: string, format: uri }
     NoContent:
       description: No response body
     AuthSuccess:
@@ -788,16 +757,6 @@ components:
         Set-Cookie:
           description: 만료된 refresh_token cookie
           schema: { type: string }
-    PasswordResetRequestAccepted:
-      description: 비밀번호 재설정 요청 접수 결과
-      content:
-        application/json:
-          schema: { $ref: '#/components/schemas/PasswordResetRequestResponse' }
-    PasswordResetVerificationSuccess:
-      description: 비밀번호 재설정 인증 결과
-      content:
-        application/json:
-          schema: { $ref: '#/components/schemas/PasswordResetVerificationResponse' }
     ParentSuccess:
       description: 부모 정보
       content:
@@ -959,20 +918,6 @@ components:
           required: [data]
           properties:
             data: { $ref: '#/components/schemas/TokenData' }
-    PasswordResetRequestResponse:
-      allOf:
-        - $ref: '#/components/schemas/ApiSuccessBase'
-        - type: object
-          required: [data]
-          properties:
-            data: { $ref: '#/components/schemas/PasswordResetRequestData' }
-    PasswordResetVerificationResponse:
-      allOf:
-        - $ref: '#/components/schemas/ApiSuccessBase'
-        - type: object
-          required: [data]
-          properties:
-            data: { $ref: '#/components/schemas/PasswordResetVerificationData' }
     ParentResponse:
       allOf:
         - $ref: '#/components/schemas/ApiSuccessBase'
@@ -1193,25 +1138,11 @@ components:
         accessToken: { type: string }
         accessTokenExpiresIn: { type: integer, minimum: 1 }
         refreshTokenExpiresIn: { type: integer, minimum: 1 }
-    PasswordResetRequestData:
-      type: object
-      required: [requestId, expiresIn, message]
-      properties:
-        requestId: { type: string }
-        expiresIn: { type: integer, minimum: 1 }
-        message: { type: string }
-    PasswordResetVerificationData:
-      type: object
-      required: [passwordResetToken, expiresIn]
-      properties:
-        passwordResetToken: { type: string }
-        expiresIn: { type: integer, minimum: 1 }
     Parent:
       type: object
-      required: [id, email, name, accountStatus]
+      required: [id, name, accountStatus]
       properties:
         id: { type: integer, format: int32, minimum: 1 }
-        email: { type: string, format: email }
         name: { type: string }
         accountStatus: { type: boolean }
     InterestSummary:
@@ -1460,11 +1391,12 @@ components:
           items: { $ref: '#/components/schemas/Suggestion' }
     DiarySummary:
       type: object
-      required: [id, callRoomId, diaryDate, diaryStatus, hasMemo]
+      required: [id, callRoomId, diaryDate, diaryStatus, title, hasMemo]
       properties:
         id: { type: integer, format: int32, minimum: 1 }
         callRoomId: { type: integer, format: int32, minimum: 1 }
         diaryDate: { type: string, format: date }
+        title: { type: [string, 'null'], maxLength: 100 }
         body: { type: [string, 'null'] }
         diaryStatus: { type: string, enum: [PENDING, PROCESSING, COMPLETED, FAILED, CONFIRMED] }
         drawingUrl: { type: [string, 'null'], format: uri }
@@ -1482,12 +1414,13 @@ components:
         totalPages: { type: integer, minimum: 0 }
     Diary:
       type: object
-      required: [id, callRoomId, childId, diaryDate, diaryStatus, hasMemo]
+      required: [id, callRoomId, childId, diaryDate, diaryStatus, title, hasMemo]
       properties:
         id: { type: integer, format: int32, minimum: 1 }
         callRoomId: { type: integer, format: int32, minimum: 1 }
         childId: { type: integer, format: int32, minimum: 1 }
         diaryDate: { type: string, format: date }
+        title: { type: [string, 'null'], maxLength: 100 }
         body: { type: [string, 'null'] }
         diaryStatus: { type: string, enum: [PENDING, PROCESSING, COMPLETED, FAILED, CONFIRMED] }
         drawingUrl: { type: [string, 'null'], format: uri }
@@ -1514,55 +1447,19 @@ components:
       properties:
         diaryId: { type: integer, format: int32, minimum: 1 }
         memoContent: { type: [string, 'null'] }
-    SignupRequest:
+    OAuthExchangeRequest:
       type: object
-      required: [email, password, name, termsAgreed]
+      required: [loginCode]
       properties:
-        email: { type: string, format: email }
-        password: { type: string, format: password, minLength: 8 }
-        name: { type: string, minLength: 1, maxLength: 100 }
-        termsAgreed: { type: boolean, const: true }
-    LoginRequest:
-      type: object
-      required: [email, password]
-      properties:
-        email: { type: string, format: email }
-        password: { type: string, format: password }
-    EmailRequest:
-      type: object
-      required: [email]
-      properties:
-        email: { type: string, format: email }
-    PasswordResetVerificationRequest:
-      type: object
-      required: [requestId, email, verificationCode]
-      properties:
-        requestId: { type: string }
-        email: { type: string, format: email }
-        verificationCode: { type: string, minLength: 6, maxLength: 6 }
-    PasswordResetRequest:
-      type: object
-      required: [passwordResetToken, newPassword]
-      properties:
-        passwordResetToken: { type: string }
-        newPassword: { type: string, format: password, minLength: 8 }
+        loginCode: { type: string, minLength: 32 }
+        termsAgreed:
+          type: boolean
+          description: 신규 OAuth 가입인 경우 true가 필요하며 기존 회원 로그인에서는 생략할 수 있습니다.
     ParentPatchRequest:
       type: object
       minProperties: 1
       properties:
-        email: { type: string, format: email }
         name: { type: string, minLength: 1, maxLength: 100 }
-    PasswordOnlyRequest:
-      type: object
-      required: [password]
-      properties:
-        password: { type: string, format: password }
-    ChangePasswordRequest:
-      type: object
-      required: [currentPassword, newPassword]
-      properties:
-        currentPassword: { type: string, format: password }
-        newPassword: { type: string, format: password, minLength: 8 }
     ChildCreateRequest:
       type: object
       required: [name, birthDate]

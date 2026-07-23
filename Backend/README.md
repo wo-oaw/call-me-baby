@@ -23,7 +23,7 @@
 | 캐시·임시 데이터 | Redis 7.4.x |
 | ORM | Spring Data JPA |
 | 마이그레이션 | Flyway |
-| 인증 방향 | Spring Security + JWT |
+| 인증 방향 | Spring Security OAuth2 Client + 자체 JWT |
 
 패키지 루트는 `com.callmebaby`이며 현재 메인 클래스는 다음입니다.
 
@@ -128,10 +128,11 @@ H2는 in-memory 데이터베이스이므로 애플리케이션을 재시작하�
 http://localhost:8080/login
 ```
 
-이 화면은 애플리케이션의 회원 로그인 기능이 아닙니다. 실행 콘솔의 `Using generated security password`는 개발용 임시 인증 정보입니다. 실제 회원 로그인은 다음 API로 구현합니다.
+이 화면은 애플리케이션의 회원 로그인 기능이 아닙니다. 실행 콘솔의 `Using generated security password`는 개발용 임시 인증 정보입니다. 실제 회원 로그인은 OAuth 시작 API로 구현합니다.
 
 ```text
-POST /api/auth/login
+GET /api/auth/oauth/{provider}/authorize
+provider: KAKAO | NAVER | GOOGLE
 ```
 
 ## 5. 개발 프로파일 설정
@@ -179,13 +180,25 @@ Redis 기능을 구현하는 시점에는 Redis를 실행하고 health check 비
 DB_HOST
 DB_USERNAME
 DB_PASSWORD
+JWT_SECRET
+KAKAO_CLIENT_ID
+KAKAO_CLIENT_SECRET
+NAVER_CLIENT_ID
+NAVER_CLIENT_SECRET
+GOOGLE_CLIENT_ID
+GOOGLE_CLIENT_SECRET
+FRONTEND_OAUTH_CALLBACK_URL
 ```
 
-비밀번호, JWT secret, S3 secret, LiveKit secret을 YAML이나 Git에 직접 작성하지 않습니다.
+OAuth Client Secret, JWT secret, S3 secret, LiveKit secret을 YAML이나 Git에 직접 작성하지 않습니다.
+
+Flyway 파일 [`V1__create_initial_tables.sql`](src/main/resources/db/migration/V1__create_initial_tables.sql)은 현재 연결된 DB 안에서 테이블만 생성합니다. `CREATE DATABASE`와 `USE`는 Flyway migration에 넣지 않으며, DB 생성은 Docker Compose 또는 운영 DB 관리 절차에서 수행합니다. 현재 운영 DB 이름은 `call_me_baby`입니다.
+
+현재 데이터 계층은 `parents`, `social_accounts`, `refresh_tokens`, `children`, `interests`, `child_interests`, `call_rooms`, `diaries` 8개 테이블을 기준으로 합니다. `Parent`에는 email·password·`terms_agreed`를 저장하지 않으며, OAuth provider와 provider 사용자 ID는 `social_accounts`에서 관리합니다. `diaries.title`은 최대 100자이고 AI 생성 전에는 `NULL`일 수 있으며, `body`도 생성 전에는 `NULL`일 수 있습니다.
 
 ## 6. 현재 패키지 방향
 
-기능별로 Controller, DTO, Entity, Repository, Service를 함께 관리합니다.
+도메인별 패키지 아래에 Controller, DTO, Entity, Repository, Service를 분리합니다. 현재 구현되지 않은 계층도 패키지를 미리 구분해 두고, 해당 도메인의 코드만 추가합니다.
 
 ```text
 src/main/java/com/callmebaby
@@ -197,6 +210,12 @@ src/main/java/com/callmebaby
 │  ├─ security
 │  └─ redis
 ├─ auth
+│  ├─ controller
+│  ├─ dto
+│  ├─ entity
+│  ├─ repository
+│  └─ service
+├─ social
 ├─ parent
 ├─ child
 ├─ interest
@@ -208,7 +227,7 @@ src/main/java/com/callmebaby
    └─ s3
 ```
 
-새 기능은 전역 `controller`, `service`, `repository` 패키지에 섞지 않고 해당 도메인 패키지 안에 추가합니다.
+`social`, `parent`, `child`, `interest`, `callroom`, `diary`도 `auth`와 같은 하위 구조를 사용합니다. 전역 `controller`, `dto`, `entity`, `repository`, `service` 패키지는 만들지 않습니다.
 
 ## 7. API 구현 시 확인할 것
 
@@ -218,21 +237,25 @@ src/main/java/com/callmebaby
 - 일반 성공 응답은 `{ success, data, error }` envelope을 사용합니다.
 - `204 No Content` 응답에는 body를 반환하지 않습니다.
 - `/actuator/health`는 일반 API envelope을 사용하지 않습니다.
-- 로그인·회원가입 응답에는 Access Token만 JSON으로 반환하고, Refresh Token은 `refresh_token` HttpOnly Cookie로 설정합니다.
+- OAuth callback query에는 자체 Access Token을 넣지 않고 일회용 loginCode만 전달합니다.
+- OAuth exchange 응답에는 Access Token만 JSON으로 반환하고, Refresh Token은 `refresh_token` HttpOnly Cookie로 설정합니다.
+- OAuth 계정은 `provider + provider_user_id` 조합으로 조회하며 이메일로 자동 병합하지 않습니다. 동일 부모의 동일 provider 중복 연결은 `(parent_id, provider)` unique 제약으로 막습니다.
+- 그림일기 응답의 `title`은 최대 100자이며 AI 생성 전에는 `null`일 수 있습니다.
 - `/api/auth/refresh`와 `/api/auth/logout`은 request body 없이 `refresh_token` Cookie를 사용합니다.
 - Refresh Token 원문은 DB에 저장하지 않고 hash만 저장하며, 재발급 시 rotation합니다.
 - Cookie를 자동 전송하는 refresh·logout 요청에는 CSRF 방어를 적용합니다.
+- OAuth `state`와 일회용 loginCode는 Redis TTL 또는 보안 Cookie로 관리합니다.
 - API 계약을 변경할 때는 `openapi.yaml`을 먼저 수정합니다.
 - 공통 규칙이나 상태 전이를 변경하면 `API_REVIEW.md`도 수정합니다.
 
 ## 8. 작업 순서
 
-1. 공통 응답과 전역 예외 처리
-2. JWT 인증과 Security 설정
-3. Flyway migration 작성
-4. JPA Entity와 Repository 작성
+1. 공통 응답과 전역 예외 처리 (완료)
+2. OAuth2 Client와 자체 JWT 인증 기반
+3. OAuth provider 사용자 매핑과 `social_accounts`
+4. Flyway migration과 JPA Entity·Repository 동기화 (완료)
 5. 부모·아이·관심사 API
-6. 통화방과 Redis 잠금
+6. Redis 기반 OAuth 임시 상태와 통화방 잠금
 7. S3 presigned URL
 8. LiveKit Token과 Webhook
 9. fetch 기반 SSE 이벤트와 LiveKit Data Packet 공동 그림판 연결
