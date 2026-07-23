@@ -6,6 +6,7 @@ import com.callmebaby.common.response.ApiResponse;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.security.config.Customizer;
@@ -22,9 +23,14 @@ import java.io.IOException;
 @Configuration
 public class SecurityConfig {
     private final ObjectMapper objectMapper;
+    private final boolean liveKitVerificationEnabled;
 
-    public SecurityConfig(ObjectMapper objectMapper) {
+    public SecurityConfig(
+            ObjectMapper objectMapper,
+            @Value("${app.livekit.verification-enabled:false}") boolean liveKitVerificationEnabled
+    ) {
         this.objectMapper = objectMapper;
+        this.liveKitVerificationEnabled = liveKitVerificationEnabled;
     }
 
     @Bean
@@ -51,14 +57,29 @@ public class SecurityConfig {
                                 HttpStatus.FORBIDDEN,
                                 ErrorCode.FORBIDDEN
                         )))
-                .authorizeHttpRequests(authorize -> authorize
-                        .requestMatchers(
-                                "/actuator/health",
-                                "/api/auth/**",
-                                "/api/call-invites/**",
-                                "/api/webhooks/livekit"
-                        ).permitAll()
-                        .anyRequest().authenticated());
+                .authorizeHttpRequests(authorize -> {
+                    authorize.requestMatchers(
+                            "/actuator/health",
+                            "/api/auth/**",
+                            "/api/call-invites/**",
+                            "/api/webhooks/livekit",
+                            "/favicon.ico"
+                    ).permitAll();
+
+                    if (liveKitVerificationEnabled) {
+                        authorize.requestMatchers(
+                                "/livekit-test.html",
+                                "/api/livekit/test-token"
+                        ).permitAll();
+                    } else {
+                        authorize.requestMatchers(
+                                "/livekit-test.html",
+                                "/api/livekit/test-token"
+                        ).denyAll();
+                    }
+
+                    authorize.anyRequest().authenticated();
+                });
 
         return http.build();
     }
