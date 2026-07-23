@@ -14,6 +14,10 @@ services:
       JAVA_OPTS: ${JAVA_OPTS:-}
       # Redis 도입 전까지 Actuator Redis health check 임시 비활성화
       MANAGEMENT_HEALTH_REDIS_ENABLED: "false"
+      # DB 연결 전까지 배포 파이프라인 검증용 임시 비활성화
+      SPRING_FLYWAY_ENABLED: "false"
+      MANAGEMENT_HEALTH_DB_ENABLED: "false"
+      SPRING_AUTOCONFIGURE_EXCLUDE: "org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration,org.springframework.boot.hibernate.autoconfigure.HibernateJpaAutoConfiguration,org.springframework.boot.flyway.autoconfigure.FlywayAutoConfiguration"
     ports:
       - "${BACKEND_PORT:-8080}:8080"
     networks:

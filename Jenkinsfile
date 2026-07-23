@@ -79,26 +79,36 @@ pipeline {
         stage('Health Check') {
             steps {
                 withCredentials([sshUserPrivateKey(credentialsId: env.EC2_SSH_CREDENTIALS_ID, keyFileVariable: 'SSH_KEY', usernameVariable: 'SSH_USER')]) {
-                    sh '''
-                        ssh -i "$SSH_KEY" -o StrictHostKeyChecking=no "$SSH_USER@$EC2_HOST" "
-                            i=1
-                            while [ \"\$i\" -le 30 ]; do
-                                if curl -fsS '$HEALTH_URL' | grep -q '\\\"status\\\":\\\"UP\\\"'; then
+                    script {
+                        timeout(time: 5, unit: 'MINUTES') {
+                            waitUntil {
+                                def status = sh(
+                                    script: '''
+                                        ssh -i "$SSH_KEY" -o StrictHostKeyChecking=no "$SSH_USER@$EC2_HOST" "curl -fsS '$HEALTH_URL' | grep -q '\\\"status\\\":\\\"UP\\\"'"
+                                    ''',
+                                    returnStatus: true
+                                )
+
+                                if (status == 0) {
                                     echo 'Health check passed'
-                                    exit 0
-                                fi
+                                    return true
+                                }
 
-                                echo \"Health check failed. retry=\$i\"
-                                i=\$((i + 1))
+                                echo 'Health check failed. retrying...'
                                 sleep 10
-                            done
-
-                            echo 'Health check failed after retries'
-                            docker compose -f '$DEPLOY_DIR/compose.yml' --env-file '$DEPLOY_DIR/.env' ps
-                            docker compose -f '$DEPLOY_DIR/compose.yml' --env-file '$DEPLOY_DIR/.env' logs backend --tail=100
-                            exit 1
-                        "
-                    '''
+                                return false
+                            }
+                        }
+                    }
+                }
+            }
+            post {
+                failure {
+                    withCredentials([sshUserPrivateKey(credentialsId: env.EC2_SSH_CREDENTIALS_ID, keyFileVariable: 'SSH_KEY', usernameVariable: 'SSH_USER')]) {
+                        sh '''
+                            ssh -i "$SSH_KEY" -o StrictHostKeyChecking=no "$SSH_USER@$EC2_HOST" "docker compose -f '$DEPLOY_DIR/compose.yml' --env-file '$DEPLOY_DIR/.env' ps && docker compose -f '$DEPLOY_DIR/compose.yml' --env-file '$DEPLOY_DIR/.env' logs backend --tail=100"
+                        '''
+                    }
                 }
             }
         }
