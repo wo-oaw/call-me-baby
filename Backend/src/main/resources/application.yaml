@@ -62,3 +62,10 @@ app:
   jwt:
     issuer: callmebaby
     access-token-expiration-seconds: 900
+  auth:
+    refresh-token:
+      expiration-seconds: 1209600
+      cookie-name: refresh_token
+      secure: ${REFRESH_TOKEN_COOKIE_SECURE:false}
+      same-site: ${REFRESH_TOKEN_COOKIE_SAME_SITE:Lax}
+      cookie-path: /api/auth

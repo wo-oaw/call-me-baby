@@ -32,3 +32,6 @@ spring:
 app:
   jwt:
     secret: ${JWT_SECRET}
+  auth:
+    refresh-token:
+      secure: ${REFRESH_TOKEN_COOKIE_SECURE:true}

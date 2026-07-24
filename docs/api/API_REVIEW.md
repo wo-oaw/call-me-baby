@@ -29,6 +29,9 @@
 - 로그인 완료 후 Access Token은 JSON으로 반환하고 Refresh Token은 `HttpOnly` Cookie로 설정합니다.
 - `/auth/refresh`와 `/auth/logout`은 request body 없이 `refresh_token` Cookie를 사용합니다.
 - Cookie 기반 refresh·logout 요청은 `CookieCsrfTokenRepository`와 `X-XSRF-TOKEN` 요청 헤더 방식으로 CSRF를 방어합니다.
+- Refresh Token은 원문이 아니라 SHA-256 hash만 저장하며, refresh 성공 시 기존 토큰을 폐기하고 같은 token family의 새 토큰으로 회전합니다.
+- 폐기된 Refresh Token이 다시 제출되면 `REFRESH_TOKEN_REUSED`로 판단하고 해당 token family의 활성 토큰을 모두 폐기합니다.
+- 로그아웃은 현재 기기의 Refresh Token만 폐기하고 `refresh_token` Cookie를 만료시킵니다.
 - LiveKit Webhook은 Bearer 인증이 아니라 LiveKit 서명 검증을 사용합니다.
 
 ### OAuth Authorization Code 흐름
@@ -100,6 +103,8 @@ Access Token JSON + refresh_token HttpOnly Cookie
 - Refresh Token Cookie 이름은 `refresh_token`으로 사용합니다.
 - Refresh Token Cookie는 운영 환경에서 `HttpOnly`, `Secure`, `SameSite=Lax`, `Path=/api/auth`를 사용합니다.
 - Cookie를 자동 전송하는 `/auth/refresh`, `/auth/logout`은 CSRF 방어를 적용해야 합니다.
+- `/auth/refresh` 성공 응답은 새 Access Token과 회전된 `refresh_token` Cookie를 반환합니다.
+- `/auth/logout`은 저장된 토큰을 삭제하지 않고 폐기 상태로 기록해 재사용 감지를 가능하게 합니다.
 - OAuth `state`, callback `code`, 일회용 `loginCode`는 Redis TTL 또는 보안 Cookie로만 임시 관리합니다.
 - 초대 링크, 게스트 세션, 캔버스 스냅샷, 실시간 제안, 임시 STT 데이터는 Redis TTL로 관리합니다.
 - 부모·아이·일기 삭제 시 연결된 S3 객체는 Spring Service에서 별도로 삭제합니다.

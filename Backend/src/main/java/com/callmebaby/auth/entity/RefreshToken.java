@@ -1,6 +1,7 @@
 package com.callmebaby.auth.entity;
 
 import java.time.Instant;
+import java.util.UUID;
 
 import com.callmebaby.parent.entity.Parent;
 import jakarta.persistence.Column;
@@ -40,14 +41,44 @@ public class RefreshToken {
     @Column(name = "expires_at", nullable = false)
     private Instant expiresAt;
 
-    private RefreshToken(Parent parent, String tokenHash, Instant expiresAt) {
+    @Column(name = "token_family", nullable = false, length = 36)
+    private String tokenFamily;
+
+    @Column(name = "revoked_at")
+    private Instant revokedAt;
+
+    @Column(name = "replaced_by_token_hash", length = 255)
+    private String replacedByTokenHash;
+
+    private RefreshToken(Parent parent, String tokenHash, Instant expiresAt, String tokenFamily) {
         this.parent = parent;
         this.tokenHash = tokenHash;
         this.expiresAt = expiresAt;
+        this.tokenFamily = tokenFamily;
     }
 
     public static RefreshToken create(Parent parent, String tokenHash, Instant expiresAt) {
-        return new RefreshToken(parent, tokenHash, expiresAt);
+        return create(parent, tokenHash, expiresAt, UUID.randomUUID().toString());
+    }
+
+    public static RefreshToken create(Parent parent, String tokenHash, Instant expiresAt, String tokenFamily) {
+        return new RefreshToken(parent, tokenHash, expiresAt, tokenFamily);
+    }
+
+    public boolean isRevoked() {
+        return revokedAt != null;
+    }
+
+    public boolean isExpired(Instant now) {
+        return !expiresAt.isAfter(now);
+    }
+
+    public void revoke(Instant revokedAt, String replacedByTokenHash) {
+        if (this.revokedAt != null) {
+            return;
+        }
+        this.revokedAt = revokedAt;
+        this.replacedByTokenHash = replacedByTokenHash;
     }
 
 }
