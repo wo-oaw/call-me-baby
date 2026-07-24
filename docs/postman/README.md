@@ -29,6 +29,8 @@ $env:Path = "$env:JAVA_HOME\bin;$env:Path"
 
 Health API는 `/api` 공통 prefix가 없어서 `http://localhost:8080/actuator/health`로 생성됩니다.
 
+LiveKit 테스트 토큰 요청은 OpenAPI Import 후 `CallMeBaby > livekit > test-token`에서 확인할 수 있습니다. `dev` 프로필에서만 동작하며 LiveKit 설정이 필요합니다.
+
 ## 현재 바로 테스트 가능한 API
 
 | API | Method | URL | 설명 |

@@ -632,6 +632,32 @@ paths:
         '400': { $ref: '#/components/responses/Error' }
         default: { $ref: '#/components/responses/Error' }
 
+  /livekit/test-token:
+    get:
+      tags: [Internal]
+      operationId: issueLiveKitTestToken
+      summary: LiveKit 테스트 토큰 발급
+      description: dev 프로필에서만 사용할 수 있는 LiveKit 영상통화 테스트용 참가자 토큰을 발급합니다.
+      security: []
+      parameters:
+        - name: roomName
+          in: query
+          required: false
+          schema: { type: string, default: call-room-test, maxLength: 100 }
+        - name: identity
+          in: query
+          required: false
+          schema: { type: string, default: browser-test, maxLength: 100 }
+        - name: name
+          in: query
+          required: false
+          schema: { type: string, maxLength: 100 }
+      responses:
+        '200': { $ref: '#/components/responses/LiveKitTestTokenSuccess' }
+        '400': { $ref: '#/components/responses/Error' }
+        '500': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+
   /webhooks/livekit:
     post:
       tags: [Internal]
@@ -828,6 +854,11 @@ components:
       content:
         application/json:
           schema: { $ref: '#/components/schemas/LiveKitTokenResponse' }
+    LiveKitTestTokenSuccess:
+      description: LiveKit 테스트용 참가자 토큰
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/LiveKitTestTokenResponse' }
     CallRoomStatusSuccess:
       description: 통화방 상태 변경 결과
       content:
@@ -1017,6 +1048,13 @@ components:
           required: [data]
           properties:
             data: { $ref: '#/components/schemas/LiveKitTokenData' }
+    LiveKitTestTokenResponse:
+      allOf:
+        - $ref: '#/components/schemas/ApiSuccessBase'
+        - type: object
+          required: [data]
+          properties:
+            data: { $ref: '#/components/schemas/LiveKitTestTokenData' }
     CallRoomStatusResponse:
       allOf:
         - $ref: '#/components/schemas/ApiSuccessBase'
@@ -1325,6 +1363,14 @@ components:
         livekitUrl: { type: string, format: uri }
         participantRole: { type: string, enum: [PARENT, CHILD, AI_AGENT] }
         expiresAt: { type: string, format: date-time }
+    LiveKitTestTokenData:
+      type: object
+      required: [serverUrl, roomName, identity, token]
+      properties:
+        serverUrl: { type: string, format: uri }
+        roomName: { type: string }
+        identity: { type: string }
+        token: { type: string }
     CallRoomStatusData:
       type: object
       required: [callRoomId, roomStatus, endedAt]
