@@ -163,9 +163,9 @@ spring:
 - JPA `create-drop` 사용
 - Flyway 비활성화
 - Redis 주소는 `localhost:6379`
-- Redis 서버가 없어도 초기 실행을 확인할 수 있도록 Redis health check 비활성화
+- OAuth `state`와 일회용 `loginCode`를 Redis에 저장하므로 Redis 실행이 필요
 
-Redis 기능을 구현하는 시점에는 Redis를 실행하고 health check 비활성화 설정을 제거해야 합니다.
+개발 환경에서는 `infra/dev/compose.yml`의 `redis` 서비스를 실행합니다. 운영 환경에서는 `infra/backend/compose.yml`이 Redis를 함께 실행하고 백엔드가 `redis:6379`로 연결합니다.
 
 ### `application-prod.yaml`
 
