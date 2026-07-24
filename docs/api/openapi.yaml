@@ -92,19 +92,20 @@ paths:
       tags: [Auth]
       operationId: refreshAccessToken
       summary: 액세스 토큰 재발급
-      description: HttpOnly refresh_token cookie를 사용해 새 Access Token을 발급합니다.
+      description: HttpOnly refresh_token cookie를 검증하고 기존 토큰을 폐기한 뒤 회전된 새 Cookie와 Access Token을 발급합니다. 이미 폐기된 토큰의 재사용은 REFRESH_TOKEN_REUSED 오류로 거절합니다.
       security:
         - refreshTokenCookie: []
       responses:
         '200': { $ref: '#/components/responses/TokenSuccess' }
         '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
         default: { $ref: '#/components/responses/Error' }
   /auth/logout:
     post:
       tags: [Auth]
       operationId: logout
       summary: 로그아웃
-      description: HttpOnly refresh_token cookie를 폐기하고 저장된 Refresh Token hash를 삭제합니다.
+      description: HttpOnly refresh_token cookie를 폐기 상태로 기록하고 Cookie를 만료시킵니다.
       security:
         - refreshTokenCookie: []
       responses:

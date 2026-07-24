@@ -100,6 +100,8 @@ Refresh Token Cookie: HttpOnly, 운영 환경 Secure, SameSite=Lax, Path=/api/au
 
 MVP에서는 여러 기기 로그인을 허용하고, 로그아웃은 현재 기기의 Refresh Token만 폐기한다. Cookie 인증 요청에는 Spring Security의 `CookieCsrfTokenRepository`를 사용한다. 프론트는 `XSRF-TOKEN` Cookie 값을 `X-XSRF-TOKEN` 헤더로 전송한다.
 
+Refresh Token은 32바이트 이상의 암호학적으로 안전한 난수로 발급하고 DB에는 SHA-256 hash만 저장한다. 재발급 요청이 성공하면 기존 토큰을 즉시 폐기하고 같은 token family의 새 토큰을 HttpOnly Cookie로 회전한다. 이미 폐기된 토큰이 다시 제출되면 재사용 공격으로 판단해 해당 token family의 활성 토큰을 모두 폐기하고 `REFRESH_TOKEN_REUSED`를 반환한다. 로그아웃은 현재 Cookie의 토큰만 폐기하며 Cookie를 만료시킨다.
+
 ### 3.2 SSE 인증 방식
 
 AI 질문은 `fetch`의 ReadableStream을 이용한 SSE로 부모에게 전달한다. 기본 `EventSource` 대신 `fetch`를 사용하는 이유는 `Authorization: Bearer {accessToken}` 헤더를 직접 설정하기 위해서다.

@@ -1,0 +1,72 @@
+package com.callmebaby.auth.service;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.catchThrowableOfType;
+
+import com.callmebaby.auth.dto.IssuedToken;
+import com.callmebaby.auth.entity.RefreshToken;
+import com.callmebaby.auth.repository.RefreshTokenRepository;
+import com.callmebaby.common.exception.BusinessException;
+import com.callmebaby.common.exception.ErrorCode;
+import com.callmebaby.parent.entity.Parent;
+import com.callmebaby.parent.repository.ParentRepository;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.test.context.ActiveProfiles;
+
+@SpringBootTest
+@ActiveProfiles("dev")
+class RefreshTokenServiceTest {
+    @Autowired
+    private RefreshTokenService refreshTokenService;
+
+    @Autowired
+    private ParentRepository parentRepository;
+
+    @Autowired
+    private RefreshTokenRepository refreshTokenRepository;
+
+    @Test
+    void rotatesTokenAndRejectsReuseByRevokingTheWholeFamily() {
+        Parent parent = parentRepository.save(Parent.create("Refresh Test Parent"));
+        IssuedToken first = refreshTokenService.issueFor(parent);
+
+        IssuedToken second = refreshTokenService.rotate(first.refreshToken());
+
+        RefreshToken firstRecord = refreshTokenRepository.findAll().stream()
+                .filter(token -> token.getParent().getId().equals(parent.getId()))
+                .filter(RefreshToken::isRevoked)
+                .findFirst()
+                .orElseThrow();
+        assertThat(firstRecord.getReplacedByTokenHash()).isNotBlank();
+        assertThat(second.refreshToken()).isNotEqualTo(first.refreshToken());
+
+        BusinessException firstReuse = catchThrowableOfType(
+                () -> refreshTokenService.rotate(first.refreshToken()),
+                BusinessException.class
+        );
+        assertThat(firstReuse.errorCode()).isEqualTo(ErrorCode.REFRESH_TOKEN_REUSED);
+
+        BusinessException secondReuse = catchThrowableOfType(
+                () -> refreshTokenService.rotate(second.refreshToken()),
+                BusinessException.class
+        );
+        assertThat(secondReuse.errorCode()).isEqualTo(ErrorCode.REFRESH_TOKEN_REUSED);
+    }
+
+    @Test
+    void logoutRevokesOnlyThePresentedTokenAndIsIdempotent() {
+        Parent parent = parentRepository.save(Parent.create("Logout Test Parent"));
+        IssuedToken issued = refreshTokenService.issueFor(parent);
+
+        refreshTokenService.logout(issued.refreshToken());
+        refreshTokenService.logout(issued.refreshToken());
+
+        BusinessException reuse = catchThrowableOfType(
+                () -> refreshTokenService.rotate(issued.refreshToken()),
+                BusinessException.class
+        );
+        assertThat(reuse.errorCode()).isEqualTo(ErrorCode.REFRESH_TOKEN_REUSED);
+    }
+}
