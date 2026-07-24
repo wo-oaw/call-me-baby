@@ -8,6 +8,8 @@
         ├─ Caddy HTTPS/TLS
         ├─ /api, /livekit-test.html → 호스트 Spring Boot :8080
         └─ /rtc/* → LiveKit :7880
+
+Redis :6379는 OAuth state와 일회용 loginCode 저장에 사용합니다. 백엔드를 실행해 OAuth 로그인을 테스트할 때는 `livekit redis caddy`를 함께 실행해야 합니다.
 ```
 
 ## 1. 환경 파일 생성

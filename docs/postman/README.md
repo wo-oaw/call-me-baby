@@ -27,6 +27,12 @@ $env:Path = "$env:JAVA_HOME\bin;$env:Path"
 
 기본 API 주소는 `http://localhost:8080`입니다. EC2나 개발 서버를 테스트할 때는 Environment의 `baseUrl`만 변경합니다.
 
+OAuth 로그인 테스트 전에는 Redis가 실행 중이어야 합니다. 개발 인프라를 사용하는 경우 다음 명령으로 Redis를 함께 실행합니다.
+
+```powershell
+docker compose --env-file infra/dev/.env -f infra/dev/compose.yml up -d redis
+```
+
 Health API는 `/api` 공통 prefix가 없어서 `http://localhost:8080/actuator/health`로 생성됩니다.
 
 LiveKit 테스트 토큰 요청은 OpenAPI Import 후 `CallMeBaby > livekit > test-token`에서 확인할 수 있습니다. `dev` 프로필에서만 동작하며 LiveKit 설정이 필요합니다.
@@ -36,6 +42,8 @@ LiveKit 테스트 토큰 요청은 OpenAPI Import 후 `CallMeBaby > livekit > te
 | API | Method | URL | 설명 |
 |---|---:|---|---|
 | Health | GET | `{{baseUrl}}/actuator/health` | 서버 상태 확인 |
+| OAuth 로그인 시작 | GET | `{{baseUrl}}/api/auth/oauth/{provider}/authorize` | provider 로그인 화면으로 redirect |
+| OAuth 로그인 완료 | POST | `{{baseUrl}}/api/auth/oauth/exchange` | callback의 일회용 loginCode를 Access/Refresh Token으로 교환 |
 | LiveKit 테스트 토큰 | GET | `{{baseUrl}}/api/livekit/test-token?roomName={{roomName}}&identity={{identity}}` | dev 프로필에서 LiveKit 토큰 발급 |
 | Refresh Token 재발급 | POST | `{{baseUrl}}/api/auth/refresh` | Cookie의 Refresh Token 회전 및 Access Token 재발급 |
 | 로그아웃 | POST | `{{baseUrl}}/api/auth/logout` | 현재 Refresh Token 폐기 및 Cookie 삭제 |
@@ -44,7 +52,8 @@ LiveKit 테스트 토큰 요청은 OpenAPI Import 후 `CallMeBaby > livekit > te
 
 - Postman Cookie Jar에 `refresh_token` Cookie가 있어야 합니다.
 - `/refresh`와 `/logout`은 CSRF 보호 대상이므로 `X-XSRF-TOKEN: {{csrfToken}}` 헤더가 필요합니다.
-- 현재 브랜치에는 OAuth 로그인 완료 후 최초 Refresh Token을 발급하는 exchange Controller가 아직 연결되어 있지 않습니다. 따라서 회전 테스트는 OAuth exchange 연결 후 진행하거나, 자동 테스트를 먼저 실행해야 합니다.
+- OAuth 최초 로그인은 브라우저에서 authorize 요청을 시작한 뒤, provider callback이 프론트 callback URL로 전달한 `loginCode`를 exchange 요청 body에 넣어 테스트합니다.
+- 신규 회원은 `termsAgreed: true`를 보내야 `parents`와 `social_accounts`가 생성됩니다. 기존 회원 로그인에는 약관 값이 필요하지 않습니다.
 - Refresh 성공 시 기존 Cookie가 새 토큰으로 교체됩니다. 기존 토큰을 다시 보내면 `401 REFRESH_TOKEN_REUSED`가 반환되어야 합니다.
 
 ## 자동 검증

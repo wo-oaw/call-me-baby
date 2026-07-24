@@ -19,6 +19,23 @@ services:
     networks:
       - callmebaby-dev
 
+  redis:
+    image: redis:7.4-alpine
+    container_name: callmebaby-redis-dev
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis-dev-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks:
+      - callmebaby-dev
+
   caddy:
     image: caddy:2.10-alpine
     container_name: callmebaby-caddy
@@ -44,3 +61,4 @@ networks:
 volumes:
   caddy-data:
   caddy-config:
+  redis-dev-data:

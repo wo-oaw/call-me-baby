@@ -1,6 +1,7 @@
 package com.callmebaby.social.service;
 
 import com.callmebaby.parent.repository.ParentRepository;
+import com.callmebaby.common.exception.BusinessException;
 import com.callmebaby.social.dto.OAuthAccountUpsertResult;
 import com.callmebaby.social.dto.OAuthUserInfo;
 import com.callmebaby.social.entity.OAuthProvider;
@@ -72,5 +73,28 @@ class SocialAccountServiceTest {
                 .filter(account -> account.getProvider() == OAuthProvider.KAKAO)
                 .filter(account -> account.getProviderUserId().equals(providerUserId))
                 .count());
+    }
+
+    @Test
+    void doesNotCreateNewAccountWhenTermsAreNotAgreed() {
+        String providerUserId = "terms-required-" + System.nanoTime();
+        OAuthUserInfo userInfo = new OAuthUserInfo(
+                OAuthProvider.NAVER,
+                providerUserId,
+                "OAuth 사용자",
+                null,
+                null
+        );
+
+        BusinessException exception = org.junit.jupiter.api.Assertions.assertThrows(
+                BusinessException.class,
+                () -> socialAccountService.loginOrSignup(userInfo, false)
+        );
+
+        assertEquals("TERMS_NOT_AGREED", exception.errorCode().code());
+        assertTrue(socialAccountRepository.findByProviderAndProviderUserId(
+                OAuthProvider.NAVER,
+                providerUserId
+        ).isEmpty());
     }
 }

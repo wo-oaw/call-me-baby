@@ -26,6 +26,22 @@ public class SocialAccountService {
 
     @Transactional
     public OAuthAccountUpsertResult upsert(OAuthUserInfo userInfo) {
+        return upsert(userInfo, true);
+    }
+
+    @Transactional
+    public OAuthAccountUpsertResult upsert(OAuthUserInfo userInfo, boolean termsAgreed) {
+        boolean existed = userInfo != null
+                && userInfo.provider() != null
+                && userInfo.providerUserId() != null
+                && socialAccountRepository.findByProviderAndProviderUserId(
+                userInfo.provider(), userInfo.providerUserId()).isPresent();
+        Parent parent = loginOrSignup(userInfo, termsAgreed);
+        return new OAuthAccountUpsertResult(parent.getId(), userInfo.provider(), !existed);
+    }
+
+    @Transactional
+    public Parent loginOrSignup(OAuthUserInfo userInfo, boolean termsAgreed) {
         if (userInfo == null || userInfo.provider() == null || userInfo.providerUserId() == null) {
             throw new BusinessException(ErrorCode.SOCIAL_LOGIN_FAILED);
         }
@@ -35,22 +51,24 @@ public class SocialAccountService {
                 .orElse(null);
 
         if (socialAccount != null) {
-            return new OAuthAccountUpsertResult(
-                    socialAccount.getParent().getId(),
-                    socialAccount.getProvider(),
-                    false
-            );
+            if (!socialAccount.getParent().isAccountStatus()) {
+                throw new BusinessException(ErrorCode.ACCOUNT_INACTIVE);
+            }
+            return socialAccount.getParent();
         }
 
         if (userInfo.name() == null || userInfo.name().isBlank()) {
             throw new BusinessException(ErrorCode.SOCIAL_LOGIN_FAILED);
         }
 
+        if (!termsAgreed) {
+            throw new BusinessException(ErrorCode.TERMS_NOT_AGREED);
+        }
+
         Parent parent = parentRepository.save(Parent.create(userInfo.name()));
-        socialAccount = socialAccountRepository.save(
+        socialAccountRepository.save(
                 SocialAccount.create(parent, userInfo.provider(), userInfo.providerUserId())
         );
-
-        return new OAuthAccountUpsertResult(parent.getId(), socialAccount.getProvider(), true);
+        return parent;
     }
 }

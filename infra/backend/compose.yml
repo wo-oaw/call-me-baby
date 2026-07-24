@@ -6,11 +6,19 @@ services:
     depends_on:
       mysql:
         condition: service_healthy
+      redis:
+        condition: service_healthy
     environment:
       SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-prod}
       DB_HOST: mysql
       DB_USERNAME: ${DB_USERNAME:?DB_USERNAME is required}
       DB_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is required}
+      SPRING_DATA_REDIS_HOST: redis
+      SPRING_DATA_REDIS_PORT: 6379
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:?CORS_ALLOWED_ORIGINS is required}
+      FRONTEND_OAUTH_CALLBACK_URL: ${FRONTEND_OAUTH_CALLBACK_URL:?FRONTEND_OAUTH_CALLBACK_URL is required}
+      OAUTH_STATE_EXPIRATION_SECONDS: ${OAUTH_STATE_EXPIRATION_SECONDS:-300}
+      OAUTH_LOGIN_CODE_EXPIRATION_SECONDS: ${OAUTH_LOGIN_CODE_EXPIRATION_SECONDS:-120}
       REFRESH_TOKEN_COOKIE_SECURE: ${REFRESH_TOKEN_COOKIE_SECURE:-true}
       LIVEKIT_URL: ${LIVEKIT_URL:-ws://localhost:7880}
       LIVEKIT_API_KEY: ${LIVEKIT_API_KEY:-devkey}
@@ -58,8 +66,24 @@ services:
     networks:
       - callmebaby
 
+  redis:
+    image: redis:7.4-alpine
+    container_name: callmebaby-redis
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks:
+      - callmebaby
+
 volumes:
   mysql-data:
+  redis-data:
 
 networks:
   callmebaby:

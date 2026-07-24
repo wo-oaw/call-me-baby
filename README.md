@@ -758,8 +758,8 @@ MVP에서는 다음 방향을 우선한다.
 4. ~~Spring Boot 기본 프로젝트 생성~~ 완료: `Backend/`
 5. ~~백엔드 도메인별 controller/dto/entity/repository/service 패키지 구조 생성~~ 완료
 6. ~~OAuth 기준 JPA Entity·Repository 및 Flyway migration 동기화~~ 완료
-7. Redis Key 규칙과 TTL 구현
-8. OAuth 인증·provider 사용자 매핑·JWT 인증·Refresh Token rotation 구현
+7. ~~Redis Key 규칙과 TTL 구현~~ 완료: OAuth state·loginCode Redis 저장
+8. ~~OAuth 인증·provider 사용자 매핑·JWT 인증·Refresh Token rotation 구현~~ 완료: authorize·callback·exchange 및 JWT·Refresh Token 연결
 9. 아이·관심사·통화방 Controller/Service 구현
 10. S3 presigned upload와 최종 그림 확정 구현
 11. LiveKit 참여 Token 및 Webhook 구현

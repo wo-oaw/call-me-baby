@@ -4,9 +4,12 @@ import org.springframework.http.HttpStatus;
 
 public enum ErrorCode {
     SOCIAL_LOGIN_FAILED("SOCIAL_LOGIN_FAILED", "소셜 로그인에 실패했습니다.", HttpStatus.BAD_REQUEST),
+    INVALID_OAUTH_STATE("INVALID_OAUTH_STATE", "OAuth state가 유효하지 않거나 만료되었습니다.", HttpStatus.BAD_REQUEST),
+    INVALID_OAUTH_LOGIN_CODE("INVALID_OAUTH_LOGIN_CODE", "OAuth 로그인 코드가 유효하지 않거나 만료되었습니다.", HttpStatus.BAD_REQUEST),
+    TERMS_NOT_AGREED("TERMS_NOT_AGREED", "서비스 약관에 동의해야 회원가입을 완료할 수 있습니다.", HttpStatus.BAD_REQUEST),
+    ACCOUNT_INACTIVE("ACCOUNT_INACTIVE", "비활성화된 계정입니다.", HttpStatus.FORBIDDEN),
     INVALID_REFRESH_TOKEN("INVALID_REFRESH_TOKEN", "유효하지 않은 Refresh Token입니다.", HttpStatus.UNAUTHORIZED),
     REFRESH_TOKEN_REUSED("REFRESH_TOKEN_REUSED", "Refresh Token 재사용이 감지되었습니다.", HttpStatus.UNAUTHORIZED),
-    SOCIAL_LOGIN_FAILED("SOCIAL_LOGIN_FAILED", "소셜 로그인에 실패했습니다.", HttpStatus.BAD_REQUEST),
     INVALID_REQUEST("INVALID_REQUEST", "요청이 올바르지 않습니다.", HttpStatus.BAD_REQUEST),
     UNAUTHORIZED("UNAUTHORIZED", "인증이 필요합니다.", HttpStatus.UNAUTHORIZED),
     FORBIDDEN("FORBIDDEN", "접근 권한이 없습니다.", HttpStatus.FORBIDDEN),
