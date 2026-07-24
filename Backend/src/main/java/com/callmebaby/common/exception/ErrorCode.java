@@ -3,6 +3,7 @@ package com.callmebaby.common.exception;
 import org.springframework.http.HttpStatus;
 
 public enum ErrorCode {
+    SOCIAL_LOGIN_FAILED("SOCIAL_LOGIN_FAILED", "소셜 로그인에 실패했습니다.", HttpStatus.BAD_REQUEST),
     INVALID_REFRESH_TOKEN("INVALID_REFRESH_TOKEN", "유효하지 않은 Refresh Token입니다.", HttpStatus.UNAUTHORIZED),
     REFRESH_TOKEN_REUSED("REFRESH_TOKEN_REUSED", "Refresh Token 재사용이 감지되었습니다.", HttpStatus.UNAUTHORIZED),
     INVALID_REQUEST("INVALID_REQUEST", "요청이 올바르지 않습니다.", HttpStatus.BAD_REQUEST),

@@ -31,6 +31,9 @@ public class Parent {
     }
 
     public static Parent create(String name) {
+        if (name == null || name.isBlank()) {
+            throw new IllegalArgumentException("Parent name must not be blank");
+        }
         return new Parent(name);
     }
 
