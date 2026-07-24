@@ -53,6 +53,8 @@ management:
       enabled: false
 
 app:
+  jwt:
+    secret: ${JWT_SECRET:callmebaby-dev-jwt-secret-2026-07-23-32-characters}
   livekit:
     verification-enabled: true
     url: ${LIVEKIT_URL:ws://localhost:7880}
