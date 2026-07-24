@@ -11,7 +11,7 @@ Postman에서 다음 순서로 `CallMeBaby` Collection을 생성합니다.
 5. `docs/postman/CallMeBaby-Local.postman_environment.json`도 Import합니다.
 6. 우측 상단 Environment를 `CallMeBaby Local`로 선택합니다.
 
-`openapi.yaml`에는 현재 구현 API와 앞으로 구현할 API의 계약이 모두 들어 있으므로, 새 API가 추가되면 OpenAPI를 다시 Import해 Collection을 갱신합니다.
+`openapi.yaml`에는 현재 구현 API와 앞으로 구현할 API의 계약이 모두 들어 있으며, 현재 기본 서버 주소는 `http://localhost:8080`으로 설정되어 있습니다. 새 API가 추가되면 OpenAPI를 다시 Import해 Collection을 갱신합니다.
 
 OpenAPI에 정의된 향후 API는 현재 서버에서 아직 구현되지 않았으므로, Import 후 요청은 준비되지만 실제 실행 결과는 `401` 또는 `404`일 수 있습니다.
 
@@ -27,7 +27,7 @@ $env:Path = "$env:JAVA_HOME\bin;$env:Path"
 
 기본 API 주소는 `http://localhost:8080`입니다. EC2나 개발 서버를 테스트할 때는 Environment의 `baseUrl`만 변경합니다.
 
-OpenAPI Import 후 Health 요청이 `/api/actuator/health`로 생성되면 `/actuator/health`로 직접 수정합니다. Health API만 `/api` 공통 prefix가 없습니다.
+Health API는 `/api` 공통 prefix가 없어서 `http://localhost:8080/actuator/health`로 생성됩니다.
 
 ## 현재 바로 테스트 가능한 API
 
