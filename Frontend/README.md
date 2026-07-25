@@ -1,5 +1,16 @@
 # CallMeBaby Frontend 개발 안내
 
+프론트엔드는 **React + TypeScript + Vite**로 구성된 SPA입니다.
+
+```text
+React          UI 컴포넌트
+TypeScript     타입 안정성
+Vite           개발 서버와 프로덕션 빌드
+React Router   클라이언트 라우팅
+```
+
+실행 명령은 `npm install` 후 `npm run dev`입니다. Next.js 전용 파일 기반 라우팅이나 서버 컴포넌트는 사용하지 않으며, 백엔드 API와 분리된 프론트엔드로 동작합니다.
+
 프론트엔드는 React SPA로 구현한다. 회원가입·로그인은 이메일·비밀번호가 아니라 카카오·네이버·구글 OAuth만 사용한다.
 
 ## 인증 흐름
