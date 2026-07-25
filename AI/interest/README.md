@@ -75,6 +75,92 @@ MVP에서는 다음 원칙을 사용한다.
 
 Kiwi는 형태소와 품사를 찾는 도구이므로 `눈`이 신체인지 날씨인지와 같은 서비스 관심사 의미를 최종 결정하지 않는다. E5는 전체 문장의 의미를 반영할 수 있지만, 짧거나 문맥이 부족한 발화에서는 의미를 안정적으로 구분하기 어렵다.
 
+## Kiwi 후보 추출 PoC
+
+### 구현 범위
+
+`interest_extractor.py`는 아이의 확정 STT 한 문장을 입력받아 다음 결과를 반환한다.
+
+- Kiwi 형태소 분석 결과
+- 대표 명칭과 별칭에 일치하는 모든 관심사 후보
+- 부모 화면에서 사용할 세부 관심사명과 카테고리명
+- 일치한 별칭과 출현 횟수
+
+동일한 별칭이 여러 관심사에 포함되면 하나를 임의로 선택하지 않고 모두 반환한다. 예를 들어 `의사`는 `건강·안전`과 `직업·지역사회` 후보를 함께 반환한다.
+
+이번 PoC는 형태소 기반 후보 생성만 담당한다. E5 유사도, 선호·부정 표현, 화자 문맥, 통화 간 누적과 `PENDING` 판정은 포함하지 않는다. 따라서 `축구가 싫어`에서도 `공놀이·구기운동`을 어휘 후보로 반환하며, 후속 단계가 부정 선호를 판정해야 한다.
+
+### 로컬 실행
+
+Python 3.11 이상 환경에서 실행한다.
+
+```bash
+cd AI/interest
+python -m venv .venv
+```
+
+Windows:
+
+```bash
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe interest_extractor.py --text "나는 레고로 우주선을 만드는 게 제일 좋아."
+.\.venv\Scripts\python.exe -m unittest discover -s tests -v
+```
+
+Linux:
+
+```bash
+.venv/bin/python -m pip install -r requirements.txt
+.venv/bin/python interest_extractor.py --text "나는 레고로 우주선을 만드는 게 제일 좋아."
+.venv/bin/python -m unittest discover -s tests -v
+```
+
+전체 샘플을 한 번에 확인할 수도 있다.
+
+```bash
+python interest_extractor.py --sample-file samples/sample_utterances.json
+```
+
+### 출력 예시
+
+```json
+{
+  "text": "나는 커서 의사가 되고 싶어.",
+  "candidates": [
+    {
+      "interestKey": "HEALTH_SAFETY",
+      "interestName": "건강·안전",
+      "categoryCode": "SELF_SOCIAL",
+      "categoryName": "나·감정·관계",
+      "matchedAliases": [
+        {
+          "alias": "의사",
+          "methods": ["MORPHEME"],
+          "occurrenceCount": 1
+        }
+      ],
+      "totalOccurrences": 1
+    },
+    {
+      "interestKey": "JOBS_COMMUNITY",
+      "interestName": "직업·지역사회",
+      "categoryCode": "SELF_SOCIAL",
+      "categoryName": "나·감정·관계",
+      "matchedAliases": [
+        {
+          "alias": "의사",
+          "methods": ["MORPHEME"],
+          "occurrenceCount": 1
+        }
+      ],
+      "totalOccurrences": 1
+    }
+  ]
+}
+```
+
+샘플 실행 결과와 현재 한계는 [PoC 검증 결과](samples/poc_result.md)에 기록한다.
+
 ## 별칭 정책
 
 별칭은 대표 명칭, 일상적인 동의어, 유아 표현, 흔한 표기 변형과 일부 대표 작품·브랜드명으로 구성한다. 별칭이 많아지면 탐지 범위는 넓어지지만, 일반적이거나 중의적인 표현이 늘어나면 오탐도 증가하므로 개수 자체를 목표로 하지 않는다.
