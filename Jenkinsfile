@@ -1,3 +1,40 @@
+def sendMattermostNotify(String result, Map info = [:]) {
+    def titleLine = result == 'SUCCESS'
+            ? '## Jenkins backend deployment success'
+            : result == 'NOT_BUILT'
+                    ? '## Jenkins backend deployment skipped'
+                    : '## Jenkins backend deployment failed'
+
+    def lines = []
+    if (info.branch) {
+        lines << "**Branch**: ${info.branch}"
+    }
+    if (info.commit) {
+        lines << "**Commit**: ${info.commit}"
+    }
+    if (info.buildUrl) {
+        lines << "**Build**: [Details](${info.buildUrl})"
+    }
+    if (info.details) {
+        lines << "**Details**: ${info.details}"
+    }
+
+    def text = titleLine + (lines ? "\n\n" + lines.join("\n") : "")
+
+    writeFile file: 'mattermost-payload.json', text: groovy.json.JsonOutput.toJson([
+            text    : text,
+            username: 'Jenkins'
+    ])
+
+    withCredentials([string(credentialsId: 'mattermost-webhook', variable: 'MM_WEBHOOK')]) {
+        sh '''
+            curl -sS -f -X POST -H 'Content-Type: application/json' \
+              --data-binary @mattermost-payload.json \
+              "$MM_WEBHOOK" || true
+        '''
+    }
+}
+
 pipeline {
     agent any
 
@@ -11,6 +48,7 @@ pipeline {
     environment {
         DOCKERHUB_CREDENTIALS_ID = 'dockerhub-credentials'
         EC2_SSH_CREDENTIALS_ID = 'ec2-ssh-key'
+        BACKEND_CHANGED = 'true'
     }
 
     stages {
@@ -20,7 +58,51 @@ pipeline {
             }
         }
 
+        stage('Check Backend Changes') {
+            steps {
+                script {
+                    def changedFiles = sh(
+                            script: '''
+                                if [ -n "$GIT_PREVIOUS_SUCCESSFUL_COMMIT" ] && git cat-file -e "$GIT_PREVIOUS_SUCCESSFUL_COMMIT^{commit}" 2>/dev/null; then
+                                    git diff --name-only "$GIT_PREVIOUS_SUCCESSFUL_COMMIT" "$GIT_COMMIT"
+                                elif [ -n "$GIT_PREVIOUS_COMMIT" ] && git cat-file -e "$GIT_PREVIOUS_COMMIT^{commit}" 2>/dev/null; then
+                                    git diff --name-only "$GIT_PREVIOUS_COMMIT" "$GIT_COMMIT"
+                                else
+                                    git diff-tree --no-commit-id --name-only -r -m "$GIT_COMMIT"
+                                fi
+                            ''',
+                            returnStdout: true
+                    ).trim()
+
+                    if (!changedFiles) {
+                        echo 'No change list was available. Continuing backend deployment.'
+                        env.BACKEND_CHANGED = 'true'
+                        return
+                    }
+
+                    def backendChanged = changedFiles.readLines().any { file ->
+                        file == 'Jenkinsfile'
+                                || file.startsWith('AI/')
+                                || file.startsWith('Backend/')
+                                || file.startsWith('infra/')
+                    }
+
+                    env.BACKEND_CHANGED = backendChanged ? 'true' : 'false'
+
+                    if (backendChanged) {
+                        echo "Backend-related changes detected:\n${changedFiles}"
+                    } else {
+                        currentBuild.result = 'NOT_BUILT'
+                        echo "No backend-related changes detected. Skipping backend deployment.\n${changedFiles}"
+                    }
+                }
+            }
+        }
+
         stage('Preflight') {
+            when {
+                expression { env.BACKEND_CHANGED == 'true' }
+            }
             steps {
                 sh '''
                     java -version
@@ -31,6 +113,9 @@ pipeline {
         }
 
         stage('Gradle Test and Build') {
+            when {
+                expression { env.BACKEND_CHANGED == 'true' }
+            }
             steps {
                 dir('Backend') {
                     sh '''
@@ -42,6 +127,9 @@ pipeline {
         }
 
         stage('Docker Build') {
+            when {
+                expression { env.BACKEND_CHANGED == 'true' }
+            }
             steps {
                 script {
                     env.IMAGE_TAG = "${params.DOCKER_IMAGE}:${env.BUILD_NUMBER}"
@@ -54,6 +142,9 @@ pipeline {
         }
 
         stage('Docker Push') {
+            when {
+                expression { env.BACKEND_CHANGED == 'true' }
+            }
             steps {
                 withCredentials([usernamePassword(credentialsId: env.DOCKERHUB_CREDENTIALS_ID, usernameVariable: 'DOCKERHUB_USERNAME', passwordVariable: 'DOCKERHUB_TOKEN')]) {
                     sh '''
@@ -66,6 +157,9 @@ pipeline {
         }
 
         stage('Deploy to EC2') {
+            when {
+                expression { env.BACKEND_CHANGED == 'true' }
+            }
             steps {
                 withCredentials([sshUserPrivateKey(credentialsId: env.EC2_SSH_CREDENTIALS_ID, keyFileVariable: 'SSH_KEY', usernameVariable: 'SSH_USER')]) {
                     sh '''
@@ -77,6 +171,9 @@ pipeline {
         }
 
         stage('Health Check') {
+            when {
+                expression { env.BACKEND_CHANGED == 'true' }
+            }
             steps {
                 withCredentials([sshUserPrivateKey(credentialsId: env.EC2_SSH_CREDENTIALS_ID, keyFileVariable: 'SSH_KEY', usernameVariable: 'SSH_USER')]) {
                     script {
@@ -116,6 +213,26 @@ pipeline {
 
     post {
         always {
+            script {
+                def buildResult = currentBuild.currentResult
+                def branch = env.BRANCH_NAME ?: env.GIT_BRANCH ?: 'unknown'
+                def commit = env.GIT_COMMIT ? env.GIT_COMMIT.take(8) : ''
+
+                if (env.BACKEND_CHANGED == 'false') {
+                    sendMattermostNotify('NOT_BUILT', [
+                            branch  : branch,
+                            commit  : commit,
+                            buildUrl: env.BUILD_URL,
+                            details : 'No AI, Backend, infra, or Jenkinsfile changes. Deployment skipped.'
+                    ])
+                } else {
+                    sendMattermostNotify(buildResult, [
+                            branch  : branch,
+                            commit  : commit,
+                            buildUrl: env.BUILD_URL
+                    ])
+                }
+            }
             sh 'docker logout || true'
         }
     }
