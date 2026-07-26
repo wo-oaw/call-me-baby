@@ -1,0 +1,155 @@
+package com.callmebaby.auth.service;
+
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.security.SecureRandom;
+import java.time.Clock;
+import java.time.Instant;
+import java.util.Base64;
+import java.util.UUID;
+
+import com.callmebaby.auth.config.RefreshTokenProperties;
+import com.callmebaby.auth.dto.AccessTokenResponse;
+import com.callmebaby.auth.dto.IssuedToken;
+import com.callmebaby.auth.dto.TokenResponse;
+import com.callmebaby.auth.entity.RefreshToken;
+import com.callmebaby.auth.repository.RefreshTokenRepository;
+import com.callmebaby.common.exception.BusinessException;
+import com.callmebaby.common.exception.ErrorCode;
+import com.callmebaby.parent.entity.Parent;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+public class RefreshTokenService {
+    private static final int RANDOM_TOKEN_BYTES = 32;
+
+    private final RefreshTokenRepository refreshTokenRepository;
+    private final JwtTokenService jwtTokenService;
+    private final RefreshTokenProperties properties;
+    private final SecureRandom secureRandom;
+    private final Clock clock;
+
+    @Autowired
+    public RefreshTokenService(
+            RefreshTokenRepository refreshTokenRepository,
+            JwtTokenService jwtTokenService,
+            RefreshTokenProperties properties
+    ) {
+        this(refreshTokenRepository, jwtTokenService, properties, new SecureRandom(), Clock.systemUTC());
+    }
+
+    RefreshTokenService(
+            RefreshTokenRepository refreshTokenRepository,
+            JwtTokenService jwtTokenService,
+            RefreshTokenProperties properties,
+            SecureRandom secureRandom,
+            Clock clock
+    ) {
+        this.refreshTokenRepository = refreshTokenRepository;
+        this.jwtTokenService = jwtTokenService;
+        this.properties = properties;
+        this.secureRandom = secureRandom;
+        this.clock = clock;
+    }
+
+    @Transactional
+    public IssuedToken issueFor(Parent parent) {
+        if (parent == null || parent.getId() == null) {
+            throw new IllegalArgumentException("A persisted parent is required");
+        }
+
+        String rawToken = generateRawToken();
+        refreshTokenRepository.save(RefreshToken.create(
+                parent,
+                hash(rawToken),
+                expiresAt(),
+                UUID.randomUUID().toString()
+        ));
+        return issuedToken(parent, rawToken);
+    }
+
+    @Transactional(noRollbackFor = BusinessException.class)
+    public IssuedToken rotate(String rawToken) {
+        String tokenHash = hashRequired(rawToken);
+        RefreshToken current = refreshTokenRepository.findByTokenHashForUpdate(tokenHash)
+                .orElseThrow(() -> new BusinessException(ErrorCode.INVALID_REFRESH_TOKEN));
+        Instant now = clock.instant();
+
+        if (current.isRevoked()) {
+            revokeFamily(current.getTokenFamily(), now);
+            throw new BusinessException(ErrorCode.REFRESH_TOKEN_REUSED);
+        }
+        if (current.isExpired(now)) {
+            throw new BusinessException(ErrorCode.INVALID_REFRESH_TOKEN);
+        }
+
+        String nextRawToken = generateRawToken();
+        String nextHash = hash(nextRawToken);
+        current.revoke(now, nextHash);
+        refreshTokenRepository.save(current);
+        refreshTokenRepository.save(RefreshToken.create(
+                current.getParent(),
+                nextHash,
+                now.plusSeconds(properties.expirationSeconds()),
+                current.getTokenFamily()
+        ));
+        return issuedToken(current.getParent(), nextRawToken);
+    }
+
+    @Transactional
+    public void logout(String rawToken) {
+        if (rawToken == null || rawToken.isBlank()) {
+            return;
+        }
+
+        refreshTokenRepository.findByTokenHashForUpdate(hash(rawToken))
+                .ifPresent(token -> token.revoke(clock.instant(), null));
+    }
+
+    private void revokeFamily(String tokenFamily, Instant revokedAt) {
+        refreshTokenRepository.findAllByTokenFamilyAndRevokedAtIsNull(tokenFamily)
+                .forEach(token -> token.revoke(revokedAt, null));
+    }
+
+    private IssuedToken issuedToken(Parent parent, String rawRefreshToken) {
+        AccessTokenResponse accessToken = jwtTokenService.issueAccessToken(parent.getId());
+        return new IssuedToken(
+                new TokenResponse(
+                        accessToken.accessToken(),
+                        accessToken.accessTokenExpiresIn(),
+                        properties.expirationSeconds()
+                ),
+                rawRefreshToken
+        );
+    }
+
+    private Instant expiresAt() {
+        return clock.instant().plusSeconds(properties.expirationSeconds());
+    }
+
+    private String generateRawToken() {
+        byte[] bytes = new byte[RANDOM_TOKEN_BYTES];
+        secureRandom.nextBytes(bytes);
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+    }
+
+    private String hashRequired(String rawToken) {
+        if (rawToken == null || rawToken.isBlank()) {
+            throw new BusinessException(ErrorCode.INVALID_REFRESH_TOKEN);
+        }
+        return hash(rawToken);
+    }
+
+    private String hash(String rawToken) {
+        try {
+            byte[] digest = MessageDigest.getInstance("SHA-256")
+                    .digest(rawToken.getBytes(StandardCharsets.UTF_8));
+            return Base64.getUrlEncoder().withoutPadding().encodeToString(digest);
+        } catch (NoSuchAlgorithmException exception) {
+            throw new IllegalStateException("SHA-256 is not available", exception);
+        }
+    }
+}
