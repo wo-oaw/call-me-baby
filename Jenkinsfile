@@ -81,10 +81,10 @@ pipeline {
                     }
 
                     def backendChanged = changedFiles.readLines().any { file ->
-                        file == 'Jenkinsfile'
-                                || file.startsWith('AI/')
-                                || file.startsWith('Backend/')
-                                || file.startsWith('infra/')
+                        file == 'Jenkinsfile' ||
+                                file.startsWith('AI/') ||
+                                file.startsWith('Backend/') ||
+                                file.startsWith('infra/')
                     }
 
                     env.BACKEND_CHANGED = backendChanged ? 'true' : 'false'
