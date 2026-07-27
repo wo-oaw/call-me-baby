@@ -46,7 +46,6 @@ pipeline {
         string(name: 'HEALTH_URL', defaultValue: 'http://localhost:8080/actuator/health', description: 'Health check URL from EC2')
         string(name: 'VERCEL_ORG_ID', defaultValue: 'team_lfiAss8SFPneV5h7n2AsXBWs', description: 'Vercel team/org ID')
         string(name: 'VERCEL_PROJECT_ID', defaultValue: 'prj_1IiwaxEvdEjLxNZuzAmHsEKjH1Or', description: 'Vercel frontend project ID')
-        string(name: 'VERCEL_PROJECT_DIR', defaultValue: 'Frontend', description: 'Frontend project directory')
     }
 
     environment {
@@ -250,7 +249,7 @@ pipeline {
             steps {
                 script {
                     withEnv([
-                            "VERCEL_WORKDIR=/workspace/${params.VERCEL_PROJECT_DIR}",
+                            "VERCEL_WORKDIR=/workspace",
                             "VERCEL_ORG_ID=${params.VERCEL_ORG_ID}",
                             "VERCEL_PROJECT_ID=${params.VERCEL_PROJECT_ID}"
                     ]) {
