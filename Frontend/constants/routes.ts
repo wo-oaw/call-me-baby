@@ -18,9 +18,14 @@ export const ROUTE_PATTERNS = {
   diaryDetail: "/diary/:diaryId",
 };
 
-export const NAV_ITEMS = [
-  { key: "videoCall", label: "영상통화", icon: "▣", to: ROUTES.callPrepare },
-  { key: "diary", label: "그림일기", icon: "✦", to: ROUTES.diary },
-  { key: "children", label: "아이 관리", icon: "♧", to: ROUTES.children },
-  { key: "my", label: "마이", icon: "●", to: ROUTES.mypage },
-] as const;
+export const MEMBER_NAV_ITEMS = [
+  { label: "영상통화", to: ROUTES.callPrepare, icon: "▣" },
+  { label: "그림일기", to: ROUTES.diary, icon: "▧" },
+  { label: "아이관리", to: ROUTES.children, icon: "●" },
+  { label: "마이", to: ROUTES.mypage, icon: "◒" },
+];
+
+export const GUEST_NAV_ITEMS = [
+  ...MEMBER_NAV_ITEMS.slice(0, 3),
+  { label: "로그인", to: ROUTES.login, icon: "→" },
+];
