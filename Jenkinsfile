@@ -249,7 +249,7 @@ pipeline {
             steps {
                 script {
                     withEnv([
-                            "VERCEL_WORKDIR=/workspace/Frontend",
+                            "VERCEL_WORKDIR=${env.WORKSPACE}/Frontend",
                             "VERCEL_ORG_ID=${params.VERCEL_ORG_ID}",
                             "VERCEL_PROJECT_ID=${params.VERCEL_PROJECT_ID}"
                     ]) {
@@ -258,13 +258,13 @@ pipeline {
                                     script: '''
                                         set -eu
                                         docker run --rm \
+                                          --volumes-from jenkins \
                                           -e VERCEL_TOKEN="$VERCEL_TOKEN" \
                                           -e VERCEL_ORG_ID="$VERCEL_ORG_ID" \
                                           -e VERCEL_PROJECT_ID="$VERCEL_PROJECT_ID" \
-                                          -v "$PWD:/workspace" \
                                           -w "$VERCEL_WORKDIR" \
                                           node:22-alpine \
-                                          sh -c 'npm install --global vercel && npm install && vercel pull --yes --environment=production --token="$VERCEL_TOKEN" && vercel build --prod --token="$VERCEL_TOKEN" && vercel deploy --prebuilt --prod --token="$VERCEL_TOKEN"'
+                                          sh -c 'npm install --global vercel && vercel pull --yes --environment=production --token="$VERCEL_TOKEN" && vercel deploy --prod --yes --token="$VERCEL_TOKEN"'
                                     ''',
                                     returnStdout: true
                             ).trim()
