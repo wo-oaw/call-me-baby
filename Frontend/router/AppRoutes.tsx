@@ -13,6 +13,7 @@ import { LoginPage } from "../pages/LoginPage";
 import { MyPage } from "../pages/MyPage";
 import { VideoCallPage } from "../pages/VideoCallPage";
 import { OAuthCallbackPage } from "../pages/OAuthCallbackPage";
+import { ProtectedRoute } from "./ProtectedRoute";
 
 export function AppRoutes() {
   return (
@@ -24,16 +25,18 @@ export function AppRoutes() {
       <Route path={ROUTES.login} element={<LoginPage />} />
       <Route element={<PageLayout />}>
         <Route index element={<LandingPage />} />
-        <Route path={ROUTES.home} element={<HomePage />} />
-        <Route path={ROUTES.children} element={<ChildrenPage />} />
-        <Route path={ROUTES.childNew} element={<ChildFormPage />} />
-        <Route path={ROUTE_PATTERNS.childEdit} element={<ChildFormPage />} />
-        <Route path={ROUTES.callPrepare} element={<CallPreparePage />} />
-        <Route path={ROUTES.call} element={<VideoCallPage />} />
-        <Route path={ROUTES.drawing} element={<DrawingPage />} />
-        <Route path={ROUTES.diary} element={<DiaryPage />} />
-        <Route path={ROUTE_PATTERNS.diaryDetail} element={<DiaryDetailPage />} />
-        <Route path={ROUTES.mypage} element={<MyPage />} />
+        <Route element={<ProtectedRoute />}>
+          <Route path={ROUTES.home} element={<HomePage />} />
+          <Route path={ROUTES.children} element={<ChildrenPage />} />
+          <Route path={ROUTES.childNew} element={<ChildFormPage />} />
+          <Route path={ROUTE_PATTERNS.childEdit} element={<ChildFormPage />} />
+          <Route path={ROUTES.callPrepare} element={<CallPreparePage />} />
+          <Route path={ROUTES.call} element={<VideoCallPage />} />
+          <Route path={ROUTES.drawing} element={<DrawingPage />} />
+          <Route path={ROUTES.diary} element={<DiaryPage />} />
+          <Route path={ROUTE_PATTERNS.diaryDetail} element={<DiaryDetailPage />} />
+          <Route path={ROUTES.mypage} element={<MyPage />} />
+        </Route>
       </Route>
       <Route path="*" element={<Navigate to={ROUTES.landing} replace />} />
     </Routes>
