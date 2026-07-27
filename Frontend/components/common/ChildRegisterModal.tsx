@@ -82,17 +82,21 @@ export function ChildRegisterModal({ open, onClose, onSubmit }: ChildRegisterMod
   };
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    if (!isComplete) return;
+  event.preventDefault();
+
+    if (!isComplete) {
+      return;
+    }
 
     onSubmit({
       id: Date.now(),
       name: form.name.trim(),
       nickname: form.name.trim(),
       birthDate: `${form.year}-${form.month}-${form.day}`,
-      relationship: form.interests.trim() || "새로 등록한 아이예요.",
+      relationship:
+        form.interests.trim() || "새로 등록한 아이예요.",
       profileImage: selectedCharacter,
-      avatar: "",
+      avatar: "🐣",
       accent: "yellow",
       gender: form.gender as "female" | "male" | "none",
       tags: selectedInterests,

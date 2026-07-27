@@ -432,6 +432,7 @@ Flyway migration과 Entity를 만든다.
 핵심 규칙:
 
 - 부모는 자신의 아이만 조회·수정·삭제 가능
+- 부모 한 명당 아이는 최대 4명까지 등록 가능하며, 아이 생성 전에 `ChildCreationPolicy`를 호출한다.
 - 관심사 사전과 아이-관심사 연결을 분리
 - `PUT /children/{childId}/interests`는 최종 관심사 목록을 맞추는 동작
 - `PENDING`, `ACTIVE`, `REJECTED` 상태를 임의로 삭제하지 않음
