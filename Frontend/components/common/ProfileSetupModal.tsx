@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Button } from "./Button";
+import "../../styles/profile-setup.css";
 import profileCloseIcon from "../../src/assets/call/profile-close.svg";
 import profileEditIcon from "../../src/assets/call/profile-edit.svg";
 import profilePlaceholderIcon from "../../src/assets/call/profile-placeholder.svg";

@@ -92,6 +92,7 @@ export function ChildRegisterModal({ open, onClose, onSubmit }: ChildRegisterMod
       birthDate: `${form.year}-${form.month}-${form.day}`,
       relationship: form.interests.trim() || "새로 등록한 아이예요.",
       profileImage: selectedCharacter,
+      avatar: "👶",
       accent: "yellow",
     });
   };

@@ -246,7 +246,61 @@ function GlobalGnb({ activeNav }) {
 }
 ```
 
-## 4. 공통 Typography
+## 4. 영상통화 진입 - 통화 전 프로필 설정 모달
+
+원본 화면: [Figma `default`](https://www.figma.com/design/iqjVoiyCQc3jseMbxS66Nv/%EC%BD%9C%EB%AF%B8%EB%B2%A0%EC%9D%B4%EB%B9%84-CallMeBaby?node-id=1175-12717&m=dev)
+
+영상통화 메뉴를 눌렀을 때 홈 화면 위에 표시되는 모달입니다. 모달의 기준 프레임은 `1920×1080px`이며, 아래 크기는 Figma의 원본 desktop 값입니다.
+
+| 요소 | 규격 |
+|---|---:|
+| Backdrop | `position: fixed`, 전체 화면, `rgba(0, 0, 0, 0.4)` |
+| Modal width | `616px` |
+| Modal padding | `20px 30px 40px` |
+| Modal radius | `16px` |
+| Modal shadow | `0 6px 15px rgba(0, 0, 0, 0.15)` |
+| Modal outer gap | `40px` |
+| Title row height | `70px` |
+| Title | Pretendard Bold, `30px`, line-height `1.55` |
+| Content gap | `40px` |
+| Profile wrapper | `156×156px` |
+| Profile placeholder icon | `64×66px`, wrapper 중앙 배치 |
+| Profile edit button | `44×44px`, radius `18px`, white border `3px` |
+| Profile edit icon | `24×24px` |
+| Nickname field | height `63px`, radius `16px`, horizontal padding `16px` |
+| Bottom buttons | height `63px`, gap `10px`, radius `16px` |
+
+### 4.1 빈 프로필 상태
+
+프로필 원형과 사람 아이콘은 하나의 이미지를 원형 전체에 확대해서 채우지 않습니다. Figma에서는 `156×156px` 원형 안에 `64×66px` 사람 아이콘을 별도 레이어로 중앙 배치합니다.
+
+```css
+.profile-setup-avatar {
+  position: relative;
+  width: 156px;
+  height: 156px;
+  border-radius: 50%;
+  background: rgba(34, 34, 34, 0.1);
+}
+
+.profile-setup-avatar > img {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 64px;
+  height: 66px;
+  transform: translate(-50%, -50%);
+}
+```
+
+### 4.2 기본 상태
+
+- Backdrop가 홈 화면 전체를 어둡게 처리합니다.
+- 닉네임이 비어 있으면 `설정 완료` 버튼은 `#F2F2F2` 배경과 `#A4A4A4` 텍스트를 사용합니다.
+- `취소`, 닫기 아이콘, `Escape` 입력은 모달을 닫습니다.
+- 모달은 Figma의 `Fade In + Slide Up` 전환을 사용할 수 있습니다.
+
+## 5. 공통 Typography
 
 Figma의 실제 GNB 라벨은 `Pretendard Medium 20px / 24px`로 확인되었습니다. 공통 페이지 본문도 Pretendard를 기본으로 적용하고, 기능별 제목은 아래 공통 scale에서 선택합니다.
 
@@ -273,7 +327,7 @@ Figma의 실제 GNB 라벨은 `Pretendard Medium 20px / 24px`로 확인되었습
 .text-label { font-size: 14px; line-height: 20px; font-weight: 600; }
 ```
 
-## 5. 공통 간격·Radius
+## 6. 공통 간격·Radius
 
 기능별 화면에서 우선 사용하는 공통 값입니다.
 
@@ -307,7 +361,7 @@ Figma의 실제 GNB 라벨은 `Pretendard Medium 20px / 24px`로 확인되었습
 }
 ```
 
-## 6. 기능별 구현 규칙
+## 7. 기능별 구현 규칙
 
 - GNB는 공통 컴포넌트를 import하고 `activeNav`만 전달합니다.
 - 각 feature page는 GNB를 포함한 전체 viewport를 다시 만들지 않고 `AppShell` 안의 `main`만 구현합니다.
@@ -317,7 +371,7 @@ Figma의 실제 GNB 라벨은 `Pretendard Medium 20px / 24px`로 확인되었습
 - 페이지별 배경색·카드 구성·콘텐츠 내부 grid는 각 담당 영역의 책임으로 둡니다.
 - 모바일·태블릿 GNB 규격은 현재 Figma 페이지에 별도 정의가 없으므로, desktop 공통 규격을 임의로 축소하지 말고 팀 합의 후 추가합니다.
 
-## 7. PR 확인 체크리스트
+## 8. PR 확인 체크리스트
 
 - [ ] 공통 `AppShell`과 `GlobalGnb`를 사용했는가?
 - [ ] `activeNav`가 현재 페이지와 일치하는가?
