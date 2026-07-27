@@ -264,7 +264,7 @@ pipeline {
                                           -v "$PWD:/workspace" \
                                           -w "$VERCEL_WORKDIR" \
                                           node:22-alpine \
-                                          sh -c 'npm install --global vercel && vercel pull --yes --environment=production --token="$VERCEL_TOKEN" && vercel deploy --prod --yes --token="$VERCEL_TOKEN"'
+                                          sh -c 'npm install --global vercel && npm install && vercel pull --yes --environment=production --token="$VERCEL_TOKEN" && vercel build --prod --token="$VERCEL_TOKEN" && vercel deploy --prebuilt --prod --token="$VERCEL_TOKEN"'
                                     ''',
                                     returnStdout: true
                             ).trim()
