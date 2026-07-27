@@ -1,0 +1,35 @@
+{
+  "version": "1.0.0",
+  "positiveExpressions": [
+    "좋아하다",
+    "제일 좋다",
+    "가장 좋다",
+    "재미있다",
+    "재밌다",
+    "즐기다",
+    "또 하고 싶다",
+    "계속 하고 싶다",
+    "최고다",
+    "관심 있다"
+  ],
+  "negativeExpressions": [
+    "안 좋아하다",
+    "좋아하지 않다",
+    "싫어하다",
+    "싫다",
+    "재미없다",
+    "하기 싫다",
+    "하고 싶지 않다",
+    "그만하고 싶다"
+  ],
+  "unknownExpressions": [
+    "좋다",
+    "무섭다",
+    "어렵다",
+    "못하다"
+  ],
+  "pendingPolicy": {
+    "positiveMentionCount": 1,
+    "unknownDistinctUtteranceCount": 2
+  }
+}
