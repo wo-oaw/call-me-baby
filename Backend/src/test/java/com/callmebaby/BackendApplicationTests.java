@@ -27,12 +27,15 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 
 import static org.hamcrest.Matchers.nullValue;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -118,7 +121,19 @@ class BackendApplicationTests {
         CallRoom callRoom = callRoomRepository.save(CallRoom.create(child));
         Diary diary = diaryRepository.save(Diary.create(callRoom, LocalDate.of(2026, 7, 23)));
         diary.complete("A Test Diary", "A generated diary body");
+        diary.saveMemo("A parent memo");
         diaryRepository.saveAndFlush(diary);
+
+        Parent otherParent = parentRepository.save(Parent.create("Other Parent"));
+        Child otherChild = childRepository.save(Child.create(
+                otherParent,
+                "Other Child",
+                LocalDate.of(2021, 2, 2),
+                null,
+                null
+        ));
+        CallRoom otherCallRoom = callRoomRepository.save(CallRoom.create(otherChild));
+        Diary otherDiary = diaryRepository.save(Diary.create(otherCallRoom, LocalDate.of(2026, 7, 24)));
 
         assertNotNull(parent.getId());
         assertEquals(parent.getId(), refreshTokenRepository.findByTokenHash("refresh-token-hash")
@@ -136,7 +151,33 @@ class BackendApplicationTests {
                 new ChildInterestId(child.getId(), interest.getId())
         ).orElseThrow().getInterest().getId());
         assertEquals(callRoom.getId(), diaryRepository.findByCallRoom_Id(callRoom.getId()).orElseThrow().getCallRoom().getId());
+        assertTrue(diaryRepository.existsByCallRoom_Id(callRoom.getId()));
+        assertEquals(diary.getId(), diaryRepository
+                .findByCallRoom_IdAndCallRoom_Child_Parent_Id(callRoom.getId(), parent.getId())
+                .orElseThrow()
+                .getId());
+        assertFalse(diaryRepository
+                .findByCallRoom_IdAndCallRoom_Child_Parent_Id(callRoom.getId(), otherParent.getId())
+                .isPresent());
+        assertEquals(1, diaryRepository
+                .findAllByCallRoom_Child_IdAndCallRoom_Child_Parent_IdOrderByDiaryDateDescIdDesc(
+                        child.getId(),
+                        parent.getId(),
+                        PageRequest.of(0, 20)
+                )
+                .getTotalElements());
+        assertEquals(otherDiary.getId(), diaryRepository
+                .findByIdAndCallRoom_Child_Parent_Id(otherDiary.getId(), otherParent.getId())
+                .orElseThrow()
+                .getId());
+        assertFalse(diaryRepository
+                .findByIdAndCallRoom_Child_Parent_Id(otherDiary.getId(), parent.getId())
+                .isPresent());
         assertEquals("A Test Diary", diaryRepository.findById(diary.getId()).orElseThrow().getTitle());
+        assertTrue(diaryRepository.findById(diary.getId()).orElseThrow().hasMemo());
+        diary.deleteMemo();
+        diaryRepository.saveAndFlush(diary);
+        assertFalse(diaryRepository.findById(diary.getId()).orElseThrow().hasMemo());
         assertEquals(diary.getId(), diaryRepository.findById(diary.getId()).orElseThrow().getId());
     }
 }

@@ -25,13 +25,16 @@ import java.io.IOException;
 public class SecurityConfig {
     private final ObjectMapper objectMapper;
     private final boolean liveKitVerificationEnabled;
+    private final boolean h2ConsoleEnabled;
 
     public SecurityConfig(
             ObjectMapper objectMapper,
-            @Value("${app.livekit.verification-enabled:false}") boolean liveKitVerificationEnabled
+            @Value("${app.livekit.verification-enabled:false}") boolean liveKitVerificationEnabled,
+            @Value("${app.h2-console.enabled:false}") boolean h2ConsoleEnabled
     ) {
         this.objectMapper = objectMapper;
         this.liveKitVerificationEnabled = liveKitVerificationEnabled;
+        this.h2ConsoleEnabled = h2ConsoleEnabled;
     }
 
     @Bean
@@ -40,10 +43,20 @@ public class SecurityConfig {
 
         http
                 .cors(Customizer.withDefaults())
-                .csrf(csrf -> csrf
-                        .csrfTokenRepository(csrfTokenRepository)
-                        .csrfTokenRequestHandler(new CsrfTokenRequestAttributeHandler())
-                        .ignoringRequestMatchers("/api/auth/oauth/exchange"))
+                .csrf(csrf -> {
+                    csrf.csrfTokenRepository(csrfTokenRepository)
+                            .csrfTokenRequestHandler(new CsrfTokenRequestAttributeHandler())
+                            .ignoringRequestMatchers("/api/auth/oauth/exchange");
+
+                    if (h2ConsoleEnabled) {
+                        csrf.ignoringRequestMatchers("/h2-console/**");
+                    }
+                })
+                .headers(headers -> {
+                    if (h2ConsoleEnabled) {
+                        headers.frameOptions(frame -> frame.sameOrigin());
+                    }
+                })
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .formLogin(AbstractHttpConfigurer::disable)
                 .httpBasic(AbstractHttpConfigurer::disable)
@@ -74,6 +87,10 @@ public class SecurityConfig {
                             "/api/webhooks/livekit",
                             "/favicon.ico"
                     ).permitAll();
+
+                    if (h2ConsoleEnabled) {
+                        authorize.requestMatchers("/h2-console/**").permitAll();
+                    }
 
                     if (liveKitVerificationEnabled) {
                         authorize.requestMatchers(
