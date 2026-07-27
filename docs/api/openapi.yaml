@@ -1505,6 +1505,7 @@ components:
     ParentPatchRequest:
       type: object
       minProperties: 1
+      required: [name]
       properties:
         name: { type: string, minLength: 1, maxLength: 100 }
     ChildCreateRequest:
