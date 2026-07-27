@@ -300,6 +300,25 @@ function GlobalGnb({ activeNav }) {
 - `취소`, 닫기 아이콘, `Escape` 입력은 모달을 닫습니다.
 - 모달은 Figma의 `Fade In + Slide Up` 전환을 사용할 수 있습니다.
 
+### 4.3 캐릭터 선택 화면
+
+프로필 편집 버튼을 누르면 프로필 설정 모달 위에 캐릭터 선택 모달을 겹쳐 표시합니다. 원본 노드: [Figma `1202:5374`](https://www.figma.com/design/iqjVoiyCQc3jseMbxS66Nv/%EC%BD%9C%EB%AF%B8%EB%B2%A0%EC%9D%B4%EB%B9%84-CallMeBaby?node-id=1202-5374&m=dev)
+
+| 요소 | 규격 |
+|---|---:|
+| Modal width | `658px` |
+| Modal padding | `20px 30px 40px` |
+| Modal radius | `16px` |
+| Outer gap | `60px` |
+| Content inner gap | `20px` |
+| Character content width | `460px` |
+| Character image | `100×100px` |
+| Character gap | `20px` |
+| Layout | 4열 × 2행 |
+| Complete button | height `63px`, radius `18px` |
+
+선택 화면은 별도의 어두운 backdrop을 추가하지 않고, 프로필 설정 화면의 backdrop을 공유합니다. 선택 완료 후 선택한 캐릭터를 프로필 원형에 반영합니다.
+
 ## 5. 공통 Typography
 
 Figma의 실제 GNB 라벨은 `Pretendard Medium 20px / 24px`로 확인되었습니다. 공통 페이지 본문도 Pretendard를 기본으로 적용하고, 기능별 제목은 아래 공통 scale에서 선택합니다.

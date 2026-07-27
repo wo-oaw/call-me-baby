@@ -1,3 +1,12 @@
+import character01 from "../src/assets/characters/character-01.png";
+import character02 from "../src/assets/characters/character-02.png";
+import character03 from "../src/assets/characters/character-03.png";
+import character04 from "../src/assets/characters/character-04.png";
+import character05 from "../src/assets/characters/character-05.png";
+import character06 from "../src/assets/characters/character-06.png";
+import character07 from "../src/assets/characters/character-07.png";
+import character08 from "../src/assets/characters/character-08.png";
+
 export const FIGMA_ASSETS = {
   logo: "https://www.figma.com/api/mcp/asset/f6d913f0-2bf2-49e1-812a-a869b6388a82",
   close: "https://www.figma.com/api/mcp/asset/28f756a3-a593-4573-9c61-f7f91ff318e1",
@@ -14,13 +23,13 @@ export const FIGMA_ASSETS = {
     myPage: "https://www.figma.com/api/mcp/asset/cfea7c47-d28d-4b33-adb6-317da3e20af1",
   },
   characters: [
-    "https://www.figma.com/api/mcp/asset/7a07e830-dede-46ba-a0bc-8637559bb49c",
-    "https://www.figma.com/api/mcp/asset/2ff5d370-20de-465b-9ad8-9ee26224c8f6",
-    "https://www.figma.com/api/mcp/asset/6ccc4cf6-a3fd-440a-aea4-da1504b15f89",
-    "https://www.figma.com/api/mcp/asset/986dee46-8db8-4624-9e76-d28bbf8e8d58",
-    "https://www.figma.com/api/mcp/asset/5896c5fa-624a-483c-9a5d-fdd1ccabe4ef",
-    "https://www.figma.com/api/mcp/asset/3498a87a-049b-4407-9a6e-4304407184b5",
-    "https://www.figma.com/api/mcp/asset/8c7216e6-6d88-41b9-a9c3-d6b6f96a5ddc",
-    "https://www.figma.com/api/mcp/asset/39cdc06d-d445-40b3-817c-8b97320e0219",
+    character01,
+    character02,
+    character03,
+    character04,
+    character05,
+    character06,
+    character07,
+    character08,
   ],
 } as const;

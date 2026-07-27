@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Button } from "./Button";
+import { CharacterPickerModal } from "./CharacterPickerModal";
 import "../../styles/profile-setup.css";
 import profileCloseIcon from "../../src/assets/call/profile-close.svg";
 import profileEditIcon from "../../src/assets/call/profile-edit.svg";
@@ -13,20 +14,29 @@ type ProfileSetupModalProps = {
 
 export function ProfileSetupModal({ open, onClose, onComplete }: ProfileSetupModalProps) {
   const [nickname, setNickname] = useState("");
+  const [selectedCharacter, setSelectedCharacter] = useState<string | null>(null);
+  const [characterPickerOpen, setCharacterPickerOpen] = useState(false);
 
   useEffect(() => {
     if (!open) {
       setNickname("");
+      setSelectedCharacter(null);
+      setCharacterPickerOpen(false);
       return;
     }
 
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
+      if (event.key !== "Escape") return;
+      if (characterPickerOpen) {
+        setCharacterPickerOpen(false);
+      } else {
+        onClose();
+      }
     };
 
     document.addEventListener("keydown", handleKeyDown);
     return () => document.removeEventListener("keydown", handleKeyDown);
-  }, [open, onClose]);
+  }, [characterPickerOpen, onClose, open]);
 
   if (!open) return null;
 
@@ -37,7 +47,13 @@ export function ProfileSetupModal({ open, onClose, onComplete }: ProfileSetupMod
   };
 
   return (
-    <div className="profile-setup-backdrop" role="presentation" onMouseDown={onClose}>
+    <div
+      className="profile-setup-backdrop"
+      role="presentation"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) onClose();
+      }}
+    >
       <section
         className="profile-setup-modal"
         role="dialog"
@@ -54,8 +70,17 @@ export function ProfileSetupModal({ open, onClose, onComplete }: ProfileSetupMod
 
         <div className="profile-setup-content">
           <div className="profile-setup-avatar" aria-label="프로필 이미지 설정">
-            <img src={profilePlaceholderIcon} alt="" />
-            <button type="button" className="profile-setup-edit" aria-label="프로필 이미지 편집">
+            {selectedCharacter ? (
+              <img className="profile-setup-character-image" src={selectedCharacter} alt="선택한 캐릭터" />
+            ) : (
+              <img className="profile-setup-placeholder-icon" src={profilePlaceholderIcon} alt="" />
+            )}
+            <button
+              type="button"
+              className="profile-setup-edit"
+              aria-label="프로필 이미지 편집"
+              onClick={() => setCharacterPickerOpen(true)}
+            >
               <img src={profileEditIcon} alt="" />
             </button>
           </div>
@@ -78,6 +103,16 @@ export function ProfileSetupModal({ open, onClose, onComplete }: ProfileSetupMod
           </Button>
         </div>
       </section>
+      <CharacterPickerModal
+        open={characterPickerOpen}
+        initialSelected={selectedCharacter}
+        nested
+        onClose={() => setCharacterPickerOpen(false)}
+        onComplete={(character) => {
+          setSelectedCharacter(character);
+          setCharacterPickerOpen(false);
+        }}
+      />
     </div>
   );
 }
