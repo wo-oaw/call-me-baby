@@ -2,6 +2,7 @@ import { FormEvent, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { CharacterPickerModal } from "../components/common/CharacterPickerModal";
 import { ConfirmModal } from "../components/common/ConfirmModal";
+import { InterestPickerModal } from "../components/common/InterestPickerModal";
 import { FIGMA_ASSETS } from "../constants/figmaAssets";
 import { ROUTES } from "../constants/routes";
 import { getStoredChildren, saveStoredChildren } from "../data/childrenStorage";
@@ -22,6 +23,13 @@ function getInterests(child?: MockChild) {
   return child?.relationship ?? "";
 }
 
+function parseInterests(value: string) {
+  return value
+    .split(" #")
+    .map((interest) => interest.replace(/^#/, "").trim())
+    .filter(Boolean);
+}
+
 function getInitialForm(child?: MockChild): EditForm {
   return {
     name: child?.name ?? "",
@@ -32,11 +40,7 @@ function getInitialForm(child?: MockChild): EditForm {
 }
 
 function getTags(value: string) {
-  return value
-    .trim()
-    .split(/\s+/)
-    .filter(Boolean)
-    .map((tag) => tag.replace(/^#/, ""));
+  return parseInterests(value);
 }
 
 export function ChildFormPage() {
@@ -50,6 +54,7 @@ export function ChildFormPage() {
   const [form, setForm] = useState<EditForm>(() => getInitialForm(child));
   const [selectedCharacter, setSelectedCharacter] = useState<string | null>(() => child?.profileImage ?? null);
   const [isCharacterPickerOpen, setIsCharacterPickerOpen] = useState(false);
+  const [isInterestPickerOpen, setIsInterestPickerOpen] = useState(false);
   const [isDeleteConfirmOpen, setIsDeleteConfirmOpen] = useState(false);
 
   const updateField = (field: keyof EditForm, value: string) => {
@@ -57,6 +62,12 @@ export function ChildFormPage() {
   };
 
   const isFormComplete = Boolean(form.name.trim() && form.birthDate && form.gender);
+  const selectedInterests = parseInterests(form.interests);
+
+  const handleInterestComplete = (interests: string[]) => {
+    updateField("interests", interests.map((interest) => `#${interest}`).join(" "));
+    setIsInterestPickerOpen(false);
+  };
 
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -151,7 +162,10 @@ export function ChildFormPage() {
 
           <label className="child-edit-field">
             <span>관심사</span>
-            <input value={form.interests} onChange={(event) => updateField("interests", event.target.value)} placeholder="#관심사 #성격" />
+            <div className="child-register-interest-control">
+              <input value={form.interests} placeholder="#첫째 #믿음직스러운 #든든한" readOnly aria-label="선택한 관심사" />
+              <button type="button" onClick={() => setIsInterestPickerOpen(true)}>찾기</button>
+            </div>
           </label>
 
           <button className="child-edit-submit" type="submit" disabled={!isFormComplete}>
@@ -168,6 +182,13 @@ export function ChildFormPage() {
           setSelectedCharacter(character);
           setIsCharacterPickerOpen(false);
         }}
+      />
+
+      <InterestPickerModal
+        open={isInterestPickerOpen}
+        initialSelected={selectedInterests}
+        onClose={() => setIsInterestPickerOpen(false)}
+        onComplete={handleInterestComplete}
       />
 
       <ConfirmModal

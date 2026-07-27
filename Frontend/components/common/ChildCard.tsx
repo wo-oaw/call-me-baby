@@ -31,6 +31,8 @@ export function ChildCard({ child }: ChildCardProps) {
   const gender = child.gender ? GENDER_LABELS[child.gender] : "";
   const ageAndGender = [age, gender].filter(Boolean).join(" ∙ ");
   const tags = child.tags ?? [];
+  const visibleTags = tags.slice(0, 3);
+  const hiddenTags = tags.slice(3);
   const hasBakedBorder = child.profileImage === FIGMA_ASSETS.characters[6];
 
   return (
@@ -46,7 +48,16 @@ export function ChildCard({ child }: ChildCardProps) {
           </div>
           {tags.length > 0 && (
             <div className="child-card-tags" aria-label="아이의 특징">
-              {tags.map((tag) => <span key={tag}>{tag}</span>)}
+              {visibleTags.map((tag) => <span key={tag}>{tag}</span>)}
+              {hiddenTags.length > 0 && (
+                <span
+                  className="child-card-tags-more"
+                  title={hiddenTags.join(", ")}
+                  aria-label={`추가 아이의 특징 ${hiddenTags.join(", ")}`}
+                >
+                  +{hiddenTags.length}
+                </span>
+              )}
             </div>
           )}
         </div>
