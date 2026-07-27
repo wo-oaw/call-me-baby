@@ -137,10 +137,12 @@ paths:
     delete:
       tags: [Parent]
       operationId: deleteMyAccount
-      summary: 회원 탈퇴
+      summary: 회원 탈퇴 및 계정 비활성화
+      description: 계정 데이터를 보존한 채 accountStatus를 false로 변경하고 모든 Refresh Token을 폐기합니다.
       responses:
         '204': { $ref: '#/components/responses/NoContent' }
         '400': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
         default: { $ref: '#/components/responses/Error' }
 
   /children:
@@ -1505,11 +1507,13 @@ components:
     ParentPatchRequest:
       type: object
       minProperties: 1
+      required: [name]
       properties:
         name: { type: string, minLength: 1, maxLength: 100 }
     ChildCreateRequest:
       type: object
       required: [name, birthDate]
+      description: 부모 계정 하나당 아이는 최대 4명까지 등록할 수 있습니다.
       properties:
         name: { type: string, minLength: 1, maxLength: 100 }
         birthDate: { type: string, format: date }

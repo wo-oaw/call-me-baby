@@ -7,6 +7,8 @@ export type MockChild = {
   profileImage: string | null;
   avatar: string;
   accent: "yellow" | "purple" | "green";
+  gender?: "female" | "male" | "none";
+  tags?: string[];
 };
 
 export const mockChildren: MockChild[] = [

@@ -46,16 +46,12 @@ pipeline {
         string(name: 'HEALTH_URL', defaultValue: 'http://localhost:8080/actuator/health', description: 'Health check URL from EC2')
         string(name: 'VERCEL_ORG_ID', defaultValue: 'team_lfiAss8SFPneV5h7n2AsXBWs', description: 'Vercel team/org ID')
         string(name: 'VERCEL_PROJECT_ID', defaultValue: 'prj_1IiwaxEvdEjLxNZuzAmHsEKjH1Or', description: 'Vercel frontend project ID')
-        string(name: 'VERCEL_PROJECT_DIR', defaultValue: 'Frontend', description: 'Frontend project directory')
     }
 
     environment {
         DOCKERHUB_CREDENTIALS_ID = 'dockerhub-credentials'
         EC2_SSH_CREDENTIALS_ID = 'ec2-ssh-key'
         VERCEL_CREDENTIALS_ID = 'vercel-token'
-        BACKEND_CHANGED = 'false'
-        FRONTEND_CHANGED = 'false'
-        FRONTEND_DEPLOYMENT_URL = ''
     }
 
     stages {
@@ -68,12 +64,21 @@ pipeline {
         stage('Check Changes') {
             steps {
                 script {
+                    env.BACKEND_CHANGED = 'false'
+                    env.FRONTEND_CHANGED = 'false'
+                    env.FRONTEND_DEPLOYMENT_URL = ''
+
                     def changedFiles = sh(
                             script: '''
-                                if [ -n "$GIT_PREVIOUS_SUCCESSFUL_COMMIT" ] && git cat-file -e "$GIT_PREVIOUS_SUCCESSFUL_COMMIT^{commit}" 2>/dev/null; then
-                                    git diff --name-only "$GIT_PREVIOUS_SUCCESSFUL_COMMIT" "$GIT_COMMIT"
+                                parents="$(git rev-list --parents -n 1 "$GIT_COMMIT")"
+                                set -- $parents
+
+                                if [ "$#" -gt 2 ]; then
+                                    git diff --name-only "$GIT_COMMIT^1" "$GIT_COMMIT"
                                 elif [ -n "$GIT_PREVIOUS_COMMIT" ] && git cat-file -e "$GIT_PREVIOUS_COMMIT^{commit}" 2>/dev/null; then
                                     git diff --name-only "$GIT_PREVIOUS_COMMIT" "$GIT_COMMIT"
+                                elif [ -n "$GIT_PREVIOUS_SUCCESSFUL_COMMIT" ] && git cat-file -e "$GIT_PREVIOUS_SUCCESSFUL_COMMIT^{commit}" 2>/dev/null; then
+                                    git diff --name-only "$GIT_PREVIOUS_SUCCESSFUL_COMMIT" "$GIT_COMMIT"
                                 else
                                     git diff-tree --no-commit-id --name-only -r -m "$GIT_COMMIT"
                                 fi
@@ -243,7 +248,11 @@ pipeline {
             }
             steps {
                 script {
-                    withEnv(["VERCEL_WORKDIR=/workspace/${params.VERCEL_PROJECT_DIR}"]) {
+                    withEnv([
+                            "VERCEL_WORKDIR=/workspace",
+                            "VERCEL_ORG_ID=${params.VERCEL_ORG_ID}",
+                            "VERCEL_PROJECT_ID=${params.VERCEL_PROJECT_ID}"
+                    ]) {
                         withCredentials([string(credentialsId: env.VERCEL_CREDENTIALS_ID, variable: 'VERCEL_TOKEN')]) {
                             def deployOutput = sh(
                                     script: '''

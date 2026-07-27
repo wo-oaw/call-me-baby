@@ -5,9 +5,29 @@ const API_BASE_URL =
   import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8080";
 
 export function LoginPage() {
-  const startKakaoLogin = () => {
+  const startSocialLogin = (provider: string) => {
+    let providerPath: string;
+
+    switch (provider) {
+      case "카카오":
+        providerPath = "kakao";
+        break;
+
+      case "네이버":
+        providerPath = "naver";
+        break;
+
+      case "구글":
+        providerPath = "google";
+        break;
+
+      default:
+        alert("지원하지 않는 로그인 방식입니다.");
+        return;
+    }
+
     window.location.href =
-      `${API_BASE_URL}/api/auth/oauth/kakao/authorize`;
+      `${API_BASE_URL}/api/auth/oauth/${providerPath}/authorize`;
   };
 
   return (
@@ -66,14 +86,7 @@ export function LoginPage() {
               type="button"
               variant="secondary"
               size="large"
-              onClick={() => {
-                if (provider === "카카오") {
-                  startKakaoLogin();
-                  return;
-                }
-
-                alert(`${provider} 로그인은 아직 준비 중입니다.`);
-              }}
+              onClick={() => startSocialLogin(provider)}
             >
               <span className={`social-symbol social-${provider}`}>
                 {provider === "카카오"

@@ -20,6 +20,8 @@ public interface RefreshTokenRepository extends JpaRepository<RefreshToken, Inte
 
     List<RefreshToken> findAllByTokenFamilyAndRevokedAtIsNull(String tokenFamily);
 
+    List<RefreshToken> findAllByParent_IdAndRevokedAtIsNull(Integer parentId);
+
     void deleteByTokenHash(String tokenHash);
 
     void deleteAllByParent_Id(Integer parentId);

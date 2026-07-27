@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-
-const API_BASE_URL =
-  import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8080";
+import { exchangeOAuthLoginCode } from "../api/auth";
+import { useAuth } from "../auth/AuthContext";
+import { ROUTES } from "../constants/routes";
 
 export function OAuthCallbackPage() {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
+  const { completeLogin } = useAuth();
 
   const [message, setMessage] =
     useState("로그인 처리 중입니다.");
@@ -30,45 +31,9 @@ export function OAuthCallbackPage() {
 
     const exchangeLoginCode = async () => {
       try {
-        const response = await fetch(
-          `${API_BASE_URL}/api/auth/oauth/exchange`,
-          {
-            method: "POST",
-            credentials: "include",
-            headers: {
-              "Content-Type": "application/json",
-            },
-            body: JSON.stringify({
-              loginCode,
-              termsAgreed: true,
-            }),
-          }
-        );
-
-        const result = await response.json();
-
-        if (!response.ok || !result.success) {
-          throw new Error(
-            result.error?.message ??
-              "로그인에 실패했습니다."
-          );
-        }
-
-        const accessToken = result.data?.accessToken;
-
-        if (!accessToken) {
-          throw new Error(
-            "Access Token을 전달받지 못했습니다."
-          );
-        }
-
-        // 로그인 테스트용 임시 저장
-        sessionStorage.setItem(
-          "accessToken",
-          accessToken
-        );
-
-        navigate("/home", {
+        const accessToken = await exchangeOAuthLoginCode(loginCode);
+        completeLogin(accessToken);
+        navigate(ROUTES.home, {
           replace: true,
         });
       } catch (error) {
@@ -84,7 +49,7 @@ export function OAuthCallbackPage() {
     };
 
     exchangeLoginCode();
-  }, [navigate, searchParams]);
+  }, [completeLogin, navigate, searchParams]);
 
   return (
     <main>

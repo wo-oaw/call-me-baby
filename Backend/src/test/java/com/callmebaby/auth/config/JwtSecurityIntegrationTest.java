@@ -42,6 +42,8 @@ class JwtSecurityIntegrationTest {
 
         mockMvc.perform(get("/api/parents/me")
                         .header("Authorization", "Bearer " + accessToken))
-                .andExpect(status().is5xxServerError());
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.success").value(false))
+                .andExpect(jsonPath("$.error.code").value("RESOURCE_NOT_FOUND"));
     }
 }
