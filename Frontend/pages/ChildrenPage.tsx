@@ -20,18 +20,7 @@ export function ChildrenPage() {
   };
 
   const childContent = children.length > 0 ? (
-    <div className="page-stack children-page">
-      <PageHeading
-        eyebrow="FAMILY MEMBERS"
-        title="아이 관리"
-        description="등록한 아이의 정보를 확인하고 관리해요."
-        action={canAddChild ? <Button onClick={openRegisterModal}>+ 아이 등록</Button> : undefined}
-      />
-      <div className="info-banner">
-        <span aria-hidden="true">♥</span>
-        <span>최대 {MAX_CHILDREN}명까지 등록할 수 있어요.</span>
-        <strong>{children.length} / {MAX_CHILDREN}</strong>
-      </div>
+    <div className="children-page-registered">
       <div className="child-grid">
         {children.map((child) => (
           <ChildCard
@@ -42,6 +31,13 @@ export function ChildrenPage() {
           />
         ))}
       </div>
+      {canAddChild && (
+        <button className="child-add-card" type="button" onClick={openRegisterModal}>
+          <img src={FIGMA_ASSETS.childAddIcon} alt="" />
+          <span>아이 등록하기</span>
+        </button>
+      )}
+      <p className="children-limit-note">아이등록은 최대 {MAX_CHILDREN}명까지 가능합니다.</p>
     </div>
   ) : (
     <div className="children-page-empty">

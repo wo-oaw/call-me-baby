@@ -1,33 +1,58 @@
-import type { MockChild } from "../../data/mockChildren";
+import { FIGMA_ASSETS } from "../../constants/figmaAssets";
 import { ROUTES } from "../../constants/routes";
+import type { MockChild } from "../../data/mockChildren";
 import { Button } from "./Button";
 
 type ChildCardProps = {
   child: MockChild;
-  onDelete: (child: MockChild) => void;
-  onStartCall: (child: MockChild) => void;
+  onDelete?: (child: MockChild) => void;
+  onStartCall?: (child: MockChild) => void;
 };
 
-export function ChildCard({ child, onDelete, onStartCall }: ChildCardProps) {
+const GENDER_LABELS: Record<NonNullable<MockChild["gender"]>, string> = {
+  female: "여",
+  male: "남",
+  none: "",
+};
+
+function getAge(birthDate: string) {
+  const [year, month, day] = birthDate.split("-").map(Number);
+  if (![year, month, day].every(Number.isFinite)) return "";
+
+  const today = new Date();
+  let age = today.getFullYear() - year;
+  const birthdayPassed = today.getMonth() + 1 > month || (today.getMonth() + 1 === month && today.getDate() >= day);
+  if (!birthdayPassed) age -= 1;
+  return age >= 0 ? `${age}세` : "";
+}
+
+export function ChildCard({ child }: ChildCardProps) {
+  const age = getAge(child.birthDate);
+  const gender = child.gender ? GENDER_LABELS[child.gender] : "";
+  const ageAndGender = [age, gender].filter(Boolean).join(" ∙ ");
+  const tags = child.tags ?? [];
+
   return (
     <article className={`child-card accent-${child.accent}`}>
-      <div className="child-card-top">
-        <div className="avatar avatar-large" aria-label={`${child.name} 프로필 이미지`} role="img">
-          {child.profileImage ? <img src={child.profileImage} alt="" /> : child.name.slice(0, 1)}
+      <div className="child-card-main">
+        <div className="child-card-avatar" aria-label={`${child.name} 프로필 이미지`} role="img">
+          <img src={child.profileImage || FIGMA_ASSETS.registerAvatar} alt="" />
         </div>
-        <span className="child-status">통화 준비됨</span>
+        <div className="child-card-content">
+          <div className="child-card-heading">
+            <h2>{child.name}</h2>
+            {ageAndGender && <span className="child-card-age">{ageAndGender}</span>}
+          </div>
+          {tags.length > 0 && (
+            <div className="child-card-tags" aria-label="아이의 특징">
+              {tags.map((tag) => <span key={tag}>{tag}</span>)}
+            </div>
+          )}
+        </div>
       </div>
-      <h2>{child.name}</h2>
-      <p className="child-nickname">{child.nickname}</p>
-      <dl className="child-meta">
-        <div><dt>생년월일</dt><dd>{child.birthDate}</dd></div>
-        <div><dt>메모</dt><dd>{child.relationship}</dd></div>
-      </dl>
-      <div className="card-actions">
-        <Button size="small" onClick={() => onStartCall(child)}>통화 시작</Button>
-        <Button size="small" variant="soft" to={ROUTES.childEdit(child.id)}>수정</Button>
-        <Button size="small" variant="ghost" onClick={() => onDelete(child)} aria-label={`${child.name} 삭제 확인`}>삭제</Button>
-      </div>
+      <Button className="child-card-edit" variant="ghost" to={ROUTES.childEdit(child.id)}>
+        수정
+      </Button>
     </article>
   );
 }
