@@ -1,0 +1,146 @@
+{
+  "version": "1.0.0",
+  "purpose": "한 글자 관심사 후보의 2~3어절 문맥 N-gram 효과 비교",
+  "samples": [
+    {
+      "id": "snow-eye-weather",
+      "text": "눈이 펑펑 내려서 눈사람을 만들었어.",
+      "focusAlias": "눈",
+      "focusInterestKeys": ["WEATHER_SEASONS", "BODY_GROWTH"],
+      "expectedFocusInterestKeys": ["WEATHER_SEASONS"]
+    },
+    {
+      "id": "eye-body",
+      "text": "눈이 너무 간지러워서 자꾸 비볐어.",
+      "focusAlias": "눈",
+      "focusInterestKeys": ["WEATHER_SEASONS", "BODY_GROWTH"],
+      "expectedFocusInterestKeys": ["BODY_GROWTH"]
+    },
+    {
+      "id": "bird",
+      "text": "새가 정말 귀여워서 한참 봤어.",
+      "focusAlias": "새",
+      "focusInterestKeys": ["WILD_ANIMALS"],
+      "expectedFocusInterestKeys": ["WILD_ANIMALS"]
+    },
+    {
+      "id": "new-toy",
+      "text": "새 장난감을 생일 선물로 받았어.",
+      "focusAlias": "새",
+      "focusInterestKeys": ["WILD_ANIMALS"],
+      "expectedFocusInterestKeys": []
+    },
+    {
+      "id": "moon",
+      "text": "밤하늘에 둥근 달이 떴어.",
+      "focusAlias": "달",
+      "focusInterestKeys": ["SPACE_ASTRONOMY"],
+      "expectedFocusInterestKeys": ["SPACE_ASTRONOMY"]
+    },
+    {
+      "id": "month-counter",
+      "text": "두 달 동안 수영을 배웠어.",
+      "focusAlias": "달",
+      "focusInterestKeys": ["SPACE_ASTRONOMY"],
+      "expectedFocusInterestKeys": []
+    },
+    {
+      "id": "sun",
+      "text": "해가 지니까 하늘이 빨개졌어.",
+      "focusAlias": "해",
+      "focusInterestKeys": ["SPACE_ASTRONOMY"],
+      "expectedFocusInterestKeys": ["SPACE_ASTRONOMY"]
+    },
+    {
+      "id": "verb-do",
+      "text": "엄마가 숙제를 먼저 해 보랬어.",
+      "focusAlias": "해",
+      "focusInterestKeys": ["SPACE_ASTRONOMY"],
+      "expectedFocusInterestKeys": []
+    },
+    {
+      "id": "tooth",
+      "text": "이가 흔들려서 치과에 갔어.",
+      "focusAlias": "이",
+      "focusInterestKeys": ["BODY_GROWTH"],
+      "expectedFocusInterestKeys": ["BODY_GROWTH"]
+    },
+    {
+      "id": "determiner-this",
+      "text": "이 장난감은 동생 거야.",
+      "focusAlias": "이",
+      "focusInterestKeys": ["BODY_GROWTH"],
+      "expectedFocusInterestKeys": []
+    },
+    {
+      "id": "flower",
+      "text": "꽃 냄새가 정말 좋았어.",
+      "focusAlias": "꽃",
+      "focusInterestKeys": ["PLANTS_GARDENING"],
+      "expectedFocusInterestKeys": ["PLANTS_GARDENING"]
+    },
+    {
+      "id": "flower-pattern",
+      "text": "꽃무늬 원피스를 입었어.",
+      "focusAlias": "꽃",
+      "focusInterestKeys": ["PLANTS_GARDENING"],
+      "expectedFocusInterestKeys": []
+    },
+    {
+      "id": "mountain",
+      "text": "아빠랑 산 정상까지 올라갔어.",
+      "focusAlias": "산",
+      "focusInterestKeys": ["EARTH_NATURE"],
+      "expectedFocusInterestKeys": ["EARTH_NATURE"]
+    },
+    {
+      "id": "calculation-substring",
+      "text": "수학 문제를 계산해서 답을 구했어.",
+      "focusAlias": "산",
+      "focusInterestKeys": ["EARTH_NATURE"],
+      "expectedFocusInterestKeys": []
+    },
+    {
+      "id": "river",
+      "text": "강에 물이 많이 흐르고 있었어.",
+      "focusAlias": "강",
+      "focusInterestKeys": ["EARTH_NATURE"],
+      "expectedFocusInterestKeys": ["EARTH_NATURE"]
+    },
+    {
+      "id": "puppy-substring",
+      "text": "강아지랑 공원에서 산책했어.",
+      "focusAlias": "강",
+      "focusInterestKeys": ["EARTH_NATURE"],
+      "expectedFocusInterestKeys": []
+    },
+    {
+      "id": "star",
+      "text": "밤하늘에서 별이 반짝였어.",
+      "focusAlias": "별",
+      "focusInterestKeys": ["SPACE_ASTRONOMY"],
+      "expectedFocusInterestKeys": ["SPACE_ASTRONOMY"]
+    },
+    {
+      "id": "special-substring",
+      "text": "특별한 생일 선물을 받았어.",
+      "focusAlias": "별",
+      "focusInterestKeys": ["SPACE_ASTRONOMY"],
+      "expectedFocusInterestKeys": []
+    },
+    {
+      "id": "book",
+      "text": "책 읽는 게 정말 재미있어.",
+      "focusAlias": "책",
+      "focusInterestKeys": ["BOOK_PICTURE_BOOK"],
+      "expectedFocusInterestKeys": ["BOOK_PICTURE_BOOK"]
+    },
+    {
+      "id": "desk-substring",
+      "text": "책상 위에 연필을 올려놨어.",
+      "focusAlias": "책",
+      "focusInterestKeys": ["BOOK_PICTURE_BOOK"],
+      "expectedFocusInterestKeys": []
+    }
+  ]
+}

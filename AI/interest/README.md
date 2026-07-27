@@ -161,6 +161,14 @@ python interest_extractor.py --sample-file samples/sample_utterances.json
 
 샘플 실행 결과와 현재 한계는 [PoC 검증 결과](samples/poc_result.md)에 기록한다.
 
+한 글자 후보의 2~3어절 문맥 N-gram 비교 실험은 다음 명령으로 재현한다.
+
+```bash
+python ngram_experiment.py --repeat 50
+```
+
+비교 실험은 기존 Kiwi 후보 추출 결과를 변경하지 않고, 동일한 20개 문장에 기본 방식과 문맥 N-gram 방식을 각각 적용한다.
+
 ## 별칭 정책
 
 별칭은 대표 명칭, 일상적인 동의어, 유아 표현, 흔한 표기 변형과 일부 대표 작품·브랜드명으로 구성한다. 별칭이 많아지면 탐지 범위는 넓어지지만, 일반적이거나 중의적인 표현이 늘어나면 오탐도 증가하므로 개수 자체를 목표로 하지 않는다.
