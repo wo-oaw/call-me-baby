@@ -1,6 +1,7 @@
 package com.callmebaby.diary.entity;
 
 import java.time.LocalDate;
+import java.util.Objects;
 
 import com.callmebaby.callroom.entity.CallRoom;
 import jakarta.persistence.Column;
@@ -56,8 +57,8 @@ public class Diary {
     private String memoContent;
 
     private Diary(CallRoom callRoom, LocalDate diaryDate) {
-        this.callRoom = callRoom;
-        this.diaryDate = diaryDate;
+        this.callRoom = Objects.requireNonNull(callRoom, "callRoom must not be null");
+        this.diaryDate = Objects.requireNonNull(diaryDate, "diaryDate must not be null");
     }
 
     public static Diary create(CallRoom callRoom, LocalDate diaryDate) {
@@ -92,6 +93,14 @@ public class Diary {
 
     public void saveMemo(String memoContent) {
         this.memoContent = memoContent;
+    }
+
+    public void deleteMemo() {
+        this.memoContent = null;
+    }
+
+    public boolean hasMemo() {
+        return memoContent != null && !memoContent.isBlank();
     }
 
 }
