@@ -18,8 +18,8 @@ export const ROUTE_PATTERNS = {
 };
 
 export const NAV_ITEMS = [
-  { label: "홈", to: ROUTES.home, icon: "⌂" },
-  { label: "아이 관리", to: ROUTES.children, icon: "♡" },
-  { label: "그림일기", to: ROUTES.diary, icon: "▧" },
-  { label: "마이페이지", to: ROUTES.mypage, icon: "○" },
+  { label: "영상통화", to: ROUTES.callPrepare },
+  { label: "그림일기", to: ROUTES.diary },
+  { label: "아이 관리", to: ROUTES.children },
+  { label: "마이페이지", to: ROUTES.mypage },
 ];

@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { ROUTES } from "../../constants/routes";
+import { NAV_ITEMS, ROUTES } from "../../constants/routes";
 
 export function Header() {
   return (
@@ -8,11 +8,14 @@ export function Header() {
         <span className="brand-mark" aria-hidden="true">C</span>
         <span className="brand-copy">CallMe<span>Baby</span></span>
       </Link>
-      <p className="header-message">함께 그린 오늘을 오래 간직해요</p>
-      <Link className="profile-menu" to={ROUTES.mypage} aria-label="마이페이지로 이동">
-        <span className="profile-avatar" aria-hidden="true">P</span>
-        <span aria-hidden="true">⌄</span>
-      </Link>
+      <p className="header-message">안녕하세요</p>
+      <nav className="header-nav" aria-label="주요 메뉴">
+        {NAV_ITEMS.map((item) => (
+          <Link key={item.label} className="header-nav-link" to={item.to}>
+            {item.label}
+          </Link>
+        ))}
+      </nav>
     </header>
   );
 }
