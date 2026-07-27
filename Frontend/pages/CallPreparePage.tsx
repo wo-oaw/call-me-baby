@@ -10,7 +10,7 @@ export function CallPreparePage() {
       <ProfileSetupModal
         open
         onClose={() => navigate(ROUTES.home)}
-        onComplete={() => navigate(ROUTES.call)}
+        onComplete={() => navigate(ROUTES.callEmpty)}
       />
     </div>
   );

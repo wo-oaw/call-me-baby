@@ -319,6 +319,22 @@ function GlobalGnb({ activeNav }) {
 
 선택 화면은 별도의 어두운 backdrop을 추가하지 않고, 프로필 설정 화면의 backdrop을 공유합니다. 선택 완료 후 선택한 캐릭터를 프로필 원형에 반영합니다.
 
+### 4.4 등록된 아이가 없는 영상통화 진입 상태
+
+프로필 설정을 완료했을 때 등록된 아이가 없다면 통화 화면으로 바로 이동하지 않고 empty state를 먼저 표시합니다. 원본 노드: [Figma `1175:10142`](https://www.figma.com/design/iqjVoiyCQc3jseMbxS66Nv/%EC%BD%9C%EB%AF%B8%EB%B2%A0%EC%9D%B4%EB%B9%84-CallMeBaby?node-id=1175-10142&m=dev)
+
+| 요소 | 규격 |
+|---|---:|
+| Page background | `#FBFBFB` |
+| Empty card | `900×620px`, radius `20px`, white |
+| Card position | design frame 기준 `left: 510px`, `top: 280px` |
+| Empty illustration | `523.286×297px`, card 내부 `left: 188px`, `top: 37px` |
+| Title | Pretendard Bold, `34px`, `#263238` |
+| Description | Pretendard Regular, `18px`, `#706B63` |
+| Register button | `#FFC73B`, radius `18px`, padding `16px 34px`, font `20px / 600` |
+
+`+ 아이 등록하기`는 아이 등록 화면으로 이동시키며, 아이 등록 이후에만 실제 영상통화 화면으로 진입합니다.
+
 ## 5. 공통 Typography
 
 Figma의 실제 GNB 라벨은 `Pretendard Medium 20px / 24px`로 확인되었습니다. 공통 페이지 본문도 Pretendard를 기본으로 적용하고, 기능별 제목은 아래 공통 scale에서 선택합니다.
