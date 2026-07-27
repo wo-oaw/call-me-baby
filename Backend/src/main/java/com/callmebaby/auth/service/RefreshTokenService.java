@@ -109,6 +109,13 @@ public class RefreshTokenService {
                 .ifPresent(token -> token.revoke(clock.instant(), null));
     }
 
+    @Transactional
+    public void revokeAllForParent(Integer parentId) {
+        Instant now = clock.instant();
+        refreshTokenRepository.findAllByParent_IdAndRevokedAtIsNull(parentId)
+                .forEach(token -> token.revoke(now, null));
+    }
+
     private void revokeFamily(String tokenFamily, Instant revokedAt) {
         refreshTokenRepository.findAllByTokenFamilyAndRevokedAtIsNull(tokenFamily)
                 .forEach(token -> token.revoke(revokedAt, null));
