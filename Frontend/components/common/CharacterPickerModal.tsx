@@ -8,8 +8,14 @@ type CharacterPickerModalProps = {
   onComplete: (character: string) => void;
 };
 
-export function CharacterPickerModal({ open, initialSelected, onClose, onComplete }: CharacterPickerModalProps) {
+export function CharacterPickerModal({ open, initialSelected, onClose: onRequestClose, onComplete }: CharacterPickerModalProps) {
   const [selected, setSelected] = useState<string | null>(initialSelected);
+
+  const handleClose = () => {
+    setSelected(null);
+    onRequestClose();
+  };
+  const onClose = handleClose;
 
   if (!open) return null;
 
@@ -44,8 +50,10 @@ export function CharacterPickerModal({ open, initialSelected, onClose, onComplet
               aria-label={`캐릭터 ${index + 1}${selected === character ? " 선택됨" : ""}`}
               aria-pressed={selected === character}
             >
-              <img src={character} alt="" />
-              {selected === character && <span aria-hidden="true">✓</span>}
+              <span className={`character-picker-image ${index === 6 ? "character-picker-image-has-baked-border" : ""}`}>
+                <img src={character} alt="" />
+              </span>
+              {selected === character && <span className="character-picker-check" aria-hidden="true">✓</span>}
             </button>
           ))}
         </div>

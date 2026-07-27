@@ -1,5 +1,7 @@
 export const FIGMA_ASSETS = {
   logo: "https://www.figma.com/api/mcp/asset/f6d913f0-2bf2-49e1-812a-a869b6388a82",
+  childrenEmptyIllustration: "/images/children-empty-illustration.png",
+  childAddIcon: "/images/child-add-icon.svg",
   close: "https://www.figma.com/api/mcp/asset/28f756a3-a593-4573-9c61-f7f91ff318e1",
   registerAvatar: "https://www.figma.com/api/mcp/asset/48c73867-7386-41c4-bd57-74d5553acdeb",
   registerAvatarEdit: "https://www.figma.com/api/mcp/asset/f3e24422-f452-4967-b18a-aef14dcef89e",
