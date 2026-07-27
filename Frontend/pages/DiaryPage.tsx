@@ -1,8 +1,197 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { DiaryCard } from "../components/common/DiaryCard";
 import { EmptyState } from "../components/common/EmptyState";
-import { PageHeading } from "../components/common/PageHeading";
 import { mockChildren } from "../data/mockChildren";
 import { mockDiaries } from "../data/mockDiaries";
 
-export function DiaryPage() { const [childId, setChildId] = useState("all"); const diaries = childId === "all" ? mockDiaries : mockDiaries.filter((diary) => String(diary.childId) === childId); return <div className="page-stack"><PageHeading eyebrow="MEMORY DIARY" title="그림일기" description="아이와 함께한 통화가 소중한 이야기로 남아있어요." /><div className="filter-card"><label className="filter-field"><span>아이 선택</span><select value={childId} onChange={(event) => setChildId(event.target.value)}><option value="all">모든 아이</option>{mockChildren.map((child) => <option key={child.id} value={child.id}>{child.name}</option>)}</select></label><div className="date-placeholder"><span>최근 기록</span><span>⌄</span></div></div>{diaries.length ? <div className="diary-grid">{diaries.map((diary) => <DiaryCard key={diary.id} diary={diary} child={mockChildren.find((child) => child.id === diary.childId)} />)}</div> : <EmptyState title="아직 그림일기가 없어요." description="아이와 첫 통화를 시작해보세요." />}</div>; }
+const weekDays = ["일", "월", "화", "수", "목", "금", "토"];
+
+function toDateValue(date: Date) {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+function formatMonth(monthValue: string) {
+  const [year, month] = monthValue.split("-").map(Number);
+  return `${year}년 ${month}월`;
+}
+
+function formatSelectedDate(dateValue: string) {
+  const [year, month, day] = dateValue.split("-").map(Number);
+  return `${year}년 ${month}월 ${day}일`;
+}
+
+function moveMonth(monthValue: string, amount: number) {
+  const [year, month] = monthValue.split("-").map(Number);
+  const target = new Date(year, month - 1 + amount, 1);
+  return `${target.getFullYear()}-${String(target.getMonth() + 1).padStart(2, "0")}`;
+}
+
+function createCalendarDays(monthValue: string) {
+  const [year, month] = monthValue.split("-").map(Number);
+  const firstDay = new Date(year, month - 1, 1).getDay();
+  const lastDate = new Date(year, month, 0).getDate();
+
+  return Array.from({ length: 42 }, (_, index) => {
+    const day = index - firstDay + 1;
+    const date = new Date(year, month - 1, day);
+    return {
+      date: toDateValue(date),
+      day: date.getDate(),
+      isCurrentMonth: day >= 1 && day <= lastDate,
+    };
+  });
+}
+
+export function DiaryPage() {
+  const [selectedChildId, setSelectedChildId] = useState("all");
+  const [selectedMonth, setSelectedMonth] = useState("2026-07");
+  const [selectedDate, setSelectedDate] = useState<string | null>(null);
+  const [isCalendarOpen, setIsCalendarOpen] = useState(false);
+
+  const childDiaries = useMemo(
+    () => selectedChildId === "all"
+      ? mockDiaries
+      : mockDiaries.filter((diary) => String(diary.childId) === selectedChildId),
+    [selectedChildId],
+  );
+
+  const availableDates = useMemo(
+    () => new Set(childDiaries.map((diary) => diary.date)),
+    [childDiaries],
+  );
+
+  const diaries = childDiaries
+    .filter((diary) => selectedDate ? diary.date === selectedDate : diary.date.startsWith(selectedMonth))
+    .sort((first, second) => `${second.date}${second.time}`.localeCompare(`${first.date}${first.time}`));
+
+  const calendarDays = createCalendarDays(selectedMonth);
+
+  const changeMonth = (amount: number) => {
+    setSelectedMonth((current) => moveMonth(current, amount));
+    setSelectedDate(null);
+  };
+
+  const selectDate = (date: string) => {
+    setSelectedMonth(date.slice(0, 7));
+    setSelectedDate(date);
+    setIsCalendarOpen(false);
+  };
+
+  return (
+    <div className="diary-flow-page">
+      <section className="diary-collection" aria-labelledby="diary-collection-title">
+        <header className="diary-collection-heading">
+          <h1 id="diary-collection-title">우리 아이의 그림일기</h1>
+          <p>아이와 함께 만든 그림과 이야기를 날짜별로 모아보세요.</p>
+        </header>
+
+        <div className="diary-filter-row">
+          <div className="diary-child-filter" aria-label="아이별 필터">
+            <button
+              type="button"
+              className={selectedChildId === "all" ? "is-selected" : ""}
+              aria-pressed={selectedChildId === "all"}
+              onClick={() => setSelectedChildId("all")}
+            >
+              <span aria-hidden="true">모두</span>
+              <small>전체</small>
+            </button>
+            {mockChildren.map((child) => (
+              <button
+                key={child.id}
+                type="button"
+                className={selectedChildId === String(child.id) ? "is-selected" : ""}
+                aria-pressed={selectedChildId === String(child.id)}
+                onClick={() => setSelectedChildId(String(child.id))}
+              >
+                <span aria-hidden="true">{child.avatar}</span>
+                <small>{child.name}</small>
+              </button>
+            ))}
+          </div>
+
+          <div className="diary-date-filter">
+            <button
+              type="button"
+              className="diary-month-button"
+              aria-expanded={isCalendarOpen}
+              onClick={() => setIsCalendarOpen((current) => !current)}
+            >
+              <span>{selectedDate ? formatSelectedDate(selectedDate) : formatMonth(selectedMonth)}</span>
+              <span aria-hidden="true">{isCalendarOpen ? "⌃" : "⌄"}</span>
+            </button>
+
+            {selectedDate && (
+              <button
+                type="button"
+                className="diary-filter-reset"
+                onClick={() => setSelectedDate(null)}
+              >
+                날짜 선택 해제
+              </button>
+            )}
+
+            {isCalendarOpen && (
+              <div className="diary-calendar" role="dialog" aria-label="그림일기 날짜 선택">
+                <div className="diary-calendar-heading">
+                  <button type="button" onClick={() => changeMonth(-1)} aria-label="이전 달">‹</button>
+                  <strong>{formatMonth(selectedMonth)}</strong>
+                  <button type="button" onClick={() => changeMonth(1)} aria-label="다음 달">›</button>
+                </div>
+                <div className="diary-calendar-grid diary-calendar-weekdays" aria-hidden="true">
+                  {weekDays.map((day) => <span key={day}>{day}</span>)}
+                </div>
+                <div className="diary-calendar-grid">
+                  {calendarDays.map((calendarDay) => (
+                    <button
+                      key={calendarDay.date}
+                      type="button"
+                      className={[
+                        calendarDay.isCurrentMonth ? "" : "is-outside",
+                        selectedDate === calendarDay.date ? "is-selected" : "",
+                        availableDates.has(calendarDay.date) ? "has-diary" : "",
+                      ].join(" ")}
+                      onClick={() => selectDate(calendarDay.date)}
+                      aria-label={`${formatSelectedDate(calendarDay.date)}${availableDates.has(calendarDay.date) ? ", 그림일기 있음" : ""}`}
+                    >
+                      {calendarDay.day}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {diaries.length > 0 ? (
+          <div className="diary-collection-grid">
+            {diaries.map((diary) => (
+              <DiaryCard
+                key={diary.id}
+                diary={diary}
+                child={mockChildren.find((child) => child.id === diary.childId)}
+              />
+            ))}
+          </div>
+        ) : (
+          <EmptyState
+            title="선택한 날짜에는 그림일기가 없어요."
+            description="다른 아이나 날짜를 선택해보세요."
+          />
+        )}
+      </section>
+
+      <button
+        type="button"
+        className="diary-scroll-top"
+        aria-label="페이지 위로 이동"
+        onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
+      >
+        ↑
+      </button>
+    </div>
+  );
+}

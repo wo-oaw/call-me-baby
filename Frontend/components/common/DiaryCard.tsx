@@ -2,22 +2,31 @@ import { Link } from "react-router-dom";
 import type { MockChild } from "../../data/mockChildren";
 import type { MockDiary } from "../../data/mockDiaries";
 import { ROUTES } from "../../constants/routes";
+import { DiaryArtwork } from "../diary/DiaryArtwork";
 
-type DiaryCardProps = { diary: MockDiary; child?: MockChild };
+type DiaryCardProps = {
+  diary: MockDiary;
+  child?: MockChild;
+};
+
+function formatDiaryDate(date: string, time: string) {
+  const [year, month, day] = date.split("-").map(Number);
+  return `${year}년 ${month}월 ${day}일 ${time}`;
+}
 
 export function DiaryCard({ diary, child }: DiaryCardProps) {
   return (
-    <Link className="diary-card" to={ROUTES.diaryDetail(diary.id)}>
-      <div className="diary-thumbnail" role="img" aria-label={`${diary.title} 그림 placeholder`}>
-        <span aria-hidden="true">✦</span>
-        <small>그림 placeholder</small>
-      </div>
-      <div className="diary-card-content">
-        <div className="diary-card-meta"><span>{diary.date}</span><span>{diary.duration}</span></div>
-        <h2>{diary.title}</h2>
-        <p>{child ? `${child.name}와 함께한 통화` : "아이와 함께한 통화"}</p>
-      </div>
-      <span className="card-arrow" aria-hidden="true">→</span>
+    <Link
+      className={`diary-polaroid diary-polaroid-${diary.id % 3}`}
+      to={ROUTES.diaryDetail(diary.id)}
+      aria-label={`${diary.title} 상세보기`}
+    >
+      <span className="diary-tape" aria-hidden="true" />
+      <DiaryArtwork variant={diary.artwork} />
+      <span className="diary-polaroid-footer">
+        <span className="diary-child-avatar" aria-hidden="true">{child?.avatar ?? "🙂"}</span>
+        <strong>{formatDiaryDate(diary.date, diary.time)}</strong>
+      </span>
     </Link>
   );
 }
