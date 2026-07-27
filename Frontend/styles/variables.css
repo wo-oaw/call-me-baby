@@ -27,4 +27,16 @@
   --radius-md: 12px;
   --radius-lg: 20px;
   --header-height: 64px;
+
+  --cmb-gnb-height: 188px;
+  --cmb-page-gutter: 60px;
+  --cmb-gnb-icon-muted: #dcdcdc;
+  --cmb-gnb-label-muted: #888888;
+  --cmb-gnb-icon-active: #ffc505;
+  --cmb-gnb-label-active: #222222;
+  --cmb-gnb-active-surface: rgb(255 197 5 / 15%);
+  --cmb-font-family: Pretendard, "Noto Sans KR", Inter, sans-serif;
+  --cmb-call-surface: #fef8ef;
+  --cmb-call-button: #fff0cb;
+  --cmb-call-danger: #d95347;
 }

@@ -1,19 +1,24 @@
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import { Button } from "../components/common/Button";
 import { DiaryCard } from "../components/common/DiaryCard";
+import { ProfileSetupModal } from "../components/common/ProfileSetupModal";
 import { mockChildren } from "../data/mockChildren";
 import { mockDiaries } from "../data/mockDiaries";
 import { ROUTES } from "../constants/routes";
 
 export function HomePage() {
+  const [profileSetupOpen, setProfileSetupOpen] = useState(false);
+
   return (
+    <>
     <div className="page-stack home-page">
       <section className="home-hero" aria-labelledby="home-title">
         <div>
           <p className="eyebrow">CALLMEBABY FAMILY SPACE</p>
           <h2 id="home-title">오늘도 <em>아이와 마음을 나눠요.</em></h2>
           <p>영상통화로 만나고, 함께 만든 순간을 그림일기로 남겨보세요.</p>
-          <Button to={ROUTES.callPrepare} size="large">영상통화 준비하기 <span aria-hidden="true">→</span></Button>
+          <Button onClick={() => setProfileSetupOpen(true)} size="large" data-testid="home-video-call-button">영상통화 시작하기 <span aria-hidden="true">→</span></Button>
         </div>
         <div className="home-hero-art" aria-hidden="true">
           <span className="hero-sun">☀</span>
@@ -41,7 +46,7 @@ export function HomePage() {
                 <strong>{child.name}</strong>
                 <span>{child.nickname}</span>
               </div>
-              <Button size="small" to={ROUTES.callPrepare}>통화하기</Button>
+              <Button size="small" onClick={() => setProfileSetupOpen(true)}>통화하기</Button>
             </article>
           ))}
         </div>
@@ -62,5 +67,11 @@ export function HomePage() {
         </div>
       </section>
     </div>
+      <ProfileSetupModal
+        open={profileSetupOpen}
+        onClose={() => setProfileSetupOpen(false)}
+        onComplete={() => setProfileSetupOpen(false)}
+      />
+    </>
   );
 }

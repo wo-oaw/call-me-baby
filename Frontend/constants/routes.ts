@@ -19,8 +19,8 @@ export const ROUTE_PATTERNS = {
 };
 
 export const NAV_ITEMS = [
-  { label: "영상통화", to: ROUTES.callPrepare },
-  { label: "그림일기", to: ROUTES.diary },
-  { label: "아이 관리", to: ROUTES.children },
-  { label: "로그인", to: ROUTES.login },
-];
+  { key: "videoCall", label: "영상통화", icon: "▣", to: ROUTES.callPrepare },
+  { key: "diary", label: "그림일기", icon: "✦", to: ROUTES.diary },
+  { key: "children", label: "아이 관리", icon: "♧", to: ROUTES.children },
+  { key: "my", label: "마이", icon: "●", to: ROUTES.mypage },
+] as const;
