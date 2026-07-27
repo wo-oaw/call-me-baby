@@ -74,7 +74,9 @@ public class OAuthCallbackService {
                 .queryParam("redirect_uri", registration.getRedirectUri())
                 .queryParam("response_type", "code")
                 .queryParam("state", state);
-        registration.getScopes().forEach(scope -> builder.queryParam("scope", scope));
+        if (!registration.getScopes().isEmpty()) {
+            builder.queryParam("scope", String.join(" ", registration.getScopes()));
+        }
         return builder.build().encode().toUri();
     }
 
