@@ -241,6 +241,7 @@ src/main/java/com/callmebaby
 - OAuth exchange 응답에는 Access Token만 JSON으로 반환하고, Refresh Token은 `refresh_token` HttpOnly Cookie로 설정합니다.
 - OAuth 계정은 `provider + provider_user_id` 조합으로 조회하며 이메일로 자동 병합하지 않습니다. 동일 부모의 동일 provider 중복 연결은 `(parent_id, provider)` unique 제약으로 막습니다.
 - 그림일기 응답의 `title`은 최대 100자이며 AI 생성 전에는 `null`일 수 있습니다.
+- 아이 생성 제한은 `app.child.max-count` 설정으로 관리하며 기본값은 부모당 최대 4명입니다. 아이 생성 서비스는 `ChildCreationPolicy`를 통해 제한을 검증합니다.
 - `/api/auth/refresh`와 `/api/auth/logout`은 request body 없이 `refresh_token` Cookie를 사용합니다.
 - Refresh Token 원문은 DB에 저장하지 않고 hash만 저장하며, 재발급 시 rotation합니다.
 - Cookie를 자동 전송하는 refresh·logout 요청에는 CSRF 방어를 적용합니다.

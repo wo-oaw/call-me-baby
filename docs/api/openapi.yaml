@@ -1511,6 +1511,7 @@ components:
     ChildCreateRequest:
       type: object
       required: [name, birthDate]
+      description: 부모 계정 하나당 아이는 최대 4명까지 등록할 수 있습니다.
       properties:
         name: { type: string, minLength: 1, maxLength: 100 }
         birthDate: { type: string, format: date }
