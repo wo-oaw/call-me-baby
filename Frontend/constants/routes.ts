@@ -21,5 +21,5 @@ export const NAV_ITEMS = [
   { label: "영상통화", to: ROUTES.callPrepare },
   { label: "그림일기", to: ROUTES.diary },
   { label: "아이 관리", to: ROUTES.children },
-  { label: "마이페이지", to: ROUTES.mypage },
+  { label: "로그인", to: ROUTES.login },
 ];
