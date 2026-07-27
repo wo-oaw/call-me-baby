@@ -155,6 +155,77 @@ def calibrate_threshold(
     return best
 
 
+def top1_margin_predictions(
+    results: Sequence[dict[str, Any]],
+    min_similarity: float,
+    min_margin: float,
+) -> list[set[str]]:
+    predictions: list[set[str]] = []
+    for result in results:
+        top1 = result["candidates"][0]
+        top2 = result["candidates"][1]
+        margin = top1["similarity"] - top2["similarity"]
+        predictions.append(
+            {top1["interestKey"]}
+            if top1["similarity"] >= min_similarity and margin >= min_margin
+            else set()
+        )
+    return predictions
+
+
+def calibrate_conservative_policy(
+    samples: Sequence[dict[str, Any]],
+    results: Sequence[dict[str, Any]],
+    kiwi_sets: Sequence[set[str]],
+) -> dict[str, Any]:
+    expected_sets = [set(sample["expectedInterestKeys"]) for sample in samples]
+    similarities = {float(result["candidates"][0]["similarity"]) for result in results}
+    margins = {
+        float(
+            result["candidates"][0]["similarity"]
+            - result["candidates"][1]["similarity"]
+        )
+        for result in results
+    }
+    similarities.add(1.000001)
+    margins.add(max(margins) + 0.000001)
+
+    best: dict[str, Any] | None = None
+    for min_similarity in sorted(similarities):
+        for min_margin in sorted(margins):
+            e5_sets = top1_margin_predictions(results, min_similarity, min_margin)
+            hybrid_sets = [kiwi | e5 for kiwi, e5 in zip(kiwi_sets, e5_sets)]
+            metrics = classification_metrics(expected_sets, hybrid_sets)
+            precision = metrics["precision"]
+            recall = metrics["recall"]
+            f_half = (
+                1.25 * precision * recall / (0.25 * precision + recall)
+                if precision + recall
+                else 0.0
+            )
+            score = (
+                f_half,
+                precision,
+                metrics["f1"],
+                recall,
+                min_margin,
+                min_similarity,
+            )
+            if best is None or score > best["selectionScore"]:
+                best = {
+                    "minSimilarity": min_similarity,
+                    "minTop1Top2Margin": min_margin,
+                    "selectionMetric": "F0.5",
+                    "f0.5": f_half,
+                    "metrics": metrics,
+                    "selectionScore": score,
+                }
+
+    assert best is not None
+    best.pop("selectionScore")
+    return best
+
+
 def kiwi_predictions(
     extractor: MvpInterestExtractor,
     samples: Sequence[dict[str, Any]],
@@ -334,6 +405,11 @@ def run_experiment(repeat: int = 5, device: str = "cpu") -> dict[str, Any]:
     )
     selected_threshold = dev_variants[selected_variant]["calibration"]["threshold"]
     selected_retriever = retrievers[selected_variant]
+    conservative_policy = calibrate_conservative_policy(
+        dev_samples,
+        dev_results_by_variant[selected_variant],
+        dev_kiwi,
+    )
     hybrid = HybridInterestExtractor(semantic_retriever=selected_retriever)
     test_results = selected_retriever.search_batch(
         [sample["text"] for sample in test_samples],
@@ -366,6 +442,7 @@ def run_experiment(repeat: int = 5, device: str = "cpu") -> dict[str, Any]:
             "variants": dev_variants,
             "selectedPassageVariant": selected_variant,
             "selectedThreshold": selected_threshold,
+            "conservativePolicy": conservative_policy,
         },
         "test": {
             "passageVariant": selected_variant,
@@ -375,6 +452,20 @@ def run_experiment(repeat: int = 5, device: str = "cpu") -> dict[str, Any]:
                 test_results,
                 selected_threshold,
                 test_kiwi,
+            ),
+            "conservativePolicyEvaluation": classification_metrics(
+                [set(sample["expectedInterestKeys"]) for sample in test_samples],
+                [
+                    kiwi_set | e5_set
+                    for kiwi_set, e5_set in zip(
+                        test_kiwi,
+                        top1_margin_predictions(
+                            test_results,
+                            conservative_policy["minSimilarity"],
+                            conservative_policy["minTop1Top2Margin"],
+                        ),
+                    )
+                ],
             ),
         },
     }
@@ -401,6 +492,7 @@ def summarize(report: dict[str, Any]) -> dict[str, Any]:
             "variants": dev_summary,
             "selectedPassageVariant": report["dev"]["selectedPassageVariant"],
             "selectedThreshold": report["dev"]["selectedThreshold"],
+            "conservativePolicy": report["dev"]["conservativePolicy"],
         },
         "test": {
             "passageVariant": report["test"]["passageVariant"],
@@ -409,6 +501,7 @@ def summarize(report: dict[str, Any]) -> dict[str, Any]:
             "kiwi": test_evaluation["kiwi"],
             "e5": test_evaluation["e5"],
             "hybridUnion": test_evaluation["hybridUnion"],
+            "conservativeHybrid": report["test"]["conservativePolicyEvaluation"],
             "failedCases": [
                 case
                 for case in test_evaluation["cases"]

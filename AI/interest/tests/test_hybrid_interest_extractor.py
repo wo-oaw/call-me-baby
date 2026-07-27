@@ -12,13 +12,15 @@ from hybrid_interest_extractor import HybridInterestExtractor  # noqa: E402
 
 
 class FakeSemanticRetriever:
-    def __init__(self, similarity: float = 0.9) -> None:
+    def __init__(self, similarity: float = 0.9, margin: float = 0.1) -> None:
         self.similarity = similarity
+        self.margin = margin
 
     def search_batch(self, texts: list[str], top_k: int = 3) -> list[dict]:
         return [
             {
                 "text": text,
+                "top1Top2Margin": self.margin,
                 "candidates": [
                     {
                         "interestKey": "DINOSAURS",
@@ -70,6 +72,14 @@ class HybridInterestExtractorTest(unittest.TestCase):
 
     def test_below_threshold_semantic_candidate_is_removed(self) -> None:
         extractor = HybridInterestExtractor(FakeSemanticRetriever(0.8))
+        result = extractor.extract("아주 옛날에 살던 거대한 생물을 봤어.")
+
+        self.assertNotIn("DINOSAURS", self._by_key(result))
+
+    def test_low_margin_e5_only_candidate_is_removed(self) -> None:
+        extractor = HybridInterestExtractor(
+            FakeSemanticRetriever(similarity=0.9, margin=0.001)
+        )
         result = extractor.extract("아주 옛날에 살던 거대한 생물을 봤어.")
 
         self.assertNotIn("DINOSAURS", self._by_key(result))

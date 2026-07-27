@@ -32,6 +32,7 @@ class HybridInterestExtractor(MvpInterestExtractor):
         semantic_retriever: E5InterestRetriever | None = None,
         config_path: Path | str = DEFAULT_CONFIG_PATH,
         device: str = "cpu",
+        semantic_candidate_policy: str | None = None,
     ) -> None:
         super().__init__()
         self.hybrid_config = load_hybrid_config(config_path)
@@ -41,6 +42,18 @@ class HybridInterestExtractor(MvpInterestExtractor):
         )
         self.semantic_threshold = float(self.hybrid_config["minSimilarity"])
         self.semantic_top_k = int(self.hybrid_config["topK"])
+        self.semantic_candidate_policy = (
+            semantic_candidate_policy
+            or self.hybrid_config["semanticCandidatePolicy"]
+        )
+        if self.semantic_candidate_policy not in {
+            "TOP3_THRESHOLD",
+            "TOP1_SCORE_AND_MARGIN",
+        }:
+            raise ValueError("unsupported semantic candidate policy")
+        self.semantic_min_margin = float(
+            self.hybrid_config["minTop1Top2Margin"]
+        )
 
     def _clause_preference(
         self,
@@ -86,6 +99,14 @@ class HybridInterestExtractor(MvpInterestExtractor):
             zip(clauses, semantic_results)
         ):
             preference, preference_evidence = self._clause_preference(clause)
+            margin = semantic_result.get("top1Top2Margin")
+            if margin is None:
+                margin = (
+                    semantic_result["candidates"][0]["similarity"]
+                    - semantic_result["candidates"][1]["similarity"]
+                    if len(semantic_result["candidates"]) > 1
+                    else 1.0
+                )
             for semantic in semantic_result["candidates"]:
                 if semantic["similarity"] < self.semantic_threshold:
                     continue
@@ -93,6 +114,16 @@ class HybridInterestExtractor(MvpInterestExtractor):
                 interest = self.interests[semantic["interestKey"]]
                 candidate = candidates.get(interest.key)
                 if candidate is None:
+                    is_conservative_match = (
+                        semantic["rank"] == 1
+                        and margin >= self.semantic_min_margin
+                    )
+                    if (
+                        self.semantic_candidate_policy
+                        == "TOP1_SCORE_AND_MARGIN"
+                        and not is_conservative_match
+                    ):
+                        continue
                     candidate = {
                         "interestKey": interest.key,
                         "interestName": interest.name,
@@ -143,7 +174,9 @@ class HybridInterestExtractor(MvpInterestExtractor):
         result["hybridPolicy"] = {
             "candidateMerge": "KIWI_UNION_E5_BY_CLAUSE",
             "decisionStage": "AFTER_CANDIDATE_MERGE",
+            "semanticCandidatePolicy": self.semantic_candidate_policy,
             "semanticThreshold": self.semantic_threshold,
+            "semanticMinMargin": self.semantic_min_margin,
             "thresholdStatus": self.hybrid_config["status"],
         }
         result["candidates"] = sorted(

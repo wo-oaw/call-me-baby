@@ -196,8 +196,8 @@ python mvp_experiment.py --repeat 100 --summary
 
 `hybrid_interest_extractor.py`는 절별로 다음 순서를 수행한다.
 
-1. Kiwi 후보와 E5 Top 3 후보 생성
-2. dev에서 고정한 PoC 임계값으로 E5 후보 필터링
+1. Kiwi 별칭 후보와 E5 Top 3 검색 결과 생성
+2. Kiwi 직접 후보는 유지하고, E5-only 후보는 Top 1의 유사도와 1·2위 점수 차가 모두 기준을 넘을 때만 채택
 3. 후보 합집합 생성
 4. 합친 후보에 선호·부정·반복 규칙을 한 번 적용
 
@@ -207,9 +207,10 @@ E5 자체는 감정 모델이 아니므로 유사도 점수로 긍정·부정을
 python e5_interest_retriever.py --text "아주 옛날의 거대한 생물이 궁금해"
 python hybrid_interest_extractor.py --text "아주 옛날의 거대한 생물을 좋아해"
 python e5_experiment.py --repeat 3 --summary
+python hybrid_holdout_experiment.py --summary
 ```
 
-현재 `e5_hybrid_config_v1.json`의 임계값은 소규모 PoC dev 데이터에서 얻은 값이며 운영 확정값이 아니다. 자세한 결과는 [E5 PoC 검증 결과](samples/e5_poc_result.md)에 기록한다.
+현재 `e5_hybrid_config_v1.json`의 유사도와 점수 차 기준은 소규모 PoC dev 데이터에서 얻은 값이며 운영 확정값이 아니다. 정책 결정에 사용하지 않은 별도 20개 세션 홀드아웃도 함께 평가한다. 자세한 결과는 [E5 PoC 검증 결과](samples/e5_poc_result.md)에 기록한다.
 
 ## 별칭 정책
 
