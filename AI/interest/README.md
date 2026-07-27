@@ -190,6 +190,28 @@ python mvp_experiment.py --repeat 100 --summary
 
 고정 테스트셋은 `samples/mvp_interest_test_v1.json`에 있으며, E5 정확도나 최종 통합 파이프라인 정확도를 평가하는 데이터가 아니다.
 
+## E5 의미 후보와 하이브리드 판정
+
+`e5_interest_retriever.py`는 아이 발화를 `query:`, 51개 관심사 문서를 `passage:`로 임베딩한다. 관심사 벡터는 Worker 시작 시 한 번 계산해 메모리에 보관하고, 요청에서는 아이 발화 벡터만 생성한다. 51개 규모이므로 Redis나 벡터 DB는 사용하지 않는다.
+
+`hybrid_interest_extractor.py`는 절별로 다음 순서를 수행한다.
+
+1. Kiwi 별칭 후보와 E5 Top 3 검색 결과 생성
+2. Kiwi 직접 후보는 유지하고, E5-only 후보는 Top 1의 유사도와 1·2위 점수 차가 모두 기준을 넘을 때만 채택
+3. 후보 합집합 생성
+4. 합친 후보에 선호·부정·반복 규칙을 한 번 적용
+
+E5 자체는 감정 모델이 아니므로 유사도 점수로 긍정·부정을 결정하지 않는다. 다만 E5-only 후보도 최종 하이브리드 단계에서 같은 절의 선호 표현과 연결한다.
+
+```bash
+python e5_interest_retriever.py --text "아주 옛날의 거대한 생물이 궁금해"
+python hybrid_interest_extractor.py --text "아주 옛날의 거대한 생물을 좋아해"
+python e5_experiment.py --repeat 3 --summary
+python hybrid_holdout_experiment.py --summary
+```
+
+현재 `e5_hybrid_config_v1.json`의 유사도와 점수 차 기준은 소규모 PoC dev 데이터에서 얻은 값이며 운영 확정값이 아니다. 정책 결정에 사용하지 않은 별도 20개 세션 홀드아웃도 함께 평가한다. 자세한 결과는 [E5 PoC 검증 결과](samples/e5_poc_result.md)에 기록한다.
+
 ## 별칭 정책
 
 별칭은 대표 명칭, 일상적인 동의어, 유아 표현, 흔한 표기 변형과 일부 대표 작품·브랜드명으로 구성한다. 별칭이 많아지면 탐지 범위는 넓어지지만, 일반적이거나 중의적인 표현이 늘어나면 오탐도 증가하므로 개수 자체를 목표로 하지 않는다.
