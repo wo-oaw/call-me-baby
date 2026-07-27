@@ -12,10 +12,15 @@ import { LandingPage } from "../pages/LandingPage";
 import { LoginPage } from "../pages/LoginPage";
 import { MyPage } from "../pages/MyPage";
 import { VideoCallPage } from "../pages/VideoCallPage";
+import { OAuthCallbackPage } from "../pages/OAuthCallbackPage";
 
 export function AppRoutes() {
   return (
     <Routes>
+      <Route
+        path="/oauth/callback"
+        element={<OAuthCallbackPage />}
+      />
       <Route path={ROUTES.login} element={<LoginPage />} />
       <Route element={<PageLayout />}>
         <Route index element={<LandingPage />} />
