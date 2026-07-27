@@ -33,11 +33,10 @@ export function Header() {
         />
       </Link>
 
-      {hasAccessToken && (
-        <nav
-          className="figma-header-nav"
-          aria-label="주요 메뉴"
-        >
+      <nav
+        className="figma-header-nav"
+        aria-label="주요 메뉴"
+      >
           <Link
             className={`figma-nav-item ${
               isCallActive ? "is-active" : ""
@@ -129,6 +128,7 @@ export function Header() {
             <span>아이관리</span>
           </Link>
 
+        {hasAccessToken ? (
           <Link
             className={`figma-nav-item ${
               isActive(ROUTES.mypage)
@@ -159,8 +159,16 @@ export function Header() {
 
             <span>마이</span>
           </Link>
-        </nav>
-      )}
+        ) : (
+          <Link className="figma-nav-item" to={ROUTES.login}>
+            <span
+              className="figma-nav-icon figma-nav-icon-login"
+              aria-hidden="true"
+            />
+            <span>로그인</span>
+          </Link>
+        )}
+      </nav>
     </header>
   );
 }
