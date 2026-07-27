@@ -1,0 +1,172 @@
+package com.callmebaby.diary.controller;
+
+import com.callmebaby.common.exception.BusinessException;
+import com.callmebaby.common.exception.ErrorCode;
+import com.callmebaby.common.response.ApiResponse;
+import com.callmebaby.diary.dto.DiaryListResponse;
+import com.callmebaby.diary.dto.DiaryResponse;
+import com.callmebaby.diary.dto.MemoRequest;
+import com.callmebaby.diary.dto.MemoResponse;
+import com.callmebaby.diary.service.DiaryCommandService;
+import com.callmebaby.diary.service.DiaryMemoService;
+import com.callmebaby.diary.service.DiaryQueryService;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
+import org.springframework.validation.annotation.Validated;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+@Validated
+@RestController
+@RequestMapping("/api")
+public class DiaryController {
+    private final DiaryQueryService diaryQueryService;
+    private final DiaryCommandService diaryCommandService;
+    private final DiaryMemoService diaryMemoService;
+
+    public DiaryController(
+            DiaryQueryService diaryQueryService,
+            DiaryCommandService diaryCommandService,
+            DiaryMemoService diaryMemoService
+    ) {
+        this.diaryQueryService = diaryQueryService;
+        this.diaryCommandService = diaryCommandService;
+        this.diaryMemoService = diaryMemoService;
+    }
+
+    /**
+     * 특정 아이의 그림일기 목록을 조회합니다.
+     *
+     * @param authentication 현재 인증된 부모 정보
+     * @param childId 아이 ID
+     * @param page 페이지 번호
+     * @param size 페이지 크기
+     * @return 해당 아이의 그림일기 목록과 페이지 정보
+     */
+    @GetMapping("/children/{childId}/diaries")
+    public ApiResponse<DiaryListResponse> getDiaries(
+            Authentication authentication,
+            @PathVariable Integer childId,
+            @RequestParam(defaultValue = "0") @Min(0) int page,
+            @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size
+    ) {
+        return ApiResponse.success(diaryQueryService.getDiaries(
+                currentParentId(authentication),
+                childId,
+                page,
+                size
+        ));
+    }
+
+    /**
+     * 그림일기 상세 정보를 조회합니다.
+     *
+     * @param authentication 현재 인증된 부모 정보
+     * @param diaryId 그림일기 ID
+     * @return 그림일기 상세 정보
+     */
+    @GetMapping("/diaries/{diaryId}")
+    public ApiResponse<DiaryResponse> getDiary(
+            Authentication authentication,
+            @PathVariable Integer diaryId
+    ) {
+        return ApiResponse.success(diaryQueryService.getDiary(
+                currentParentId(authentication),
+                diaryId
+        ));
+    }
+
+    /**
+     * 그림일기를 삭제합니다.
+     *
+     * @param authentication 현재 인증된 부모 정보
+     * @param diaryId 그림일기 ID
+     * @return 본문 없는 204 응답
+     */
+    @DeleteMapping("/diaries/{diaryId}")
+    public ResponseEntity<Void> deleteDiary(
+            Authentication authentication,
+            @PathVariable Integer diaryId
+    ) {
+        diaryCommandService.deleteDiary(currentParentId(authentication), diaryId);
+        return ResponseEntity.noContent().build();
+    }
+
+    /**
+     * 그림일기에 저장된 부모 메모를 조회합니다.
+     *
+     * @param authentication 현재 인증된 부모 정보
+     * @param diaryId 그림일기 ID
+     * @return 그림일기 메모 정보
+     */
+    @GetMapping("/diaries/{diaryId}/memo")
+    public ApiResponse<MemoResponse> getDiaryMemo(
+            Authentication authentication,
+            @PathVariable Integer diaryId
+    ) {
+        return ApiResponse.success(diaryMemoService.getMemo(
+                currentParentId(authentication),
+                diaryId
+        ));
+    }
+
+    /**
+     * 그림일기의 부모 메모를 저장하거나 수정합니다.
+     *
+     * @param authentication 현재 인증된 부모 정보
+     * @param diaryId 그림일기 ID
+     * @param request 저장할 메모 내용
+     * @return 저장된 그림일기 메모 정보
+     */
+    @PutMapping("/diaries/{diaryId}/memo")
+    public ApiResponse<MemoResponse> saveDiaryMemo(
+            Authentication authentication,
+            @PathVariable Integer diaryId,
+            @Valid @RequestBody MemoRequest request
+    ) {
+        return ApiResponse.success(diaryMemoService.saveMemo(
+                currentParentId(authentication),
+                diaryId,
+                request.memoContent()
+        ));
+    }
+
+    /**
+     * 그림일기에 저장된 부모 메모를 삭제합니다.
+     *
+     * @param authentication 현재 인증된 부모 정보
+     * @param diaryId 그림일기 ID
+     * @return 본문 없는 204 응답
+     */
+    @DeleteMapping("/diaries/{diaryId}/memo")
+    public ResponseEntity<Void> deleteDiaryMemo(
+            Authentication authentication,
+            @PathVariable Integer diaryId
+    ) {
+        diaryMemoService.deleteMemo(currentParentId(authentication), diaryId);
+        return ResponseEntity.noContent().build();
+    }
+
+    /**
+     * 인증 principal에 담긴 부모 ID를 정수로 변환합니다.
+     *
+     * @param authentication 현재 인증 정보
+     * @return 현재 부모 ID
+     */
+    private Integer currentParentId(Authentication authentication) {
+        try {
+            return Integer.valueOf(authentication.getName());
+        } catch (NumberFormatException exception) {
+            throw new BusinessException(ErrorCode.UNAUTHORIZED);
+        }
+    }
+}

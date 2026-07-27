@@ -1,0 +1,62 @@
+{
+  "version": "1.0.0",
+  "windowSizes": [2, 3],
+  "allowedFocusTags": ["NNG", "NNP", "SL"],
+  "rules": [
+    {
+      "alias": "눈",
+      "interestKey": "WEATHER_SEASONS",
+      "contextTerms": ["내리다", "오다", "쌓이다", "눈사람", "겨울"]
+    },
+    {
+      "alias": "눈",
+      "interestKey": "BODY_GROWTH",
+      "contextTerms": ["아프다", "간지럽다", "비비다", "감다", "뜨다", "안과"]
+    },
+    {
+      "alias": "새",
+      "interestKey": "WILD_ANIMALS",
+      "contextTerms": ["날다", "울다", "지저귀다", "날개", "부리", "둥지", "나무"]
+    },
+    {
+      "alias": "달",
+      "interestKey": "SPACE_ASTRONOMY",
+      "contextTerms": ["밤", "하늘", "둥글다", "뜨다", "빛나다"]
+    },
+    {
+      "alias": "해",
+      "interestKey": "SPACE_ASTRONOMY",
+      "contextTerms": ["뜨다", "지다", "하늘", "밝다", "햇빛"]
+    },
+    {
+      "alias": "이",
+      "interestKey": "BODY_GROWTH",
+      "contextTerms": ["흔들리다", "빠지다", "치과", "치아", "양치", "썩다"]
+    },
+    {
+      "alias": "꽃",
+      "interestKey": "PLANTS_GARDENING",
+      "contextTerms": ["피다", "심다", "향기", "화분", "꽃밭"]
+    },
+    {
+      "alias": "산",
+      "interestKey": "EARTH_NATURE",
+      "contextTerms": ["오르다", "정상", "등산", "산길"]
+    },
+    {
+      "alias": "강",
+      "interestKey": "EARTH_NATURE",
+      "contextTerms": ["물", "흐르다", "강물", "다리"]
+    },
+    {
+      "alias": "별",
+      "interestKey": "SPACE_ASTRONOMY",
+      "contextTerms": ["반짝이다", "밤", "하늘", "별자리"]
+    },
+    {
+      "alias": "책",
+      "interestKey": "BOOK_PICTURE_BOOK",
+      "contextTerms": ["읽다", "독서", "도서관", "페이지", "그림책", "동화책"]
+    }
+  ]
+}

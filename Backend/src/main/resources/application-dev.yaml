@@ -60,3 +60,5 @@ app:
     url: ${LIVEKIT_URL:ws://localhost:7880}
     api-key: ${LIVEKIT_API_KEY:devkey}
     api-secret: ${LIVEKIT_API_SECRET:callmebaby-livekit-local-secret-2026-07-23}
+  h2-console:
+    enabled: true
