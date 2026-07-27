@@ -239,7 +239,7 @@ src/main/java/com/callmebaby
 - `/actuator/health`는 일반 API envelope을 사용하지 않습니다.
 - OAuth callback query에는 자체 Access Token을 넣지 않고 일회용 loginCode만 전달합니다.
 - OAuth exchange 응답에는 Access Token만 JSON으로 반환하고, Refresh Token은 `refresh_token` HttpOnly Cookie로 설정합니다.
-- OAuth 계정은 `provider + provider_user_id` 조합으로 조회하며 이메일로 자동 병합하지 않습니다. 동일 부모의 동일 provider 중복 연결은 `(parent_id, provider)` unique 제약으로 막습니다.
+- OAuth 계정은 `provider + provider_user_id` 조합으로 조회하며 이메일로 자동 병합하지 않습니다. 서로 다른 provider 계정을 하나의 부모 계정으로 연결하거나 기존 부모 계정을 병합하는 기능은 제공하지 않습니다. 따라서 카카오·네이버·구글 계정은 각각 별도의 부모 계정으로 생성될 수 있으며, `(parent_id, provider)` unique 제약은 동일 provider의 중복 연결을 방어합니다.
 - `DELETE /api/parents/me`는 부모 데이터를 삭제하지 않고 `account_status=false`로 비활성화하며, 모든 Refresh Token을 폐기하고 Cookie를 삭제합니다.
 - 그림일기 응답의 `title`은 최대 100자이며 AI 생성 전에는 `null`일 수 있습니다.
 - 아이 생성 제한은 `app.child.max-count` 설정으로 관리하며 기본값은 부모당 최대 4명입니다. 아이 생성 서비스는 `ChildCreationPolicy`를 통해 제한을 검증합니다.

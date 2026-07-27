@@ -169,7 +169,7 @@ Entity 생성자는 외부에서 임의로 호출하지 못하도록 제한하�
 - Access Token, 비밀번호, API Secret, DB 비밀번호를 저장소에 올리지 않습니다.
 - OAuth provider Client ID·Secret과 callback 설정은 환경 변수로 관리합니다.
 - OAuth provider 사용자 식별은 이메일이 아니라 `provider + provider_user_id`를 사용합니다.
-- 동일 부모 계정의 동일 provider 중복 연결은 `(parent_id, provider)` unique 제약으로 방지합니다.
+- 서로 다른 OAuth provider 계정의 자동 병합·연결은 지원하지 않습니다. 동일 부모 계정의 동일 provider 중복 연결은 `(parent_id, provider)` unique 제약으로 방지합니다.
 - `Parent`에는 email·password·`terms_agreed`를 저장하지 않습니다. 신규 OAuth 가입의 서비스 약관 동의는 exchange 단계에서 확인합니다.
 - 그림일기 `title`은 최대 100자이며 AI 생성 전에는 `NULL`일 수 있습니다. `body`도 생성 전에는 `NULL`일 수 있습니다.
 - 이미지 원본은 DB에 저장하지 않고 S3 Object Key를 사용합니다.
