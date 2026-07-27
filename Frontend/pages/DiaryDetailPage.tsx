@@ -12,6 +12,20 @@ function formatDiaryDate(date: string, time: string) {
   return `${year}년 ${month}월 ${day}일 ${time}`;
 }
 
+const MANUSCRIPT_COLUMNS = 20;
+const MANUSCRIPT_MIN_ROWS = 16;
+
+function createManuscriptCells(story: string) {
+  const characters = Array.from(story.replace(/\r?\n/g, " "));
+  const requiredRows = Math.ceil(characters.length / MANUSCRIPT_COLUMNS);
+  const rowCount = Math.max(MANUSCRIPT_MIN_ROWS, requiredRows);
+
+  return Array.from(
+    { length: rowCount * MANUSCRIPT_COLUMNS },
+    (_, index) => characters[index] ?? " ",
+  );
+}
+
 export function DiaryDetailPage() {
   const { diaryId } = useParams();
   const [activePage, setActivePage] = useState<"diary" | "memo">("diary");
@@ -27,6 +41,7 @@ export function DiaryDetailPage() {
   }
 
   const child = mockChildren.find((item) => item.id === diary.childId);
+  const manuscriptCells = createManuscriptCells(diary.story);
 
   return (
     <div className="diary-detail-page">
@@ -59,23 +74,24 @@ export function DiaryDetailPage() {
         <section className="diary-detail-writing" aria-live="polite">
           {activePage === "memo" && diary.memo ? (
             <div className="diary-memo-paper">
-              <span className="diary-paper-clip" aria-hidden="true">⌇</span>
-              <p className="diary-page-label">보호자 메모</p>
-              <h2>오늘의 마음을 남겨요</h2>
-              <p>{diary.memo}</p>
-              <span className="memo-decoration" aria-hidden="true">♡ ✦　　✿</span>
+              <img
+                className="diary-memo-image"
+                src="/images/parent-memo-note.png"
+                alt=""
+                aria-hidden="true"
+              />
+              <div className="diary-memo-writing">
+                <p>{diary.memo}</p>
+              </div>
             </div>
           ) : (
             <div className="diary-story-paper">
-              <p className="diary-page-label">오늘의 그림일기</p>
-              <h2>{diary.title}</h2>
-              <p>{diary.story}</p>
-              <div className="diary-conversation-summary">
-                {diary.conversation.map((line, index) => (
-                  <p key={`${line.speaker}-${index}`}>
-                    <strong>{line.speaker}</strong>
-                    <span>{line.text}</span>
-                  </p>
+              <p className="diary-story-accessible">{diary.story}</p>
+              <div className="diary-manuscript-grid" aria-hidden="true">
+                {manuscriptCells.map((character, index) => (
+                  <span key={index}>
+                    {character === " " ? "\u00a0" : character}
+                  </span>
                 ))}
               </div>
             </div>
