@@ -249,7 +249,7 @@ pipeline {
             steps {
                 script {
                     withEnv([
-                            "VERCEL_WORKDIR=/workspace",
+                            "VERCEL_WORKDIR=/workspace/Frontend",
                             "VERCEL_ORG_ID=${params.VERCEL_ORG_ID}",
                             "VERCEL_PROJECT_ID=${params.VERCEL_PROJECT_ID}"
                     ]) {
