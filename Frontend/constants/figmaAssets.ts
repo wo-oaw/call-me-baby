@@ -1,0 +1,26 @@
+export const FIGMA_ASSETS = {
+  logo: "https://www.figma.com/api/mcp/asset/f6d913f0-2bf2-49e1-812a-a869b6388a82",
+  close: "https://www.figma.com/api/mcp/asset/28f756a3-a593-4573-9c61-f7f91ff318e1",
+  registerAvatar: "https://www.figma.com/api/mcp/asset/48c73867-7386-41c4-bd57-74d5553acdeb",
+  registerAvatarEdit: "https://www.figma.com/api/mcp/asset/f3e24422-f452-4967-b18a-aef14dcef89e",
+  videoCall: "https://www.figma.com/api/mcp/asset/47795f78-f1ce-4a01-b25a-0b1ed9b828ae",
+  drawingDiary: "https://www.figma.com/api/mcp/asset/2326c8a9-58d3-43bd-b011-f87e1a8e9380",
+  children: "https://www.figma.com/api/mcp/asset/7cd472ca-2043-4739-9724-5a863d7e1dde",
+  myPage: "https://www.figma.com/api/mcp/asset/7595596b-ce65-4b62-9d8e-5877555ac890",
+  hover: {
+    videoCall: "https://www.figma.com/api/mcp/asset/4a512ece-8342-4c06-a33d-5c2ab603c3b1",
+    drawingDiary: "https://www.figma.com/api/mcp/asset/1cccb59c-b907-4f29-85d4-dea4f3c57e40",
+    children: "https://www.figma.com/api/mcp/asset/569de534-12d3-4214-ae66-ee73bd9edddc",
+    myPage: "https://www.figma.com/api/mcp/asset/cfea7c47-d28d-4b33-adb6-317da3e20af1",
+  },
+  characters: [
+    "https://www.figma.com/api/mcp/asset/7a07e830-dede-46ba-a0bc-8637559bb49c",
+    "https://www.figma.com/api/mcp/asset/2ff5d370-20de-465b-9ad8-9ee26224c8f6",
+    "https://www.figma.com/api/mcp/asset/6ccc4cf6-a3fd-440a-aea4-da1504b15f89",
+    "https://www.figma.com/api/mcp/asset/986dee46-8db8-4624-9e76-d28bbf8e8d58",
+    "https://www.figma.com/api/mcp/asset/5896c5fa-624a-483c-9a5d-fdd1ccabe4ef",
+    "https://www.figma.com/api/mcp/asset/3498a87a-049b-4407-9a6e-4304407184b5",
+    "https://www.figma.com/api/mcp/asset/8c7216e6-6d88-41b9-a9c3-d6b6f96a5ddc",
+    "https://www.figma.com/api/mcp/asset/39cdc06d-d445-40b3-817c-8b97320e0219",
+  ],
+} as const;

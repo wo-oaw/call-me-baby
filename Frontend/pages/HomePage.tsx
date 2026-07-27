@@ -1,44 +1,15 @@
-import { Link } from "react-router-dom";
+import { Button } from "../components/common/Button";
 import { ROUTES } from "../constants/routes";
 
 export function HomePage() {
   return (
-    <div className="member-home">
-      <section className="member-home-intro" aria-labelledby="member-home-title">
-        <h1 id="member-home-title">
-          김수진님
-          <br />
-          오늘은 아이와
-          <br />
-          어떤 활동을 해볼까요?
-        </h1>
-        <p>아이와 얼굴을 보며 다정한 하루를 만들어 보세요.</p>
-      </section>
-
-      <section className="member-home-actions" aria-label="서비스 바로가기">
-        <Link className="member-action-card member-call-card" to={ROUTES.callPrepare}>
-          <div className="member-card-heading">
-            <h2>영상통화 하기</h2>
-            <span aria-hidden="true">→</span>
-          </div>
-          <div className="member-card-art member-call-art" aria-hidden="true">
-            <span className="member-art-tablet">▣</span>
-            <span className="member-art-child">🐶</span>
-            <span className="member-art-heart">♥</span>
-          </div>
-        </Link>
-
-        <Link className="member-action-card member-diary-card" to={ROUTES.diary}>
-          <div className="member-card-heading">
-            <h2>그림일기 보기</h2>
-            <span aria-hidden="true">→</span>
-          </div>
-          <div className="member-card-art member-diary-art" aria-hidden="true">
-            <span className="member-art-rabbit">🐰</span>
-            <span className="member-art-book">▤</span>
-          </div>
-        </Link>
-      </section>
+    <div className="home-page" aria-label="주요 기능">
+      <Button className="home-action-button" size="large" to={ROUTES.callPrepare}>
+        영상통화
+      </Button>
+      <Button className="home-action-button" size="large" variant="soft" to={ROUTES.diary}>
+        그림일기
+      </Button>
     </div>
   );
 }

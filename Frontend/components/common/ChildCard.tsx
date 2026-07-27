@@ -12,7 +12,9 @@ export function ChildCard({ child, onDelete, onStartCall }: ChildCardProps) {
   return (
     <article className={`child-card accent-${child.accent}`}>
       <div className="child-card-top">
-        <div className="avatar avatar-large" aria-label={`${child.name} 프로필 이미지 placeholder`} role="img">{child.name.slice(0, 1)}</div>
+        <div className="avatar avatar-large" aria-label={`${child.name} 프로필 이미지`} role="img">
+          {child.profileImage ? <img src={child.profileImage} alt="" /> : child.name.slice(0, 1)}
+        </div>
         <span className="child-status">통화 준비됨</span>
       </div>
       <h2>{child.name}</h2>
