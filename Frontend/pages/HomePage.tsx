@@ -1,65 +1,43 @@
 import { Link } from "react-router-dom";
-import { Button } from "../components/common/Button";
-import { DiaryCard } from "../components/common/DiaryCard";
-import { mockChildren } from "../data/mockChildren";
-import { mockDiaries } from "../data/mockDiaries";
 import { ROUTES } from "../constants/routes";
 
 export function HomePage() {
   return (
-    <div className="page-stack home-page">
-      <section className="home-hero" aria-labelledby="home-title">
-        <div>
-          <p className="eyebrow">CALLMEBABY FAMILY SPACE</p>
-          <h2 id="home-title">오늘도 <em>아이와 마음을 나눠요.</em></h2>
-          <p>영상통화로 만나고, 함께 만든 순간을 그림일기로 남겨보세요.</p>
-          <Button to={ROUTES.callPrepare} size="large">영상통화 준비하기 <span aria-hidden="true">→</span></Button>
-        </div>
-        <div className="home-hero-art" aria-hidden="true">
-          <span className="hero-sun">☀</span>
-          <span className="hero-cloud hero-cloud-one" />
-          <span className="hero-cloud hero-cloud-two" />
-          <span className="hero-rainbow" />
-          <span className="hero-flower hero-flower-one">✿</span>
-          <span className="hero-flower hero-flower-two">✿</span>
-        </div>
+    <div className="member-home">
+      <section className="member-home-intro" aria-labelledby="member-home-title">
+        <h1 id="member-home-title">
+          김수진님
+          <br />
+          오늘은 아이와
+          <br />
+          어떤 활동을 해볼까요?
+        </h1>
+        <p>아이와 얼굴을 보며 다정한 하루를 만들어 보세요.</p>
       </section>
 
-      <section className="section-block" aria-labelledby="quick-start-title">
-        <div className="section-heading-row">
-          <div>
-            <p className="section-label">QUICK START</p>
-            <h2 id="quick-start-title">누구와 통화할까요?</h2>
+      <section className="member-home-actions" aria-label="서비스 바로가기">
+        <Link className="member-action-card member-call-card" to={ROUTES.callPrepare}>
+          <div className="member-card-heading">
+            <h2>영상통화 하기</h2>
+            <span aria-hidden="true">→</span>
           </div>
-          <Link className="text-link" to={ROUTES.children}>아이 관리 →</Link>
-        </div>
-        <div className="child-quick-list">
-          {mockChildren.map((child) => (
-            <article key={child.id} className={`child-quick-card accent-${child.accent}`}>
-              <div className="avatar avatar-medium" aria-hidden="true">{child.name.slice(0, 1)}</div>
-              <div className="child-quick-copy">
-                <strong>{child.name}</strong>
-                <span>{child.nickname}</span>
-              </div>
-              <Button size="small" to={ROUTES.callPrepare}>통화하기</Button>
-            </article>
-          ))}
-        </div>
-      </section>
+          <div className="member-card-art member-call-art" aria-hidden="true">
+            <span className="member-art-tablet">▣</span>
+            <span className="member-art-child">🐶</span>
+            <span className="member-art-heart">♥</span>
+          </div>
+        </Link>
 
-      <section className="section-block" aria-labelledby="recent-diary-title">
-        <div className="section-heading-row">
-          <div>
-            <p className="section-label">MEMORY DIARY</p>
-            <h2 id="recent-diary-title">최근 그림일기</h2>
+        <Link className="member-action-card member-diary-card" to={ROUTES.diary}>
+          <div className="member-card-heading">
+            <h2>그림일기 보기</h2>
+            <span aria-hidden="true">→</span>
           </div>
-          <Link className="text-link" to={ROUTES.diary}>전체 보기 →</Link>
-        </div>
-        <div className="diary-grid diary-grid-compact">
-          {mockDiaries.slice(0, 2).map((diary) => (
-            <DiaryCard key={diary.id} diary={diary} child={mockChildren.find((child) => child.id === diary.childId)} />
-          ))}
-        </div>
+          <div className="member-card-art member-diary-art" aria-hidden="true">
+            <span className="member-art-rabbit">🐰</span>
+            <span className="member-art-book">▤</span>
+          </div>
+        </Link>
       </section>
     </div>
   );
