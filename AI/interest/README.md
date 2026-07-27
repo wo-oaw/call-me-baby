@@ -75,6 +75,121 @@ MVP에서는 다음 원칙을 사용한다.
 
 Kiwi는 형태소와 품사를 찾는 도구이므로 `눈`이 신체인지 날씨인지와 같은 서비스 관심사 의미를 최종 결정하지 않는다. E5는 전체 문장의 의미를 반영할 수 있지만, 짧거나 문맥이 부족한 발화에서는 의미를 안정적으로 구분하기 어렵다.
 
+## Kiwi 후보 추출 PoC
+
+### 구현 범위
+
+`interest_extractor.py`는 아이의 확정 STT 한 문장을 입력받아 다음 결과를 반환한다.
+
+- Kiwi 형태소 분석 결과
+- 대표 명칭과 별칭에 일치하는 모든 관심사 후보
+- 부모 화면에서 사용할 세부 관심사명과 카테고리명
+- 일치한 별칭과 출현 횟수
+
+동일한 별칭이 여러 관심사에 포함되면 하나를 임의로 선택하지 않고 모두 반환한다. 예를 들어 `의사`는 `건강·안전`과 `직업·지역사회` 후보를 함께 반환한다.
+
+이번 PoC는 형태소 기반 후보 생성만 담당한다. E5 유사도, 선호·부정 표현, 화자 문맥, 통화 간 누적과 `PENDING` 판정은 포함하지 않는다. 따라서 `축구가 싫어`에서도 `공놀이·구기운동`을 어휘 후보로 반환하며, 후속 단계가 부정 선호를 판정해야 한다.
+
+### 로컬 실행
+
+Python 3.11 이상 환경에서 실행한다.
+
+```bash
+cd AI/interest
+python -m venv .venv
+```
+
+Windows:
+
+```bash
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe interest_extractor.py --text "나는 레고로 우주선을 만드는 게 제일 좋아."
+.\.venv\Scripts\python.exe -m unittest discover -s tests -v
+```
+
+Linux:
+
+```bash
+.venv/bin/python -m pip install -r requirements.txt
+.venv/bin/python interest_extractor.py --text "나는 레고로 우주선을 만드는 게 제일 좋아."
+.venv/bin/python -m unittest discover -s tests -v
+```
+
+전체 샘플을 한 번에 확인할 수도 있다.
+
+```bash
+python interest_extractor.py --sample-file samples/sample_utterances.json
+```
+
+### 출력 예시
+
+```json
+{
+  "text": "나는 커서 의사가 되고 싶어.",
+  "candidates": [
+    {
+      "interestKey": "HEALTH_SAFETY",
+      "interestName": "건강·안전",
+      "categoryCode": "SELF_SOCIAL",
+      "categoryName": "나·감정·관계",
+      "matchedAliases": [
+        {
+          "alias": "의사",
+          "methods": ["MORPHEME"],
+          "occurrenceCount": 1
+        }
+      ],
+      "totalOccurrences": 1
+    },
+    {
+      "interestKey": "JOBS_COMMUNITY",
+      "interestName": "직업·지역사회",
+      "categoryCode": "SELF_SOCIAL",
+      "categoryName": "나·감정·관계",
+      "matchedAliases": [
+        {
+          "alias": "의사",
+          "methods": ["MORPHEME"],
+          "occurrenceCount": 1
+        }
+      ],
+      "totalOccurrences": 1
+    }
+  ]
+}
+```
+
+샘플 실행 결과와 현재 한계는 [PoC 검증 결과](samples/poc_result.md)에 기록한다.
+
+한 글자 후보의 2~3어절 문맥 N-gram 비교 실험은 다음 명령으로 재현한다.
+
+```bash
+python ngram_experiment.py --repeat 50
+```
+
+비교 실험은 기존 Kiwi 후보 추출 결과를 변경하지 않고, 동일한 20개 문장에 기본 방식과 문맥 N-gram 방식을 각각 적용한다.
+
+## 최종 Kiwi MVP 판정
+
+현재 `#115` 범위는 E5 연결 전의 Kiwi 기반 후보 생성과 규칙 판정이다. 전체 관심사 파이프라인에서 multilingual-E5-small은 이후 의미 유사도 단계로 추가한다.
+
+- 입력: 아이의 확정 STT만 사용
+- `DIRECT`: 두 글자 이상 대표 명칭·별칭이 형태소 단위로 일치
+- `CONTEXT_REQUIRED`: 한 글자 명사가 2~3어절 안의 구분 문맥과 일치
+- `POSITIVE`: `좋아하다`, `제일/가장 좋다`, `재미있다`, `또/계속 하고 싶다`처럼 명확한 선호
+- `NEGATIVE`: `싫다`, `안 좋아하다`, `좋아하지 않다`, `하고 싶지 않다`처럼 명확한 비선호
+- `UNKNOWN`: 관심사는 추출됐지만 긍정·부정을 확정할 수 없음
+- `eligibleForPending`: `POSITIVE` 1회 또는 `UNKNOWN`이 서로 다른 아이 발화에서 2회 등장
+
+`NEGATIVE`와 긍정·부정 충돌은 `PENDING` 대상에서 제외한다. 같은 발화에서 여러 번 나온 관심사는 반복 1회로 계산한다. 이는 부모에게 확인할 후보를 만드는 기준이며 관심사를 자동으로 `ACTIVE`로 바꾸는 기준이 아니다.
+
+```bash
+python mvp_interest_extractor.py --text "공룡 좋아해." --text "티라노를 또 봤어."
+python mvp_experiment.py --repeat 100 --summary
+```
+
+고정 테스트셋은 `samples/mvp_interest_test_v1.json`에 있으며, E5 정확도나 최종 통합 파이프라인 정확도를 평가하는 데이터가 아니다.
+
 ## 별칭 정책
 
 별칭은 대표 명칭, 일상적인 동의어, 유아 표현, 흔한 표기 변형과 일부 대표 작품·브랜드명으로 구성한다. 별칭이 많아지면 탐지 범위는 넓어지지만, 일반적이거나 중의적인 표현이 늘어나면 오탐도 증가하므로 개수 자체를 목표로 하지 않는다.

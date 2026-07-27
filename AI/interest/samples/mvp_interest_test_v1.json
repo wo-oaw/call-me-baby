@@ -1,0 +1,130 @@
+{
+  "version": "1.0.0",
+  "description": "최종 MVP 관심사 판정용 고정 아이 발화 테스트셋",
+  "samples": [
+    {
+      "id": "positive-dinosaur",
+      "utterances": ["공룡 좋아해."],
+      "expectedCandidates": [{"interestKey": "DINOSAURS", "preference": "POSITIVE", "eligibleForPending": true}]
+    },
+    {
+      "id": "positive-block-best",
+      "utterances": ["레고가 제일 좋아."],
+      "expectedCandidates": [{"interestKey": "BLOCK_CONSTRUCTION", "preference": "POSITIVE", "eligibleForPending": true}]
+    },
+    {
+      "id": "positive-swimming-again",
+      "utterances": ["수영 또 하고 싶어."],
+      "expectedCandidates": [{"interestKey": "SWIMMING_WATER_PLAY", "preference": "POSITIVE", "eligibleForPending": true}]
+    },
+    {
+      "id": "positive-music-fun",
+      "utterances": ["피아노 재미있어."],
+      "expectedCandidates": [{"interestKey": "MUSIC_INSTRUMENTS", "preference": "POSITIVE", "eligibleForPending": true}]
+    },
+    {
+      "id": "negative-ball",
+      "utterances": ["축구 싫어."],
+      "expectedCandidates": [{"interestKey": "BALL_SPORTS", "preference": "NEGATIVE", "eligibleForPending": false}]
+    },
+    {
+      "id": "negative-digital-game",
+      "utterances": ["로블록스 안 좋아해."],
+      "expectedCandidates": [{"interestKey": "DIGITAL_GAMES", "preference": "NEGATIVE", "eligibleForPending": false}]
+    },
+    {
+      "id": "negative-swimming-not-want",
+      "utterances": ["수영 하고 싶지 않아."],
+      "expectedCandidates": [{"interestKey": "SWIMMING_WATER_PLAY", "preference": "NEGATIVE", "eligibleForPending": false}]
+    },
+    {
+      "id": "unknown-zoo-once",
+      "utterances": ["오늘 동물원에 갔어."],
+      "expectedCandidates": [{"interestKey": "ZOO_AQUARIUM_FARM", "preference": "UNKNOWN", "eligibleForPending": false}]
+    },
+    {
+      "id": "unknown-dinosaur-once",
+      "utterances": ["공룡을 봤어."],
+      "expectedCandidates": [{"interestKey": "DINOSAURS", "preference": "UNKNOWN", "eligibleForPending": false}]
+    },
+    {
+      "id": "unknown-descriptive-good",
+      "utterances": ["오늘 날씨가 좋아."],
+      "expectedCandidates": [{"interestKey": "WEATHER_SEASONS", "preference": "UNKNOWN", "eligibleForPending": false}]
+    },
+    {
+      "id": "unknown-scary",
+      "utterances": ["공룡이 무서워."],
+      "expectedCandidates": [{"interestKey": "DINOSAURS", "preference": "UNKNOWN", "eligibleForPending": false}]
+    },
+    {
+      "id": "unknown-cannot",
+      "utterances": ["축구를 못해."],
+      "expectedCandidates": [{"interestKey": "BALL_SPORTS", "preference": "UNKNOWN", "eligibleForPending": false}]
+    },
+    {
+      "id": "repeat-dinosaur",
+      "utterances": ["공룡 책을 봤어.", "티라노가 정말 컸어."],
+      "expectedCandidates": [{"interestKey": "DINOSAURS", "preference": "UNKNOWN", "eligibleForPending": true}]
+    },
+    {
+      "id": "repeat-robot",
+      "utterances": ["오늘 로봇을 만들었어.", "로봇이 앞으로 갔어."],
+      "expectedCandidates": [{"interestKey": "ROBOT_CODING_AI", "preference": "UNKNOWN", "eligibleForPending": true}]
+    },
+    {
+      "id": "repeat-pet",
+      "utterances": ["우리 강아지는 하얘.", "강아지랑 산책했어."],
+      "expectedCandidates": [{"interestKey": "PETS", "preference": "UNKNOWN", "eligibleForPending": true}]
+    },
+    {
+      "id": "preference-conflict",
+      "utterances": ["공룡 좋아해.", "오늘은 공룡 싫어."],
+      "expectedCandidates": [{"interestKey": "DINOSAURS", "preference": "UNKNOWN", "eligibleForPending": false}]
+    },
+    {
+      "id": "clause-two-interests",
+      "utterances": ["축구는 싫고 공룡은 좋아해."],
+      "expectedCandidates": [
+        {"interestKey": "BALL_SPORTS", "preference": "NEGATIVE", "eligibleForPending": false},
+        {"interestKey": "DINOSAURS", "preference": "POSITIVE", "eligibleForPending": true}
+      ]
+    },
+    {
+      "id": "skip-empty-stt",
+      "utterances": ["", "레고 좋아해."],
+      "expectedCandidates": [{"interestKey": "BLOCK_CONSTRUCTION", "preference": "POSITIVE", "eligibleForPending": true}],
+      "expectedSkippedCount": 1
+    },
+    {
+      "id": "context-snow-once",
+      "utterances": ["눈이 내려서 눈사람을 만들었어."],
+      "expectedCandidates": [{"interestKey": "WEATHER_SEASONS", "preference": "UNKNOWN", "eligibleForPending": false, "matchType": "CONTEXT_REQUIRED"}]
+    },
+    {
+      "id": "context-eye-once",
+      "utterances": ["눈이 아파서 자꾸 비볐어."],
+      "expectedCandidates": [{"interestKey": "BODY_GROWTH", "preference": "UNKNOWN", "eligibleForPending": false, "matchType": "CONTEXT_REQUIRED"}]
+    },
+    {
+      "id": "context-snow-repeat",
+      "utterances": ["아침에 눈이 내렸어.", "밖에 눈이 많이 쌓였어."],
+      "expectedCandidates": [{"interestKey": "WEATHER_SEASONS", "preference": "UNKNOWN", "eligibleForPending": true, "matchType": "CONTEXT_REQUIRED"}]
+    },
+    {
+      "id": "context-moon",
+      "utterances": ["달이 밤하늘에서 빛났어."],
+      "expectedCandidates": [{"interestKey": "SPACE_ASTRONOMY", "preference": "UNKNOWN", "eligibleForPending": false, "matchType": "CONTEXT_REQUIRED"}]
+    },
+    {
+      "id": "context-book-positive",
+      "utterances": ["책 읽는 게 가장 좋아."],
+      "expectedCandidates": [{"interestKey": "BOOK_PICTURE_BOOK", "preference": "POSITIVE", "eligibleForPending": true, "matchType": "CONTEXT_REQUIRED"}]
+    },
+    {
+      "id": "same-utterance-duplicate",
+      "utterances": ["공룡 공룡을 봤어."],
+      "expectedCandidates": [{"interestKey": "DINOSAURS", "preference": "UNKNOWN", "eligibleForPending": false}]
+    }
+  ]
+}
