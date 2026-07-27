@@ -82,7 +82,7 @@ Access Token JSON + refresh_token HttpOnly Cookie
 확정 규칙은 다음과 같다.
 
 - OAuth provider 식별자는 `provider + provider_user_id`로 저장한다.
-- 이메일은 프로필 정보이며 provider 사용자 식별자나 자동 계정 병합 키로 사용하지 않는다.
+- 이메일은 프로필 정보이며 provider 사용자 식별자나 계정 병합 키로 사용하지 않는다. 서로 다른 provider 계정을 하나의 부모 계정으로 연결하거나 기존 부모 계정을 병합하지 않는다.
 - OAuth provider Client Secret은 백엔드 환경 변수에만 저장한다.
 - provider Access Token과 Refresh Token은 MVP에서 저장하지 않는다.
 - callback URL query에는 자체 Access Token이나 Refresh Token을 넣지 않는다.
