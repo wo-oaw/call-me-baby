@@ -19,7 +19,7 @@ button:disabled { cursor: not-allowed; }
 
 .app-shell { min-height: 100vh; background: linear-gradient(135deg, #fffdf6 0%, #fffdf8 54%, #f7f4ff 100%); }
 .site-header { height: var(--header-height); display: flex; align-items: center; gap: var(--spacing-4); padding: 0 40px; border-bottom: 1px solid rgba(232, 228, 220, .8); background: rgba(255, 255, 255, .8); backdrop-filter: blur(12px); position: sticky; top: 0; z-index: 20; }
-.site-header-figma { height: var(--figma-header-height); justify-content: space-between; padding: 0 clamp(24px, 3.13vw, 60px); border-bottom: 0; background: #fbfbfb; backdrop-filter: none; position: relative; }
+.site-header-figma { height: var(--figma-header-height); justify-content: space-between; padding: 0 clamp(24px, 3.13vw, 60px); border-bottom: 0; background: transparent; backdrop-filter: none; position: relative; }
 .figma-brand { width: clamp(200px, 20.5vw, 394px); flex: 0 1 clamp(200px, 20.5vw, 394px); }
 .figma-brand img { display: block; width: 100%; height: auto; }
 .figma-header-nav { display: flex; align-items: center; gap: clamp(24px, 4.16vw, 80px); height: var(--figma-header-height); }
