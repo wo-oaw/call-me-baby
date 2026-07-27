@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Button } from "../components/common/Button";
 import { ChildCard } from "../components/common/ChildCard";
 import { ChildRegisterModal } from "../components/common/ChildRegisterModal";
@@ -8,10 +8,15 @@ import { FIGMA_ASSETS } from "../constants/figmaAssets";
 import { MAX_CHILDREN } from "../constants/ui";
 import { ROUTES } from "../constants/routes";
 import type { MockChild } from "../data/mockChildren";
+import { getStoredChildren, saveStoredChildren } from "../data/childrenStorage";
 
 export function ChildrenPage() {
-  const [children, setChildren] = useState<MockChild[]>([]);
+  const [children, setChildren] = useState<MockChild[]>(() => getStoredChildren());
   const [pending, setPending] = useState<MockChild | null>(null);
+
+  useEffect(() => {
+    saveStoredChildren(children);
+  }, [children]);
   const [isRegisterModalOpen, setIsRegisterModalOpen] = useState(false);
   const canAddChild = children.length < MAX_CHILDREN;
 

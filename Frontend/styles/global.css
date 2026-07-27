@@ -412,6 +412,7 @@ button:disabled { cursor: not-allowed; }
 .children-page-registered .child-card-main { min-width: 0; display: flex; align-items: center; gap: 25px; }
 .children-page-registered .child-card-avatar { width: 142px; height: 142px; flex: 0 0 auto; overflow: hidden; border-radius: 50%; background: #f0f0f0; }
 .children-page-registered .child-card-avatar img { width: 100%; height: 100%; display: block; object-fit: cover; }
+.children-page-registered .child-card-avatar-has-baked-border img { transform: scale(1.15); }
 .children-page-registered .child-card-content { width: 314px; min-width: 0; display: flex; flex-direction: column; gap: 16px; }
 .children-page-registered .child-card-heading { display: flex; align-items: center; gap: 10px; }
 .children-page-registered .child-card h2 { margin: 0; overflow: hidden; color: #000; font-size: 34px; font-weight: 700; line-height: 40px; letter-spacing: -.055em; text-overflow: ellipsis; white-space: nowrap; }
@@ -455,4 +456,44 @@ button:disabled { cursor: not-allowed; }
   .child-add-card { min-height: 70px; gap: 10px; margin-top: 16px; padding: 20px; border-radius: 16px; font-size: 20px; line-height: 24px; }
   .child-add-card img { width: 24px; height: 24px; }
   .children-limit-note { margin-top: 64px; font-size: 12px; }
+}
+
+.child-edit-backdrop { position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; padding: 20px; background: rgba(0, 0, 0, .4); }
+.child-edit-modal { width: min(100%, 556px); max-height: calc(100vh - 40px); overflow-y: auto; display: flex; flex-direction: column; gap: 60px; padding: 20px 30px 40px; border-radius: 16px; background: #fff; box-shadow: 0 24px 80px rgba(0, 0, 0, .18); }
+.child-edit-header { display: flex; align-items: center; justify-content: space-between; gap: 20px; }
+.child-edit-header h1 { margin: 0; color: #292929; font-size: 30px; font-weight: 700; line-height: 1.55; letter-spacing: -.06em; }
+.child-edit-delete { flex: 0 0 auto; padding: 8px 0; background: transparent; color: #ff5f5f; font-size: 19px; font-weight: 600; line-height: 1.5; }
+.child-edit-delete:hover { color: #e54848; }
+.child-edit-profile-button { position: relative; align-self: center; width: 156px; height: 156px; padding: 0; border-radius: 50%; background: transparent; }
+.child-edit-profile-image { display: block; width: 156px; height: 156px; overflow: hidden; border-radius: 50%; background: #f4f4f4; }
+.child-edit-profile-image img { width: 100%; height: 100%; display: block; object-fit: cover; }
+.child-edit-profile-edit { position: absolute; right: -2px; bottom: 0; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; background: #ffc945; box-shadow: 0 3px 8px rgba(0, 0, 0, .12); }
+.child-edit-profile-edit img { width: 24px; height: 24px; object-fit: contain; }
+.child-edit-form { display: grid; gap: 20px; }
+.child-edit-field { display: grid; gap: 15px; min-width: 0; }
+.child-edit-field > span { color: #292929; font-size: 19px; font-weight: 600; line-height: 1.5; letter-spacing: -.04em; }
+.child-edit-field input, .child-edit-field select { width: 100%; min-height: 63px; padding: 0 16px; border: 1px solid #f0f1f3; border-radius: 16px; outline: 0; background: #f8f9fa; color: #292929; font: inherit; font-size: 20px; line-height: 1.5; }
+.child-edit-field input::placeholder { color: #a4a4a4; }
+.child-edit-field input:focus, .child-edit-field select:focus { border-color: #ffc945; box-shadow: 0 0 0 3px rgba(255, 201, 69, .18); }
+.child-edit-field-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+.child-edit-field select { appearance: none; background-image: linear-gradient(45deg, transparent 50%, #9d9d9d 50%), linear-gradient(135deg, #9d9d9d 50%, transparent 50%); background-position: calc(100% - 22px) 28px, calc(100% - 16px) 28px; background-repeat: no-repeat; background-size: 6px 6px, 6px 6px; }
+.child-edit-submit { width: 100%; min-height: 63px; margin-top: 20px; border-radius: 18px; background: #f0f0f0; color: #a4a4a4; font-size: 19px; font-weight: 700; line-height: 1.5; }
+.child-edit-submit:not(:disabled) { background: #ffca45; color: #292929; }
+.child-edit-submit:not(:disabled):hover { background: #f2b82b; }
+
+@media (max-width: 600px) {
+  .child-edit-backdrop { padding: 12px; }
+  .child-edit-modal { max-height: calc(100vh - 24px); gap: 34px; padding: 20px 20px 28px; border-radius: 24px; }
+  .child-edit-header h1 { font-size: 26px; }
+  .child-edit-delete { font-size: 16px; }
+  .child-edit-profile-button, .child-edit-profile-image { width: 126px; height: 126px; }
+  .child-edit-profile-edit { width: 42px; height: 42px; }
+  .child-edit-profile-edit img { width: 22px; height: 22px; }
+  .child-edit-form { gap: 16px; }
+  .child-edit-field { gap: 8px; }
+  .child-edit-field > span { font-size: 16px; }
+  .child-edit-field input, .child-edit-field select { min-height: 54px; font-size: 16px; }
+  .child-edit-field-row { gap: 8px; }
+  .child-edit-field select { background-position: calc(100% - 18px) 23px, calc(100% - 12px) 23px; }
+  .child-edit-submit { min-height: 58px; margin-top: 12px; font-size: 16px; }
 }
