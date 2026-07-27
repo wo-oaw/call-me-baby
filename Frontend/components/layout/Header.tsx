@@ -8,7 +8,7 @@ export function Header() {
         <span className="brand-mark" aria-hidden="true">C</span>
         <span className="brand-copy">CallMe<span>Baby</span></span>
       </Link>
-      <p className="header-message">안녕하세요</p>
+      <p className="header-message"></p>
       <nav className="header-nav" aria-label="주요 메뉴">
         {NAV_ITEMS.map((item) => (
           <Link key={item.label} className="header-nav-link" to={item.to}>
