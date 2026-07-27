@@ -73,3 +73,5 @@ app:
       secure: ${REFRESH_TOKEN_COOKIE_SECURE:false}
       same-site: ${REFRESH_TOKEN_COOKIE_SAME_SITE:Lax}
       cookie-path: /api/auth
+  h2-console:
+    enabled: false
