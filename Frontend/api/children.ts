@@ -1,6 +1,8 @@
 import { refreshAccessToken } from "./auth";
 import { getAccessToken, setAccessToken } from "../auth/authStorage";
+import { isDevBypassToken } from "../auth/devBypass";
 import { CHILD_CHARACTERS } from "../constants/figmaAssets";
+import { saveStoredChildren } from "../data/childrenStorage";
 
 const API_BASE_URL =
   import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8080";
@@ -78,6 +80,152 @@ const DEFAULT_INTEREST_OPTIONS: InterestOption[] =
   ).map((interest, index) => ({ ...interest, id: -(index + 1) }));
 
 const inMemoryFallbackInterests = new Map<number, InterestOption[]>();
+const MOCK_CHILDREN_STORAGE_KEY = "callmebaby.mock-api.children";
+
+const DEFAULT_MOCK_CHILDREN: Child[] = [
+  {
+    id: 1,
+    name: "서윤",
+    birthDate: "2021-05-12",
+    gender: "female",
+    profileImage: CHILD_CHARACTERS[0],
+    interestIds: [-1, -16, -17],
+    tags: ["동화", "그림", "만들기"],
+    accent: "yellow",
+  },
+  {
+    id: 2,
+    name: "하준",
+    birthDate: "2019-11-03",
+    gender: "male",
+    profileImage: CHILD_CHARACTERS[3],
+    interestIds: [-6, -22, -23],
+    tags: ["반려동물", "축구", "야구"],
+    accent: "purple",
+  },
+];
+
+function isMockChildrenApiEnabled() {
+  return (
+    import.meta.env.DEV &&
+    (isDevBypassToken(getAccessToken()) ||
+      import.meta.env.VITE_USE_MOCK_API === "true")
+  );
+}
+
+function syncChildrenForCalls(children: Child[]) {
+  saveStoredChildren(
+    children.map((child) => ({
+      id: child.id,
+      name: child.name,
+      nickname: child.name,
+      birthDate: child.birthDate,
+      relationship: "",
+      profileImage: child.profileImage,
+      avatar: "",
+      accent: child.accent,
+      gender: child.gender,
+      tags: child.tags,
+    })),
+  );
+}
+
+function readMockChildren(): Child[] {
+  if (typeof window === "undefined") {
+    return DEFAULT_MOCK_CHILDREN.map((child) => ({ ...child }));
+  }
+
+  try {
+    const stored = window.sessionStorage.getItem(MOCK_CHILDREN_STORAGE_KEY);
+    const children = stored
+      ? (JSON.parse(stored) as Child[])
+      : DEFAULT_MOCK_CHILDREN.map((child) => ({ ...child }));
+
+    if (!stored) {
+      window.sessionStorage.setItem(
+        MOCK_CHILDREN_STORAGE_KEY,
+        JSON.stringify(children),
+      );
+    }
+
+    syncChildrenForCalls(children);
+    return children;
+  } catch {
+    const children = DEFAULT_MOCK_CHILDREN.map((child) => ({ ...child }));
+    syncChildrenForCalls(children);
+    return children;
+  }
+}
+
+function writeMockChildren(children: Child[]) {
+  if (typeof window !== "undefined") {
+    window.sessionStorage.setItem(
+      MOCK_CHILDREN_STORAGE_KEY,
+      JSON.stringify(children),
+    );
+  }
+  syncChildrenForCalls(children);
+}
+
+function getMockInterestDetails(interestIds: number[]) {
+  const interests = interestIds
+    .map((interestId) =>
+      DEFAULT_INTEREST_OPTIONS.find((interest) => interest.id === interestId),
+    )
+    .filter((interest): interest is InterestOption => Boolean(interest));
+
+  return {
+    interestIds: interests.map((interest) => interest.id),
+    tags: interests.map((interest) => interest.name),
+  };
+}
+
+function createMockChild(input: ChildMutationInput): Child {
+  const children = readMockChildren();
+  const nextId = children.reduce((maxId, child) => Math.max(maxId, child.id), 0) + 1;
+  const interests = getMockInterestDetails(input.interestIds);
+  const accents = ["yellow", "purple", "green"] as const;
+  const child: Child = {
+    id: nextId,
+    name: input.name,
+    birthDate: input.birthDate,
+    gender: input.gender,
+    profileImage: input.profileImageKey,
+    interestIds: interests.interestIds,
+    tags: interests.tags,
+    accent: accents[nextId % accents.length],
+  };
+
+  writeMockChildren([...children, child]);
+  return child;
+}
+
+function updateMockChild(
+  childId: number,
+  input: ChildMutationInput,
+): Child {
+  const children = readMockChildren();
+  const current = children.find((child) => child.id === childId);
+  if (!current) {
+    throw new ChildApiError("아이 정보를 찾을 수 없어요.", 404, "NOT_FOUND");
+  }
+
+  const interests = getMockInterestDetails(input.interestIds);
+  const updated: Child = {
+    ...current,
+    name: input.name,
+    birthDate: input.birthDate,
+    gender: input.gender,
+    profileImage: input.profileImageKey,
+    interestIds: interests.interestIds,
+    tags: interests.tags,
+  };
+
+  writeMockChildren(
+    children.map((child) => (child.id === childId ? updated : child)),
+  );
+  return updated;
+}
 
 export class ChildApiError extends Error {
   readonly status: number;
@@ -315,6 +463,10 @@ async function getInterestsForChild(childId: number) {
 }
 
 export async function getChildren(): Promise<Child[]> {
+  if (isMockChildrenApiEnabled()) {
+    return readMockChildren();
+  }
+
   const data = await requestData("/api/children");
 
   if (!isRecord(data) || !Array.isArray(data.items)) {
@@ -322,14 +474,24 @@ export async function getChildren(): Promise<Child[]> {
   }
 
   const children = data.items.map(parseBackendChild);
-  return Promise.all(
+  const result = await Promise.all(
     children.map(async (child) =>
       toChild(child, await getInterestsForChild(child.id)),
     ),
   );
+  syncChildrenForCalls(result);
+  return result;
 }
 
 export async function getChild(childId: number): Promise<Child> {
+  if (isMockChildrenApiEnabled()) {
+    const child = readMockChildren().find((item) => item.id === childId);
+    if (!child) {
+      throw new ChildApiError("아이 정보를 찾을 수 없어요.", 404, "NOT_FOUND");
+    }
+    return child;
+  }
+
   const [child, interests] = await Promise.all([
     requestData(`/api/children/${childId}`).then(parseBackendChild),
     getInterestsForChild(childId),
@@ -339,6 +501,10 @@ export async function getChild(childId: number): Promise<Child> {
 }
 
 export async function getInterestOptions(): Promise<InterestOption[]> {
+  if (isMockChildrenApiEnabled()) {
+    return DEFAULT_INTEREST_OPTIONS;
+  }
+
   const responses = await Promise.all([
     requestData("/api/interests?default=true&active=true"),
     requestData("/api/interests?default=false&active=true"),
@@ -398,6 +564,10 @@ async function replaceInterests(childId: number, interestIds: number[]) {
 }
 
 export async function createChild(input: ChildMutationInput): Promise<Child> {
+  if (isMockChildrenApiEnabled()) {
+    return createMockChild(input);
+  }
+
   const data = await requestData("/api/children", {
     method: "POST",
     body: JSON.stringify({
@@ -417,6 +587,10 @@ export async function updateChild(
   childId: number,
   input: ChildMutationInput,
 ): Promise<Child> {
+  if (isMockChildrenApiEnabled()) {
+    return updateMockChild(childId, input);
+  }
+
   await requestData(`/api/children/${childId}`, {
     method: "PATCH",
     body: JSON.stringify({
@@ -431,6 +605,13 @@ export async function updateChild(
 }
 
 export async function deleteChild(childId: number): Promise<void> {
+  if (isMockChildrenApiEnabled()) {
+    const children = readMockChildren();
+    writeMockChildren(children.filter((child) => child.id !== childId));
+    inMemoryFallbackInterests.delete(childId);
+    return;
+  }
+
   await requestData(`/api/children/${childId}`, { method: "DELETE" });
   inMemoryFallbackInterests.delete(childId);
 }

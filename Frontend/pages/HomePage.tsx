@@ -11,7 +11,6 @@ type HomeActionCardProps = {
   to: string;
   image: string;
   imageClassName: string;
-  featured?: boolean;
 };
 
 function HomeActionCard({
@@ -19,11 +18,10 @@ function HomeActionCard({
   to,
   image,
   imageClassName,
-  featured = false,
 }: HomeActionCardProps) {
   return (
     <Link
-      className={`home-dashboard-card${featured ? " is-featured" : ""}`}
+      className="home-dashboard-card"
       to={to}
       aria-label={`${title} 페이지로 이동`}
     >
@@ -68,7 +66,6 @@ export function HomePage() {
         to={ROUTES.diary}
         image={diaryImage}
         imageClassName="home-dashboard-diary-image"
-        featured
       />
     </section>
   );

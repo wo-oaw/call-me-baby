@@ -1,6 +1,5 @@
-.app-shell-home,
 .app-shell-home .main-content {
-  background: #fbfbfb;
+  background: transparent;
 }
 
 .app-shell-home .app-body {
@@ -56,10 +55,6 @@
     border-color .2s ease,
     box-shadow .25s ease,
     transform .25s ease;
-}
-
-.home-dashboard-card.is-featured {
-  box-shadow: 0 0 100px rgba(255, 197, 5, .3);
 }
 
 .home-dashboard-card:hover,

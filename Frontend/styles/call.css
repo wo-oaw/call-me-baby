@@ -1,3 +1,12 @@
+.app-shell-call .main-content {
+  width: 100%;
+  max-width: none;
+}
+
+.app-shell-call-selected {
+  background: #fff5d9;
+}
+
 .call-page {
   width: 100%;
   min-height: calc(100vh - var(--cmb-gnb-height));
@@ -265,6 +274,7 @@
 .pet-message button { margin-left: auto; color: var(--color-text-soft); font-size: 18px; }
 
 .call-selected-child-page {
+  width: auto;
   min-height: calc(100vh - var(--cmb-gnb-height));
   margin: -48px -60px -80px;
   padding: 97px 60px 80px;
@@ -272,10 +282,11 @@
 }
 
 .call-waiting-page {
+  width: auto;
   min-height: calc(100vh - var(--cmb-gnb-height));
   margin: -48px -60px -80px;
   padding: 0 0 80px;
-  background: #fbfbfb;
+  background: transparent;
 }
 
 .call-waiting-heading,
