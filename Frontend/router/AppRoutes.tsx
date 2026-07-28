@@ -14,7 +14,11 @@ import { LoginPage } from "../pages/LoginPage";
 import { MyPage } from "../pages/MyPage";
 import { VideoCallPage } from "../pages/VideoCallPage";
 import { OAuthCallbackPage } from "../pages/OAuthCallbackPage";
+import { ChildRoomPage } from "../pages/ChildRoomPage";
 import { ProtectedRoute } from "./ProtectedRoute";
+
+const isChildPreviewMode =
+  import.meta.env.DEV && import.meta.env.MODE === "child";
 
 export function AppRoutes() {
   return (
@@ -26,8 +30,22 @@ export function AppRoutes() {
 
       <Route path={ROUTES.login} element={<LoginPage />} />
 
+      <Route
+        path={ROUTE_PATTERNS.childRoom}
+        element={<ChildRoomPage />}
+      />
+
       <Route element={<PageLayout />}>
-        <Route index element={<LandingPage />} />
+        <Route
+          index
+          element={
+            isChildPreviewMode ? (
+              <Navigate to={ROUTES.childRoom("demo")} replace />
+            ) : (
+              <LandingPage />
+            )
+          }
+        />
 
         <Route element={<ProtectedRoute />}>
           <Route path={ROUTES.home} element={<HomePage />} />

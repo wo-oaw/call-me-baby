@@ -1,6 +1,7 @@
 export const ROUTES = {
   landing: "/",
   login: "/login",
+  childRoom: (roomToken: string | number) => `/room/${roomToken}`,
   home: "/home",
   children: "/children",
   childNew: "/children/new",
@@ -15,6 +16,7 @@ export const ROUTES = {
 } as const;
 
 export const ROUTE_PATTERNS = {
+  childRoom: "/room/:roomToken",
   childEdit: "/children/:childId/edit",
   diaryDetail: "/diary/:diaryId",
 };
