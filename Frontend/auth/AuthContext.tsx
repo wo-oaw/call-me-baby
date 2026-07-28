@@ -53,6 +53,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
 
   const clearAuthState = useCallback((preserveProvider = false) => {
     requestSequenceRef.current += 1;
+    hydratedTokenRef.current = null;
     removeAccessToken();
     if (!preserveProvider) {
       removeAuthProvider();
@@ -82,7 +83,9 @@ export function AuthProvider({ children }: AuthProviderProps) {
         try {
           activeToken = await refreshAccessToken();
         } catch {
-          clearAuthState();
+          if (requestSequence === requestSequenceRef.current) {
+            clearAuthState();
+          }
           return;
         }
 
@@ -108,23 +111,14 @@ export function AuthProvider({ children }: AuthProviderProps) {
 
       setUser(currentUser);
       setStatus("authenticated");
-    } catch (error) {
+    } catch {
       if (requestSequence !== requestSequenceRef.current) {
         return;
       }
 
-      if (error instanceof AuthApiError && error.status === 401) {
-        clearAuthState();
-        return;
-      }
-
-      setUser(null);
-      setStatus("error");
-      setErrorMessage(
-        error instanceof Error
-          ? error.message
-          : "사용자 정보를 불러오는 중 오류가 발생했습니다.",
-      );
+      // A token that cannot be verified must never grant access to protected
+      // routes. Clear it for network errors and malformed API responses too.
+      clearAuthState();
     }
   }, [clearAuthState]);
 
@@ -165,21 +159,14 @@ export function AuthProvider({ children }: AuthProviderProps) {
   const logout = useCallback(async () => {
     const accessToken = getAccessToken();
 
-    if (!accessToken) {
-      clearAuthState();
-      return;
-    }
-
     try {
-      await requestLogout(accessToken);
+      // The refresh-token cookie is what the API revokes, so attempt logout
+      // even when the access token has already expired or was removed.
+      await requestLogout(accessToken ?? undefined);
+    } catch {
+      // Local logout must still succeed when the API is unreachable.
+    } finally {
       clearAuthState();
-    } catch (error) {
-      if (error instanceof AuthApiError && error.status === 401) {
-        clearAuthState();
-        return;
-      }
-
-      throw error;
     }
   }, [clearAuthState]);
 

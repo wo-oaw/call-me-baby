@@ -221,7 +221,7 @@ export async function refreshAccessToken() {
   return data.accessToken;
 }
 
-export async function requestLogout(accessToken: string) {
+export async function requestLogout(accessToken?: string) {
   const response = await fetch(`${API_BASE_URL}/api/auth/logout`, {
     method: "POST",
     credentials: "include",

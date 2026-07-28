@@ -5,9 +5,10 @@ import { ROUTES } from "../../constants/routes";
 
 export function Header() {
   const location = useLocation();
-  const { hasAccessToken } = useAuth();
+  const { status } = useAuth();
+  const isAuthenticated = status === "authenticated";
 
-  const logoDestination = hasAccessToken
+  const logoDestination = isAuthenticated
     ? ROUTES.home
     : ROUTES.landing;
 
@@ -24,7 +25,7 @@ export function Header() {
         className="figma-brand"
         to={logoDestination}
         aria-label={`콜미베이비 ${
-          hasAccessToken ? "홈" : "랜딩페이지"
+          isAuthenticated ? "홈" : "랜딩페이지"
         }으로 이동`}
       >
         <img
@@ -128,7 +129,7 @@ export function Header() {
             <span>아이관리</span>
           </Link>
 
-        {hasAccessToken ? (
+        {isAuthenticated ? (
           <Link
             className={`figma-nav-item ${
               isActive(ROUTES.mypage)

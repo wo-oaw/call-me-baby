@@ -35,8 +35,9 @@ const diaryPreviews = ["오늘의 얼굴", "함께 본 나무", "반짝이는 �
 
 export function HomePage() {
   const introductionRef = useRef<HTMLElement>(null);
-  const { hasAccessToken } = useAuth();
-  const startRoute = hasAccessToken ? ROUTES.callChildren : ROUTES.login;
+  const { status } = useAuth();
+  const startRoute =
+    status === "authenticated" ? ROUTES.callChildren : ROUTES.login;
 
   const scrollToIntroduction = () => {
     introductionRef.current?.scrollIntoView({
