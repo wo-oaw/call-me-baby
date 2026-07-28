@@ -708,12 +708,11 @@ button:disabled { cursor: not-allowed; }
 
 .social-provider-icon-google {
   background: #fff;
-  box-shadow: 0 0 0 1px #dedede;
 }
 
 .social-provider-icon-google img {
-  width: 68%;
-  height: 68%;
+  width: 100%;
+  height: 100%;
   object-fit: contain;
 }
 
