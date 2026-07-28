@@ -1,109 +1,171 @@
-import { FormEvent, useState } from "react";
+import { FormEvent, useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
+import {
+  createChild,
+  deleteChild,
+  getChild,
+  getInterestOptions,
+  updateChild,
+  type Child,
+  type ChildGender,
+  type InterestOption,
+} from "../api/children";
 import { CharacterPickerModal } from "../components/common/CharacterPickerModal";
 import { ConfirmModal } from "../components/common/ConfirmModal";
+import { ErrorState } from "../components/common/ErrorState";
 import { InterestPickerModal } from "../components/common/InterestPickerModal";
+import { Loading } from "../components/common/Loading";
 import { FIGMA_ASSETS } from "../constants/figmaAssets";
 import { ROUTES } from "../constants/routes";
-import { getStoredChildren, saveStoredChildren } from "../data/childrenStorage";
-import { mockChildren, type MockChild } from "../data/mockChildren";
 
 type EditForm = {
   name: string;
   birthDate: string;
-  gender: string;
-  interests: string;
+  gender: ChildGender | "";
+  interestIds: number[];
 };
 
-function getInterests(child?: MockChild) {
-  if (child?.tags?.length) {
-    return child.tags.map((tag) => (tag.startsWith("#") ? tag : `#${tag}`)).join(" ");
-  }
-
-  return child?.relationship ?? "";
-}
-
-function parseInterests(value: string) {
-  return value
-    .split(" #")
-    .map((interest) => interest.replace(/^#/, "").trim())
-    .filter(Boolean);
-}
-
-function getInitialForm(child?: MockChild): EditForm {
+function getInitialForm(child?: Child): EditForm {
   return {
     name: child?.name ?? "",
     birthDate: child?.birthDate ?? "",
     gender: child?.gender ?? "",
-    interests: getInterests(child),
+    interestIds: child?.interestIds ?? [],
   };
-}
-
-function getTags(value: string) {
-  return parseInterests(value);
 }
 
 export function ChildFormPage() {
   const navigate = useNavigate();
   const { childId } = useParams();
   const isEdit = Boolean(childId);
-  const [storedChildren, setStoredChildren] = useState<MockChild[]>(() => getStoredChildren());
-  const child = childId
-    ? storedChildren.find((item) => String(item.id) === childId) ?? mockChildren.find((item) => String(item.id) === childId)
-    : undefined;
-  const [form, setForm] = useState<EditForm>(() => getInitialForm(child));
-  const [selectedCharacter, setSelectedCharacter] = useState<string | null>(() => child?.profileImage ?? null);
+  const [child, setChild] = useState<Child | undefined>();
+  const [interestOptions, setInterestOptions] = useState<InterestOption[]>([]);
+  const [form, setForm] = useState<EditForm>(() => getInitialForm());
+  const [selectedCharacter, setSelectedCharacter] = useState<string | null>(null);
   const [isCharacterPickerOpen, setIsCharacterPickerOpen] = useState(false);
   const [isInterestPickerOpen, setIsInterestPickerOpen] = useState(false);
   const [isDeleteConfirmOpen, setIsDeleteConfirmOpen] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  const updateField = (field: keyof EditForm, value: string) => {
+  useEffect(() => {
+    let active = true;
+
+    const load = async () => {
+      setIsLoading(true);
+      setErrorMessage(null);
+
+      try {
+        const numericChildId = childId ? Number(childId) : null;
+        if (childId && (!Number.isInteger(numericChildId) || numericChildId! <= 0)) {
+          throw new Error("올바르지 않은 아이 번호입니다.");
+        }
+
+        const [options, loadedChild] = await Promise.all([
+          getInterestOptions(),
+          numericChildId ? getChild(numericChildId) : Promise.resolve(undefined),
+        ]);
+
+        if (!active) return;
+        setInterestOptions(options);
+        setChild(loadedChild);
+        setForm(getInitialForm(loadedChild));
+        setSelectedCharacter(loadedChild?.profileImage ?? null);
+      } catch (error) {
+        if (active) {
+          setErrorMessage(
+            error instanceof Error
+              ? error.message
+              : "아이 정보를 불러오지 못했습니다.",
+          );
+        }
+      } finally {
+        if (active) setIsLoading(false);
+      }
+    };
+
+    void load();
+    return () => {
+      active = false;
+    };
+  }, [childId]);
+
+  const updateField = <K extends keyof EditForm>(
+    field: K,
+    value: EditForm[K],
+  ) => {
     setForm((current) => ({ ...current, [field]: value }));
   };
 
   const isFormComplete = Boolean(form.name.trim() && form.birthDate && form.gender);
-  const selectedInterests = parseInterests(form.interests);
 
-  const handleInterestComplete = (interests: string[]) => {
-    updateField("interests", interests.map((interest) => `#${interest}`).join(" "));
+  const handleInterestComplete = (interestIds: number[]) => {
+    updateField("interestIds", interestIds);
     setIsInterestPickerOpen(false);
   };
 
-  const submit = (event: FormEvent<HTMLFormElement>) => {
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!isFormComplete) return;
+    if (!isFormComplete || isSubmitting) return;
+    setIsSubmitting(true);
+    setErrorMessage(null);
 
-    const id = childId ? Number(childId) : Date.now();
-    const nextChild: MockChild = {
-      id,
+    const input = {
       name: form.name.trim(),
-      nickname: form.name.trim(),
       birthDate: form.birthDate,
-      relationship: form.interests.trim(),
-      profileImage: selectedCharacter,
-      avatar: child?.avatar ?? "",
-      accent: child?.accent ?? "yellow",
-      gender: form.gender as MockChild["gender"],
-      tags: getTags(form.interests),
+      profileImageKey: selectedCharacter,
+      gender: form.gender as ChildGender,
+      interestIds: form.interestIds,
     };
-    const nextChildren = storedChildren.some((item) => item.id === id)
-      ? storedChildren.map((item) => (item.id === id ? nextChild : item))
-      : [...storedChildren, nextChild];
 
-    setStoredChildren(nextChildren);
-    saveStoredChildren(nextChildren);
-    navigate(ROUTES.children);
+    try {
+      if (childId) {
+        await updateChild(Number(childId), input);
+      } else {
+        await createChild(input);
+      }
+      navigate(ROUTES.children);
+    } catch (error) {
+      setErrorMessage(
+        error instanceof Error ? error.message : "아이 정보를 저장하지 못했습니다.",
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
-  const removeChild = () => {
-    if (!childId) return;
+  const removeChild = async () => {
+    if (!childId || isSubmitting) return;
+    setIsSubmitting(true);
+    setErrorMessage(null);
 
-    const nextChildren = storedChildren.filter((item) => String(item.id) !== childId);
-    setStoredChildren(nextChildren);
-    saveStoredChildren(nextChildren);
-    setIsDeleteConfirmOpen(false);
-    navigate(ROUTES.children);
+    try {
+      await deleteChild(Number(childId));
+      navigate(ROUTES.children);
+    } catch (error) {
+      setIsDeleteConfirmOpen(false);
+      setErrorMessage(
+        error instanceof Error ? error.message : "아이 정보를 삭제하지 못했습니다.",
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
   };
+
+  if (isLoading) {
+    return <Loading label="아이 정보를 불러오는 중이에요." />;
+  }
+
+  if (errorMessage && isEdit && !child) {
+    return (
+      <ErrorState
+        title="아이 정보를 불러오지 못했어요."
+        description={errorMessage}
+        onRetry={() => navigate(ROUTES.children)}
+      />
+    );
+  }
 
   return (
     <div
@@ -145,21 +207,44 @@ export function ChildFormPage() {
         <form className="child-edit-form" onSubmit={submit}>
           <label className="child-edit-field">
             <span>아이 이름</span>
-            <input value={form.name} onChange={(event) => updateField("name", event.target.value)} placeholder="아이 이름" required />
+            <input
+              value={form.name}
+              onChange={(event) => updateField("name", event.target.value)}
+              placeholder="아이 이름"
+              maxLength={100}
+              required
+            />
           </label>
 
           <div className="child-edit-field-row">
             <label className="child-edit-field">
               <span>생년월일</span>
-              <input type="date" value={form.birthDate} onChange={(event) => updateField("birthDate", event.target.value)} required />
+              <input
+                type="date"
+                value={form.birthDate}
+                max={new Date().toISOString().slice(0, 10)}
+                onChange={(event) => updateField("birthDate", event.target.value)}
+                required
+              />
             </label>
             <label className="child-edit-field">
               <span>성별</span>
-              <select value={form.gender} onChange={(event) => updateField("gender", event.target.value)} required>
+              <select
+                value={form.gender}
+                onChange={(event) =>
+                  updateField("gender", event.target.value as EditForm["gender"])
+                }
+                required
+              >
                 <option value="">선택</option>
                 <option value="female">여자</option>
                 <option value="male">남자</option>
-                <option value="none">미정</option>
+                <option
+                  value="none"
+                  disabled={isEdit && child?.gender !== "none"}
+                >
+                  미정
+                </option>
               </select>
             </label>
           </div>
@@ -167,13 +252,23 @@ export function ChildFormPage() {
           <label className="child-edit-field">
             <span>관심사</span>
             <div className="child-register-interest-control">
-              <input value={form.interests} placeholder="#첫째 #믿음직스러운 #든든한" readOnly aria-label="선택한 관심사" />
+              <input
+                value={form.interestIds
+                  .map((id) => interestOptions.find((interest) => interest.id === id)?.name)
+                  .filter(Boolean)
+                  .map((name) => `#${name}`)
+                  .join(" ")}
+                placeholder="#공룡 #우주 #축구"
+                readOnly
+                aria-label="선택한 관심사"
+              />
               <button type="button" onClick={() => setIsInterestPickerOpen(true)}>찾기</button>
             </div>
           </label>
 
-          <button className="child-edit-submit" type="submit" disabled={!isFormComplete}>
-            {isEdit ? "수정 완료" : "등록 완료"}
+          {errorMessage && <p className="child-form-error" role="alert">{errorMessage}</p>}
+          <button className="child-edit-submit" type="submit" disabled={!isFormComplete || isSubmitting}>
+            {isSubmitting ? "저장 중..." : isEdit ? "수정 완료" : "등록 완료"}
           </button>
         </form>
       </section>
@@ -190,7 +285,8 @@ export function ChildFormPage() {
 
       <InterestPickerModal
         open={isInterestPickerOpen}
-        initialSelected={selectedInterests}
+        interests={interestOptions}
+        initialSelected={form.interestIds}
         onClose={() => setIsInterestPickerOpen(false)}
         onComplete={handleInterestComplete}
       />
@@ -201,7 +297,7 @@ export function ChildFormPage() {
         description="삭제한 아이 정보는 다시 복구할 수 없어요."
         confirmLabel="삭제"
         onCancel={() => setIsDeleteConfirmOpen(false)}
-        onConfirm={removeChild}
+        onConfirm={() => void removeChild()}
       />
     </div>
   );

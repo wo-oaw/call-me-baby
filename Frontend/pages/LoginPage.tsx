@@ -1,5 +1,3 @@
-import { setAuthProvider } from "../auth/authStorage";
-import type { AuthProvider } from "../auth/types";
 import { Button } from "../components/common/Button";
 import {
   SOCIAL_LOGIN_PROVIDERS,
@@ -9,15 +7,8 @@ import {
 const API_BASE_URL =
   import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8080";
 
-const AUTH_PROVIDER_BY_KEY: Record<SocialProviderKey, AuthProvider> = {
-  kakao: "KAKAO",
-  naver: "NAVER",
-  google: "GOOGLE",
-};
-
 export function LoginPage() {
   const startSocialLogin = (provider: SocialProviderKey) => {
-    setAuthProvider(AUTH_PROVIDER_BY_KEY[provider]);
     window.location.href =
       `${API_BASE_URL}/api/auth/oauth/${provider}/authorize`;
   };

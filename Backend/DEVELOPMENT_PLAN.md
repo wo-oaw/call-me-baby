@@ -244,7 +244,7 @@ MVP 확정값:
 
 ## 5. 전체 개발 순서
 
-### 0단계. 기반 상태 정상화
+### 0단계. 기반 상태 정상화 — 완료
 
 먼저 개발 환경과 테스트가 정상이어야 한다.
 
@@ -380,9 +380,9 @@ Flyway migration과 Entity를 만든다.
 - `Parent`에는 email·password·terms 동의 상태를 저장하지 않음
 - `Diary`에는 생성 전 `NULL`을 허용하는 `title VARCHAR(100)`과 `body TEXT`가 있음
 - Flyway V1, JPA Entity·Repository, 관계·Unique 제약 검증 완료
-- 다음 단계는 4단계 인증·부모 API 구현임
+- 4단계 인증·부모 API 구현으로 진행 완료
 
-### 4단계. 인증·부모 API
+### 4단계. 인증·부모 API — 완료
 
 구현 순서:
 
@@ -414,7 +414,15 @@ Flyway migration과 Entity를 만든다.
 - 탈퇴한 계정 접근
 - Cookie·CORS·CSRF 동작
 
-### 5단계. 아이·관심사 API
+현재 상태:
+
+- OAuth authorize·callback·provider 사용자 정규화·social account upsert 완료
+- JWT Access Token, Refresh Token rotation·재사용 감지·로그아웃 완료
+- 부모 내 정보 조회·수정·비활성화 API와 인증·소유권 테스트 완료
+- `GET/PATCH /api/parents/me` 응답에 OAuth provider(`kakao`, `naver`, `google`) 포함 완료
+- `S15P11B101-240` 기준 OpenAPI·API 검토 문서·Postman Collection 업데이트 완료
+
+### 5단계. 아이·관심사 API — 완료 (통화방 연계 범위 제외)
 
 구현 순서:
 
@@ -443,6 +451,45 @@ Flyway migration과 Entity를 만든다.
 - 관심사 사전과 아이-관심사 연결을 분리
 - `PUT /children/{childId}/interests`는 최종 관심사 목록을 맞추는 동작
 - `PENDING`, `ACTIVE`, `REJECTED` 상태를 임의로 삭제하지 않음
+
+## 5.1 단계별 진행 현황
+
+완료 표시는 구현 코드뿐 아니라 관련 테스트와 API 문서까지 반영된 단계에만 붙인다. 기능이 완료될 때마다 해당 단계 제목의 `— 완료` 표시와 아래 현황을 함께 갱신한다.
+
+<details>
+<summary>완료된 단계 (0~5단계)</summary>
+
+- [x] 0단계. 기반 상태 정상화
+- [x] 1단계. API 계약과 결정사항 확정
+- [x] 2단계. Spring 공통 기반
+- [x] 3단계. 데이터베이스와 JPA
+- [x] 4단계. 인증·부모 API
+- [x] 5단계. 아이·관심사 API 핵심 범위
+
+</details>
+
+<details open>
+<summary>현재 작업</summary>
+
+- [x] `feat/#240` 부모 정보 조회 API에 OAuth provider 응답 추가
+  - 백엔드 DTO·Service·통합 테스트 반영
+  - OpenAPI·API 검토 문서·Postman Collection 반영
+
+</details>
+
+<details>
+<summary>다음 작업</summary>
+
+- [ ] 6단계. Redis 기반 통화방 상태
+- [ ] 7단계. 통화방 REST API와 LiveKit Token
+- [ ] 8단계. 부모·아이 영상통화
+- [ ] 9단계. LiveKit Data Packet 공동 그림판
+- [ ] 10단계. S3 최종 그림 저장
+- [ ] 11단계. SSE와 AI 질문 추천
+- [ ] 12단계. 그림일기 생성
+- [ ] 13단계. 통합 테스트와 배포 준비
+
+</details>
 
 ### 6단계. Redis 기반 통화방 상태
 
