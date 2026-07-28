@@ -9,15 +9,17 @@ import { DiaryPage } from "../pages/DiaryPage";
 import { DrawingPage } from "../pages/DrawingPage";
 import { HomePage } from "../pages/HomePage";
 import { LoginPage } from "../pages/LoginPage";
+import { LandingPage } from "../pages/LandingPage";
 import { MyPage } from "../pages/MyPage";
 import { VideoCallPage } from "../pages/VideoCallPage";
 
 export function AppRoutes() {
   return (
     <Routes>
+      <Route index element={<LandingPage />} />
       <Route path={ROUTES.login} element={<LoginPage />} />
       <Route element={<PageLayout />}>
-        <Route index element={<HomePage />} />
+        <Route path={ROUTES.home} element={<HomePage />} />
         <Route path={ROUTES.children} element={<ChildrenPage />} />
         <Route path={ROUTES.childNew} element={<ChildFormPage />} />
         <Route path={ROUTE_PATTERNS.childEdit} element={<ChildFormPage />} />
@@ -28,7 +30,7 @@ export function AppRoutes() {
         <Route path={ROUTE_PATTERNS.diaryDetail} element={<DiaryDetailPage />} />
         <Route path={ROUTES.mypage} element={<MyPage />} />
       </Route>
-      <Route path="*" element={<Navigate to={ROUTES.home} replace />} />
+      <Route path="*" element={<Navigate to={ROUTES.landing} replace />} />
     </Routes>
   );
 }

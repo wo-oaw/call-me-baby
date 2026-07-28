@@ -1,6 +1,7 @@
 export const ROUTES = {
+  landing: "/",
   login: "/login",
-  home: "/",
+  home: "/home",
   children: "/children",
   childNew: "/children/new",
   childEdit: (childId: string | number) => `/children/${childId}/edit`,
