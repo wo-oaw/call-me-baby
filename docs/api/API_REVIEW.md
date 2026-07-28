@@ -131,6 +131,8 @@ social_accounts
 
 서비스 약관 동의는 OAuth provider 약관 동의와 별개로 OAuth exchange 단계에서 확인합니다. 신규 회원은 `termsAgreed=true`인 경우에만 `Parent`를 생성하며, 현재 MVP에서는 `terms_agreed` 컬럼이나 동의 여부를 회원 테이블에 저장하지 않습니다.
 
+`GET/PATCH /api/parents/me`의 부모 정보 응답에는 로그인에 사용한 OAuth provider를 소문자로 정규화한 `provider` 필드(`kakao`, `naver`, `google`)가 포함됩니다. 기존 데이터에 연결된 소셜 계정이 없는 경우에만 `null`일 수 있으며, 프론트는 이 값을 `authProvider` 저장소 동기화에 사용합니다.
+
 ## 확인된 정합성
 
 | 점검 항목 | 결과 |

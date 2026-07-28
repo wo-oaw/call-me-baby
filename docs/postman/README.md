@@ -59,6 +59,8 @@ LiveKit 테스트 토큰 요청은 OpenAPI Import 후 `CallMeBaby > livekit > te
 | LiveKit 테스트 토큰 | GET | `{{baseUrl}}/api/livekit/test-token?roomName={{roomName}}&identity={{identity}}` | dev 프로필에서 LiveKit 토큰 발급 |
 | Refresh Token 재발급 | POST | `{{baseUrl}}/api/auth/refresh` | Cookie의 Refresh Token 회전 및 Access Token 재발급 |
 | 로그아웃 | POST | `{{baseUrl}}/api/auth/logout` | 현재 Refresh Token 폐기 및 Cookie 삭제 |
+| 부모 내 정보 조회 | GET | `{{baseUrl}}/api/parents/me` | 이름·계정 상태·OAuth provider 조회 |
+| 부모 내 정보 수정 | PATCH | `{{baseUrl}}/api/parents/me` | 부모 이름 수정 및 OAuth provider 확인 |
 | 아이 목록 조회 | GET | `{{baseUrl}}/api/children` | 로그인한 부모의 아이 목록 |
 | 아이 생성 | POST | `{{baseUrl}}/api/children` | 부모별 최대 4명 |
 | 아이 상세 조회 | GET | `{{baseUrl}}/api/children/{{childId}}` | 소유권 검증 포함 |

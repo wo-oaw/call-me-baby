@@ -7,6 +7,67 @@
   },
   "item": [
     {
+      "name": "Parents",
+      "item": [
+        {
+          "name": "부모 내 정보 조회",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": "{{baseUrl}}/api/parents/me",
+            "description": "로그인한 부모의 id, name, accountStatus와 OAuth provider를 조회합니다. provider는 kakao, naver, google 중 하나입니다."
+          }
+        },
+        {
+          "name": "부모 내 정보 수정",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-XSRF-TOKEN",
+                "value": "{{csrfToken}}"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Postman Parent Updated\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/api/parents/me",
+            "description": "부모 이름을 수정합니다. 응답에는 OAuth provider가 함께 반환됩니다."
+          }
+        }
+      ]
+    },
+    {
       "name": "Children",
       "item": [
         {
