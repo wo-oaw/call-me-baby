@@ -419,6 +419,7 @@ CREATE TABLE `child_interests` (
         NOT NULL DEFAULT 'USER',
     `status` ENUM('PENDING', 'ACTIVE', 'REJECTED')
         NOT NULL DEFAULT 'ACTIVE',
+    `confidence` DECIMAL(5, 4) NULL,
 
     PRIMARY KEY (`child_id`, `interest_id`),
 
@@ -569,20 +570,20 @@ WHERE is_default = TRUE
 
 ### 아이 및 관심사
 
-| 기능 | Method | URL |
-|---|---|---|
-| 아이 목록 조회 | GET | `/children` |
-| 아이 생성 | POST | `/children` |
-| 아이 상세 조회 | GET | `/children/{childId}` |
-| 아이 수정 | PATCH | `/children/{childId}` |
-| 아이 삭제 | DELETE | `/children/{childId}` |
-| 통화 가능한 아이 조회 | GET | `/children/callable` |
-| 기본 관심사 조회 | GET | `/interests?default=true&active=true` |
-| 아이 관심사 조회 | GET | `/children/{childId}/interests` |
-| 아이 관심사 전체 변경 | PUT | `/children/{childId}/interests` |
-| AI 발견 관심사 조회 | GET | `/children/{childId}/interest-suggestions` |
-| AI 발견 관심사 승인·거절 | PATCH | `/children/{childId}/interest-suggestions/{interestId}` |
-| 오늘의 그림 주제 조회 | GET | `/children/{childId}/drawing-topics` |
+| 기능 | Method | URL | 구현 상태 |
+|---|---|---|---|
+| 아이 목록 조회 | GET | `/children` | 구현 완료 |
+| 아이 생성 | POST | `/children` | 구현 완료 |
+| 아이 상세 조회 | GET | `/children/{childId}` | 구현 완료 |
+| 아이 수정 | PATCH | `/children/{childId}` | 구현 완료 |
+| 아이 삭제 | DELETE | `/children/{childId}` | 구현 완료 |
+| 통화 가능한 아이 조회 | GET | `/children/callable` | 미구현 |
+| 기본 관심사 조회 | GET | `/interests?default=true&active=true` | 구현 완료 |
+| 아이 관심사 조회 | GET | `/children/{childId}/interests` | 구현 완료 |
+| 아이 관심사 전체 변경 | PUT | `/children/{childId}/interests` | 구현 완료 |
+| AI 발견 관심사 조회 | GET | `/children/{childId}/interest-suggestions` | 구현 완료 |
+| AI 발견 관심사 승인·거절 | PATCH | `/children/{childId}/interest-suggestions/{interestId}` | 구현 완료 |
+| 오늘의 그림 주제 조회 | GET | `/children/{childId}/drawing-topics` | 미구현 |
 
 프로필 이미지가 프론트의 고정 이미지라면 별도의 이미지 목록 API를 만들지 않는다.
 

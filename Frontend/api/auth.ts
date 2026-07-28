@@ -84,8 +84,18 @@ function optionalProvider(value: unknown): AuthProvider | null | undefined {
     return null;
   }
 
-  if (value === "KAKAO" || value === "NAVER" || value === "GOOGLE") {
-    return value;
+  if (typeof value !== "string") {
+    return undefined;
+  }
+
+  const normalizedProvider = value.toUpperCase();
+
+  if (
+    normalizedProvider === "KAKAO" ||
+    normalizedProvider === "NAVER" ||
+    normalizedProvider === "GOOGLE"
+  ) {
+    return normalizedProvider;
   }
 
   return undefined;

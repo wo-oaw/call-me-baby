@@ -5,8 +5,8 @@ export const ROUTES = {
   children: "/children",
   childNew: "/children/new",
   childEdit: (childId: string | number) => `/children/${childId}/edit`,
-  callPrepare: "/call/prepare",
-  callEmpty: "/call/empty",
+  callChildren: "/call/children",
+  callWaiting: "/call/waiting",
   call: "/call",
   drawing: "/call/drawing",
   diary: "/diary",
@@ -20,7 +20,7 @@ export const ROUTE_PATTERNS = {
 };
 
 export const MEMBER_NAV_ITEMS = [
-  { label: "영상통화", to: ROUTES.callPrepare, icon: "▣" },
+  { label: "영상통화", to: ROUTES.callChildren, icon: "▣" },
   { label: "그림일기", to: ROUTES.diary, icon: "▧" },
   { label: "아이관리", to: ROUTES.children, icon: "●" },
   { label: "마이", to: ROUTES.mypage, icon: "◒" },

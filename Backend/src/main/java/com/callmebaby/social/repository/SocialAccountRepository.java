@@ -12,4 +12,6 @@ public interface SocialAccountRepository extends JpaRepository<SocialAccount, In
             OAuthProvider provider,
             String providerUserId
     );
+
+    Optional<SocialAccount> findFirstByParent_IdOrderByIdAsc(Integer parentId);
 }

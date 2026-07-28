@@ -29,3 +29,17 @@
 - 그림일기 응답에는 AI 생성 제목 `title`이 포함되며 최대 100자입니다. 생성 전에는 `title`과 `body`가 `null`일 수 있습니다.
 - LiveKit Webhook은 일반 Bearer 인증이 아니라 LiveKit 서명 검증을 사용합니다.
 - SSE와 LiveKit Data Packet의 상세 계약은 [`../realtime/REALTIME_CONTRACT.md`](../realtime/REALTIME_CONTRACT.md)를 따릅니다.
+
+## 아이·관심사 구현 현황
+
+| 범위 | 상태 | 비고 |
+|---|---|---|
+| 아이 목록·생성·상세·수정·삭제 | 구현 완료 | `GET/POST /api/children`, `GET/PATCH/DELETE /api/children/{childId}` |
+| 아이 API 인증·소유권·최대 4명 제한 | 구현 완료 | 비인증·타 부모 접근·5번째 생성 테스트 포함 |
+| 기본 관심사 조회 | 구현 완료 | `GET /api/interests` |
+| 아이 관심사 조회·전체 변경 | 구현 완료 | `GET/PUT /api/children/{childId}/interests` |
+| AI 발견 관심사 조회·승인·거절 | 구현 완료 | `GET /api/children/{childId}/interest-suggestions`, `PATCH /api/children/{childId}/interest-suggestions/{interestId}` |
+| 통화 가능한 아이 조회 | 미구현 | `GET /api/children/callable`는 계약만 존재 |
+| 오늘의 그림 주제 조회 | 미구현 | `GET /api/children/{childId}/drawing-topics`는 계약만 존재 |
+
+아이 CRUD 응답에는 현재 관심사·통화 가능 여부를 포함하지 않습니다. 관심사는 별도 관심사 API를 사용합니다.

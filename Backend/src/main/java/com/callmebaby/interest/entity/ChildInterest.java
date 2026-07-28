@@ -1,5 +1,7 @@
 package com.callmebaby.interest.entity;
 
+import java.math.BigDecimal;
+
 import com.callmebaby.child.entity.Child;
 import jakarta.persistence.Column;
 import jakarta.persistence.EmbeddedId;
@@ -42,17 +44,22 @@ public class ChildInterest {
     @Column(nullable = false, length = 10)
     private ChildInterestStatus status = ChildInterestStatus.ACTIVE;
 
+    @Column(name = "confidence", precision = 5, scale = 4)
+    private BigDecimal confidence;
+
     private ChildInterest(
             Child child,
             Interest interest,
             ChildInterestSource source,
-            ChildInterestStatus status
+            ChildInterestStatus status,
+            BigDecimal confidence
     ) {
         this.id = new ChildInterestId(child.getId(), interest.getId());
         this.child = child;
         this.interest = interest;
         this.source = source;
         this.status = status;
+        this.confidence = confidence;
     }
 
     public static ChildInterest create(
@@ -61,7 +68,17 @@ public class ChildInterest {
             ChildInterestSource source,
             ChildInterestStatus status
     ) {
-        return new ChildInterest(child, interest, source, status);
+        return new ChildInterest(child, interest, source, status, null);
+    }
+
+    public static ChildInterest create(
+            Child child,
+            Interest interest,
+            ChildInterestSource source,
+            ChildInterestStatus status,
+            BigDecimal confidence
+    ) {
+        return new ChildInterest(child, interest, source, status, confidence);
     }
 
     public void approve() {
