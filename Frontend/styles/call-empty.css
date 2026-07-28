@@ -2,7 +2,7 @@
   min-height: calc(100vh - var(--cmb-gnb-height));
   margin: -48px -60px -80px;
   padding: 36px 60px 80px;
-  background: #fbfbfb;
+  background: linear-gradient(135deg, #fffdf6 0%, #fffdf8 54%, #f7f4ff 100%);
 }
 
 .call-children-heading {
@@ -39,7 +39,7 @@
   padding: 61px 49px 40px;
   border-radius: 20px;
   overflow: hidden;
-  background: #fff5d9;
+  background: #fff4cf;
   color: #000;
   transition: transform .2s ease, box-shadow .2s ease;
 }
