@@ -5,15 +5,13 @@ import com.callmebaby.parent.entity.Parent;
 public record ParentResponse(
         Integer id,
         String name,
-        boolean accountStatus,
-        String provider
+        boolean accountStatus
 ) {
-    public static ParentResponse from(Parent parent, String provider) {
+    public static ParentResponse from(Parent parent) {
         return new ParentResponse(
                 parent.getId(),
                 parent.getName(),
-                parent.isAccountStatus(),
-                provider
+                parent.isAccountStatus()
         );
     }
 }
