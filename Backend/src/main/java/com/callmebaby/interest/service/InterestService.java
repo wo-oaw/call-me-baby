@@ -16,8 +16,13 @@ import com.callmebaby.interest.dto.ChildInterestListResponse;
 import com.callmebaby.interest.dto.ChildInterestResponse;
 import com.callmebaby.interest.dto.InterestListResponse;
 import com.callmebaby.interest.dto.InterestResponse;
+import com.callmebaby.interest.dto.InterestSuggestionDecision;
+import com.callmebaby.interest.dto.InterestSuggestionDecisionRequest;
+import com.callmebaby.interest.dto.InterestSuggestionListResponse;
+import com.callmebaby.interest.dto.InterestSuggestionResponse;
 import com.callmebaby.interest.dto.ReplaceInterestsRequest;
 import com.callmebaby.interest.entity.ChildInterest;
+import com.callmebaby.interest.entity.ChildInterestId;
 import com.callmebaby.interest.entity.ChildInterestSource;
 import com.callmebaby.interest.entity.ChildInterestStatus;
 import com.callmebaby.interest.entity.Interest;
@@ -113,6 +118,45 @@ public class InterestService {
         childInterestRepository.flush();
 
         return getChildInterests(parentId, childId);
+    }
+
+    @Transactional(readOnly = true)
+    public InterestSuggestionListResponse getInterestSuggestions(Integer parentId, Integer childId) {
+        findActiveParent(parentId);
+        Child child = findOwnedChild(parentId, childId);
+        List<InterestSuggestionResponse> items = childInterestRepository
+                .findAllByChild_IdAndSourceOrderByInterest_IdAsc(child.getId(), ChildInterestSource.AI)
+                .stream()
+                .map(InterestSuggestionResponse::from)
+                .toList();
+        return new InterestSuggestionListResponse(items);
+    }
+
+    @Transactional
+    public InterestSuggestionResponse decideInterestSuggestion(
+            Integer parentId,
+            Integer childId,
+            Integer interestId,
+            InterestSuggestionDecisionRequest request
+    ) {
+        findActiveParent(parentId);
+        Child child = findOwnedChild(parentId, childId);
+        ChildInterest childInterest = childInterestRepository.findById(
+                        new ChildInterestId(child.getId(), interestId)
+                )
+                .filter(candidate -> candidate.getSource() == ChildInterestSource.AI)
+                .orElseThrow(() -> new BusinessException(ErrorCode.RESOURCE_NOT_FOUND));
+
+        if (childInterest.getStatus() != ChildInterestStatus.PENDING) {
+            throw new BusinessException(ErrorCode.INVALID_REQUEST);
+        }
+
+        if (request.decision() == InterestSuggestionDecision.APPROVE) {
+            childInterest.approve();
+        } else {
+            childInterest.reject();
+        }
+        return InterestSuggestionResponse.from(childInterest);
     }
 
     private Set<Integer> validateAndGetRequestedIds(ReplaceInterestsRequest request) {

@@ -1272,7 +1272,7 @@ components:
         interestId: { type: integer, format: int32, minimum: 1 }
         name: { type: string }
         category: { type: [string, 'null'] }
-        confidence: { type: number, minimum: 0, maximum: 1 }
+        confidence: { type: [number, 'null'], minimum: 0, maximum: 1 }
         status: { type: string, enum: [PENDING, ACTIVE, REJECTED] }
         source: { type: string, const: AI }
     InterestSuggestionListData:

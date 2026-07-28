@@ -5,11 +5,15 @@ import com.callmebaby.common.exception.BusinessException;
 import com.callmebaby.common.exception.ErrorCode;
 import com.callmebaby.interest.dto.ChildInterestListResponse;
 import com.callmebaby.interest.dto.InterestListResponse;
+import com.callmebaby.interest.dto.InterestSuggestionDecisionRequest;
+import com.callmebaby.interest.dto.InterestSuggestionListResponse;
+import com.callmebaby.interest.dto.InterestSuggestionResponse;
 import com.callmebaby.interest.dto.ReplaceInterestsRequest;
 import com.callmebaby.interest.service.InterestService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Positive;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -54,6 +58,32 @@ public class InterestController {
         return ApiResponse.success(interestService.replaceChildInterests(
                 currentParentId(authentication),
                 childId,
+                request
+        ));
+    }
+
+    @GetMapping("/children/{childId}/interest-suggestions")
+    public ApiResponse<InterestSuggestionListResponse> getInterestSuggestions(
+            Authentication authentication,
+            @PathVariable @Positive Integer childId
+    ) {
+        return ApiResponse.success(interestService.getInterestSuggestions(
+                currentParentId(authentication),
+                childId
+        ));
+    }
+
+    @PatchMapping("/children/{childId}/interest-suggestions/{interestId}")
+    public ApiResponse<InterestSuggestionResponse> decideInterestSuggestion(
+            Authentication authentication,
+            @PathVariable @Positive Integer childId,
+            @PathVariable @Positive Integer interestId,
+            @Valid @RequestBody InterestSuggestionDecisionRequest request
+    ) {
+        return ApiResponse.success(interestService.decideInterestSuggestion(
+                currentParentId(authentication),
+                childId,
+                interestId,
                 request
         ));
     }
