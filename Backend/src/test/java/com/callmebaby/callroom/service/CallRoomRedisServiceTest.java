@@ -9,6 +9,7 @@ import com.callmebaby.common.exception.BusinessException;
 import com.callmebaby.common.exception.ErrorCode;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.data.redis.RedisConnectionFailureException;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.ValueOperations;
 import org.springframework.data.redis.core.script.RedisScript;
@@ -156,6 +157,68 @@ class CallRoomRedisServiceTest {
         boolean released = service.releaseChildLock(3, "creating-request-1");
 
         assertThat(released).isTrue();
+    }
+
+    @Test
+    void savesAndReadsInvitePayloadWithInviteTtl() {
+        service.saveInvite("invite-token", "{\"callRoomId\":15}");
+        when(valueOperations.get("call:invite:invite-token")).thenReturn("{\"callRoomId\":15}");
+
+        Optional<String> invite = service.findInvite("invite-token");
+
+        verify(valueOperations).set("call:invite:invite-token", "{\"callRoomId\":15}", Duration.ofSeconds(600));
+        assertThat(invite).contains("{\"callRoomId\":15}");
+    }
+
+    @Test
+    void deletesInvitePayload() {
+        when(redisTemplate.delete("call:invite:invite-token")).thenReturn(true);
+
+        boolean deleted = service.deleteInvite("invite-token");
+
+        assertThat(deleted).isTrue();
+    }
+
+    @Test
+    void savesAndReadsGuestSessionPayloadWithGuestSessionTtl() {
+        service.saveGuestSession("guest-token", "{\"callRoomId\":15}");
+        when(valueOperations.get("call:guest-session:guest-token")).thenReturn("{\"callRoomId\":15}");
+
+        Optional<String> guestSession = service.findGuestSession("guest-token");
+
+        verify(valueOperations).set("call:guest-session:guest-token", "{\"callRoomId\":15}", Duration.ofSeconds(3600));
+        assertThat(guestSession).contains("{\"callRoomId\":15}");
+    }
+
+    @Test
+    void returnsEmptyWhenCanvasSnapshotDoesNotExist() {
+        when(valueOperations.get("call:canvas:15")).thenReturn(null);
+
+        Optional<String> canvasSnapshot = service.findCanvasSnapshot(15);
+
+        assertThat(canvasSnapshot).isEmpty();
+    }
+
+    @Test
+    void savesTemporaryCanvasSuggestionsAndSttPayloadsWithConfiguredTtls() {
+        service.saveCanvasSnapshot(15, "{\"version\":1}");
+        service.saveSuggestions(15, "[{\"id\":\"sug-1\"}]");
+        service.saveStt(15, "{\"segments\":[]}");
+
+        verify(valueOperations).set("call:canvas:15", "{\"version\":1}", Duration.ofSeconds(7200));
+        verify(valueOperations).set("call:suggestions:15", "[{\"id\":\"sug-1\"}]", Duration.ofSeconds(7200));
+        verify(valueOperations).set("call:stt:15", "{\"segments\":[]}", Duration.ofSeconds(7200));
+    }
+
+    @Test
+    void convertsRedisFailureToBusinessException() {
+        when(valueOperations.get("call:invite:invite-token"))
+                .thenThrow(new RedisConnectionFailureException("redis unavailable"));
+
+        assertThatThrownBy(() -> service.findInvite("invite-token"))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.INTERNAL_SERVER_ERROR);
     }
 
     @Test
