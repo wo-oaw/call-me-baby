@@ -2,6 +2,7 @@ import { Navigate, Route, Routes } from "react-router-dom";
 import { PageLayout } from "../components/layout/PageLayout";
 import { ROUTES, ROUTE_PATTERNS } from "../constants/routes";
 import { CallEmptyPage } from "../pages/CallEmptyPage";
+import { CallWaitingPage } from "../pages/CallWaitingPage";
 import { ChildFormPage } from "../pages/ChildFormPage";
 import { ChildrenPage } from "../pages/ChildrenPage";
 import { DiaryDetailPage } from "../pages/DiaryDetailPage";
@@ -40,6 +41,7 @@ export function AppRoutes() {
             path={ROUTES.callChildren}
             element={<CallEmptyPage />}
           />
+          <Route path={ROUTES.callWaiting} element={<CallWaitingPage />} />
           <Route path={ROUTES.call} element={<VideoCallPage />} />
           <Route path={ROUTES.drawing} element={<DrawingPage />} />
           <Route path={ROUTES.diary} element={<DiaryPage />} />
