@@ -1,26 +1,10 @@
-import { useNavigate } from "react-router-dom";
 import { Button } from "../components/common/Button";
 import { SOCIAL_LOGIN_PROVIDERS } from "../constants/ui";
-import { DEV_BYPASS_TOKEN } from "../auth/devAuth";
-import { useAuth } from "../auth/AuthContext";
-import { ROUTES } from "../constants/routes";
 
 const API_BASE_URL =
   import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8080";
 
 export function LoginPage() {
-  const navigate = useNavigate();
-  const { completeLogin } = useAuth();
-
-  const useDevelopmentBypass = () => {
-    if (!import.meta.env.DEV) {
-      return;
-    }
-
-    completeLogin(DEV_BYPASS_TOKEN);
-    navigate(ROUTES.home, { replace: true });
-  };
-
   const startSocialLogin = (provider: string) => {
     let providerPath: string;
 
@@ -116,17 +100,6 @@ export function LoginPage() {
             </Button>
           ))}
         </div>
-
-        {import.meta.env.DEV && (
-          <Button
-            type="button"
-            variant="primary"
-            size="large"
-            onClick={useDevelopmentBypass}
-          >
-            개발용 로그인 우회
-          </Button>
-        )}
 
         <p className="login-legal">
           로그인하면 서비스 이용약관과 개인정보처리방침에 동의하게 됩니다.
