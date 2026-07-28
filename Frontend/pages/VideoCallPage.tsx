@@ -1,9 +1,11 @@
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { Button } from "../components/common/Button";
 import { CallControlButton } from "../components/common/CallControlButton";
 import { Placeholder } from "../components/common/Placeholder";
 import { ROUTES } from "../constants/routes";
+import { FIGMA_ASSETS } from "../constants/figmaAssets";
+import { getStoredChildren } from "../data/childrenStorage";
 
 const STICKERS = [
   "⭐", "♥", "🐷", "👑", "🕶", "🎀", "🙂", "🦋", "🍭",
@@ -18,6 +20,9 @@ const AI_TOPICS = [
 
 export function VideoCallPage() {
   const navigate = useNavigate();
+  const location = useLocation();
+  const selectedChildId = (location.state as { childId?: number } | null)?.childId;
+  const selectedChild = getStoredChildren().find((child) => child.id === selectedChildId) ?? null;
   const [microphoneOn, setMicrophoneOn] = useState(true);
   const [cameraOn, setCameraOn] = useState(true);
   const [soundOn, setSoundOn] = useState(true);
@@ -25,12 +30,44 @@ export function VideoCallPage() {
   const [selectedSticker, setSelectedSticker] = useState<string | null>(null);
   const [petPanelOpen, setPetPanelOpen] = useState(false);
   const [topicIndex, setTopicIndex] = useState(0);
+  const [isCallStarted, setIsCallStarted] = useState(false);
 
   const endCall = () => navigate(ROUTES.diary);
 
   const selectSticker = (sticker: string) => {
     setSelectedSticker(sticker);
   };
+
+  if (selectedChild && !isCallStarted) {
+    return (
+      <div className="call-page call-selected-child-page">
+        <section className="call-selected-child" aria-labelledby="selected-child-title">
+          <div className="call-selected-child-profile">
+            <img
+              src={selectedChild.profileImage || FIGMA_ASSETS.registerAvatar}
+              alt=""
+            />
+            <h1 id="selected-child-title">{selectedChild.name}</h1>
+          </div>
+          <div className="call-selected-child-actions">
+            <Button
+              className="call-start-button"
+              onClick={() => setIsCallStarted(true)}
+            >
+              영상통화 시작
+            </Button>
+            <Button
+              className="call-reselect-button"
+              variant="secondary"
+              onClick={() => navigate(ROUTES.callChildren)}
+            >
+              아이 다시 선택
+            </Button>
+          </div>
+        </section>
+      </div>
+    );
+  }
 
   return (
     <div className="call-page">
