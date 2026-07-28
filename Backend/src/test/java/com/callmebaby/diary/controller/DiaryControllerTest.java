@@ -1,5 +1,6 @@
 package com.callmebaby.diary.controller;
 
+import java.time.Instant;
 import java.time.LocalDate;
 
 import com.callmebaby.callroom.entity.CallRoom;
@@ -25,6 +26,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -47,6 +49,107 @@ class DiaryControllerTest {
 
     @Autowired
     private DiaryRepository diaryRepository;
+
+    @Test
+    void requestDiaryGenerationCreatesDiaryWithMemo() throws Exception {
+        Parent parent = parentRepository.save(Parent.create("Diary Generation Parent"));
+        Child child = childRepository.save(Child.create(
+                parent,
+                "Diary Generation Child",
+                LocalDate.of(2020, 1, 1),
+                null,
+                null
+        ));
+        CallRoom callRoom = callRoomRepository.save(CallRoom.create(child));
+        callRoom.end(Instant.parse("2026-07-28T05:00:00Z"));
+        callRoomRepository.saveAndFlush(callRoom);
+
+        mockMvc.perform(post("/api/call-rooms/{callRoomId}/diary-generation", callRoom.getId())
+                        .contentType(APPLICATION_JSON)
+                        .content("{\"memoContent\":\"통화 후 바로 남긴 메모\"}")
+                        .with(jwt().jwt(token -> token.subject(parent.getId().toString())))
+                        .with(csrf()))
+                .andExpect(status().isAccepted())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data.callRoomId").value(callRoom.getId()))
+                .andExpect(jsonPath("$.data.diaryStatus").value("COMPLETED"))
+                .andExpect(jsonPath("$.data.requestedAt").isNotEmpty());
+
+        Diary diary = diaryRepository.findByCallRoom_Id(callRoom.getId()).orElseThrow();
+        assertTrue(diary.hasMemo());
+    }
+
+    @Test
+    void requestDiaryGenerationRejectsDuplicateCallRoom() throws Exception {
+        Parent parent = parentRepository.save(Parent.create("Diary Duplicate Parent"));
+        Child child = childRepository.save(Child.create(
+                parent,
+                "Diary Duplicate Child",
+                LocalDate.of(2020, 1, 1),
+                null,
+                null
+        ));
+        CallRoom callRoom = callRoomRepository.save(CallRoom.create(child));
+        callRoom.end(Instant.parse("2026-07-28T05:00:00Z"));
+        callRoomRepository.saveAndFlush(callRoom);
+        diaryRepository.save(Diary.create(callRoom, LocalDate.of(2026, 7, 28)));
+
+        mockMvc.perform(post("/api/call-rooms/{callRoomId}/diary-generation", callRoom.getId())
+                        .contentType(APPLICATION_JSON)
+                        .content("{\"memoContent\":\"중복 메모\"}")
+                        .with(jwt().jwt(token -> token.subject(parent.getId().toString())))
+                        .with(csrf()))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.success").value(false))
+                .andExpect(jsonPath("$.error.code").value("DUPLICATE_RESOURCE"));
+    }
+
+    @Test
+    void requestDiaryGenerationRejectsOtherParentsCallRoom() throws Exception {
+        Parent parent = parentRepository.save(Parent.create("Diary Generation Forbidden Parent"));
+        Parent otherParent = parentRepository.save(Parent.create("Diary Generation Owner"));
+        Child otherChild = childRepository.save(Child.create(
+                otherParent,
+                "Other Generation Child",
+                LocalDate.of(2021, 1, 1),
+                null,
+                null
+        ));
+        CallRoom callRoom = callRoomRepository.save(CallRoom.create(otherChild));
+        callRoom.end(Instant.parse("2026-07-28T05:00:00Z"));
+        callRoomRepository.saveAndFlush(callRoom);
+
+        mockMvc.perform(post("/api/call-rooms/{callRoomId}/diary-generation", callRoom.getId())
+                        .contentType(APPLICATION_JSON)
+                        .content("{\"memoContent\":\"권한 없는 생성\"}")
+                        .with(jwt().jwt(token -> token.subject(parent.getId().toString())))
+                        .with(csrf()))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.success").value(false))
+                .andExpect(jsonPath("$.error.code").value("RESOURCE_NOT_FOUND"));
+    }
+
+    @Test
+    void requestDiaryGenerationRejectsUnfinishedCallRoom() throws Exception {
+        Parent parent = parentRepository.save(Parent.create("Diary Unfinished Parent"));
+        Child child = childRepository.save(Child.create(
+                parent,
+                "Diary Unfinished Child",
+                LocalDate.of(2020, 1, 1),
+                null,
+                null
+        ));
+        CallRoom callRoom = callRoomRepository.save(CallRoom.create(child));
+
+        mockMvc.perform(post("/api/call-rooms/{callRoomId}/diary-generation", callRoom.getId())
+                        .contentType(APPLICATION_JSON)
+                        .content("{\"memoContent\":\"아직 끝나지 않은 통화\"}")
+                        .with(jwt().jwt(token -> token.subject(parent.getId().toString())))
+                        .with(csrf()))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.success").value(false))
+                .andExpect(jsonPath("$.error.code").value("INVALID_STATUS_TRANSITION"));
+    }
 
     @Test
     void getDiariesReturnsOnlyCurrentParentsChildDiaries() throws Exception {
