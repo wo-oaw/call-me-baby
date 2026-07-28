@@ -114,6 +114,26 @@ public class DiaryController {
     }
 
     /**
+     * 실패한 그림일기 생성을 재시도합니다.
+     *
+     * @param authentication 현재 인증된 부모 정보
+     * @param diaryId 그림일기 ID
+     * @return 그림일기 재생성 요청 접수 정보
+     */
+    @PostMapping("/diaries/{diaryId}/retry")
+    public ResponseEntity<ApiResponse<DiaryGenerationResponse>> retryDiaryGeneration(
+            Authentication authentication,
+            @PathVariable Integer diaryId
+    ) {
+        DiaryGenerationResponse response = diaryCommandService.retryDiaryGeneration(
+                currentParentId(authentication),
+                diaryId
+        );
+        return ResponseEntity.status(HttpStatus.ACCEPTED)
+                .body(ApiResponse.success(response));
+    }
+
+    /**
      * 그림일기를 삭제합니다.
      *
      * @param authentication 현재 인증된 부모 정보

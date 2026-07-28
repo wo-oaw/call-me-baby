@@ -152,6 +152,69 @@ class DiaryControllerTest {
     }
 
     @Test
+    void retryDiaryGenerationRegeneratesFailedDiary() throws Exception {
+        Parent parent = parentRepository.save(Parent.create("Diary Retry Parent"));
+        Child child = childRepository.save(Child.create(
+                parent,
+                "Diary Retry Child",
+                LocalDate.of(2020, 1, 1),
+                null,
+                null
+        ));
+        Diary diary = saveFailedDiary(child, LocalDate.of(2026, 7, 28));
+
+        mockMvc.perform(post("/api/diaries/{diaryId}/retry", diary.getId())
+                        .with(jwt().jwt(token -> token.subject(parent.getId().toString())))
+                        .with(csrf()))
+                .andExpect(status().isAccepted())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data.diaryId").value(diary.getId()))
+                .andExpect(jsonPath("$.data.diaryStatus").value("COMPLETED"))
+                .andExpect(jsonPath("$.data.requestedAt").isNotEmpty());
+    }
+
+    @Test
+    void retryDiaryGenerationRejectsNonFailedDiary() throws Exception {
+        Parent parent = parentRepository.save(Parent.create("Diary Retry Invalid Parent"));
+        Child child = childRepository.save(Child.create(
+                parent,
+                "Diary Retry Invalid Child",
+                LocalDate.of(2020, 1, 1),
+                null,
+                null
+        ));
+        Diary diary = saveDiary(child, LocalDate.of(2026, 7, 28), "Already Completed Diary");
+
+        mockMvc.perform(post("/api/diaries/{diaryId}/retry", diary.getId())
+                        .with(jwt().jwt(token -> token.subject(parent.getId().toString())))
+                        .with(csrf()))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.success").value(false))
+                .andExpect(jsonPath("$.error.code").value("INVALID_STATUS_TRANSITION"));
+    }
+
+    @Test
+    void retryDiaryGenerationRejectsOtherParentsDiary() throws Exception {
+        Parent parent = parentRepository.save(Parent.create("Diary Retry Forbidden Parent"));
+        Parent otherParent = parentRepository.save(Parent.create("Diary Retry Owner"));
+        Child otherChild = childRepository.save(Child.create(
+                otherParent,
+                "Other Retry Child",
+                LocalDate.of(2021, 1, 1),
+                null,
+                null
+        ));
+        Diary diary = saveFailedDiary(otherChild, LocalDate.of(2026, 7, 28));
+
+        mockMvc.perform(post("/api/diaries/{diaryId}/retry", diary.getId())
+                        .with(jwt().jwt(token -> token.subject(parent.getId().toString())))
+                        .with(csrf()))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.success").value(false))
+                .andExpect(jsonPath("$.error.code").value("RESOURCE_NOT_FOUND"));
+    }
+
+    @Test
     void getDiariesReturnsOnlyCurrentParentsChildDiaries() throws Exception {
         Parent parent = parentRepository.save(Parent.create("Diary List Parent"));
         Child child = childRepository.save(Child.create(
@@ -406,6 +469,14 @@ class DiaryControllerTest {
         CallRoom callRoom = callRoomRepository.save(CallRoom.create(child));
         Diary diary = Diary.create(callRoom, diaryDate);
         diary.complete(title, "Generated diary body");
+        return diaryRepository.save(diary);
+    }
+
+    private Diary saveFailedDiary(Child child, LocalDate diaryDate) {
+        CallRoom callRoom = callRoomRepository.save(CallRoom.create(child));
+        Diary diary = Diary.create(callRoom, diaryDate);
+        diary.startProcessing();
+        diary.fail();
         return diaryRepository.save(diary);
     }
 }

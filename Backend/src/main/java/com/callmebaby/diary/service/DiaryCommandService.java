@@ -12,6 +12,7 @@ import com.callmebaby.common.exception.BusinessException;
 import com.callmebaby.common.exception.ErrorCode;
 import com.callmebaby.diary.dto.DiaryGenerationResponse;
 import com.callmebaby.diary.entity.Diary;
+import com.callmebaby.diary.entity.DiaryStatus;
 import com.callmebaby.diary.repository.DiaryRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -69,15 +70,22 @@ public class DiaryCommandService {
 
         diary.startProcessing();
         diaryRepository.saveAndFlush(diary);
+        runGeneration(diary);
 
-        // TODO: FastAPI AI 서버 연동 시 동기 Mock 호출 대신 비동기 작업 큐/외부 호출로 교체
-        try {
-            DiaryGenerationResult result = diaryGenerator.generate(diary);
-            diary.complete(result.title(), result.body());
-        } catch (RuntimeException exception) {
-            diary.fail();
+        return DiaryGenerationResponse.of(diary, requestedAt);
+    }
+
+    @Transactional
+    public DiaryGenerationResponse retryDiaryGeneration(Integer parentId, Integer diaryId) {
+        Diary diary = diaryRepository.findByIdAndCallRoom_Child_Parent_Id(diaryId, parentId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.RESOURCE_NOT_FOUND));
+        if (diary.getDiaryStatus() != DiaryStatus.FAILED) {
+            throw new BusinessException(ErrorCode.INVALID_STATUS_TRANSITION);
         }
 
+        Instant requestedAt = clock.instant();
+        diary.retry();
+        runGeneration(diary);
         return DiaryGenerationResponse.of(diary, requestedAt);
     }
 
@@ -98,6 +106,16 @@ public class DiaryCommandService {
     private void validateEnded(CallRoom callRoom) {
         if (callRoom.getRoomStatus() != RoomStatus.ENDED) {
             throw new BusinessException(ErrorCode.INVALID_STATUS_TRANSITION);
+        }
+    }
+
+    private void runGeneration(Diary diary) {
+        // TODO: 동기 Mock 호출을 비동기 FastAPI AI 생성 작업으로 교체
+        try {
+            DiaryGenerationResult result = diaryGenerator.generate(diary);
+            diary.complete(result.title(), result.body());
+        } catch (RuntimeException exception) {
+            diary.fail();
         }
     }
 }
