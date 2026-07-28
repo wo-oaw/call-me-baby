@@ -60,6 +60,7 @@ class JwtSecurityIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success").value(true))
                 .andExpect(jsonPath("$.data.id").value(parent.getId()))
-                .andExpect(jsonPath("$.data.provider").value("google"));
+                .andExpect(jsonPath("$.data.name").value("Google Parent"))
+                .andExpect(jsonPath("$.data.accountStatus").value(true));
     }
 }
