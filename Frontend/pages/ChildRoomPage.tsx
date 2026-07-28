@@ -4,13 +4,16 @@ import {
   useState,
   type PointerEvent as ReactPointerEvent,
 } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useParams } from "react-router-dom";
 import "../styles/child-room.css";
 
 type RoomScreen = "entry" | "deferred" | "call";
 type DrawingTool = "pen" | "eraser";
 
-const stickerOptions = ["⭐", "💗", "👑", "○", "🍀", "👍", "😎", "🎈"];
+const stickerOptions = [
+  "★", "♥", "🐽", "👑", "👓", "🎀", "😊", "🦋", "🍬",
+  "🦄", "🌵", "😇", "😍", "💕", "🤍", "👍", "👀", "🕶️",
+];
 const drawingColors = ["#ffc505", "#f15252", "#3cd06b", "#5b8def", "#242629"];
 
 function getChildName(roomToken?: string) {
@@ -25,6 +28,17 @@ function formatCallTime(totalSeconds: number) {
 
 function stopMediaStream(stream: MediaStream | null) {
   stream?.getTracks().forEach((track) => track.stop());
+}
+
+function fillCanvasSurface(canvas: HTMLCanvasElement, context: CanvasRenderingContext2D) {
+  const surfaceColor =
+    getComputedStyle(document.documentElement)
+      .getPropertyValue("--cmb-child-surface")
+      .trim() || "#ffffff";
+
+  context.globalCompositeOperation = "source-over";
+  context.fillStyle = surfaceColor;
+  context.fillRect(0, 0, canvas.width, canvas.height);
 }
 
 type ChildCallActionProps = {
@@ -94,14 +108,15 @@ function ChildSelfPreview({
 }
 
 export function ChildRoomPage() {
-  const navigate = useNavigate();
   const { roomToken } = useParams();
   const childName = getChildName(roomToken);
   const [screen, setScreen] = useState<RoomScreen>("entry");
   const [cameraOn, setCameraOn] = useState(true);
   const [microphoneOn, setMicrophoneOn] = useState(true);
   const [soundOn, setSoundOn] = useState(true);
-  const [remoteCameraOn, setRemoteCameraOn] = useState(true);
+  const [remoteCameraOn, setRemoteCameraOn] = useState(
+    () => new URLSearchParams(window.location.search).get("remote") !== "off",
+  );
   const [mediaStream, setMediaStream] = useState<MediaStream | null>(null);
   const [permissionMessage, setPermissionMessage] = useState<string | null>(null);
   const [drawingOpen, setDrawingOpen] = useState(false);
@@ -109,10 +124,13 @@ export function ChildRoomPage() {
   const [selectedSticker, setSelectedSticker] = useState<string | null>(null);
   const [drawingColor, setDrawingColor] = useState(drawingColors[0]);
   const [drawingTool, setDrawingTool] = useState<DrawingTool>("pen");
+  const [brushSize, setBrushSize] = useState(12);
   const [isDrawing, setIsDrawing] = useState(false);
   const [elapsedSeconds, setElapsedSeconds] = useState(12 * 60 + 48);
   const [localVideoElement, setLocalVideoElement] = useState<HTMLVideoElement | null>(null);
   const drawingCanvasRef = useRef<HTMLCanvasElement>(null);
+  const drawingHistoryRef = useRef<string[]>([]);
+  const drawingRedoRef = useRef<string[]>([]);
 
   useEffect(() => {
     const video = localVideoElement;
@@ -138,6 +156,22 @@ export function ChildRoomPage() {
 
     return () => window.clearInterval(timer);
   }, [screen]);
+
+  useEffect(() => {
+    if (!drawingOpen) {
+      return;
+    }
+
+    const canvas = drawingCanvasRef.current;
+    const context = canvas?.getContext("2d");
+    if (!canvas || !context) {
+      return;
+    }
+
+    fillCanvasSurface(canvas, context);
+    drawingHistoryRef.current = [];
+    drawingRedoRef.current = [];
+  }, [drawingOpen]);
 
   const enterCall = async () => {
     setPermissionMessage(null);
@@ -165,11 +199,6 @@ export function ChildRoomPage() {
   };
 
   const deferCall = () => {
-    if (window.history.length > 1) {
-      navigate(-1);
-      return;
-    }
-
     setScreen("deferred");
   };
 
@@ -235,10 +264,12 @@ export function ChildRoomPage() {
     }
 
     canvas.setPointerCapture(event.pointerId);
+    drawingHistoryRef.current.push(canvas.toDataURL("image/png"));
+    drawingRedoRef.current = [];
     const point = getCanvasPoint(event);
     context.globalCompositeOperation = drawingTool === "eraser" ? "destination-out" : "source-over";
     context.strokeStyle = drawingColor;
-    context.lineWidth = drawingTool === "eraser" ? 42 : 12;
+    context.lineWidth = drawingTool === "eraser" ? 42 : brushSize;
     context.lineCap = "round";
     context.lineJoin = "round";
     context.beginPath();
@@ -257,7 +288,50 @@ export function ChildRoomPage() {
     const canvas = drawingCanvasRef.current;
     const context = canvas?.getContext("2d");
     if (canvas && context) {
+      drawingHistoryRef.current.push(canvas.toDataURL("image/png"));
+      drawingRedoRef.current = [];
+      fillCanvasSurface(canvas, context);
+    }
+  };
+
+  const restoreDrawing = (dataUrl: string) => {
+    const canvas = drawingCanvasRef.current;
+    const context = canvas?.getContext("2d");
+    if (!canvas || !context) {
+      return;
+    }
+
+    const image = new Image();
+    image.onload = () => {
       context.clearRect(0, 0, canvas.width, canvas.height);
+      context.drawImage(image, 0, 0, canvas.width, canvas.height);
+    };
+    image.src = dataUrl;
+  };
+
+  const undoDrawing = () => {
+    const canvas = drawingCanvasRef.current;
+    if (!canvas || drawingHistoryRef.current.length === 0) {
+      return;
+    }
+
+    drawingRedoRef.current.push(canvas.toDataURL("image/png"));
+    const previous = drawingHistoryRef.current.pop();
+    if (previous) {
+      restoreDrawing(previous);
+    }
+  };
+
+  const redoDrawing = () => {
+    const canvas = drawingCanvasRef.current;
+    if (!canvas || drawingRedoRef.current.length === 0) {
+      return;
+    }
+
+    drawingHistoryRef.current.push(canvas.toDataURL("image/png"));
+    const next = drawingRedoRef.current.pop();
+    if (next) {
+      restoreDrawing(next);
     }
   };
 
@@ -309,15 +383,7 @@ export function ChildRoomPage() {
           </div>
         </div>
 
-        <button
-          className="child-call-remote-test-toggle"
-          type="button"
-          onClick={() => setRemoteCameraOn((current) => !current)}
-          aria-pressed={remoteCameraOn}
-        >
-          보호자 화면 {remoteCameraOn ? "끄기" : "켜기"}
-        </button>
-      </div>
+    </div>
 
       <div className="child-call-bottom-bar">
         <div className="child-call-participants" aria-label="통화 조작">
@@ -342,7 +408,7 @@ export function ChildRoomPage() {
           <ChildCallAction
             label="통화 종료"
             danger
-            icon={<span className="call-glyph-end">↗</span>}
+            icon={<img src="/images/drawing-call-end.svg" alt="" />}
             onClick={leaveCall}
           />
         </div>
@@ -379,6 +445,39 @@ export function ChildRoomPage() {
 
   const renderDrawingBoard = () => (
     <section className="child-drawing-mode" aria-label="그림판">
+      <aside className="child-drawing-people" aria-label="영상통화 참여자">
+        <div className="child-drawing-person">
+          <img src="/images/drawing-video-5.png" alt="엄마 영상" />
+          <span>엄마</span>
+        </div>
+        <div className="child-drawing-person child-drawing-child-video">
+          <ChildSelfPreview
+            childName={childName}
+            cameraOn={cameraOn}
+            mediaStream={mediaStream}
+            localVideoRef={setLocalVideoElement}
+          />
+          <span>나</span>
+        </div>
+
+        <div className="child-drawing-side-actions">
+          <button type="button" onClick={saveDrawing}>
+            <img src="/images/drawing-save.svg" alt="" />
+            <span>그림 저장</span>
+          </button>
+          <button type="button" onClick={() => setDrawingOpen(false)}>
+            <img src="/images/drawing-close.svg" alt="" />
+            <span>그림판 닫기</span>
+          </button>
+          <button className="is-danger" type="button" onClick={leaveCall}>
+            <span className="child-call-end-icon" aria-hidden="true">
+              <img src="/images/drawing-call-end.svg" alt="" />
+            </span>
+            <span>통화 종료</span>
+          </button>
+        </div>
+      </aside>
+
       <div className="child-drawing-canvas-wrap">
         <canvas
           ref={drawingCanvasRef}
@@ -397,16 +496,27 @@ export function ChildRoomPage() {
             type="button"
             onClick={() => setDrawingTool("pen")}
           >
-            <span>✎</span>펜
+            <img src="/images/drawing-pen.svg" alt="" />
+            <span>펜</span>
           </button>
           <span className="child-drawing-divider" aria-hidden="true" />
-          <button
-            className="child-drawing-tool"
-            type="button"
-            onClick={clearDrawing}
-          >
-            <span>⌫</span>전체 삭제
-          </button>
+          <div className="child-drawing-sizes" aria-label="펜 굵기">
+            {[8, 16, 28].map((size) => (
+              <button
+                key={size}
+                className={`child-drawing-size${brushSize === size ? " is-selected" : ""}`}
+                type="button"
+                aria-label={`펜 굵기 ${size}`}
+                aria-pressed={brushSize === size}
+                onClick={() => {
+                  setBrushSize(size);
+                  setDrawingTool("pen");
+                }}
+              >
+                <span style={{ width: size / 2, height: size / 2 }} />
+              </button>
+              ))}
+            </div>
           <span className="child-drawing-divider" aria-hidden="true" />
           <div className="child-drawing-colors" aria-label="펜 색상">
             {drawingColors.map((color) => (
@@ -430,15 +540,24 @@ export function ChildRoomPage() {
             type="button"
             onClick={() => setDrawingTool("eraser")}
           >
-            <span>⌫</span>지우개
+            <img src="/images/drawing-eraser.svg" alt="" />
+            <span>지우개</span>
+          </button>
+          <span className="child-drawing-divider" aria-hidden="true" />
+          <button className="child-drawing-tool" type="button" onClick={undoDrawing}>
+            <img src="/images/drawing-undo.svg" alt="" />
+            <span>실행 취소</span>
+          </button>
+          <button className="child-drawing-tool" type="button" onClick={redoDrawing}>
+            <img src="/images/drawing-redo.svg" alt="" />
+            <span>다시 실행</span>
+          </button>
+          <span className="child-drawing-divider" aria-hidden="true" />
+          <button className="child-drawing-tool" type="button" onClick={clearDrawing}>
+            <img src="/images/drawing-delete.svg" alt="" />
+            <span>전체 삭제</span>
           </button>
         </div>
-      </div>
-
-      <div className="child-drawing-side-actions">
-        <button type="button" onClick={saveDrawing}>그림 저장</button>
-        <button type="button" onClick={() => setDrawingOpen(false)}>그림판 닫기</button>
-        <button className="is-danger" type="button" onClick={leaveCall}>통화 종료</button>
       </div>
     </section>
   );
@@ -447,7 +566,7 @@ export function ChildRoomPage() {
     <section className="child-sticker-mode" aria-label="스티커판">
       <div className="child-sticker-video-grid">
         <div className="child-sticker-video-card">
-          <img src="/images/child-call-room.png" alt="엄마 영상" />
+          <img src="/images/sticker-video-3.png" alt="엄마 영상" />
           <span>엄마</span>
         </div>
         <div className="child-sticker-video-card child-sticker-self-card">
@@ -482,22 +601,33 @@ export function ChildRoomPage() {
       </div>
 
       <div className="child-sticker-side-actions">
-        <button type="button" onClick={() => setStickersOpen(false)}>스티커판 닫기</button>
-        <button className="is-danger" type="button" onClick={leaveCall}>통화 종료</button>
+        <button type="button" onClick={() => setStickersOpen(false)}>
+          <img src="/images/drawing-close.svg" alt="" />
+          <span>스티커판 닫기</span>
+        </button>
+        <button className="is-danger" type="button" onClick={leaveCall}>
+          <span className="child-call-end-icon" aria-hidden="true">
+            <img src="/images/drawing-call-end.svg" alt="" />
+          </span>
+          <span>통화 종료</span>
+        </button>
       </div>
     </section>
   );
 
   if (screen === "call") {
     return (
-      <main className="child-call-page">
+      <main
+        className="child-call-page"
+        data-child-screen={drawingOpen ? "drawing" : stickersOpen ? "stickers" : "call"}
+      >
         {drawingOpen ? renderDrawingBoard() : stickersOpen ? renderStickerBoard() : renderCallLayout()}
       </main>
     );
   }
 
   return (
-    <main className="child-room-page">
+    <main className="child-room-page" data-child-screen={screen}>
       <header className="child-room-header">
         <img
           className="child-room-logo"
