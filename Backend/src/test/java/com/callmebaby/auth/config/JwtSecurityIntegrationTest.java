@@ -57,8 +57,10 @@ class JwtSecurityIntegrationTest {
 
         mockMvc.perform(get("/api/parents/me")
                         .header("Authorization", "Bearer " + accessToken))
-                .andExpect(status().isNotFound())
-                .andExpect(jsonPath("$.success").value(false))
-                .andExpect(jsonPath("$.error.code").value("RESOURCE_NOT_FOUND"));
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data.id").value(parent.getId()))
+                .andExpect(jsonPath("$.data.name").value("Google Parent"))
+                .andExpect(jsonPath("$.data.accountStatus").value(true));
     }
 }
