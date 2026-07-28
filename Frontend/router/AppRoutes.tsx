@@ -42,7 +42,7 @@ export function AppRoutes() {
             element={<CallPreparePage />}
           />
           <Route
-            path={ROUTES.callEmpty}
+            path={ROUTES.callChildren}
             element={<CallEmptyPage />}
           />
           <Route path={ROUTES.call} element={<VideoCallPage />} />

@@ -6,7 +6,7 @@ export const ROUTES = {
   childNew: "/children/new",
   childEdit: (childId: string | number) => `/children/${childId}/edit`,
   callPrepare: "/call/prepare",
-  callEmpty: "/call/empty",
+  callChildren: "/call/children",
   call: "/call",
   drawing: "/call/drawing",
   diary: "/diary",
