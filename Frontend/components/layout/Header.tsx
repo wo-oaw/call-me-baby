@@ -42,7 +42,7 @@ export function Header() {
             className={`figma-nav-item ${
               isCallActive ? "is-active" : ""
             }`}
-            to={ROUTES.callChildren}
+            to={ROUTES.call}
           >
             <span
               className={`${

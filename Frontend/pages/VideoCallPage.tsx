@@ -9,11 +9,12 @@ export function VideoCallPage() {
   const location = useLocation();
   const navigate = useNavigate();
   const childId = (location.state as { childId?: number } | null)?.childId;
-  const child = getStoredChildren().find((item) => item.id === childId);
+  const children = getStoredChildren();
+  const child = children.find((item) => item.id === childId) ?? children[0];
 
   useEffect(() => {
-    if (!child) navigate(ROUTES.callChildren, { replace: true });
-  }, [child, navigate]);
+    if (children.length === 0) navigate(ROUTES.children, { replace: true });
+  }, [children.length, navigate]);
 
   if (!child) {
     return null;
@@ -39,7 +40,7 @@ export function VideoCallPage() {
           <Button
             className="call-reselect-button"
             variant="secondary"
-            onClick={() => navigate(ROUTES.callChildren)}
+            onClick={() => navigate(ROUTES.children)}
           >
             아이 다시 선택
           </Button>

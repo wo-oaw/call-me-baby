@@ -15,7 +15,6 @@ import {
   requestLogout,
 } from "../api/auth";
 import {
-  getAuthProvider,
   getAccessToken,
   removeAuthProvider,
   removeAccessToken,
@@ -98,15 +97,10 @@ export function AuthProvider({ children }: AuthProviderProps) {
         return;
       }
 
-      const rememberedProvider = currentUser.provider ?? getAuthProvider();
-
       if (currentUser.provider) {
         setAuthProvider(currentUser.provider);
-      } else if (rememberedProvider) {
-        currentUser = {
-          ...currentUser,
-          provider: rememberedProvider,
-        };
+      } else {
+        removeAuthProvider();
       }
 
       setUser(currentUser);

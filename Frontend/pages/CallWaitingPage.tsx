@@ -16,7 +16,7 @@ export function CallWaitingPage() {
   const [cameraOn, setCameraOn] = useState(true);
 
   useEffect(() => {
-    if (!child) navigate(ROUTES.callChildren, { replace: true });
+    if (!child) navigate(ROUTES.call, { replace: true });
   }, [child, navigate]);
 
   if (!child) {
@@ -72,7 +72,7 @@ export function CallWaitingPage() {
 
         <Button
           className="call-waiting-end-button"
-          onClick={() => navigate(ROUTES.callChildren)}
+          onClick={() => navigate(ROUTES.call)}
         >
           종료
         </Button>
