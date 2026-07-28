@@ -1183,11 +1183,15 @@ components:
         refreshTokenExpiresIn: { type: integer, minimum: 1 }
     Parent:
       type: object
-      required: [id, name, accountStatus]
+      required: [id, name, accountStatus, provider]
       properties:
         id: { type: integer, format: int32, minimum: 1 }
         name: { type: string }
         accountStatus: { type: boolean }
+        provider:
+          type: [string, 'null']
+          enum: [kakao, naver, google, null]
+          description: 부모 계정을 생성하거나 로그인한 OAuth provider
     InterestSummary:
       type: object
       required: [id, name, source]
