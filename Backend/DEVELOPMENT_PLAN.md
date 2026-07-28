@@ -429,6 +429,13 @@ Flyway migration과 Entity를 만든다.
 9. AI 발견 관심사 조회
 10. 관심사 승인·거절
 
+현재 구현 상태:
+
+- 위 10개 아이·관심사 API는 백엔드 Controller·Service·Repository와 인증·소유권 검증까지 구현 완료
+- 아이 생성 시 부모별 최대 4명 제한을 `ChildCreationPolicy`로 적용
+- 아이 API의 비인증·타 부모 접근·최대 4명 제한 테스트 완료
+- `GET /children/callable`과 `GET /children/{childId}/drawing-topics`는 통화방·그림 주제 단계에서 구현할 계약만 정의된 상태
+
 핵심 규칙:
 
 - 부모는 자신의 아이만 조회·수정·삭제 가능
