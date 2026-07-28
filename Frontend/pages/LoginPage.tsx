@@ -1,33 +1,25 @@
+import { setAuthProvider } from "../auth/authStorage";
+import type { AuthProvider } from "../auth/types";
 import { Button } from "../components/common/Button";
-import { SOCIAL_LOGIN_PROVIDERS } from "../constants/socialProviders";
+import {
+  SOCIAL_LOGIN_PROVIDERS,
+  type SocialProviderKey,
+} from "../constants/socialProviders";
 
 const API_BASE_URL =
   import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8080";
 
+const AUTH_PROVIDER_BY_KEY: Record<SocialProviderKey, AuthProvider> = {
+  kakao: "KAKAO",
+  naver: "NAVER",
+  google: "GOOGLE",
+};
+
 export function LoginPage() {
-  const startSocialLogin = (provider: string) => {
-    let providerPath: string;
-
-    switch (provider) {
-      case "카카오":
-        providerPath = "kakao";
-        break;
-
-      case "네이버":
-        providerPath = "naver";
-        break;
-
-      case "구글":
-        providerPath = "google";
-        break;
-
-      default:
-        alert("지원하지 않는 로그인 방식입니다.");
-        return;
-    }
-
+  const startSocialLogin = (provider: SocialProviderKey) => {
+    setAuthProvider(AUTH_PROVIDER_BY_KEY[provider]);
     window.location.href =
-      `${API_BASE_URL}/api/auth/oauth/${providerPath}/authorize`;
+      `${API_BASE_URL}/api/auth/oauth/${provider}/authorize`;
   };
 
   return (
@@ -87,7 +79,7 @@ export function LoginPage() {
               size="large"
               className={`social-login-button social-login-button-${provider.key}`}
               aria-label={provider.accessibilityLabel}
-              onClick={() => startSocialLogin(provider.providerName)}
+              onClick={() => startSocialLogin(provider.key)}
             >
               <img src={provider.loginIcon} alt="" />
               <span>{provider.loginLabel}</span>

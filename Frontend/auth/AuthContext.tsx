@@ -15,8 +15,11 @@ import {
   requestLogout,
 } from "../api/auth";
 import {
+  getAuthProvider,
   getAccessToken,
+  removeAuthProvider,
   removeAccessToken,
+  setAuthProvider,
   setAccessToken,
 } from "./authStorage";
 import type { AuthStatus, CurrentUser } from "./types";
@@ -48,9 +51,12 @@ export function AuthProvider({ children }: AuthProviderProps) {
   const hydratedTokenRef = useRef<string | null>(null);
   const requestSequenceRef = useRef(0);
 
-  const clearAuthState = useCallback(() => {
+  const clearAuthState = useCallback((preserveProvider = false) => {
     requestSequenceRef.current += 1;
     removeAccessToken();
+    if (!preserveProvider) {
+      removeAuthProvider();
+    }
     setHasAccessToken(false);
     setUser(null);
     setErrorMessage(null);
@@ -89,6 +95,17 @@ export function AuthProvider({ children }: AuthProviderProps) {
         return;
       }
 
+      const rememberedProvider = currentUser.provider ?? getAuthProvider();
+
+      if (currentUser.provider) {
+        setAuthProvider(currentUser.provider);
+      } else if (rememberedProvider) {
+        currentUser = {
+          ...currentUser,
+          provider: rememberedProvider,
+        };
+      }
+
       setUser(currentUser);
       setStatus("authenticated");
     } catch (error) {
@@ -115,7 +132,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
     const accessToken = getAccessToken();
 
     if (!accessToken) {
-      clearAuthState();
+      clearAuthState(true);
       return;
     }
 
