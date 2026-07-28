@@ -1,15 +1,16 @@
 # CallMeBaby Postman 설정
 
-## Collection 생성
+## Collection 가져오기
 
-Postman에서 다음 순서로 `CallMeBaby` Collection을 생성합니다.
+아이·관심사 API를 바로 테스트하려면 다음 컬렉션을 가져옵니다.
 
-1. `Import`를 선택합니다.
-2. 프로젝트의 `docs/api/openapi.yaml` 파일을 선택합니다.
-3. OpenAPI를 Collection으로 가져옵니다.
-4. 생성된 Collection 이름을 `CallMeBaby`로 변경하거나, 요청들을 기존 `CallMeBaby` Collection으로 이동합니다.
-5. `docs/postman/CallMeBaby-Local.postman_environment.json`도 Import합니다.
-6. 우측 상단 Environment를 `CallMeBaby Local`로 선택합니다.
+1. Postman에서 `Import`를 선택합니다.
+2. `docs/postman/CallMeBaby-Child-Interest.postman_collection.json`을 선택합니다.
+3. `docs/postman/CallMeBaby-Local.postman_environment.json`도 Import합니다.
+4. 우측 상단 Environment를 `CallMeBaby Local`로 선택합니다.
+5. Environment의 `accessToken`, `csrfToken`을 입력하고 순서대로 요청합니다.
+
+전체 API 계약에서 Collection을 생성하려면 `docs/api/openapi.yaml`을 Import하면 됩니다. 새로 생성된 요청은 기존 `CallMeBaby` Collection으로 이동할 수 있습니다.
 
 `openapi.yaml`에는 현재 구현 API와 앞으로 구현할 API의 계약이 모두 들어 있으며, 현재 기본 서버 주소는 `http://localhost:8080`으로 설정되어 있습니다. 새 API가 추가되면 OpenAPI를 다시 Import해 Collection을 갱신합니다.
 
@@ -37,6 +38,17 @@ Health API는 `/api` 공통 prefix가 없어서 `http://localhost:8080/actuator/
 
 LiveKit 테스트 토큰 요청은 OpenAPI Import 후 `CallMeBaby > livekit > test-token`에서 확인할 수 있습니다. `dev` 프로필에서만 동작하며 LiveKit 설정이 필요합니다.
 
+## 아이·관심사 API 테스트 순서
+
+1. `아이 생성`을 실행해 `childId`를 저장합니다. 이미 아이가 있으면 Environment의 `childId`를 직접 입력해도 됩니다.
+2. `기본 관심사 조회`를 실행해 `interestId`를 저장합니다.
+3. `아이 관심사 전체 변경`으로 아이에게 기본 관심사를 연결합니다.
+4. `아이 관심사 조회`로 연결 결과를 확인합니다.
+5. AI Worker 또는 테스트 데이터로 `source=AI`, `status=PENDING` 관계가 있어야 `AI 발견 관심사 조회`와 승인·거절 요청을 실행할 수 있습니다.
+6. 승인과 거절은 같은 `PENDING` suggestion에 중복 실행하지 않습니다. 승인 후에는 `ACTIVE`, 거절 후에는 `REJECTED`가 되어 재처리할 수 없습니다.
+
+아이 변경 API에는 `X-XSRF-TOKEN: {{csrfToken}}` 헤더가 필요합니다. Postman에서 CSRF Cookie를 먼저 발급받지 않았다면 해당 값과 Cookie Jar를 준비해야 합니다.
+
 ## 현재 바로 테스트 가능한 API
 
 | API | Method | URL | 설명 |
@@ -47,6 +59,21 @@ LiveKit 테스트 토큰 요청은 OpenAPI Import 후 `CallMeBaby > livekit > te
 | LiveKit 테스트 토큰 | GET | `{{baseUrl}}/api/livekit/test-token?roomName={{roomName}}&identity={{identity}}` | dev 프로필에서 LiveKit 토큰 발급 |
 | Refresh Token 재발급 | POST | `{{baseUrl}}/api/auth/refresh` | Cookie의 Refresh Token 회전 및 Access Token 재발급 |
 | 로그아웃 | POST | `{{baseUrl}}/api/auth/logout` | 현재 Refresh Token 폐기 및 Cookie 삭제 |
+| 아이 목록 조회 | GET | `{{baseUrl}}/api/children` | 로그인한 부모의 아이 목록 |
+| 아이 생성 | POST | `{{baseUrl}}/api/children` | 부모별 최대 4명 |
+| 아이 상세 조회 | GET | `{{baseUrl}}/api/children/{{childId}}` | 소유권 검증 포함 |
+| 아이 수정 | PATCH | `{{baseUrl}}/api/children/{{childId}}` | 소유권 검증 포함 |
+| 아이 삭제 | DELETE | `{{baseUrl}}/api/children/{{childId}}` | 소유권 검증 포함 |
+| 기본 관심사 조회 | GET | `{{baseUrl}}/api/interests?default=true&active=true` | 활성 기본 관심사 |
+| 아이 관심사 조회 | GET | `{{baseUrl}}/api/children/{{childId}}/interests` | 아이별 연결 관계 |
+| 아이 관심사 전체 변경 | PUT | `{{baseUrl}}/api/children/{{childId}}/interests` | `interestIds` 전체 교체 |
+| AI 발견 관심사 조회 | GET | `{{baseUrl}}/api/children/{{childId}}/interest-suggestions` | AI 출처 관심사 |
+| AI 관심사 승인·거절 | PATCH | `{{baseUrl}}/api/children/{{childId}}/interest-suggestions/{{suggestionId}}` | `PENDING`만 처리 |
+
+다음 API는 OpenAPI 계약만 있고 현재 백엔드가 구현되지 않았습니다.
+
+- `GET {{baseUrl}}/api/children/callable`
+- `GET {{baseUrl}}/api/children/{{childId}}/drawing-topics`
 
 ## Refresh Token 테스트 주의사항
 

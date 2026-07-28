@@ -6,13 +6,16 @@
 
 - 카카오·네이버·구글 OAuth 로그인과 자체 JWT 발급
 - Refresh Token Cookie·rotation·CSRF
-- 부모 계정과 아이 CRUD, 관심사 조회·변경
+- 부모 계정과 아이 CRUD, 관심사 조회·변경·AI 발견 관심사 결정
 - 통화방 생성·초대 링크·종료 상태 관리
 - 그림 주제·캔버스 스냅샷·S3 업로드 URL·최종 그림 확정
 - 그림일기 CRUD와 생성 상태 관리
 - 통화방 SSE 이벤트와 LiveKit Data Packet 공동 그림판
 
 남은 항목은 실제 OAuth SDK/provider payload, 외부 서비스 연결, 통합 테스트로 검증할 구현 항목입니다.
+
+아이 관련 API 중 아이 CRUD와 관심사 API는 구현되어 있습니다. `GET /children/callable`과
+`GET /children/{childId}/drawing-topics`는 OpenAPI 계약만 정의되어 있고 백엔드 Controller는 아직 구현되지 않았습니다.
 
 ## 공통 API 규칙
 
