@@ -131,7 +131,11 @@ export function ChildFormPage() {
 
         <button className="child-edit-profile-button" type="button" onClick={() => setIsCharacterPickerOpen(true)}>
           <span className="child-edit-profile-image">
-            <img src={selectedCharacter || FIGMA_ASSETS.registerAvatar} alt="선택한 캐릭터" />
+            <img
+              src={selectedCharacter || FIGMA_ASSETS.registerAvatar}
+              className={selectedCharacter ? "child-edit-character-image" : "child-edit-placeholder-image"}
+              alt={selectedCharacter ? "선택한 캐릭터" : "기본 프로필 이미지"}
+            />
           </span>
           <span className="child-edit-profile-edit" aria-hidden="true">
             <img src={FIGMA_ASSETS.registerAvatarEdit} alt="" />

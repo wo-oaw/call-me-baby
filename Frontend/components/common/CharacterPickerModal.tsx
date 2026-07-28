@@ -68,7 +68,7 @@ export function CharacterPickerModal({
           </div>
 
           <div className="character-picker-grid">
-            {FIGMA_ASSETS.characters.map((character, index) => (
+            {FIGMA_ASSETS.childCharacters.map((character, index) => (
               <button
                 key={character}
                 className={selected === character ? "is-selected" : ""}

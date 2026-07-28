@@ -33,13 +33,17 @@ export function ChildCard({ child }: ChildCardProps) {
   const tags = child.tags ?? [];
   const visibleTags = tags.slice(0, 3);
   const hiddenTags = tags.slice(3);
-  const hasBakedBorder = child.profileImage === FIGMA_ASSETS.characters[6];
+  const hasBakedBorder = child.profileImage === FIGMA_ASSETS.childCharacters[6];
 
   return (
     <article className={`child-card accent-${child.accent}`}>
       <div className="child-card-main">
         <div className={`child-card-avatar ${hasBakedBorder ? "child-card-avatar-has-baked-border" : ""}`} aria-label={`${child.name} 프로필 이미지`} role="img">
-          <img src={child.profileImage || FIGMA_ASSETS.registerAvatar} alt="" />
+          <img
+            src={child.profileImage || FIGMA_ASSETS.registerAvatar}
+            className={child.profileImage ? "" : "child-card-placeholder-image"}
+            alt=""
+          />
         </div>
         <div className="child-card-content">
           <div className="child-card-heading">
