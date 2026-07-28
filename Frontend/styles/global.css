@@ -18,8 +18,8 @@ button { cursor: pointer; }
 button:disabled { cursor: not-allowed; }
 
 .app-shell { min-height: 100vh; background: linear-gradient(135deg, #fffdf6 0%, #fffdf8 54%, #f7f4ff 100%); }
-.site-header { height: var(--header-height); display: flex; align-items: center; gap: var(--spacing-4); padding: 0 40px; border-bottom: 1px solid rgba(232, 228, 220, .8); background: rgba(255, 255, 255, .8); backdrop-filter: blur(12px); position: sticky; top: 0; z-index: 20; }
-.site-header-figma { height: var(--figma-header-height); justify-content: space-between; padding: 0 clamp(24px, 3.13vw, 60px); border-bottom: 0; background: transparent; backdrop-filter: none; position: relative; }
+.site-header { height: var(--header-height); display: flex; align-items: center; gap: var(--spacing-4); padding: 0 40px; border-bottom: 0; background: transparent; backdrop-filter: none; position: sticky; top: 0; z-index: 20; }
+.site-header-figma { height: var(--figma-header-height); justify-content: space-between; padding: 0 clamp(24px, 3.13vw, 60px); border-bottom: 0; background: transparent; backdrop-filter: none; position: relative; box-shadow: none; }
 .figma-brand { width: clamp(200px, 20.5vw, 394px); flex: 0 1 clamp(200px, 20.5vw, 394px); }
 .figma-brand img { display: block; width: 100%; height: auto; }
 .figma-header-nav { display: flex; align-items: center; gap: clamp(24px, 4.16vw, 80px); height: var(--figma-header-height); }
@@ -970,6 +970,90 @@ button:disabled { cursor: not-allowed; }
   font-size: 14px;
 }
 
+/* Keep every GNB icon in the same responsive slot, including exported assets
+   whose intrinsic canvas is larger than the diary and profile icons. */
+:root {
+  --figma-nav-slot-size: clamp(48px, 4.16vw, 80px);
+  --figma-nav-icon-size: min(52px, calc(var(--figma-nav-slot-size) * .65));
+}
+
+.site-header,
+.site-header-figma {
+  background: transparent;
+  border-bottom-color: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+}
+
+.figma-nav-item {
+  width: var(--figma-nav-slot-size);
+}
+
+.figma-nav-item > img,
+.figma-nav-icon,
+.figma-nav-icon-active {
+  width: var(--figma-nav-slot-size);
+  height: var(--figma-nav-slot-size);
+}
+
+.figma-nav-icon img,
+.figma-nav-icon-active img,
+.figma-nav-icon-video img,
+.figma-nav-icon-child img {
+  inset: 50% auto auto 50%;
+  width: var(--figma-nav-icon-size);
+  height: var(--figma-nav-icon-size);
+  object-fit: contain;
+  transform: translate(-50%, -50%);
+}
+
+.figma-nav-icon-login::after {
+  font-size: var(--figma-nav-icon-size);
+}
+
+.onboarding-page {
+  width: auto;
+  min-width: 0;
+  max-width: none;
+  margin-left: calc(var(--cmb-page-gutter) * -1);
+  margin-right: calc(var(--cmb-page-gutter) * -1);
+  overflow-x: clip;
+}
+
+.onboarding-section,
+.onboarding-section > * {
+  min-width: 0;
+}
+
+@media (max-width: 1100px) {
+  .onboarding-page {
+    margin-left: -40px;
+    margin-right: -40px;
+  }
+}
+
+@media (max-width: 820px) {
+  :root {
+    --figma-nav-slot-size: 44px;
+  }
+
+  .onboarding-page {
+    margin-left: -24px;
+    margin-right: -24px;
+  }
+}
+
+@media (max-width: 600px) {
+  :root {
+    --figma-nav-slot-size: 35px;
+  }
+
+  .onboarding-page {
+    margin-left: -16px;
+    margin-right: -16px;
+  }
+}
+
 @media (max-width: 820px) {
   .mypage {
     padding-top: 20px;
@@ -1036,4 +1120,19 @@ button:disabled { cursor: not-allowed; }
     height: 520px;
     padding: 24px 20px;
   }
+}
+
+.child-form-error,
+.child-inline-error {
+  color: #e54848;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.child-inline-error {
+  margin-bottom: 16px;
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: #fff1f1;
 }
