@@ -419,6 +419,7 @@ CREATE TABLE `child_interests` (
         NOT NULL DEFAULT 'USER',
     `status` ENUM('PENDING', 'ACTIVE', 'REJECTED')
         NOT NULL DEFAULT 'ACTIVE',
+    `confidence` DECIMAL(5, 4) NULL,
 
     PRIMARY KEY (`child_id`, `interest_id`),
 
