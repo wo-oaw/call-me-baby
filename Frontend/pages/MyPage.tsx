@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
-import type { AuthProvider } from "../auth/types";
+import { SocialProviderIcon } from "../components/common/SocialProviderIcon";
 import { ROUTES } from "../constants/routes";
 
 type MyPageTab = "account" | "guide" | "terms";
@@ -12,18 +12,6 @@ const MY_PAGE_TABS: Array<{ id: MyPageTab; label: string }> = [
   { id: "guide", label: "보호자 가이드" },
   { id: "terms", label: "이용약관" },
 ];
-
-const PROVIDER_LABELS: Record<AuthProvider, string> = {
-  KAKAO: "카카오",
-  NAVER: "네이버",
-  GOOGLE: "구글",
-};
-
-const PROVIDER_SYMBOLS: Record<AuthProvider, string> = {
-  KAKAO: "K",
-  NAVER: "N",
-  GOOGLE: "G",
-};
 
 const GUIDE_ITEMS = [
   {
@@ -61,7 +49,6 @@ export function MyPage() {
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [actionMessage, setActionMessage] = useState<string | null>(null);
 
-  const provider = user?.provider ?? "KAKAO";
   const accountIdentifier =
     user?.email?.trim() ||
     user?.name?.trim() ||
@@ -142,12 +129,7 @@ export function MyPage() {
 
                 {status === "authenticated" && user && (
                   <div className="mypage-account-row">
-                    <span
-                      className={`mypage-account-symbol provider-${provider.toLowerCase()}`}
-                      aria-label={`${PROVIDER_LABELS[provider]} 로그인`}
-                    >
-                      {PROVIDER_SYMBOLS[provider]}
-                    </span>
+                    <SocialProviderIcon provider={user.provider} />
                     <strong>{accountIdentifier}</strong>
                   </div>
                 )}

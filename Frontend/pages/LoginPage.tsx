@@ -1,5 +1,5 @@
 import { Button } from "../components/common/Button";
-import { SOCIAL_LOGIN_PROVIDERS } from "../constants/ui";
+import { SOCIAL_LOGIN_PROVIDERS } from "../constants/socialProviders";
 
 const API_BASE_URL =
   import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8080";
@@ -82,21 +82,15 @@ export function LoginPage() {
         <div className="social-login-list">
           {SOCIAL_LOGIN_PROVIDERS.map((provider) => (
             <Button
-              key={provider}
+              key={provider.key}
               type="button"
-              variant="secondary"
               size="large"
-              onClick={() => startSocialLogin(provider)}
+              className={`social-login-button social-login-button-${provider.key}`}
+              aria-label={provider.accessibilityLabel}
+              onClick={() => startSocialLogin(provider.providerName)}
             >
-              <span className={`social-symbol social-${provider}`}>
-                {provider === "카카오"
-                  ? "K"
-                  : provider === "네이버"
-                    ? "N"
-                    : "G"}
-              </span>
-
-              {provider}로 시작하기
+              <img src={provider.loginIcon} alt="" />
+              <span>{provider.loginLabel}</span>
             </Button>
           ))}
         </div>

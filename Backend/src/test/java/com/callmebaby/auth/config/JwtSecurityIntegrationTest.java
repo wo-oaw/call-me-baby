@@ -1,6 +1,11 @@
 package com.callmebaby.auth.config;
 
 import com.callmebaby.auth.service.JwtTokenService;
+import com.callmebaby.parent.entity.Parent;
+import com.callmebaby.parent.repository.ParentRepository;
+import com.callmebaby.social.entity.OAuthProvider;
+import com.callmebaby.social.entity.SocialAccount;
+import com.callmebaby.social.repository.SocialAccountRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -22,6 +27,12 @@ class JwtSecurityIntegrationTest {
     @Autowired
     private JwtTokenService jwtTokenService;
 
+    @Autowired
+    private ParentRepository parentRepository;
+
+    @Autowired
+    private SocialAccountRepository socialAccountRepository;
+
     @Test
     void rejectsMissingOrInvalidBearerTokenWithCommonUnauthorizedResponse() throws Exception {
         mockMvc.perform(get("/api/parents/me"))
@@ -37,8 +48,12 @@ class JwtSecurityIntegrationTest {
     }
 
     @Test
-    void placesValidBearerTokenPrincipalIntoSecurityContext() throws Exception {
-        String accessToken = jwtTokenService.issueAccessToken(42).accessToken();
+    void returnsCurrentParentAndProviderForValidBearerToken() throws Exception {
+        Parent parent = parentRepository.save(Parent.create("Google Parent"));
+        socialAccountRepository.save(
+                SocialAccount.create(parent, OAuthProvider.GOOGLE, "security-test-google-user")
+        );
+        String accessToken = jwtTokenService.issueAccessToken(parent.getId()).accessToken();
 
         mockMvc.perform(get("/api/parents/me")
                         .header("Authorization", "Bearer " + accessToken))
