@@ -3,6 +3,8 @@ package com.callmebaby.callroom.entity;
 import java.time.Instant;
 
 import com.callmebaby.child.entity.Child;
+import com.callmebaby.common.exception.BusinessException;
+import com.callmebaby.common.exception.ErrorCode;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -51,23 +53,61 @@ public class CallRoom {
     }
 
     public void activate(Instant startedAt) {
+        requireTimestamp(startedAt);
+        if (roomStatus == RoomStatus.ACTIVE) {
+            return;
+        }
+        validateStatus(RoomStatus.WAITING);
+
         this.roomStatus = RoomStatus.ACTIVE;
         this.startedAt = startedAt;
     }
 
     public void end(Instant endedAt) {
+        requireTimestamp(endedAt);
+        if (roomStatus == RoomStatus.ENDED) {
+            return;
+        }
+        validateStatus(RoomStatus.WAITING, RoomStatus.ACTIVE);
+
         this.roomStatus = RoomStatus.ENDED;
         this.endedAt = endedAt;
     }
 
     public void cancel(Instant endedAt) {
+        requireTimestamp(endedAt);
+        if (roomStatus == RoomStatus.CANCELLED) {
+            return;
+        }
+        validateStatus(RoomStatus.WAITING);
+
         this.roomStatus = RoomStatus.CANCELLED;
         this.endedAt = endedAt;
     }
 
     public void fail(Instant endedAt) {
+        requireTimestamp(endedAt);
+        if (roomStatus == RoomStatus.FAILED) {
+            return;
+        }
+        validateStatus(RoomStatus.WAITING, RoomStatus.ACTIVE);
+
         this.roomStatus = RoomStatus.FAILED;
         this.endedAt = endedAt;
     }
 
+    private void validateStatus(RoomStatus... allowedStatuses) {
+        for (RoomStatus allowedStatus : allowedStatuses) {
+            if (roomStatus == allowedStatus) {
+                return;
+            }
+        }
+        throw new BusinessException(ErrorCode.INVALID_STATUS_TRANSITION);
+    }
+
+    private void requireTimestamp(Instant timestamp) {
+        if (timestamp == null) {
+            throw new BusinessException(ErrorCode.INVALID_REQUEST);
+        }
+    }
 }
