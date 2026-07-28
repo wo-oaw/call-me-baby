@@ -4,7 +4,7 @@ import { Button } from "../components/common/Button";
 import { ROUTES } from "../constants/routes";
 
 const features = [
-  { number: "01", icon: "▣", title: "가족 영상통화", description: "통화할 가족을 선택하고 안전하게 연결해요.", to: ROUTES.callPrepare, accent: "yellow" },
+  { number: "01", icon: "▣", title: "가족 영상통화", description: "통화할 가족을 선택하고 안전하게 연결해요.", to: ROUTES.callChildren, accent: "yellow" },
   { number: "02", icon: "✎", title: "실시간 그림판", description: "같은 그림판에 동시에 그리고 이야기해요.", to: ROUTES.drawing, accent: "green" },
   { number: "03", icon: "▤", title: "AI 그림일기", description: "대화와 그림을 바탕으로 오늘의 기록을 완성해요.", to: ROUTES.diary, accent: "purple" },
 ] as const;

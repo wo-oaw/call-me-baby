@@ -10,7 +10,7 @@ const features = [
     icon: "▣",
     title: "가족 영상통화",
     description: "통화할 가족을 선택하고 안전하게 연결해요.",
-    to: ROUTES.callPrepare,
+    to: ROUTES.callChildren,
     accent: "yellow",
   },
   {
@@ -36,7 +36,7 @@ const diaryPreviews = ["오늘의 얼굴", "함께 본 나무", "반짝이는 �
 export function HomePage() {
   const introductionRef = useRef<HTMLElement>(null);
   const { hasAccessToken } = useAuth();
-  const startRoute = hasAccessToken ? ROUTES.callPrepare : ROUTES.login;
+  const startRoute = hasAccessToken ? ROUTES.callChildren : ROUTES.login;
 
   const scrollToIntroduction = () => {
     introductionRef.current?.scrollIntoView({
