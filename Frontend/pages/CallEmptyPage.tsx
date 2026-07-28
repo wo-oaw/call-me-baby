@@ -19,10 +19,8 @@ export function CallEmptyPage() {
         </header>
 
         <div className="call-children-list">
-          {children.map((child, index) => {
-            const image =
-              child.profileImage ||
-              FIGMA_ASSETS.characters[index % FIGMA_ASSETS.characters.length];
+          {children.map((child) => {
+            const image = child.profileImage || FIGMA_ASSETS.registerAvatar;
 
             return (
               <Link
