@@ -23,13 +23,21 @@ export function ConfirmModal({
 
   return (
     <div className="modal-backdrop" role="presentation" onMouseDown={onCancel}>
-      <section className="modal" role="dialog" aria-modal="true" aria-labelledby="confirm-modal-title" onMouseDown={(event) => event.stopPropagation()}>
-        <div className="modal-mark" aria-hidden="true">?</div>
-        <h2 id="confirm-modal-title">{title}</h2>
-        <p>{description}</p>
+      <section
+        className="modal confirm-modal"
+        role="alertdialog"
+        aria-modal="true"
+        aria-labelledby="confirm-modal-title"
+        aria-describedby="confirm-modal-description"
+        onMouseDown={(event) => event.stopPropagation()}
+      >
+        <div className="confirm-modal-copy">
+          <h2 id="confirm-modal-title">{title}</h2>
+          <p id="confirm-modal-description">{description}</p>
+        </div>
         <div className="modal-actions">
-          <Button variant="ghost" onClick={onCancel}>{cancelLabel}</Button>
-          <Button variant="danger" onClick={onConfirm}>{confirmLabel}</Button>
+          <Button className="confirm-modal-cancel" variant="secondary" onClick={onCancel}>{cancelLabel}</Button>
+          <Button className="confirm-modal-confirm" variant="danger" onClick={onConfirm}>{confirmLabel}</Button>
         </div>
       </section>
     </div>

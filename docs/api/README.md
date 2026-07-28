@@ -24,7 +24,8 @@
 - 회원가입·로그인은 카카오·네이버·구글 OAuth Authorization Code 흐름을 사용합니다.
 - OAuth callback에는 자체 Access Token을 query string으로 넣지 않고 일회용 로그인 코드만 전달합니다.
 - OAuth provider 사용자 식별은 `provider + provider_user_id` 조합으로 합니다.
-- 동일 부모 계정에는 같은 OAuth provider를 중복 연결하지 않습니다. DB는 `(parent_id, provider)` unique 제약으로 이를 보장합니다.
+- OAuth 계정은 자동으로 병합하거나 서로 다른 provider를 기존 부모 계정에 연결하지 않습니다. 카카오·네이버·구글 계정은 각각 `provider + provider_user_id`로 별도의 부모 계정을 식별하며, 이메일도 병합 기준으로 사용하지 않습니다. DB의 `(parent_id, provider)` unique 제약은 동일 provider의 중복 연결을 방어합니다.
+- 부모 탈퇴는 `DELETE /api/parents/me`로 처리하며 데이터를 보존한 채 계정을 비활성화하고 Refresh Token을 폐기합니다.
 - 그림일기 응답에는 AI 생성 제목 `title`이 포함되며 최대 100자입니다. 생성 전에는 `title`과 `body`가 `null`일 수 있습니다.
 - LiveKit Webhook은 일반 Bearer 인증이 아니라 LiveKit 서명 검증을 사용합니다.
 - SSE와 LiveKit Data Packet의 상세 계약은 [`../realtime/REALTIME_CONTRACT.md`](../realtime/REALTIME_CONTRACT.md)를 따릅니다.

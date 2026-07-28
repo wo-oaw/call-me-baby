@@ -82,7 +82,7 @@ Access Token JSON + refresh_token HttpOnly Cookie
 확정 규칙은 다음과 같다.
 
 - OAuth provider 식별자는 `provider + provider_user_id`로 저장한다.
-- 이메일은 프로필 정보이며 provider 사용자 식별자나 자동 계정 병합 키로 사용하지 않는다.
+- 이메일은 프로필 정보이며 provider 사용자 식별자나 계정 병합 키로 사용하지 않는다. 서로 다른 provider 계정을 하나의 부모 계정으로 연결하거나 기존 부모 계정을 병합하지 않는다.
 - OAuth provider Client Secret은 백엔드 환경 변수에만 저장한다.
 - provider Access Token과 Refresh Token은 MVP에서 저장하지 않는다.
 - callback URL query에는 자체 Access Token이나 Refresh Token을 넣지 않는다.
@@ -432,6 +432,7 @@ Flyway migration과 Entity를 만든다.
 핵심 규칙:
 
 - 부모는 자신의 아이만 조회·수정·삭제 가능
+- 부모 한 명당 아이는 최대 4명까지 등록 가능하며, 아이 생성 전에 `ChildCreationPolicy`를 호출한다.
 - 관심사 사전과 아이-관심사 연결을 분리
 - `PUT /children/{childId}/interests`는 최종 관심사 목록을 맞추는 동작
 - `PENDING`, `ACTIVE`, `REJECTED` 상태를 임의로 삭제하지 않음

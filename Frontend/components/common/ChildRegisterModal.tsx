@@ -98,6 +98,8 @@ export function ChildRegisterModal({ open, onClose, onSubmit }: ChildRegisterMod
       profileImage: selectedCharacter,
       avatar: "🐣",
       accent: "yellow",
+      gender: form.gender as "female" | "male" | "none",
+      tags: selectedInterests,
     });
   };
 

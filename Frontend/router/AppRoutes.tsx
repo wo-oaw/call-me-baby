@@ -2,6 +2,7 @@ import { Navigate, Route, Routes } from "react-router-dom";
 import { PageLayout } from "../components/layout/PageLayout";
 import { ROUTES, ROUTE_PATTERNS } from "../constants/routes";
 import { CallPreparePage } from "../pages/CallPreparePage";
+import { CallEmptyPage } from "../pages/CallEmptyPage";
 import { ChildFormPage } from "../pages/ChildFormPage";
 import { ChildrenPage } from "../pages/ChildrenPage";
 import { DiaryDetailPage } from "../pages/DiaryDetailPage";
@@ -22,23 +23,43 @@ export function AppRoutes() {
         path="/oauth/callback"
         element={<OAuthCallbackPage />}
       />
+
       <Route path={ROUTES.login} element={<LoginPage />} />
+
       <Route element={<PageLayout />}>
         <Route index element={<LandingPage />} />
+
         <Route element={<ProtectedRoute />}>
           <Route path={ROUTES.home} element={<HomePage />} />
           <Route path={ROUTES.children} element={<ChildrenPage />} />
           <Route path={ROUTES.childNew} element={<ChildFormPage />} />
-          <Route path={ROUTE_PATTERNS.childEdit} element={<ChildFormPage />} />
-          <Route path={ROUTES.callPrepare} element={<CallPreparePage />} />
+          <Route
+            path={ROUTE_PATTERNS.childEdit}
+            element={<ChildFormPage />}
+          />
+          <Route
+            path={ROUTES.callPrepare}
+            element={<CallPreparePage />}
+          />
+          <Route
+            path={ROUTES.callEmpty}
+            element={<CallEmptyPage />}
+          />
           <Route path={ROUTES.call} element={<VideoCallPage />} />
           <Route path={ROUTES.drawing} element={<DrawingPage />} />
           <Route path={ROUTES.diary} element={<DiaryPage />} />
-          <Route path={ROUTE_PATTERNS.diaryDetail} element={<DiaryDetailPage />} />
+          <Route
+            path={ROUTE_PATTERNS.diaryDetail}
+            element={<DiaryDetailPage />}
+          />
           <Route path={ROUTES.mypage} element={<MyPage />} />
         </Route>
       </Route>
-      <Route path="*" element={<Navigate to={ROUTES.landing} replace />} />
+
+      <Route
+        path="*"
+        element={<Navigate to={ROUTES.landing} replace />}
+      />
     </Routes>
   );
 }
