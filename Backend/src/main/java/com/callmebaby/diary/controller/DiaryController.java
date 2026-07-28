@@ -7,6 +7,7 @@ import com.callmebaby.diary.dto.DiaryGenerationRequest;
 import com.callmebaby.diary.dto.DiaryGenerationResponse;
 import com.callmebaby.diary.dto.DiaryListResponse;
 import com.callmebaby.diary.dto.DiaryResponse;
+import com.callmebaby.diary.dto.DiaryStatusResponse;
 import com.callmebaby.diary.dto.MemoRequest;
 import com.callmebaby.diary.dto.MemoResponse;
 import com.callmebaby.diary.service.DiaryCommandService;
@@ -131,6 +132,24 @@ public class DiaryController {
         );
         return ResponseEntity.status(HttpStatus.ACCEPTED)
                 .body(ApiResponse.success(response));
+    }
+
+    /**
+     * 완성된 그림일기를 확정합니다.
+     *
+     * @param authentication 현재 인증된 부모 정보
+     * @param diaryId 그림일기 ID
+     * @return 그림일기 확정 상태 정보
+     */
+    @PostMapping("/diaries/{diaryId}/confirm")
+    public ApiResponse<DiaryStatusResponse> confirmDiary(
+            Authentication authentication,
+            @PathVariable Integer diaryId
+    ) {
+        return ApiResponse.success(diaryCommandService.confirmDiary(
+                currentParentId(authentication),
+                diaryId
+        ));
     }
 
     /**

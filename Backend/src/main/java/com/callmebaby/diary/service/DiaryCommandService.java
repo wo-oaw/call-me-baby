@@ -11,6 +11,7 @@ import com.callmebaby.callroom.repository.CallRoomRepository;
 import com.callmebaby.common.exception.BusinessException;
 import com.callmebaby.common.exception.ErrorCode;
 import com.callmebaby.diary.dto.DiaryGenerationResponse;
+import com.callmebaby.diary.dto.DiaryStatusResponse;
 import com.callmebaby.diary.entity.Diary;
 import com.callmebaby.diary.entity.DiaryStatus;
 import com.callmebaby.diary.repository.DiaryRepository;
@@ -87,6 +88,19 @@ public class DiaryCommandService {
         diary.retry();
         runGeneration(diary);
         return DiaryGenerationResponse.of(diary, requestedAt);
+    }
+
+    @Transactional
+    public DiaryStatusResponse confirmDiary(Integer parentId, Integer diaryId) {
+        Diary diary = diaryRepository.findByIdAndCallRoom_Child_Parent_Id(diaryId, parentId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.RESOURCE_NOT_FOUND));
+        if (diary.getDiaryStatus() != DiaryStatus.COMPLETED) {
+            throw new BusinessException(ErrorCode.INVALID_STATUS_TRANSITION);
+        }
+
+        Instant confirmedAt = clock.instant();
+        diary.confirm();
+        return DiaryStatusResponse.confirmed(diary, confirmedAt);
     }
 
     @Transactional

@@ -215,6 +215,70 @@ class DiaryControllerTest {
     }
 
     @Test
+    void confirmDiaryChangesCompletedDiaryToConfirmed() throws Exception {
+        Parent parent = parentRepository.save(Parent.create("Diary Confirm Parent"));
+        Child child = childRepository.save(Child.create(
+                parent,
+                "Diary Confirm Child",
+                LocalDate.of(2020, 1, 1),
+                null,
+                null
+        ));
+        Diary diary = saveDiary(child, LocalDate.of(2026, 7, 28), "Confirm Diary");
+
+        mockMvc.perform(post("/api/diaries/{diaryId}/confirm", diary.getId())
+                        .with(jwt().jwt(token -> token.subject(parent.getId().toString())))
+                        .with(csrf()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data.diaryId").value(diary.getId()))
+                .andExpect(jsonPath("$.data.diaryStatus").value("CONFIRMED"))
+                .andExpect(jsonPath("$.data.requestedAt").value(nullValue()))
+                .andExpect(jsonPath("$.data.confirmedAt").isNotEmpty());
+    }
+
+    @Test
+    void confirmDiaryRejectsNonCompletedDiary() throws Exception {
+        Parent parent = parentRepository.save(Parent.create("Diary Confirm Invalid Parent"));
+        Child child = childRepository.save(Child.create(
+                parent,
+                "Diary Confirm Invalid Child",
+                LocalDate.of(2020, 1, 1),
+                null,
+                null
+        ));
+        Diary diary = saveFailedDiary(child, LocalDate.of(2026, 7, 28));
+
+        mockMvc.perform(post("/api/diaries/{diaryId}/confirm", diary.getId())
+                        .with(jwt().jwt(token -> token.subject(parent.getId().toString())))
+                        .with(csrf()))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.success").value(false))
+                .andExpect(jsonPath("$.error.code").value("INVALID_STATUS_TRANSITION"));
+    }
+
+    @Test
+    void confirmDiaryRejectsOtherParentsDiary() throws Exception {
+        Parent parent = parentRepository.save(Parent.create("Diary Confirm Forbidden Parent"));
+        Parent otherParent = parentRepository.save(Parent.create("Diary Confirm Owner"));
+        Child otherChild = childRepository.save(Child.create(
+                otherParent,
+                "Other Confirm Child",
+                LocalDate.of(2021, 1, 1),
+                null,
+                null
+        ));
+        Diary diary = saveDiary(otherChild, LocalDate.of(2026, 7, 28), "Other Confirm Diary");
+
+        mockMvc.perform(post("/api/diaries/{diaryId}/confirm", diary.getId())
+                        .with(jwt().jwt(token -> token.subject(parent.getId().toString())))
+                        .with(csrf()))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.success").value(false))
+                .andExpect(jsonPath("$.error.code").value("RESOURCE_NOT_FOUND"));
+    }
+
+    @Test
     void getDiariesReturnsOnlyCurrentParentsChildDiaries() throws Exception {
         Parent parent = parentRepository.save(Parent.create("Diary List Parent"));
         Child child = childRepository.save(Child.create(
