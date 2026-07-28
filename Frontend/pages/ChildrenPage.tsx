@@ -31,7 +31,7 @@ export function ChildrenPage() {
           <ChildCard
             key={child.id}
             child={child}
-            onStartCall={() => window.location.assign(ROUTES.callPrepare)}
+            onStartCall={() => window.location.assign(ROUTES.callChildren)}
             onDelete={setPending}
           />
         ))}

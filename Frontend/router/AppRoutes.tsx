@@ -1,7 +1,6 @@
 import { Navigate, Route, Routes } from "react-router-dom";
 import { PageLayout } from "../components/layout/PageLayout";
 import { ROUTES, ROUTE_PATTERNS } from "../constants/routes";
-import { CallPreparePage } from "../pages/CallPreparePage";
 import { CallEmptyPage } from "../pages/CallEmptyPage";
 import { ChildFormPage } from "../pages/ChildFormPage";
 import { ChildrenPage } from "../pages/ChildrenPage";
@@ -36,10 +35,6 @@ export function AppRoutes() {
           <Route
             path={ROUTE_PATTERNS.childEdit}
             element={<ChildFormPage />}
-          />
-          <Route
-            path={ROUTES.callPrepare}
-            element={<CallPreparePage />}
           />
           <Route
             path={ROUTES.callChildren}
