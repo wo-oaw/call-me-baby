@@ -116,7 +116,9 @@ button:disabled { cursor: not-allowed; }
 .child-register-profile { padding: 0; }
 .child-register-profile-button { width: 156px; height: 156px; position: relative; padding: 0; border-radius: 50%; background: transparent; }
 .child-register-avatar { width: 156px; height: 156px; display: block; overflow: clip; border-radius: 50%; background: rgba(34, 34, 34, .1); }
-.child-register-avatar > img { width: 100%; height: 100%; display: block; object-fit: cover; }
+.child-register-avatar > img { display: block; }
+.child-register-avatar > img.child-register-character-image { width: 100%; height: 100%; object-fit: cover; }
+.child-register-avatar > img.child-register-placeholder-image { position: absolute; top: 50%; left: 50%; width: 64px; height: 66px; object-fit: contain; transform: translate(-50%, -50%); }
 .child-register-avatar-edit { position: absolute; right: 0; bottom: 0; width: 44px; height: 44px; display: grid; place-items: center; border: 3px solid #fff; border-radius: 18px; background: rgba(0, 0, 0, .4); color: #fff; }
 .child-register-avatar-edit img { width: 24px; height: 24px; object-fit: contain; }
 .child-register-form { gap: 10px; }
@@ -486,8 +488,9 @@ button:disabled { cursor: not-allowed; }
 .children-page-registered .child-grid { display: grid; grid-template-columns: 1fr; gap: 20px; }
 .children-page-registered .child-card { min-height: 174px; display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 16px 30px; border: 1px solid #e4e4e4; border-radius: 20px; background: #fff; box-shadow: 0 4px 10px rgba(0, 0, 0, .1); }
 .children-page-registered .child-card-main { min-width: 0; display: flex; align-items: center; gap: 25px; }
-.children-page-registered .child-card-avatar { width: 142px; height: 142px; flex: 0 0 auto; overflow: hidden; border-radius: 50%; background: #f0f0f0; }
+.children-page-registered .child-card-avatar { width: 142px; height: 142px; position: relative; flex: 0 0 auto; overflow: hidden; border-radius: 50%; background: #e8e8ea; }
 .children-page-registered .child-card-avatar img { width: 100%; height: 100%; display: block; object-fit: cover; }
+.children-page-registered .child-card-avatar img.child-card-placeholder-image { position: absolute; top: 50%; left: 50%; width: 64px; height: 66px; object-fit: contain; transform: translate(-50%, -50%); }
 .children-page-registered .child-card-avatar-has-baked-border img { transform: scale(1.15); }
 .children-page-registered .child-card-content { width: auto; min-width: 0; flex: 1 1 auto; display: flex; flex-direction: column; gap: 16px; }
 .children-page-registered .child-card-heading { display: flex; align-items: center; gap: 10px; }
@@ -543,8 +546,10 @@ button:disabled { cursor: not-allowed; }
 .child-edit-delete:hover { color: #e54848; }
 .child-edit-profile-button { position: relative; align-self: center; width: 156px; height: 156px; padding: 0; border-radius: 50%; background: transparent; }
 .child-edit-profile-image { display: block; width: 156px; height: 156px; overflow: hidden; border-radius: 50%; background: #f4f4f4; }
-.child-edit-profile-image img { width: 100%; height: 100%; display: block; object-fit: cover; }
-.child-edit-profile-edit { position: absolute; right: -2px; bottom: 0; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; background: #ffc945; box-shadow: 0 3px 8px rgba(0, 0, 0, .12); }
+.child-edit-profile-image img { display: block; }
+.child-edit-profile-image img.child-edit-character-image { width: 100%; height: 100%; object-fit: cover; }
+.child-edit-profile-image img.child-edit-placeholder-image { position: absolute; top: 50%; left: 50%; width: 64px; height: 66px; object-fit: contain; transform: translate(-50%, -50%); }
+.child-edit-profile-edit { position: absolute; right: 0; bottom: 0; width: 44px; height: 44px; display: grid; place-items: center; border: 3px solid #fff; border-radius: 18px; background: rgba(0, 0, 0, .4); box-shadow: none; }
 .child-edit-profile-edit img { width: 24px; height: 24px; object-fit: contain; }
 .child-edit-form { display: grid; gap: 20px; }
 .child-edit-field { display: grid; gap: 15px; min-width: 0; }

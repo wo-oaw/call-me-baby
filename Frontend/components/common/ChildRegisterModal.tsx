@@ -128,7 +128,11 @@ export function ChildRegisterModal({ open, onClose, onSubmit }: ChildRegisterMod
         <div className="child-register-profile" aria-label="프로필 캐릭터 등록">
           <button className="child-register-profile-button" type="button" onClick={() => setIsCharacterPickerOpen(true)}>
             <span className="child-register-avatar">
-              <img src={selectedCharacter || FIGMA_ASSETS.registerAvatar} alt="" />
+              <img
+                src={selectedCharacter || FIGMA_ASSETS.registerAvatar}
+                className={selectedCharacter ? "child-register-character-image" : "child-register-placeholder-image"}
+                alt=""
+              />
             </span>
             <span className="child-register-avatar-edit">
               <img src={FIGMA_ASSETS.registerAvatarEdit} alt="" />
