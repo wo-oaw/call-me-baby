@@ -339,7 +339,7 @@
 }
 
 .parent-call-mic-badge.is-off {
-  background: #3d3935;
+  background: #242629;
   opacity: 1;
 }
 
@@ -700,7 +700,7 @@
 }
 
 .parent-call-control.is-microphone-control.is-off .parent-call-control-icon {
-  background: #3d3935;
+  background: #242629;
 }
 
 .parent-call-control.is-action .parent-call-control-icon {

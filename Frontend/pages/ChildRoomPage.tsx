@@ -6,8 +6,13 @@ import {
 } from "react";
 import { useParams } from "react-router-dom";
 import {
+  createCallStateChannel,
+  type CallStateMessage,
+} from "../components/video-call/callStateChannel";
+import {
   clampPointerPercent,
   createDrawingPointerChannel,
+  type DrawingPointerMessage,
 } from "../components/video-call/drawingPointerChannel";
 import "../styles/child-room.css";
 
@@ -46,6 +51,7 @@ function fillCanvasSurface(canvas: HTMLCanvasElement, context: CanvasRenderingCo
 }
 
 type ChildCallActionProps = {
+  className?: string;
   label: string;
   icon: React.ReactNode;
   active?: boolean;
@@ -54,6 +60,7 @@ type ChildCallActionProps = {
 };
 
 function ChildCallAction({
+  className = "",
   label,
   icon,
   active = true,
@@ -62,7 +69,7 @@ function ChildCallAction({
 }: ChildCallActionProps) {
   return (
     <button
-      className={`child-call-action${active ? " is-active" : " is-off"}${danger ? " is-danger" : ""}`}
+      className={`child-call-action ${className}${active ? " is-active" : " is-off"}${danger ? " is-danger" : ""}`}
       type="button"
       aria-pressed={!danger ? active : undefined}
       onClick={onClick}
@@ -111,12 +118,19 @@ function ChildSelfPreview({
   );
 }
 
-export function ChildRoomPage() {
-  const { roomToken } = useParams();
-  const childName = getChildName(roomToken);
+type ChildRoomPageProps = {
+  preview?: boolean;
+};
+
+export function ChildRoomPage({ preview = false }: ChildRoomPageProps) {
+  const { roomToken: routeRoomToken } = useParams();
+  const roomToken = routeRoomToken ?? (preview ? "demo" : undefined);
+  const queryChildName = new URLSearchParams(window.location.search).get("childName");
+  const childName = queryChildName?.trim() || getChildName(roomToken);
   const [screen, setScreen] = useState<RoomScreen>("entry");
   const [cameraOn, setCameraOn] = useState(true);
   const [microphoneOn, setMicrophoneOn] = useState(true);
+  const [parentMicrophoneOn, setParentMicrophoneOn] = useState(true);
   const [soundOn, setSoundOn] = useState(true);
   const [remoteCameraOn, setRemoteCameraOn] = useState(
     () => new URLSearchParams(window.location.search).get("remote") !== "off",
@@ -136,15 +150,78 @@ export function ChildRoomPage() {
   const drawingHistoryRef = useRef<string[]>([]);
   const drawingRedoRef = useRef<string[]>([]);
   const drawingPointerChannelRef = useRef<BroadcastChannel | null>(null);
+  const callStateChannelRef = useRef<BroadcastChannel | null>(null);
+  const microphoneOnRef = useRef(microphoneOn);
+  const [parentPointer, setParentPointer] = useState({
+    x: 78,
+    y: 35,
+    active: false,
+    visible: true,
+  });
+  const [childPointer, setChildPointer] = useState({
+    x: 48,
+    y: 56,
+    active: false,
+    visible: true,
+  });
 
   useEffect(() => {
     const channel = createDrawingPointerChannel();
     if (!channel) return;
 
     drawingPointerChannelRef.current = channel;
+    channel.onmessage = (event: MessageEvent<DrawingPointerMessage>) => {
+      const message = event.data;
+      if (!message || message.participant !== "parent") return;
+
+      setParentPointer({
+        x: clampPointerPercent(message.x),
+        y: clampPointerPercent(message.y),
+        active: message.active,
+        visible: message.visible,
+      });
+    };
+
     return () => {
       channel.close();
       drawingPointerChannelRef.current = null;
+    };
+  }, []);
+
+  useEffect(() => {
+    microphoneOnRef.current = microphoneOn;
+    callStateChannelRef.current?.postMessage({
+      participant: "child",
+      type: "state",
+      microphoneOn,
+    } satisfies CallStateMessage);
+  }, [microphoneOn]);
+
+  useEffect(() => {
+    const channel = createCallStateChannel();
+    if (!channel) return;
+
+    callStateChannelRef.current = channel;
+    channel.onmessage = (event: MessageEvent<CallStateMessage>) => {
+      const message = event.data;
+      if (!message || message.participant !== "parent") return;
+
+      if (message.type === "request") {
+        channel.postMessage({
+          participant: "child",
+          type: "state",
+          microphoneOn: microphoneOnRef.current,
+        } satisfies CallStateMessage);
+        return;
+      }
+
+      setParentMicrophoneOn(message.microphoneOn);
+    };
+    channel.postMessage({ participant: "child", type: "request" } satisfies CallStateMessage);
+
+    return () => {
+      channel.close();
+      callStateChannelRef.current = null;
     };
   }, []);
 
@@ -154,13 +231,21 @@ export function ChildRoomPage() {
     visible = true,
   ) => {
     const bounds = event.currentTarget.getBoundingClientRect();
-    drawingPointerChannelRef.current?.postMessage({
-      participant: "child",
+    const pointer = {
       x: clampPointerPercent(((event.clientX - bounds.left) / bounds.width) * 100),
       y: clampPointerPercent(((event.clientY - bounds.top) / bounds.height) * 100),
+    };
+    setChildPointer({ ...pointer, active, visible });
+    drawingPointerChannelRef.current?.postMessage({
+      participant: "child",
+      ...pointer,
       active,
       visible,
-    });
+    } satisfies DrawingPointerMessage);
+  };
+
+  const hideChildPointer = (event: ReactPointerEvent<HTMLCanvasElement>) => {
+    publishDrawingPointer(event, false, false);
   };
 
   useEffect(() => {
@@ -422,6 +507,7 @@ export function ChildRoomPage() {
       <div className="child-call-bottom-bar">
         <div className="child-call-participants" aria-label="통화 조작">
           <ChildCallAction
+            className="is-microphone-control"
             label="마이크"
             active={microphoneOn}
             icon={<span className="call-glyph call-glyph-mic" />}
@@ -483,6 +569,12 @@ export function ChildRoomPage() {
         <div className="child-drawing-person">
           <img src="/images/drawing-video-5.png" alt="엄마 영상" />
           <span>엄마</span>
+          <span
+            aria-label={parentMicrophoneOn ? "엄마 마이크 켜짐" : "엄마 마이크 꺼짐"}
+            className={`child-board-mic-badge${parentMicrophoneOn ? " is-on" : " is-off"}`}
+          >
+            <span aria-hidden="true" className="call-glyph call-glyph-mic" />
+          </span>
         </div>
         <div className="child-drawing-person child-drawing-child-video">
           <ChildSelfPreview
@@ -492,6 +584,12 @@ export function ChildRoomPage() {
             localVideoRef={setLocalVideoElement}
           />
           <span>나</span>
+          <span
+            aria-label={microphoneOn ? "내 마이크 켜짐" : "내 마이크 꺼짐"}
+            className={`child-board-mic-badge${microphoneOn ? " is-on" : " is-off"}`}
+          >
+            <span aria-hidden="true" className="call-glyph call-glyph-mic" />
+          </span>
         </div>
 
         <div className="child-drawing-side-actions">
@@ -520,10 +618,25 @@ export function ChildRoomPage() {
           height={968}
           onPointerDown={startDrawing}
           onPointerMove={drawOnCanvas}
+          onPointerLeave={hideChildPointer}
           onPointerUp={stopDrawing}
           onPointerCancel={stopDrawing}
           aria-label="그림을 그릴 수 있는 캔버스"
         />
+        <span
+          aria-hidden="true"
+          className={`child-collab-pointer is-parent${parentPointer.visible ? " is-visible" : ""}${parentPointer.active ? " is-drawing" : ""}`}
+          style={{ left: `${parentPointer.x}%`, top: `${parentPointer.y}%` }}
+        >
+          엄마
+        </span>
+        <span
+          aria-hidden="true"
+          className={`child-collab-pointer is-child${childPointer.visible ? " is-visible" : ""}${childPointer.active ? " is-drawing" : ""}`}
+          style={{ left: `${childPointer.x}%`, top: `${childPointer.y}%` }}
+        >
+          나
+        </span>
         <div className="child-drawing-toolbar" role="toolbar" aria-label="그림 도구">
           <button
             className={`child-drawing-tool${drawingTool === "pen" ? " is-selected" : ""}`}
@@ -602,6 +715,12 @@ export function ChildRoomPage() {
         <div className="child-sticker-video-card">
           <img src="/images/sticker-video-3.png" alt="엄마 영상" />
           <span>엄마</span>
+          <span
+            aria-label={parentMicrophoneOn ? "엄마 마이크 켜짐" : "엄마 마이크 꺼짐"}
+            className={`child-board-mic-badge${parentMicrophoneOn ? " is-on" : " is-off"}`}
+          >
+            <span aria-hidden="true" className="call-glyph call-glyph-mic" />
+          </span>
         </div>
         <div className="child-sticker-video-card child-sticker-self-card">
           <ChildSelfPreview
@@ -612,10 +731,25 @@ export function ChildRoomPage() {
           />
           <span>나</span>
           {selectedSticker && (
-            <strong className="child-sticker-selected" aria-label={`선택한 스티커 ${selectedSticker}`}>
-              {selectedSticker}
-            </strong>
+            <div className="child-sticker-selected" aria-label={`선택한 스티커 ${selectedSticker}`}>
+              <strong>{selectedSticker}</strong>
+              <button
+                aria-label="스티커 삭제"
+                className="child-sticker-delete"
+                onClick={() => setSelectedSticker(null)}
+                title="스티커 삭제"
+                type="button"
+              >
+                ×
+              </button>
+            </div>
           )}
+          <span
+            aria-label={microphoneOn ? "내 마이크 켜짐" : "내 마이크 꺼짐"}
+            className={`child-board-mic-badge${microphoneOn ? " is-on" : " is-off"}`}
+          >
+            <span aria-hidden="true" className="call-glyph call-glyph-mic" />
+          </span>
         </div>
       </div>
 

@@ -5,6 +5,7 @@ import {
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from "react";
+import microphoneIcon from "../../assets/parent-video-call/microphone.svg";
 
 export type StickerTarget = "child" | "parent";
 export type FaceAnchor = "free" | "forehead" | "eyes" | "nose" | "cheek";
@@ -51,6 +52,8 @@ type StickerStudioProps = {
   cameraOn: boolean;
   childName: string;
   conversationPet?: ReactNode;
+  microphoneOn: boolean;
+  remoteMicrophoneOn?: boolean;
   stickers: PlacedSticker[];
   onChange: (stickers: PlacedSticker[]) => void;
 };
@@ -66,6 +69,8 @@ export function StickerStudio({
   cameraOn,
   childName,
   conversationPet,
+  microphoneOn,
+  remoteMicrophoneOn = true,
   stickers,
   onChange,
 }: StickerStudioProps) {
@@ -132,6 +137,7 @@ export function StickerStudio({
 
       <div className="call-sticker-video-grid">
         <StickerVideoTile
+          microphoneOn={remoteMicrophoneOn}
           label={childName}
           onPlace={(event) => placeSticker("child", event)}
           onPlaceAtCenter={() => addSticker("child", { x: 50, y: 50 })}
@@ -149,6 +155,7 @@ export function StickerStudio({
 
         <StickerVideoTile
           cameraOn={cameraOn}
+          microphoneOn={microphoneOn}
           label="나"
           onPlace={(event) => placeSticker("parent", event)}
           onPlaceAtCenter={() => addSticker("parent", { x: 50, y: 50 })}
@@ -192,6 +199,7 @@ type StickerVideoTileProps = {
   cameraOn?: boolean;
   children: ReactNode;
   label: string;
+  microphoneOn: boolean;
   onPlace: (event: ReactPointerEvent<HTMLDivElement>) => void;
   onPlaceAtCenter: () => void;
   target: StickerTarget;
@@ -201,6 +209,7 @@ function StickerVideoTile({
   cameraOn = true,
   children,
   label,
+  microphoneOn,
   onPlace,
   onPlaceAtCenter,
   target,
@@ -235,6 +244,12 @@ function StickerVideoTile({
         </div>
       )}
       <span className="call-video-name">{label}</span>
+      <span
+        aria-label={microphoneOn ? `${label} 마이크 켜짐` : `${label} 마이크 꺼짐`}
+        className={`parent-call-mic-badge${microphoneOn ? " is-on" : " is-off"}`}
+      >
+        <img alt="" src={microphoneIcon} />
+      </span>
       <div
         aria-label={`${label} 얼굴 추적 오버레이`}
         className="call-mediapipe-layer"
@@ -318,6 +333,7 @@ export function StickerLayer({
     <>
       {stickers.map((sticker) => {
         const selected = interactive && sticker.id === selectedId;
+        const canDelete = interactive && Boolean(onDelete);
         return (
           <div
             className={`call-placed-sticker${selected ? " is-selected" : ""}`}
@@ -342,6 +358,22 @@ export function StickerLayer({
               {sticker.emoji}
             </span>
 
+            {canDelete && (
+              <button
+                aria-label="스티커 삭제"
+                className="call-sticker-handle is-delete"
+                onClick={(event) => {
+                  event.stopPropagation();
+                  onDelete?.(sticker.id);
+                }}
+                onPointerDown={(event) => event.stopPropagation()}
+                title="스티커 삭제"
+                type="button"
+              >
+                ×
+              </button>
+            )}
+
             {selected && (
               <>
                 <button
@@ -354,18 +386,6 @@ export function StickerLayer({
                   type="button"
                 >
                   ↻
-                </button>
-                <button
-                  aria-label="스티커 삭제"
-                  className="call-sticker-handle is-delete"
-                  onClick={(event) => {
-                    event.stopPropagation();
-                    onDelete?.(sticker.id);
-                  }}
-                  title="스티커 삭제"
-                  type="button"
-                >
-                  ×
                 </button>
                 <button
                   aria-label="스티커 크기 키우기"

@@ -13,6 +13,7 @@ import penIcon from "../../assets/video-call/drawing/pen.svg";
 import redoIcon from "../../assets/video-call/drawing/redo.svg";
 import saveIcon from "../../assets/video-call/drawing/save.svg";
 import undoIcon from "../../assets/video-call/drawing/undo.svg";
+import microphoneIcon from "../../assets/parent-video-call/microphone.svg";
 import {
   clampPointerPercent,
   createDrawingPointerChannel,
@@ -22,6 +23,8 @@ import {
 type DrawingBoardProps = {
   childName: string;
   conversationPet?: ReactNode;
+  microphoneOn: boolean;
+  remoteMicrophoneOn?: boolean;
 };
 
 type DrawingTool = "pen" | "eraser";
@@ -42,6 +45,8 @@ const STROKE_WIDTHS = [3, 7, 13] as const;
 export function DrawingBoard({
   childName,
   conversationPet,
+  microphoneOn,
+  remoteMicrophoneOn = true,
 }: DrawingBoardProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const canvasWrapRef = useRef<HTMLDivElement>(null);
@@ -302,8 +307,8 @@ export function DrawingBoard({
     <div className="call-drawing-layout">
       <aside aria-label="통화 참가자와 그림판 작업" className="call-drawing-sidebar">
         <div className="call-drawing-participants">
-          <MiniVideoTile label="서윤" />
-          <MiniVideoTile label="나" />
+          <MiniVideoTile label={childName} microphoneOn={remoteMicrophoneOn} />
+          <MiniVideoTile label="나" microphoneOn={microphoneOn} />
         </div>
 
         <div className="call-drawing-side-actions">
@@ -424,15 +429,22 @@ export function DrawingBoard({
 
 type MiniVideoTileProps = {
   label: string;
+  microphoneOn: boolean;
 };
 
-function MiniVideoTile({ label }: MiniVideoTileProps) {
+function MiniVideoTile({ label, microphoneOn }: MiniVideoTileProps) {
   return (
     <div className="call-drawing-mini-video" data-livekit-video-slot={label === "나" ? "local" : "remote"}>
       <div aria-hidden="true" className="call-video-slot-placeholder">
         <span>{label === "나" ? "나" : label.slice(0, 1)}</span>
       </div>
       <span>{label}</span>
+      <span
+        aria-label={microphoneOn ? `${label} 마이크 켜짐` : `${label} 마이크 꺼짐`}
+        className={`parent-call-mic-badge${microphoneOn ? " is-on" : " is-off"}`}
+      >
+        <img alt="" src={microphoneIcon} />
+      </span>
     </div>
   );
 }

@@ -1,5 +1,6 @@
 import {
   useEffect,
+  useRef,
   useState,
   type Dispatch,
   type SetStateAction,
@@ -16,6 +17,10 @@ import stickerIcon from "../assets/parent-video-call/sticker.svg";
 import conversationPet from "../assets/video-call/conversation-pet.webp";
 import { ConfirmModal } from "../components/common/ConfirmModal";
 import { DrawingBoard } from "../components/video-call/DrawingBoard";
+import {
+  createCallStateChannel,
+  type CallStateMessage,
+} from "../components/video-call/callStateChannel";
 import { PostCallFlow } from "../components/video-call/PostCallFlow";
 import {
   StickerLayer,
@@ -137,6 +142,7 @@ export function ParentVideoCallPage({ childName = "서윤" }: ParentVideoCallPag
   const activeChildName = childName.trim() || "서윤";
   const [duration, setDuration] = useState(12 * 60 + 48);
   const [microphoneOn, setMicrophoneOn] = useState(true);
+  const [childMicrophoneOn, setChildMicrophoneOn] = useState(true);
   const [cameraOn, setCameraOn] = useState(true);
   const [soundOn, setSoundOn] = useState(true);
   const [mode, setMode] = useState<CallMode>("call");
@@ -146,7 +152,46 @@ export function ParentVideoCallPage({ childName = "서윤" }: ParentVideoCallPag
   const [endCallPending, setEndCallPending] = useState(false);
   const [postCallOpen, setPostCallOpen] = useState(false);
   const [announcement, setAnnouncement] = useState("");
+  const callStateChannelRef = useRef<BroadcastChannel | null>(null);
+  const microphoneOnRef = useRef(microphoneOn);
   const connectionQuality: ConnectionQuality = "excellent";
+
+  useEffect(() => {
+    microphoneOnRef.current = microphoneOn;
+    callStateChannelRef.current?.postMessage({
+      participant: "parent",
+      type: "state",
+      microphoneOn,
+    } satisfies CallStateMessage);
+  }, [microphoneOn]);
+
+  useEffect(() => {
+    const channel = createCallStateChannel();
+    if (!channel) return;
+
+    callStateChannelRef.current = channel;
+    channel.onmessage = (event: MessageEvent<CallStateMessage>) => {
+      const message = event.data;
+      if (!message || message.participant !== "child") return;
+
+      if (message.type === "request") {
+        channel.postMessage({
+          participant: "parent",
+          type: "state",
+          microphoneOn: microphoneOnRef.current,
+        } satisfies CallStateMessage);
+        return;
+      }
+
+      setChildMicrophoneOn(message.microphoneOn);
+    };
+    channel.postMessage({ participant: "parent", type: "request" } satisfies CallStateMessage);
+
+    return () => {
+      channel.close();
+      callStateChannelRef.current = null;
+    };
+  }, []);
 
   useEffect(() => {
     const timer = window.setInterval(() => {
@@ -237,6 +282,8 @@ export function ParentVideoCallPage({ childName = "서윤" }: ParentVideoCallPag
         <DrawingBoard
           childName={activeChildName}
           conversationPet={conversationPetPanel}
+          microphoneOn={microphoneOn}
+          remoteMicrophoneOn={childMicrophoneOn}
         />
       )}
 
@@ -245,6 +292,8 @@ export function ParentVideoCallPage({ childName = "서윤" }: ParentVideoCallPag
           cameraOn={cameraOn}
           childName={activeChildName}
           conversationPet={conversationPetPanel}
+          microphoneOn={microphoneOn}
+          remoteMicrophoneOn={childMicrophoneOn}
           stickers={stickers}
           onChange={setStickers}
         />
@@ -259,7 +308,7 @@ export function ParentVideoCallPage({ childName = "서윤" }: ParentVideoCallPag
             <VideoTile
               className="is-remote"
               label={activeChildName}
-              microphoneOn
+              microphoneOn={childMicrophoneOn}
               stickers={stickers}
               target="child"
             />
