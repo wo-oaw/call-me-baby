@@ -1,12 +1,12 @@
 import { Link } from "react-router-dom";
-import type { MockChild } from "../../data/mockChildren";
+import type { Child } from "../../api/children";
 import type { MockDiary } from "../../data/mockDiaries";
 import { ROUTES } from "../../constants/routes";
 import { DiaryArtwork } from "../diary/DiaryArtwork";
 
 type DiaryCardProps = {
   diary: MockDiary;
-  child?: MockChild;
+  child?: Child;
 };
 
 function formatDiaryDate(date: string, time: string) {
@@ -24,7 +24,13 @@ export function DiaryCard({ diary, child }: DiaryCardProps) {
       <span className="diary-tape" aria-hidden="true" />
       <DiaryArtwork variant={diary.artwork} />
       <span className="diary-polaroid-footer">
-        <span className="diary-child-avatar" aria-hidden="true">{child?.avatar ?? "🙂"}</span>
+        <span className="diary-child-avatar" aria-hidden="true">
+          {child?.profileImage ? (
+            <img src={child.profileImage} alt="" />
+          ) : (
+            child?.name.slice(0, 1) ?? "🙂"
+          )}
+        </span>
         <strong>{formatDiaryDate(diary.date, diary.time)}</strong>
       </span>
     </Link>

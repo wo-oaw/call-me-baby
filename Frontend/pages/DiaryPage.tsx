@@ -1,7 +1,12 @@
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { getChildren, type Child } from "../api/children";
+import { useAuth } from "../auth/AuthContext";
 import { DiaryCard } from "../components/common/DiaryCard";
 import { EmptyState } from "../components/common/EmptyState";
-import { mockChildren } from "../data/mockChildren";
+import { ErrorState } from "../components/common/ErrorState";
+import { Loading } from "../components/common/Loading";
+import { ROUTES } from "../constants/routes";
 import { mockDiaries } from "../data/mockDiaries";
 
 const weekDays = ["일", "월", "화", "수", "목", "금", "토"];
@@ -46,16 +51,79 @@ function createCalendarDays(monthValue: string) {
 }
 
 export function DiaryPage() {
+  const navigate = useNavigate();
+  const { status, user } = useAuth();
+  const [children, setChildren] = useState<Child[]>([]);
+  const [isLoadingChildren, setIsLoadingChildren] = useState(true);
+  const [childrenError, setChildrenError] = useState<string | null>(null);
   const [selectedChildId, setSelectedChildId] = useState("all");
   const [selectedMonth, setSelectedMonth] = useState("2026-07");
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const [isCalendarOpen, setIsCalendarOpen] = useState(false);
 
+  const loadChildren = useCallback(async () => {
+    if (status !== "authenticated" || !user) return;
+
+    setIsLoadingChildren(true);
+    setChildrenError(null);
+
+    try {
+      setChildren(await getChildren());
+    } catch (error) {
+      setChildrenError(
+        error instanceof Error
+          ? error.message
+          : "아이 정보를 불러오지 못했습니다.",
+      );
+    } finally {
+      setIsLoadingChildren(false);
+    }
+  }, [status, user]);
+
+  useEffect(() => {
+    void loadChildren();
+  }, [loadChildren]);
+
+  useEffect(() => {
+    if (
+      status === "authenticated" &&
+      !isLoadingChildren &&
+      !childrenError &&
+      children.length === 0
+    ) {
+      navigate(ROUTES.children, {
+        replace: true,
+        state: {
+          reason: "NO_REGISTERED_CHILD",
+          from: ROUTES.diary,
+        },
+      });
+    }
+  }, [
+    children.length,
+    childrenError,
+    isLoadingChildren,
+    navigate,
+    status,
+  ]);
+
+  const registeredChildIds = useMemo(
+    () => new Set(children.map((child) => child.id)),
+    [children],
+  );
+
+  const registeredDiaries = useMemo(
+    () => mockDiaries.filter((diary) => registeredChildIds.has(diary.childId)),
+    [registeredChildIds],
+  );
+
   const childDiaries = useMemo(
     () => selectedChildId === "all"
-      ? mockDiaries
-      : mockDiaries.filter((diary) => String(diary.childId) === selectedChildId),
-    [selectedChildId],
+      ? registeredDiaries
+      : registeredDiaries.filter(
+          (diary) => String(diary.childId) === selectedChildId,
+        ),
+    [registeredDiaries, selectedChildId],
   );
 
   const availableDates = useMemo(
@@ -80,6 +148,24 @@ export function DiaryPage() {
     setIsCalendarOpen(false);
   };
 
+  if (isLoadingChildren) {
+    return <Loading label="등록된 아이 정보를 불러오는 중이에요." />;
+  }
+
+  if (childrenError) {
+    return (
+      <ErrorState
+        title="아이 정보를 불러오지 못했어요."
+        description={childrenError}
+        onRetry={() => void loadChildren()}
+      />
+    );
+  }
+
+  if (children.length === 0) {
+    return <Loading label="아이관리 페이지로 이동하는 중이에요." />;
+  }
+
   return (
     <div className="diary-flow-page">
       <section className="diary-collection" aria-labelledby="diary-collection-title">
@@ -99,7 +185,7 @@ export function DiaryPage() {
               <span aria-hidden="true">모두</span>
               <small>전체</small>
             </button>
-            {mockChildren.map((child) => (
+            {children.map((child) => (
               <button
                 key={child.id}
                 type="button"
@@ -107,7 +193,13 @@ export function DiaryPage() {
                 aria-pressed={selectedChildId === String(child.id)}
                 onClick={() => setSelectedChildId(String(child.id))}
               >
-                <span aria-hidden="true">{child.avatar}</span>
+                <span aria-hidden="true">
+                  {child.profileImage ? (
+                    <img src={child.profileImage} alt="" />
+                  ) : (
+                    child.name.slice(0, 1)
+                  )}
+                </span>
                 <small>{child.name}</small>
               </button>
             ))}
@@ -172,7 +264,7 @@ export function DiaryPage() {
               <DiaryCard
                 key={diary.id}
                 diary={diary}
-                child={mockChildren.find((child) => child.id === diary.childId)}
+                child={children.find((child) => child.id === diary.childId)}
               />
             ))}
           </div>
