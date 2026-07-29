@@ -1,4 +1,5 @@
 import { Button } from "../components/common/Button";
+import { DevBypassLoginButton } from "../components/common/DevBypassLoginButton";
 import {
   SOCIAL_LOGIN_PROVIDERS,
   type SocialProviderKey,
@@ -77,6 +78,8 @@ export function LoginPage() {
             </Button>
           ))}
         </div>
+
+        <DevBypassLoginButton />
 
         <p className="login-legal">
           로그인하면 서비스 이용약관과 개인정보처리방침에 동의하게 됩니다.
