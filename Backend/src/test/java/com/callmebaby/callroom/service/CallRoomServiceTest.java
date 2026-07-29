@@ -1,0 +1,170 @@
+package com.callmebaby.callroom.service;
+
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.Optional;
+
+import com.callmebaby.callroom.config.CallRoomProperties;
+import com.callmebaby.callroom.dto.CallRoomCreateRequest;
+import com.callmebaby.callroom.dto.CallRoomCreateResponse;
+import com.callmebaby.callroom.dto.CallRoomStatusResponse;
+import com.callmebaby.callroom.entity.CallRoom;
+import com.callmebaby.callroom.entity.ParticipantRole;
+import com.callmebaby.callroom.entity.RoomStatus;
+import com.callmebaby.callroom.repository.CallRoomRepository;
+import com.callmebaby.child.entity.Child;
+import com.callmebaby.child.repository.ChildRepository;
+import com.callmebaby.common.exception.BusinessException;
+import com.callmebaby.common.exception.ErrorCode;
+import com.callmebaby.integration.livekit.config.LiveKitProperties;
+import com.callmebaby.integration.livekit.service.LiveKitTokenService;
+import com.callmebaby.parent.entity.Parent;
+import com.callmebaby.parent.repository.ParentRepository;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.test.util.ReflectionTestUtils;
+import tools.jackson.databind.ObjectMapper;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+class CallRoomServiceTest {
+    private static final Instant NOW = Instant.parse("2026-07-29T00:00:00Z");
+
+    private CallRoomRepository callRoomRepository;
+    private ChildRepository childRepository;
+    private ParentRepository parentRepository;
+    private CallRoomRedisService redisService;
+    private LiveKitTokenService liveKitTokenService;
+    private ObjectMapper objectMapper;
+    private CallRoomService service;
+
+    @BeforeEach
+    void setUp() {
+        callRoomRepository = mock(CallRoomRepository.class);
+        childRepository = mock(ChildRepository.class);
+        parentRepository = mock(ParentRepository.class);
+        redisService = mock(CallRoomRedisService.class);
+        liveKitTokenService = mock(LiveKitTokenService.class);
+        objectMapper = mock(ObjectMapper.class);
+
+        CallRoomProperties properties = new CallRoomProperties(
+                "http://localhost:5173/call/invites",
+                3600,
+                600,
+                3600,
+                3600,
+                7200,
+                7200,
+                7200
+        );
+        CallRoomNamingPolicy namingPolicy = new CallRoomNamingPolicy();
+        service = new CallRoomService(
+                callRoomRepository,
+                childRepository,
+                parentRepository,
+                redisService,
+                namingPolicy,
+                properties,
+                new LiveKitProperties("wss://livekit.example.com", "dev-key", "dev-secret", false),
+                liveKitTokenService,
+                objectMapper,
+                new java.security.SecureRandom(),
+                Clock.fixed(NOW, ZoneOffset.UTC)
+        );
+    }
+
+    @Test
+    void createsWaitingRoomAndBindsChildLockToPersistedRoom() throws Exception {
+        Parent parent = saveParent(1, "Parent");
+        Child child = saveChild(3, parent, "Child");
+        CallRoom callRoom = saveCallRoom(15, child);
+
+        when(parentRepository.findById(1)).thenReturn(Optional.of(parent));
+        when(childRepository.findByIdAndParent_Id(3, 1)).thenReturn(Optional.of(child));
+        when(callRoomRepository.saveAndFlush(any(CallRoom.class))).thenReturn(callRoom);
+        when(objectMapper.writeValueAsString(any())).thenReturn("{\"callRoomId\":15}");
+        when(liveKitTokenService.issueParticipantToken(
+                "call-room-15",
+                "parent-1-room-15",
+                "Parent"
+        )).thenReturn("parent-token");
+
+        CallRoomCreateResponse response = service.createCallRoom(1, new CallRoomCreateRequest(3));
+
+        assertThat(response.callRoomId()).isEqualTo(15);
+        assertThat(response.childId()).isEqualTo(3);
+        assertThat(response.roomStatus()).isEqualTo(RoomStatus.WAITING);
+        assertThat(response.inviteUrl().toString()).startsWith("http://localhost:5173/call/invites/");
+        assertThat(response.livekitToken()).isEqualTo("parent-token");
+        assertThat(response.participantRole()).isEqualTo(ParticipantRole.PARENT);
+        verify(redisService).bindChildLockToCallRoom(3, 15);
+        verify(redisService).saveInvite(eq(response.inviteToken()), eq("{\"callRoomId\":15}"));
+    }
+
+    @Test
+    void doesNotExposeAnotherParentsRoom() {
+        Parent parent = saveParent(1, "Parent");
+        when(parentRepository.findById(1)).thenReturn(Optional.of(parent));
+        when(callRoomRepository.findByIdAndChild_Parent_Id(15, 1)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.getCallRoom(1, 15))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.RESOURCE_NOT_FOUND);
+    }
+
+    @Test
+    void endsOwnedRoomAndReleasesChildLock() {
+        Parent parent = saveParent(1, "Parent");
+        Child child = saveChild(3, parent, "Child");
+        CallRoom callRoom = saveCallRoom(15, child);
+        when(parentRepository.findById(1)).thenReturn(Optional.of(parent));
+        when(callRoomRepository.findByIdAndChild_Parent_Id(15, 1)).thenReturn(Optional.of(callRoom));
+
+        CallRoomStatusResponse response = service.endCallRoom(1, 15);
+
+        assertThat(response.roomStatus()).isEqualTo(RoomStatus.ENDED);
+        assertThat(response.endedAt()).isEqualTo(NOW);
+        verify(redisService).releaseChildLock(3, 15);
+    }
+
+    @Test
+    void rejectsCreatingSecondRoomForSameChildWhenLockIsHeld() {
+        Parent parent = saveParent(1, "Parent");
+        Child child = saveChild(3, parent, "Child");
+        when(parentRepository.findById(1)).thenReturn(Optional.of(parent));
+        when(childRepository.findByIdAndParent_Id(3, 1)).thenReturn(Optional.of(child));
+        org.mockito.Mockito.doThrow(new BusinessException(ErrorCode.CHILD_ALREADY_IN_CALL))
+                .when(redisService).acquireChildLockOrThrow(eq(3), any(String.class));
+
+        assertThatThrownBy(() -> service.createCallRoom(1, new CallRoomCreateRequest(3)))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.CHILD_ALREADY_IN_CALL);
+    }
+
+    private Parent saveParent(Integer id, String name) {
+        Parent parent = Parent.create(name);
+        ReflectionTestUtils.setField(parent, "id", id);
+        return parent;
+    }
+
+    private Child saveChild(Integer id, Parent parent, String name) {
+        Child child = Child.create(parent, name, java.time.LocalDate.of(2020, 1, 1), null, null);
+        ReflectionTestUtils.setField(child, "id", id);
+        return child;
+    }
+
+    private CallRoom saveCallRoom(Integer id, Child child) {
+        CallRoom callRoom = CallRoom.create(child);
+        ReflectionTestUtils.setField(callRoom, "id", id);
+        return callRoom;
+    }
+}

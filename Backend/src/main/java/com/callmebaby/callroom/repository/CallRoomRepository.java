@@ -11,4 +11,6 @@ public interface CallRoomRepository extends JpaRepository<CallRoom, Integer> {
     List<CallRoom> findAllByChild_IdOrderByIdDesc(Integer childId);
 
     Optional<CallRoom> findByIdAndChild_Id(Integer callRoomId, Integer childId);
+
+    Optional<CallRoom> findByIdAndChild_Parent_Id(Integer callRoomId, Integer parentId);
 }

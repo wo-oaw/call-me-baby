@@ -32,6 +32,10 @@ spring:
 app:
   jwt:
     secret: ${JWT_SECRET}
+  livekit:
+    url: ${LIVEKIT_URL}
+    api-key: ${LIVEKIT_API_KEY}
+    api-secret: ${LIVEKIT_API_SECRET}
   auth:
     refresh-token:
       secure: ${REFRESH_TOKEN_COOKIE_SECURE:true}
