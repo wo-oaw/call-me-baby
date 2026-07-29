@@ -94,7 +94,7 @@ function CallControlButton({
     <button
       aria-label={tooltip}
       aria-pressed={isToggle ? active : undefined}
-      className={`parent-call-control${feature ? " is-feature" : ""}${active && !danger ? " is-active" : ""}${isToggle && !active ? " is-off" : ""}${danger ? " is-danger" : ""}${!toggle && !danger && !feature ? " is-action" : ""}`}
+      className={`parent-call-control${controlClassName ? ` ${controlClassName}` : ""}${feature ? " is-feature" : ""}${active && !danger ? " is-active" : ""}${isToggle && !active ? " is-off" : ""}${danger ? " is-danger" : ""}${!toggle && !danger && !feature ? " is-action" : ""}`}
       onClick={onClick}
       type="button"
     >
@@ -271,13 +271,6 @@ export function ParentVideoCallPage({ childName = "서윤" }: ParentVideoCallPag
       <div aria-live="polite" className="sr-only">{announcement}</div>
 
       <header className="parent-call-session-bar">
-        <div className="parent-call-session-person">
-          <span aria-hidden="true" className="parent-call-live-dot" />
-          <div>
-            <strong>{activeChildName}님과 통화 중</strong>
-            <span>{activeChildName}님과 함께하는 시간</span>
-          </div>
-        </div>
         <div className="parent-call-session-meta">
           <ConnectionIndicator quality={connectionQuality} />
           <time className="parent-call-duration" dateTime={`PT${duration}S`}>
@@ -290,6 +283,7 @@ export function ParentVideoCallPage({ childName = "서윤" }: ParentVideoCallPag
         <DrawingBoard
           childName={activeChildName}
           conversationPet={conversationPetPanel}
+          conversationPetOpen={petOpen}
           microphoneOn={microphoneOn}
           remoteMicrophoneOn={childMicrophoneOn}
         />
@@ -300,6 +294,7 @@ export function ParentVideoCallPage({ childName = "서윤" }: ParentVideoCallPag
           cameraOn={cameraOn}
           childName={activeChildName}
           conversationPet={conversationPetPanel}
+          conversationPetOpen={petOpen}
           microphoneOn={microphoneOn}
           remoteMicrophoneOn={childMicrophoneOn}
           stickers={stickers}
