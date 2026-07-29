@@ -105,7 +105,10 @@ const DEFAULT_MOCK_CHILDREN: Child[] = [
 ];
 
 function isMockChildrenApiEnabled() {
-  return import.meta.env.VITE_USE_MOCK_API !== "false";
+  return (
+    import.meta.env.DEV &&
+    import.meta.env.VITE_USE_MOCK_API === "true"
+  );
 }
 
 function syncChildrenForCalls(children: Child[]) {
