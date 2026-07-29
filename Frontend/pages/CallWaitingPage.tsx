@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import {
   clearCallSessionStorage,
+  endCallRoom,
   readParentCallSession,
   type CallRoomSession,
 } from "../api/callRooms";
@@ -43,10 +44,13 @@ export function CallWaitingPage() {
     navigate(ROUTES.call, { replace: true });
   };
 
+  const endCall = () => endCallRoom(callData.session.callRoomId);
+
   return (
     <ParentCallPage
       childName={callData.childName}
       childProfileImage={callData.childProfileImage}
+      onBeforeEnd={endCall}
       onEnd={leaveCall}
       session={callData.session}
     />
