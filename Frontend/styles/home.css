@@ -12,7 +12,7 @@
   display: grid;
   grid-template-columns: minmax(0, 611px) repeat(2, minmax(0, 495px));
   gap: 13px;
-  margin: 91px auto 0;
+  margin: 0 auto;
   color: #2b2b2b;
 }
 

@@ -24,16 +24,6 @@ const isChildPreviewMode =
 export function AppRoutes() {
   return (
     <Routes>
-      <Route
-        index
-        element={
-          isChildPreviewMode ? (
-            <Navigate to={ROUTES.childRoom("demo")} replace />
-          ) : (
-            <LandingPage />
-          )
-        }
-      />
       <Route path="/oauth/callback" element={<OAuthCallbackPage />} />
       <Route path={ROUTES.login} element={<LoginPage />} />
 
@@ -45,6 +35,16 @@ export function AppRoutes() {
       </Route>
 
       <Route element={<PageLayout />}>
+        <Route
+          index
+          element={
+            isChildPreviewMode ? (
+              <Navigate to={ROUTES.childRoom("demo")} replace />
+            ) : (
+              <LandingPage />
+            )
+          }
+        />
         <Route element={<ProtectedRoute />}>
           <Route path={ROUTES.home} element={<HomePage />} />
           <Route path={ROUTES.children} element={<ChildrenPage />} />
