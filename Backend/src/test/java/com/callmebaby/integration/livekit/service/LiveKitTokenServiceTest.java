@@ -32,6 +32,7 @@ class LiveKitTokenServiceTest {
         assertTrue(payload.contains("\"room\":\"call-room-test\""));
         assertTrue(payload.contains("\"roomJoin\":true"));
         assertTrue(payload.contains("\"canPublish\":true"));
+        assertTrue(payload.contains("\"canPublishData\":true"));
         assertTrue(payload.contains("\"canSubscribe\":true"));
     }
 
