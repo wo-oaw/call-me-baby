@@ -1,6 +1,7 @@
 @import "./styles/variables.css";
 @import "./styles/reset.css";
 @import "./styles/global.css";
+@import "./styles/landing.css";
 @import "./styles/call.css";
 @import "./styles/child-room.css";
 @import "./styles/diary.css";
