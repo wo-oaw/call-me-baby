@@ -1,39 +1,104 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import {
+  createChild,
+  getChildren,
+  getInterestOptions,
+  type Child,
+  type ChildMutationInput,
+  type InterestOption,
+} from "../api/children";
 import { Button } from "../components/common/Button";
 import { ChildCard } from "../components/common/ChildCard";
 import { ChildRegisterModal } from "../components/common/ChildRegisterModal";
-import { ConfirmModal } from "../components/common/ConfirmModal";
-import { PageHeading } from "../components/common/PageHeading";
+import { ErrorState } from "../components/common/ErrorState";
+import { Loading } from "../components/common/Loading";
 import { FIGMA_ASSETS } from "../constants/figmaAssets";
 import { MAX_CHILDREN } from "../constants/ui";
-import { ROUTES } from "../constants/routes";
-import type { MockChild } from "../data/mockChildren";
-import { getStoredChildren, saveStoredChildren } from "../data/childrenStorage";
 
 export function ChildrenPage() {
-  const [children, setChildren] = useState<MockChild[]>(() => getStoredChildren());
-  const [pending, setPending] = useState<MockChild | null>(null);
-
-  useEffect(() => {
-    saveStoredChildren(children);
-  }, [children]);
+  const [children, setChildren] = useState<Child[]>([]);
+  const [interestOptions, setInterestOptions] = useState<InterestOption[]>([]);
   const [isRegisterModalOpen, setIsRegisterModalOpen] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [registerError, setRegisterError] = useState<string | null>(null);
   const canAddChild = children.length < MAX_CHILDREN;
 
+  const loadChildren = useCallback(async () => {
+    setIsLoading(true);
+    setErrorMessage(null);
+
+    try {
+      const [nextChildren, nextInterests] = await Promise.all([
+        getChildren(),
+        getInterestOptions(),
+      ]);
+      setChildren(nextChildren);
+      setInterestOptions(nextInterests);
+    } catch (error) {
+      setErrorMessage(
+        error instanceof Error
+          ? error.message
+          : "아이 정보를 불러오지 못했습니다.",
+      );
+    } finally {
+      setIsLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadChildren();
+  }, [loadChildren]);
+
   const openRegisterModal = () => {
-    if (canAddChild) setIsRegisterModalOpen(true);
+    if (canAddChild) {
+      setRegisterError(null);
+      setIsRegisterModalOpen(true);
+    }
   };
+
+  const handleRegister = async (input: ChildMutationInput) => {
+    setIsSubmitting(true);
+    setRegisterError(null);
+
+    try {
+      const child = await createChild(input);
+      setChildren((items) => [...items, child]);
+      setIsRegisterModalOpen(false);
+    } catch (error) {
+      setRegisterError(
+        error instanceof Error ? error.message : "아이를 등록하지 못했습니다.",
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  if (isLoading) {
+    return <Loading label="아이 정보를 불러오는 중이에요." />;
+  }
+
+  if (errorMessage && children.length === 0) {
+    return (
+      <ErrorState
+        title="아이 정보를 불러오지 못했어요."
+        description={errorMessage}
+        onRetry={() => void loadChildren()}
+      />
+    );
+  }
 
   const childContent = children.length > 0 ? (
     <div className="children-page-registered">
+      {errorMessage && (
+        <div className="child-inline-error" role="alert">
+          {errorMessage}
+        </div>
+      )}
       <div className="child-grid">
         {children.map((child) => (
-          <ChildCard
-            key={child.id}
-            child={child}
-            onStartCall={() => window.location.assign(ROUTES.callChildren)}
-            onDelete={setPending}
-          />
+          <ChildCard key={child.id} child={child} />
         ))}
       </div>
       {canAddChild && (
@@ -66,21 +131,13 @@ export function ChildrenPage() {
       {childContent}
       <ChildRegisterModal
         open={isRegisterModalOpen}
-        onClose={() => setIsRegisterModalOpen(false)}
-        onSubmit={(child) => {
-          setChildren((items) => [...items, child]);
-          setIsRegisterModalOpen(false);
+        interests={interestOptions}
+        submitting={isSubmitting}
+        errorMessage={registerError}
+        onClose={() => {
+          if (!isSubmitting) setIsRegisterModalOpen(false);
         }}
-      />
-      <ConfirmModal
-        open={Boolean(pending)}
-        title={`${pending?.name ?? "아이"} 정보를 삭제할까요?`}
-        description="삭제한 아이 정보는 복구할 수 없어요."
-        onCancel={() => setPending(null)}
-        onConfirm={() => {
-          if (pending) setChildren((items) => items.filter((item) => item.id !== pending.id));
-          setPending(null);
-        }}
+        onSubmit={(input) => void handleRegister(input)}
       />
     </>
   );

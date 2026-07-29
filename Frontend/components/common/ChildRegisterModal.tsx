@@ -1,13 +1,19 @@
 import { useEffect, useState, type FormEvent } from "react";
+import type {
+  ChildMutationInput,
+  InterestOption,
+} from "../../api/children";
 import { FIGMA_ASSETS } from "../../constants/figmaAssets";
-import type { MockChild } from "../../data/mockChildren";
 import { CharacterPickerModal } from "./CharacterPickerModal";
 import { InterestPickerModal } from "./InterestPickerModal";
 
 type ChildRegisterModalProps = {
   open: boolean;
+  interests: InterestOption[];
+  submitting?: boolean;
+  errorMessage?: string | null;
   onClose: () => void;
-  onSubmit: (child: MockChild) => void;
+  onSubmit: (child: ChildMutationInput) => void;
 };
 
 type RegisterForm = {
@@ -28,11 +34,21 @@ const INITIAL_FORM: RegisterForm = {
   interests: "",
 };
 
-const YEARS = Array.from({ length: 27 }, (_, index) => String(2026 - index));
+const YEARS = Array.from(
+  { length: 27 },
+  (_, index) => String(new Date().getFullYear() - index),
+);
 const MONTHS = Array.from({ length: 12 }, (_, index) => String(index + 1).padStart(2, "0"));
 const DAYS = Array.from({ length: 31 }, (_, index) => String(index + 1).padStart(2, "0"));
 
-export function ChildRegisterModal({ open, onClose, onSubmit }: ChildRegisterModalProps) {
+export function ChildRegisterModal({
+  open,
+  interests,
+  submitting = false,
+  errorMessage,
+  onClose,
+  onSubmit,
+}: ChildRegisterModalProps) {
   const [form, setForm] = useState(INITIAL_FORM);
   const [selectedCharacter, setSelectedCharacter] = useState<string | null>(null);
   const [isCharacterPickerOpen, setIsCharacterPickerOpen] = useState(false);
@@ -67,16 +83,28 @@ export function ChildRegisterModal({ open, onClose, onSubmit }: ChildRegisterMod
     setForm((current) => ({ ...current, [field]: value }));
   };
 
-  const isComplete = Boolean(form.name.trim() && form.year && form.month && form.day && form.gender);
+  const birthDate = `${form.year}-${form.month}-${form.day}`;
+  const parsedBirthDate = new Date(`${birthDate}T00:00:00`);
+  const isValidBirthDate =
+    Boolean(form.year && form.month && form.day) &&
+    !Number.isNaN(parsedBirthDate.getTime()) &&
+    parsedBirthDate.getFullYear() === Number(form.year) &&
+    parsedBirthDate.getMonth() + 1 === Number(form.month) &&
+    parsedBirthDate.getDate() === Number(form.day) &&
+    parsedBirthDate <= new Date();
+  const isComplete = Boolean(
+    form.name.trim() && isValidBirthDate && form.gender,
+  );
   const selectedInterests = form.interests
-    .split(" #")
-    .map((interest) => interest.replace(/^#/, "").trim())
-    .filter(Boolean);
+    .split(",")
+    .filter(Boolean)
+    .map(Number)
+    .filter(Number.isFinite);
 
-  const handleInterestComplete = (interests: string[]) => {
+  const handleInterestComplete = (interestIds: number[]) => {
     setForm((current) => ({
       ...current,
-      interests: interests.map((interest) => `#${interest}`).join(" "),
+      interests: interestIds.join(","),
     }));
     setIsInterestPickerOpen(false);
   };
@@ -89,17 +117,11 @@ export function ChildRegisterModal({ open, onClose, onSubmit }: ChildRegisterMod
     }
 
     onSubmit({
-      id: Date.now(),
       name: form.name.trim(),
-      nickname: form.name.trim(),
-      birthDate: `${form.year}-${form.month}-${form.day}`,
-      relationship:
-        form.interests.trim() || "새로 등록한 아이예요.",
-      profileImage: selectedCharacter,
-      avatar: "🐣",
-      accent: "yellow",
-      gender: form.gender as "female" | "male" | "none",
-      tags: selectedInterests,
+      birthDate,
+      profileImageKey: selectedCharacter,
+      gender: form.gender as ChildMutationInput["gender"],
+      interestIds: selectedInterests,
     });
   };
 
@@ -183,13 +205,23 @@ export function ChildRegisterModal({ open, onClose, onSubmit }: ChildRegisterMod
           <div className="child-register-field">
             <span>관심사</span>
             <div className="child-register-interest-control">
-              <input value={form.interests} placeholder="#첫째 #믿음직스러운 #든든한" readOnly aria-label="선택한 관심사" />
+              <input
+                value={selectedInterests
+                  .map((id) => interests.find((interest) => interest.id === id)?.name)
+                  .filter(Boolean)
+                  .map((name) => `#${name}`)
+                  .join(" ")}
+                placeholder="#공룡 #우주 #축구"
+                readOnly
+                aria-label="선택한 관심사"
+              />
               <button type="button" onClick={() => setIsInterestPickerOpen(true)}>찾기</button>
             </div>
           </div>
 
-          <button className="button button-primary child-register-submit" type="submit" disabled={!isComplete}>
-            등록 완료
+          {errorMessage && <p className="child-form-error" role="alert">{errorMessage}</p>}
+          <button className="button button-primary child-register-submit" type="submit" disabled={!isComplete || submitting}>
+            {submitting ? "등록 중..." : "등록 완료"}
           </button>
         </form>
 
@@ -204,6 +236,7 @@ export function ChildRegisterModal({ open, onClose, onSubmit }: ChildRegisterMod
         />
         <InterestPickerModal
           open={isInterestPickerOpen}
+          interests={interests}
           initialSelected={selectedInterests}
           onClose={() => setIsInterestPickerOpen(false)}
           onComplete={handleInterestComplete}

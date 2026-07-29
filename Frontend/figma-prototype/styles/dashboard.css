@@ -1,0 +1,325 @@
+.prototype-header {
+  height: 188px;
+}
+
+.prototype-header__content {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: min(1800px, calc(100% - 120px));
+  height: 100%;
+  margin: 0 auto;
+}
+
+.prototype-header__brand {
+  display: grid;
+  flex: 0 0 394px;
+  width: 394px;
+  height: 188px;
+  place-items: center start;
+}
+
+.prototype-header__brand img {
+  width: 394px;
+  height: 131px;
+  object-fit: cover;
+}
+
+.prototype-header__navigation {
+  display: flex;
+  flex: 0 0 590px;
+  gap: var(--space-navigation);
+  align-items: center;
+  width: 590px;
+  height: 188px;
+}
+
+.navigation-item {
+  display: flex;
+  flex: 0 0 80px;
+  flex-direction: column;
+  gap: var(--space-navigation-label);
+  align-items: center;
+  padding: 0;
+  color: var(--color-text-secondary);
+  background: transparent;
+  border: 0;
+}
+
+.navigation-item__icon {
+  display: grid;
+  width: 80px;
+  height: 80px;
+  place-items: center;
+}
+
+.navigation-item__icon img {
+  width: 80px;
+  height: 80px;
+  object-fit: contain;
+}
+
+.navigation-item__label {
+  font-size: var(--font-size-navigation);
+  font-weight: var(--font-weight-medium);
+  line-height: 24px;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.navigation-item:hover .navigation-item__label,
+.navigation-item:focus-visible .navigation-item__label,
+.navigation-item[aria-current="page"] .navigation-item__label {
+  color: var(--color-text-primary);
+}
+
+.navigation-item:focus-visible,
+.icon-button:focus-visible {
+  outline: 3px solid var(--color-accent);
+  outline-offset: 4px;
+}
+
+.home-dashboard {
+  display: grid;
+  grid-template-columns: 556px 1003px;
+  gap: var(--space-content-columns);
+  width: min(1628px, calc(100% - 80px));
+  margin: var(--space-content-top) auto 0;
+}
+
+.home-dashboard__intro {
+  align-self: start;
+  padding-top: 26px;
+}
+
+.home-dashboard__intro h1 {
+  margin: 0;
+  font-size: var(--font-size-display);
+  font-weight: var(--font-weight-bold);
+  line-height: normal;
+  letter-spacing: -0.04em;
+}
+
+.home-dashboard__intro p {
+  margin: 31px 0 0;
+  font-size: var(--font-size-body);
+  font-weight: var(--font-weight-regular);
+  line-height: normal;
+}
+
+.home-dashboard__features {
+  display: grid;
+  grid-template-columns: repeat(2, 495px);
+  gap: var(--space-card-columns);
+}
+
+.feature-card {
+  position: relative;
+  width: 495px;
+  height: 555px;
+  overflow: hidden;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  transition: transform 180ms ease, border-color 180ms ease, box-shadow 180ms ease;
+}
+
+.feature-card--emphasis {
+  box-shadow: var(--shadow-feature-emphasis);
+}
+
+.feature-card:hover,
+.feature-card:focus-within,
+.feature-card.is-selected {
+  z-index: 1;
+  border-color: var(--color-accent);
+  transform: translateY(-4px);
+}
+
+.feature-card__header {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  padding: 55px 40px 0;
+}
+
+.feature-card__header h2 {
+  margin: 0;
+  font-size: var(--font-size-card-title);
+  font-weight: var(--font-weight-bold);
+  line-height: normal;
+  white-space: nowrap;
+}
+
+.icon-button {
+  display: grid;
+  width: 56px;
+  height: 56px;
+  padding: 8px;
+  background: var(--color-surface);
+  border: 0;
+  border-radius: 50%;
+  box-shadow: var(--shadow-action);
+  place-items: center;
+  transition: transform 180ms ease, box-shadow 180ms ease;
+}
+
+.icon-button:hover {
+  transform: translateX(3px);
+  box-shadow: 0 6px 12px rgba(0, 0, 0, 0.14);
+}
+
+.icon-button:active {
+  transform: translateX(1px) scale(0.96);
+}
+
+.icon-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+.icon-button img {
+  width: 40px;
+  height: 40px;
+}
+
+.feature-card__visual {
+  position: absolute;
+}
+
+.feature-card--video .feature-card__visual {
+  top: 179px;
+  right: 29px;
+  left: 13px;
+  height: 339px;
+}
+
+.feature-card--diary .feature-card__visual {
+  top: 129px;
+  right: 73px;
+  left: 70px;
+  height: 392.74px;
+}
+
+.feature-card__image {
+  width: 100%;
+  height: 100%;
+}
+
+.feature-card--video .feature-card__image {
+  object-fit: cover;
+}
+
+.feature-card--diary .feature-card__image {
+  object-fit: contain;
+}
+
+@media (max-width: 1750px) {
+  .home-dashboard {
+    grid-template-columns: minmax(420px, 556px) minmax(0, 1003px);
+    gap: 48px;
+  }
+
+  .home-dashboard__features {
+    grid-template-columns: repeat(2, minmax(0, 495px));
+  }
+
+  .feature-card {
+    width: 100%;
+  }
+}
+
+@media (max-width: 1450px) {
+  .home-dashboard {
+    grid-template-columns: 1fr;
+    width: min(100% - 80px, 1003px);
+  }
+
+  .home-dashboard__intro {
+    padding-top: 0;
+  }
+}
+
+@media (max-width: 1250px) {
+  .prototype-header__content {
+    width: min(100% - 48px, 1000px);
+  }
+
+  .prototype-header__brand,
+  .prototype-header__brand img {
+    width: 260px;
+  }
+
+  .prototype-header__brand {
+    flex-basis: 260px;
+  }
+
+  .prototype-header__navigation {
+    flex-basis: auto;
+    gap: 32px;
+    width: auto;
+  }
+}
+
+@media (max-width: 760px) {
+  .prototype-header {
+    height: auto;
+    padding: 24px 0;
+  }
+
+  .prototype-header__content {
+    flex-direction: column;
+    gap: 20px;
+  }
+
+  .prototype-header__brand {
+    height: auto;
+  }
+
+  .prototype-header__brand img {
+    height: auto;
+  }
+
+  .prototype-header__navigation {
+    display: grid;
+    grid-template-columns: repeat(4, 80px);
+    gap: 8px;
+  }
+
+  .home-dashboard {
+    width: min(100% - 40px, 495px);
+    margin-top: 56px;
+  }
+
+  .home-dashboard__intro h1 {
+    font-size: clamp(38px, 10vw, var(--font-size-display));
+  }
+
+  .home-dashboard__intro p {
+    font-size: 18px;
+  }
+
+  .home-dashboard__features {
+    grid-template-columns: 1fr;
+  }
+
+  .feature-card {
+    aspect-ratio: 495 / 555;
+    height: auto;
+  }
+
+  .feature-card__header {
+    padding: 11.11% 8.08% 0;
+  }
+
+  .feature-card__header h2 {
+    font-size: clamp(26px, 8vw, 40px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .feature-card,
+  .icon-button {
+    transition: none;
+  }
+}

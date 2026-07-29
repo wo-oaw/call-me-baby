@@ -176,11 +176,13 @@ export async function requestCurrentUser(
     body,
     "로그인 사용자 정보를 불러오지 못했습니다.",
   );
+  const provider = optionalProvider(data.provider);
 
   if (
     typeof data.id !== "number" ||
     typeof data.name !== "string" ||
-    typeof data.accountStatus !== "boolean"
+    typeof data.accountStatus !== "boolean" ||
+    provider === undefined
   ) {
     throw new AuthApiError(
       "사용자 정보 응답 형식을 확인해 주세요.",
@@ -194,7 +196,7 @@ export async function requestCurrentUser(
     accountStatus: data.accountStatus,
     nickname: optionalString(data.nickname),
     email: optionalString(data.email),
-    provider: optionalProvider(data.provider),
+    provider,
   };
 }
 
@@ -221,7 +223,7 @@ export async function refreshAccessToken() {
   return data.accessToken;
 }
 
-export async function requestLogout(accessToken: string) {
+export async function requestLogout(accessToken?: string) {
   const response = await fetch(`${API_BASE_URL}/api/auth/logout`, {
     method: "POST",
     credentials: "include",

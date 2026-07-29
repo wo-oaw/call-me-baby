@@ -1,11 +1,13 @@
 export const ROUTES = {
   landing: "/",
   login: "/login",
+  childRoom: (roomToken: string | number) => `/room/${roomToken}`,
+  callInvite: (inviteToken: string) => `/call/invites/${inviteToken}`,
   home: "/home",
   children: "/children",
   childNew: "/children/new",
   childEdit: (childId: string | number) => `/children/${childId}/edit`,
-  callChildren: "/call/children",
+  callPrepare: "/call/prepare",
   callWaiting: "/call/waiting",
   call: "/call",
   drawing: "/call/drawing",
@@ -15,12 +17,14 @@ export const ROUTES = {
 } as const;
 
 export const ROUTE_PATTERNS = {
+  childRoom: "/room/:roomToken",
+  callInvite: "/call/invites/:inviteToken",
   childEdit: "/children/:childId/edit",
   diaryDetail: "/diary/:diaryId",
 };
 
 export const MEMBER_NAV_ITEMS = [
-  { label: "영상통화", to: ROUTES.callChildren, icon: "▣" },
+  { label: "영상통화", to: ROUTES.call, icon: "▣" },
   { label: "그림일기", to: ROUTES.diary, icon: "▧" },
   { label: "아이관리", to: ROUTES.children, icon: "●" },
   { label: "마이", to: ROUTES.mypage, icon: "◒" },

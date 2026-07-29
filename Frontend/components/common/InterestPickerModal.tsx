@@ -1,50 +1,65 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import type { InterestOption } from "../../api/children";
 
 type InterestPickerModalProps = {
   open: boolean;
-  initialSelected: string[];
+  interests: InterestOption[];
+  initialSelected: number[];
   onClose: () => void;
-  onComplete: (interests: string[]) => void;
+  onComplete: (interestIds: number[]) => void;
 };
 
 const MAX_INTERESTS = 5;
 
-const CATEGORIES = [
-  { name: "이야기 · 상상 · 캐릭터", options: ["동화", "공주", "마법", "캐릭터", "모험"] },
-  { name: "생명 · 자연 · 과학", options: ["반려동물", "야생 · 바다동물", "공룡", "곤충 · 작은 생물", "식물 · 기르기", "우주 · 천문", "과학 · 실험"] },
-  { name: "만들기 · 예술 · 창작", options: ["그림", "만들기", "음악", "춤", "사진"] },
-  { name: "운동 · 스포츠", options: ["축구", "야구", "수영", "달리기", "자전거"] },
-  { name: "탈것 · 기계 · 로봇", options: ["자동차", "비행기", "기차", "로봇", "우주선"] },
-  { name: "음식 · 요리 · 생활", options: ["과자", "요리", "빵", "카페", "농장"] },
-  { name: "사람 · 사회 · 직업", options: ["가족", "친구", "선생님", "의사", "소방관"] },
-  { name: "게임 · 놀이 · 퍼즐", options: ["보드게임", "블록", "퍼즐", "역할놀이", "숨바꼭질"] },
-  { name: "감정 · 관계 · 성장", options: ["친구 관계", "감정 표현", "도전", "칭찬", "성장"] },
-  { name: "배움 · 언어 · 지식", options: ["책 읽기", "한글", "영어", "숫자", "역사"] },
-];
-
-export function InterestPickerModal({ open, initialSelected, onClose, onComplete }: InterestPickerModalProps) {
-  const [activeCategory, setActiveCategory] = useState(CATEGORIES[1].name);
+export function InterestPickerModal({
+  open,
+  interests,
+  initialSelected,
+  onClose,
+  onComplete,
+}: InterestPickerModalProps) {
+  const categories = useMemo(
+    () => Array.from(new Set(interests.map((interest) => interest.category))),
+    [interests],
+  );
+  const [activeCategory, setActiveCategory] = useState("");
   const [selected, setSelected] = useState(initialSelected);
   const [query, setQuery] = useState("");
 
-  const category = CATEGORIES.find((item) => item.name === activeCategory) ?? CATEGORIES[0];
+  useEffect(() => {
+    if (!open) return;
+    setSelected(initialSelected);
+    setQuery("");
+    setActiveCategory((current) =>
+      categories.includes(current) ? current : (categories[0] ?? ""),
+    );
+  }, [categories, initialSelected, open]);
+
+  const categoryOptions = interests.filter(
+    (interest) => interest.category === activeCategory,
+  );
   const filteredOptions = useMemo(
-    () => category.options.filter((option) => option.toLowerCase().includes(query.trim().toLowerCase())),
-    [category, query],
+    () =>
+      categoryOptions.filter((interest) =>
+        interest.name.toLowerCase().includes(query.trim().toLowerCase()),
+      ),
+    [categoryOptions, query],
   );
 
   if (!open) return null;
 
-  const toggleInterest = (interest: string) => {
+  const toggleInterest = (interestId: number) => {
     setSelected((current) => {
-      if (current.includes(interest)) return current.filter((item) => item !== interest);
+      if (current.includes(interestId)) {
+        return current.filter((item) => item !== interestId);
+      }
       if (current.length >= MAX_INTERESTS) return current;
-      return [...current, interest];
+      return [...current, interestId];
     });
   };
 
-  const removeInterest = (interest: string) => {
-    setSelected((current) => current.filter((item) => item !== interest));
+  const removeInterest = (interestId: number) => {
+    setSelected((current) => current.filter((item) => item !== interestId));
   };
 
   return (
@@ -83,20 +98,20 @@ export function InterestPickerModal({ open, initialSelected, onClose, onComplete
           <button type="button">검색</button>
         </div>
 
-        <p className="interest-picker-guide">10개 대분류에서 골라주세요 · 최대 5개</p>
+        <p className="interest-picker-guide">{categories.length}개 대분류에서 골라주세요 · 최대 5개</p>
 
         <div className="interest-picker-content">
           <div className="interest-picker-categories" role="tablist" aria-label="관심사 대분류">
-            {CATEGORIES.map((item) => (
+            {categories.map((category) => (
               <button
-                key={item.name}
-                className={item.name === activeCategory ? "is-active" : ""}
+                key={category}
+                className={category === activeCategory ? "is-active" : ""}
                 type="button"
                 role="tab"
-                aria-selected={item.name === activeCategory}
-                onClick={() => setActiveCategory(item.name)}
+                aria-selected={category === activeCategory}
+                onClick={() => setActiveCategory(category)}
               >
-                {item.name}
+                {category}
               </button>
             ))}
           </div>
@@ -107,19 +122,19 @@ export function InterestPickerModal({ open, initialSelected, onClose, onComplete
                 <h3>{activeCategory}</h3>
                 <p>평소 좋아하거나 자주 이야기하는 것을 골라주세요.</p>
               </div>
-              <span>{selected.filter((item) => category.options.includes(item)).length}개 선택</span>
+              <span>{selected.filter((id) => categoryOptions.some((item) => item.id === id)).length}개 선택</span>
             </div>
             <div className="interest-options">
               {filteredOptions.map((interest) => (
                 <button
-                  key={interest}
-                  className={selected.includes(interest) ? "is-selected" : ""}
+                  key={interest.id}
+                  className={selected.includes(interest.id) ? "is-selected" : ""}
                   type="button"
-                  aria-pressed={selected.includes(interest)}
-                  onClick={() => toggleInterest(interest)}
+                  aria-pressed={selected.includes(interest.id)}
+                  onClick={() => toggleInterest(interest.id)}
                 >
-                  {selected.includes(interest) && <span aria-hidden="true">✓ </span>}
-                  {interest}
+                  {selected.includes(interest.id) && <span aria-hidden="true">✓ </span>}
+                  {interest.name}
                 </button>
               ))}
               {!filteredOptions.length && <p className="interest-empty">검색 결과가 없어요.</p>}
@@ -130,11 +145,14 @@ export function InterestPickerModal({ open, initialSelected, onClose, onComplete
         <div className="interest-picker-selected">
           <h3>선택한 관심사 {selected.length}/{MAX_INTERESTS}</h3>
           <div className="interest-selected-list">
-            {selected.map((interest) => (
-              <button key={interest} type="button" onClick={() => removeInterest(interest)}>
-                {interest} <span aria-hidden="true">×</span>
-              </button>
-            ))}
+            {selected.map((interestId) => {
+              const interest = interests.find((item) => item.id === interestId);
+              return interest ? (
+                <button key={interestId} type="button" onClick={() => removeInterest(interestId)}>
+                  {interest.name} <span aria-hidden="true">×</span>
+                </button>
+              ) : null;
+            })}
           </div>
         </div>
 

@@ -7,3 +7,7 @@ rtc:
 
 keys:
   devkey: callmebaby-livekit-local-secret-2026-07-23
+
+webhook:
+  urls:
+    - https://dev.callmebaby.kro.kr/api/webhooks/livekit

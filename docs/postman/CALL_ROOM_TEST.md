@@ -1,0 +1,116 @@
+# 통화방·LiveKit Postman 테스트
+
+실제 배포 서버에서 부모 access token으로 통화방 API와 LiveKit 토큰 발급 흐름을 확인하는 절차입니다.
+
+## Environment
+
+```text
+baseUrl = https://dev.callmebaby.kro.kr
+accessToken = 로그인 후 발급받은 access token
+csrfToken =
+childId =
+callRoomId =
+inviteToken =
+parentLivekitUrl =
+parentLivekitToken =
+childLivekitUrl =
+childLivekitToken =
+```
+
+`accessToken` 값에는 `Bearer` 접두사를 넣지 않습니다. Postman Authorization 탭에서 Bearer Token을 선택하고 `{{accessToken}}`을 사용합니다.
+
+## 1. 서버와 인증 확인
+
+```http
+GET {{baseUrl}}/actuator/health
+GET {{baseUrl}}/api/parents/me
+Authorization: Bearer {{accessToken}}
+```
+
+두 요청이 각각 `UP`, `200`이면 배포 서버와 부모 access token이 정상입니다.
+
+## 2. CSRF 토큰 준비
+
+통화방 API와 LiveKit Webhook은 Bearer 또는 서버 서명 인증을 사용하므로 CSRF 헤더가 필요하지 않습니다. 다만 refresh/logout 및 다른 CookieCsrfTokenRepository 보호 API를 테스트할 때는 다음 요청을 사용할 수 있습니다.
+
+```http
+GET {{baseUrl}}/api/auth/csrf
+```
+
+응답의 `data.token`을 `csrfToken`에 저장하고, Postman Cookie Jar의 `XSRF-TOKEN` Cookie도 보관합니다.
+
+보호된 Cookie 요청에는 다음 헤더를 함께 보냅니다.
+
+```http
+X-XSRF-TOKEN: {{csrfToken}}
+```
+
+## 3. 아이 확인
+
+```http
+GET {{baseUrl}}/api/children
+Authorization: Bearer {{accessToken}}
+```
+
+본인이 소유한 아이의 `id`를 `childId`에 저장합니다.
+
+## 4. 통화방 생성
+
+```http
+POST {{baseUrl}}/api/call-rooms
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+```
+
+```json
+{
+  "childId": {{childId}}
+}
+```
+
+응답에서 `callRoomId`, `inviteToken`, `livekitUrl`, `livekitToken`을 각각 저장합니다. 생성 직후 방 상태는 `WAITING`이어야 합니다.
+
+## 5. 아이 초대 링크 참여
+
+```http
+GET {{baseUrl}}/api/call-invites/{{inviteToken}}
+POST {{baseUrl}}/api/call-invites/{{inviteToken}}/join
+```
+
+두 요청은 초대 토큰 기반 공개 API이므로 access token과 CSRF 헤더가 필요하지 않습니다. 참여 응답의 `livekitUrl`, `livekitToken`을 아이용 변수에 저장합니다.
+
+## 6. 실제 LiveKit 연결
+
+부모와 아이 클라이언트가 각각 자신의 `livekitUrl`과 `livekitToken`으로 LiveKit에 연결합니다.
+
+- 두 참가자는 같은 방에 연결됩니다.
+- 부모와 아이의 LiveKit token 및 identity는 서로 달라야 합니다.
+- `livekitUrl`은 `wss://`로 시작하는 브라우저 접근 가능 주소여야 합니다.
+- `ws://localhost:7880`이 응답되면 배포 환경변수 설정이 잘못된 것입니다.
+
+Postman은 토큰 발급과 API 검증에 사용하고, 실제 영상·음성 송수신은 프론트 LiveKit SDK 또는 테스트 페이지에서 확인합니다.
+
+## 7. 상태 확인과 종료
+
+```http
+GET {{baseUrl}}/api/call-rooms/{{callRoomId}}
+Authorization: Bearer {{accessToken}}
+```
+
+아이 참여 후 상태가 `ACTIVE`인지 확인합니다.
+
+부모가 직접 종료할 때:
+
+```http
+POST {{baseUrl}}/api/call-rooms/{{callRoomId}}/end
+Authorization: Bearer {{accessToken}}
+```
+
+정상 종료 후 상태는 `ENDED`입니다. 두 클라이언트가 연결을 끊은 뒤 LiveKit의 `room_finished` Webhook이 전달되어도 `ENDED`로 동기화되어야 합니다.
+
+## 실패 시 확인
+
+- `401`: access token 만료·오류 또는 LiveKit Webhook 서명 불일치
+- `403`: 통화방 API가 아닌 Cookie 보호 API에서 CSRF 헤더·Cookie 누락
+- `409`: 같은 아이가 이미 다른 통화방에 참여 중
+- LiveKit 연결 실패: `LIVEKIT_URL`, WSS 프록시, TCP 7881, UDP 7882와 API key/secret 일치 여부 확인

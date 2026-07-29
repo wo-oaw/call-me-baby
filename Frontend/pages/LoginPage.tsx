@@ -42,7 +42,6 @@ export function LoginPage() {
   const legalTriggerRef = useRef<HTMLButtonElement | null>(null);
 
   const startSocialLogin = (provider: SocialProviderKey) => {
-    setAuthProvider(AUTH_PROVIDER_BY_KEY[provider]);
     window.location.href =
       `${API_BASE_URL}/api/auth/oauth/${provider}/authorize`;
   };
@@ -152,6 +151,8 @@ export function LoginPage() {
             </Button>
           ))}
         </div>
+
+        <DevBypassLoginButton />
 
         <p className="login-legal">
           로그인하면{" "}

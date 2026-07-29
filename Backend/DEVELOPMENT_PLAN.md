@@ -244,7 +244,7 @@ MVP 확정값:
 
 ## 5. 전체 개발 순서
 
-### 0단계. 기반 상태 정상화
+### 0단계. 기반 상태 정상화 — 완료
 
 먼저 개발 환경과 테스트가 정상이어야 한다.
 
@@ -380,9 +380,9 @@ Flyway migration과 Entity를 만든다.
 - `Parent`에는 email·password·terms 동의 상태를 저장하지 않음
 - `Diary`에는 생성 전 `NULL`을 허용하는 `title VARCHAR(100)`과 `body TEXT`가 있음
 - Flyway V1, JPA Entity·Repository, 관계·Unique 제약 검증 완료
-- 다음 단계는 4단계 인증·부모 API 구현임
+- 4단계 인증·부모 API 구현으로 진행 완료
 
-### 4단계. 인증·부모 API
+### 4단계. 인증·부모 API — 완료
 
 구현 순서:
 
@@ -414,7 +414,15 @@ Flyway migration과 Entity를 만든다.
 - 탈퇴한 계정 접근
 - Cookie·CORS·CSRF 동작
 
-### 5단계. 아이·관심사 API
+현재 상태:
+
+- OAuth authorize·callback·provider 사용자 정규화·social account upsert 완료
+- JWT Access Token, Refresh Token rotation·재사용 감지·로그아웃 완료
+- 부모 내 정보 조회·수정·비활성화 API와 인증·소유권 테스트 완료
+- `GET/PATCH /api/parents/me` 응답에 OAuth provider(`kakao`, `naver`, `google`) 포함 완료
+- `S15P11B101-240` 기준 OpenAPI·API 검토 문서·Postman Collection 업데이트 완료
+
+### 5단계. 아이·관심사 API — 완료
 
 구현 순서:
 
@@ -434,7 +442,8 @@ Flyway migration과 Entity를 만든다.
 - 위 10개 아이·관심사 API는 백엔드 Controller·Service·Repository와 인증·소유권 검증까지 구현 완료
 - 아이 생성 시 부모별 최대 4명 제한을 `ChildCreationPolicy`로 적용
 - 아이 API의 비인증·타 부모 접근·최대 4명 제한 테스트 완료
-- `GET /children/callable`과 `GET /children/{childId}/drawing-topics`는 통화방·그림 주제 단계에서 구현할 계약만 정의된 상태
+- MVP에서는 `GET /children/callable` 사전 조회를 구현하지 않는다. 부모는 일반 `GET /children`에서 아이를 선택하고, 통화 가능 여부와 중복 통화는 통화방 생성 단계에서 최종 검증한다.
+- `GET /children/{childId}/drawing-topics`는 오늘의 그림 주제 기능이 필요해질 때 구현할 미래 계약으로 남긴다.
 
 핵심 규칙:
 
@@ -444,9 +453,88 @@ Flyway migration과 Entity를 만든다.
 - `PUT /children/{childId}/interests`는 최종 관심사 목록을 맞추는 동작
 - `PENDING`, `ACTIVE`, `REJECTED` 상태를 임의로 삭제하지 않음
 
-### 6단계. Redis 기반 통화방 상태
+## 5.1 단계별 진행 현황
 
-구현할 Redis 기능:
+완료 표시는 구현 코드뿐 아니라 관련 테스트와 API 문서까지 반영된 단계에만 붙인다. 기능이 완료될 때마다 해당 단계 제목의 `— 완료` 표시와 아래 현황을 함께 갱신한다.
+
+<details>
+<summary>완료된 단계 (0~6단계)</summary>
+
+- [x] 0단계. 기반 상태 정상화
+- [x] 1단계. API 계약과 결정사항 확정
+- [x] 2단계. Spring 공통 기반
+- [x] 3단계. 데이터베이스와 JPA
+- [x] 4단계. 인증·부모 API
+- [x] 5단계. 아이·관심사 API 핵심 범위
+- [x] 6단계. Redis 기반 통화방 상태
+- [x] MVP 정책 정리. 일반 아이 목록 선택 후 통화방 생성, 아이별 Redis lock으로 중복 통화 방지
+
+</details>
+
+<details open>
+<summary>현재 작업</summary>
+
+- [x] `feat/#86` 통화 상태 Redis key·TTL 정책 구현
+  - `app.call-room` 설정, 환경변수 샘플, key prefix·TTL 정책 반영
+  - LiveKit 방 이름과 participant identity 규칙 반영
+- [x] `feat/#87` 통화 상태 전이 및 중복 요청 방지 구현
+  - `CallRoom` 상태 전이 검증과 terminal 상태 중복 요청 no-op 처리
+  - 아이별 Redis lock 획득·조회·값 일치 기반 해제 구현
+- [x] `feat/#88` Redis 통합 테스트 및 장애 처리 구현
+  - 초대 링크, 게스트 세션, 캔버스, 질문, STT 임시 Redis 저장소 구현
+  - Redis 장애를 공통 `BusinessException`으로 변환
+  - Redis 서비스 단위 테스트와 Redis 가용 시 실행되는 통합 테스트 반영
+
+</details>
+
+<details>
+<summary>다음 작업</summary>
+
+- [x] 7단계. 통화방 REST API와 LiveKit Token
+- [ ] 8단계. 부모·아이 실제 영상통화 화면 연결
+- [ ] 9단계. LiveKit Data Packet 공동 그림판과 Redis 캔버스 스냅샷
+- [ ] 10단계. S3 최종 그림 업로드·확정
+- [ ] 11단계. SSE 기반 AI 질문 추천 연결
+- [ ] 12단계. STT·그림·대화 내용을 이용한 그림일기 생성
+- [ ] 13단계. 프론트·백엔드·AI·LiveKit 통합 테스트와 배포 검증
+
+</details>
+
+<details>
+<summary>완료된 작업 요약</summary>
+
+- [x] 기반·공통 응답·예외 처리·프로필 구성
+- [x] MySQL/H2 JPA Entity·Repository·Flyway migration
+- [x] 카카오·네이버·구글 OAuth provider adapter, callback, social account/parent upsert
+- [x] JWT Access Token, Spring Security 인증, Refresh Token rotation·재사용 감지·로그아웃
+- [x] 부모 정보 조회·수정·비활성화·탈퇴 및 인증·소유권 테스트
+- [x] 아이 CRUD, 부모별 최대 4명 제한, 인증·소유권 테스트
+- [x] 기본 관심사·아이 관심사 조회/변경, AI 발견 관심사 승인·거절
+- [x] Redis 기반 OAuth 임시 상태와 통화방 lock·초대·게스트 세션·상태 저장
+- [x] 통화방 생성·조회·초대 링크·아이 참여·종료·취소 API
+- [x] 부모·아이 LiveKit Token 발급, Webhook 상태 동기화, 2인 통합 테스트
+- [x] Bearer 통화방 API CSRF 예외, Cookie refresh/logout CSRF 보호, Postman 검증 문서
+- [x] 초대 URL 환경변수화 및 MVP 통화방 흐름 문서 정리
+
+</details>
+
+### 5.2 다음 개발 순서와 완료 조건
+
+1. **영상통화 화면 연결**: 프론트가 통화방 생성 응답의 `livekitUrl`·`livekitToken`으로 부모 화면을 입장시키고, 초대 링크 참여 응답으로 아이 화면을 입장시킨다.
+2. **공동 그림판**: LiveKit Data Packet으로 실시간 선 데이터를 전달하고, Redis에는 재접속용 최신 snapshot과 version을 저장한다.
+3. **최종 그림 저장**: 통화 종료 전후에 프론트가 최종 이미지를 업로드할 presigned URL을 받고, S3 object key를 통화방과 연결한다.
+4. **AI 질문 추천**: 우선 mock 이벤트와 SSE 연결을 완성한 뒤, 현재 AI topic pipeline/Redis session API를 실제 이벤트 생산자로 연결한다.
+5. **그림일기 생성**: 최종 그림과 STT/대화 데이터를 이용해 비동기 `PENDING → PROCESSING → COMPLETED/FAILED` 흐름을 완성한다.
+6. **통합 검증·배포**: OAuth, 부모·아이 권한, 통화방 재시도/중복, LiveKit 재접속·Webhook, S3·AI 장애를 테스트하고 운영 환경을 검증한다.
+
+MVP에서 제외한 항목:
+
+- `GET /children/callable`: 일반 아이 목록에서 선택한 뒤 통화방 생성 시 검증하므로 별도 사전 조회 API를 만들지 않는다.
+- 서로 다른 OAuth provider 계정 자동 병합: `provider + provider_user_id`별 별도 계정 정책을 유지한다.
+
+### 6단계. Redis 기반 통화방 상태 — 완료
+
+구현한 Redis 기능:
 
 ```text
 call:lock:child:{childId}
@@ -455,28 +543,90 @@ call:guest-session:{token}
 call:canvas:{callRoomId}
 call:suggestions:{callRoomId}
 call:stt:{callRoomId}
+call:participants:{callRoomId}
 ```
 
-작업:
+완료 작업:
 
-- Redis key prefix 상수화
-- TTL 상수화
-- 아이별 분산 lock 구현
-- 초대 링크 만료 구현
-- 게스트 세션 발급·검증 구현
+- `app.call-room` 설정과 환경변수 샘플 추가
+- Redis key prefix와 TTL 정책 상수화
+- LiveKit 방 이름 `call-room-{callRoomId}` 규칙 추가
+- 부모·아이·AI Agent participant identity 규칙 추가
+- 아이별 Redis lock 획득·조회·값 일치 기반 해제 구현
+- 중복 lock 요청 시 `CHILD_ALREADY_IN_CALL` 반환 기반 구현
+- `CallRoom` 상태 전이 검증 구현
+- 동일 terminal 상태 중복 요청은 no-op으로 처리
+- 초대 링크 저장·조회·삭제와 TTL 만료 기반 구현
+- 게스트 세션 저장·조회·삭제와 TTL 만료 기반 구현
 - 캔버스 snapshot 저장·조회 구현
-- 임시 STT·제안 저장 구현
+- 임시 STT·제안 저장·조회 구현
+- Redis 장애를 공통 `INTERNAL_SERVER_ERROR` 응답으로 변환할 수 있게 `BusinessException` 처리
 
-필수 테스트:
+검증:
 
-- 같은 아이의 동시 통화방 생성
-- 만료된 초대 링크
-- 잘못된 초대 링크
-- 정상 종료 후 lock 해제
-- 비정상 종료 후 TTL 만료
-- Redis에 없는 캔버스 조회
+- Redis key·TTL 정책 단위 테스트
+- 통화방 상태 전이 단위 테스트
+- Redis child lock 중복 요청과 값 일치 기반 해제 단위 테스트
+- 초대 링크·게스트 세션·캔버스·임시 STT·제안 저장소 단위 테스트
+- Redis 장애 처리 단위 테스트
+- Redis 가용 환경에서 child lock, 초대 링크 TTL 만료, 잘못된 초대 링크, Redis에 없는 캔버스 조회를 확인하는 통합 테스트
 
-### 7단계. 통화방 REST API와 LiveKit Token
+남은 연결 작업:
+
+- 통화방 REST API에서 Redis lock과 초대 링크 저장소 사용
+- 종료·취소 API에서 Redis lock, invite, guest session 정리
+- LiveKit Webhook에서 participant 상태와 통화방 상태 보정
+- 공동 그림판 단계에서 canvas snapshot version 정책 연결
+
+### 7단계. 통화방 REST API와 LiveKit Token — 완료
+
+<details>
+<summary>feat/#90 완료 범위</summary>
+
+- [x] 부모의 통화방 생성 API 구현
+- [x] 부모의 통화방 조회 API 구현
+- [x] 초대 링크 유효성 확인 API 구현
+- [x] 초대 링크 기반 아이 통화방 참여 API 구현
+- [x] 통화방 종료·취소 API 구현
+- [x] 인증된 부모의 LiveKit Token 재발급 API 구현
+- [x] 아이별 Redis lock과 통화방 생명주기 상태 연동
+- [x] 통화방 API의 부모 소유권·활성 계정 검증
+- [x] 생성·조회·중복 생성·종료 서비스 테스트 추가
+- [x] 운영 프로필의 LiveKit 환경변수 바인딩 추가
+
+</details>
+
+<details>
+<summary>feat/#91 완료 범위</summary>
+
+- [x] LiveKit Webhook JWT와 본문 SHA-256 서명 검증
+- [x] `participant_joined` 수신 시 통화방 `ACTIVE` 전환 및 Redis 참가자 기록
+- [x] `participant_left` 수신 시 Redis 참가자 제거 및 마지막 참가자 이탈 처리
+- [x] `room_finished` 수신 시 통화방 `ENDED` 전환과 child lock·참가자 Set 정리
+- [x] 중복 Webhook과 존재하지 않는 방을 안전하게 처리하는 테스트 추가
+- [x] Webhook API 명세·Redis key·운영 설정 문서화
+
+</details>
+
+<details>
+<summary>feat/#92 완료 범위</summary>
+
+- [x] 부모의 통화방 생성 API와 LiveKit Token 발급 흐름 통합 검증
+- [x] 아이의 초대 링크 참여 API와 LiveKit Token 발급 흐름 통합 검증
+- [x] 부모·아이 토큰이 같은 `call-room-{callRoomId}` 방을 사용하고 서로 다른 identity를 갖는지 검증
+- [x] `room_finished` Webhook으로 통화방 `ENDED` 상태 동기화 검증
+- [x] 실제 LiveKit 서버 없이 H2·Spring Boot·LiveKit SDK 계약을 재현하는 통합 테스트 추가
+
+</details>
+
+7단계의 통화방 REST API, 부모·아이 LiveKit Token, Webhook 상태 동기화 및 2인 통합 테스트가 완료되었다. 다음 구현 단계는 LiveKit Data Packet 공동 그림판이다.
+
+#### S15P11B101-251 보안·테스트 보완
+
+- [x] Bearer 기반 통화방 API와 LiveKit Webhook의 CSRF 예외 설정
+- [x] Cookie 기반 refresh/logout CSRF 보호 유지
+- [x] `GET /api/auth/csrf` 토큰 발급 API 추가
+- [x] 실제 배포 서버 Postman 통화방·LiveKit 토큰 테스트 절차 문서화
 
 구현 순서:
 

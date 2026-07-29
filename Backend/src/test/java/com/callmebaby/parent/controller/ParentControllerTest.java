@@ -4,6 +4,9 @@ import com.callmebaby.parent.entity.Parent;
 import com.callmebaby.parent.repository.ParentRepository;
 import com.callmebaby.auth.dto.IssuedToken;
 import com.callmebaby.auth.service.RefreshTokenService;
+import com.callmebaby.social.entity.OAuthProvider;
+import com.callmebaby.social.entity.SocialAccount;
+import com.callmebaby.social.repository.SocialAccountRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -35,11 +38,15 @@ class ParentControllerTest {
     private ParentRepository parentRepository;
 
     @Autowired
+    private SocialAccountRepository socialAccountRepository;
+
+    @Autowired
     private RefreshTokenService refreshTokenService;
 
     @Test
     void getsMyProfileFromAuthenticatedParentId() throws Exception {
         Parent parent = parentRepository.save(Parent.create("조회 전 이름"));
+        socialAccountRepository.save(SocialAccount.create(parent, OAuthProvider.KAKAO, "parent-profile-kakao"));
 
         mockMvc.perform(get("/api/parents/me")
                         .with(jwt().jwt(token -> token.subject(parent.getId().toString()))))
@@ -47,7 +54,8 @@ class ParentControllerTest {
                 .andExpect(jsonPath("$.success").value(true))
                 .andExpect(jsonPath("$.data.id").value(parent.getId()))
                 .andExpect(jsonPath("$.data.name").value("조회 전 이름"))
-                .andExpect(jsonPath("$.data.accountStatus").value(true));
+                .andExpect(jsonPath("$.data.accountStatus").value(true))
+                .andExpect(jsonPath("$.data.provider").value("kakao"));
     }
 
     @Test

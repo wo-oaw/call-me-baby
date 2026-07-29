@@ -1,0 +1,268 @@
+from __future__ import annotations
+
+import sys
+import unittest
+from pathlib import Path
+
+
+INTEREST_DIR = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(INTEREST_DIR))
+
+from interest_extractor import load_catalog  # noqa: E402
+from topic_pipeline import (  # noqa: E402
+    NEW_UNRELATED,
+    RELATED_TO_ACTIVE,
+    SAME_AS_ACTIVE,
+    UNRESOLVED,
+    TopicPipeline,
+)
+
+
+class FakeExtractor:
+    def __init__(self, candidates: list[dict]) -> None:
+        _, self.interests = load_catalog()
+        self.semantic_threshold = 0.84
+        self.hybrid_config = {
+            "version": "1.0.1",
+            "semanticCandidatePolicy": "TOP1_SCORE_AND_MARGIN",
+            "minSimilarity": 0.84,
+            "minTop1Top2Margin": 0.01,
+            "status": "MVP_ROUGH_THRESHOLD",
+        }
+        self.candidates = candidates
+
+    def extract(self, text: str) -> dict:
+        return {"text": text, "candidates": self.candidates}
+
+
+class FakeRelationScorer:
+    def __init__(self, scores: dict[tuple[str, str], float]) -> None:
+        self.scores = scores
+
+    def __call__(self, query_key: str, target_keys: tuple[str, ...]) -> dict[str, float]:
+        return {
+            target_key: self.scores.get((query_key, target_key), 0.0)
+            for target_key in target_keys
+        }
+
+
+def candidate(
+    interest_key: str,
+    *,
+    alias: str | None = None,
+    preference: str = "UNKNOWN",
+    eligible_reason: str | None = None,
+    semantic_similarity: float | None = 0.9,
+) -> dict:
+    _, interests = load_catalog()
+    interest = interests[interest_key]
+    matched_aliases = (
+        [
+            {
+                "alias": alias,
+                "methods": ["MORPHEME"],
+                "occurrenceCount": 1,
+            }
+        ]
+        if alias is not None
+        else []
+    )
+    semantic_evidence = (
+        [
+            {
+                "clauseIndex": 0,
+                "clauseText": interest.name,
+                "rank": 1,
+                "similarity": semantic_similarity,
+                "top1Similarity": semantic_similarity,
+                "top2Similarity": semantic_similarity - 0.02,
+                "top1Top2Margin": 0.02,
+            }
+        ]
+        if semantic_similarity is not None
+        else []
+    )
+    return {
+        "interestKey": interest.key,
+        "interestName": interest.name,
+        "categoryCode": interest.category_code,
+        "categoryName": interest.category_name,
+        "matchedAliases": matched_aliases,
+        "totalOccurrences": len(matched_aliases),
+        "matchTypes": ["DIRECT"] if matched_aliases else ["SEMANTIC"],
+        "preference": preference,
+        "preferenceEvidence": [],
+        "eligibleForPending": preference == "POSITIVE",
+        "eligibleReason": eligible_reason,
+        "semanticEvidence": semantic_evidence,
+    }
+
+
+def event(text: str = "공룡 이야기를 했어") -> dict:
+    return {
+        "schemaVersion": "1.0",
+        "eventId": "evt-001",
+        "callRoomId": 101,
+        "childId": 7,
+        "utteranceIndex": 3,
+        "speaker": "CHILD",
+        "isFinal": True,
+        "text": text,
+    }
+
+
+class TopicPipelineTest(unittest.TestCase):
+    @staticmethod
+    def active(
+        interest_id: int,
+        name: str,
+        interest_key: str | None = None,
+    ) -> dict:
+        value = {"interestId": interest_id, "name": name}
+        if interest_key is not None:
+            value["interestKey"] = interest_key
+        return value
+
+    def pipeline(
+        self,
+        candidates: list[dict],
+        scores: dict[tuple[str, str], float] | None = None,
+    ) -> TopicPipeline:
+        return TopicPipeline(
+            extractor=FakeExtractor(candidates),
+            relation_scorer=FakeRelationScorer(scores or {}),
+            related_similarity_threshold=0.84,
+        )
+
+    def test_same_catalog_interest_is_not_a_new_relation(self) -> None:
+        pipeline = self.pipeline([candidate("DINOSAURS", alias="공룡")])
+
+        result = pipeline.analyze_event(
+            event(),
+            [self.active(12, "공룡", "DINOSAURS")],
+        )
+        topic = result["topics"][0]
+
+        self.assertEqual(SAME_AS_ACTIVE, topic["relationToActive"])
+        self.assertFalse(topic["personalizationBoost"])
+        self.assertTrue(topic["realtimePromptEligible"])
+
+    def test_related_catalog_interest_gets_personalization_boost(self) -> None:
+        pipeline = self.pipeline(
+            [candidate("DINOSAURS", alias="티라노사우루스")],
+            {("DINOSAURS", "WILD_ANIMALS"): 0.9},
+        )
+
+        result = pipeline.analyze_event(
+            event("티라노사우루스가 제일 좋아"),
+            [self.active(11, "야생동물", "WILD_ANIMALS")],
+        )
+        topic = result["topics"][0]
+
+        self.assertEqual(RELATED_TO_ACTIVE, topic["relationToActive"])
+        self.assertTrue(topic["personalizationBoost"])
+        self.assertEqual("야생동물", topic["relatedActiveInterest"]["name"])
+        self.assertEqual(
+            "티라노사우루스 이야기를 더 이어가 볼까요?",
+            topic["promptText"],
+        )
+
+    def test_low_relation_score_keeps_new_topic_unrelated(self) -> None:
+        pipeline = self.pipeline(
+            [candidate("MUSIC_INSTRUMENTS", alias="피아노")],
+            {("MUSIC_INSTRUMENTS", "DINOSAURS"): 0.2},
+        )
+
+        result = pipeline.analyze_event(
+            event("피아노를 쳤어"),
+            [self.active(12, "공룡", "DINOSAURS")],
+        )
+
+        self.assertEqual(
+            NEW_UNRELATED,
+            result["topics"][0]["relationToActive"],
+        )
+
+    def test_negative_topic_is_not_exposed_in_realtime(self) -> None:
+        pipeline = self.pipeline(
+            [
+                candidate(
+                    "DINOSAURS",
+                    alias="공룡",
+                    preference="NEGATIVE",
+                    eligible_reason="EXPLICIT_NEGATIVE",
+                )
+            ]
+        )
+
+        topic = pipeline.analyze_event(event("공룡은 싫어"), [])["topics"][0]
+
+        self.assertFalse(topic["realtimePromptEligible"])
+        self.assertEqual("EXPLICIT_NEGATIVE", topic["realtimeEligibilityReason"])
+        self.assertIsNone(topic["promptText"])
+
+    def test_unmapped_active_interest_does_not_block_topic(self) -> None:
+        pipeline = self.pipeline([candidate("DINOSAURS", alias="공룡")])
+
+        topic = pipeline.analyze_event(
+            event(),
+            [self.active(99, "사용자 정의 관심사")],
+        )["topics"][0]
+
+        self.assertEqual(UNRESOLVED, topic["relationToActive"])
+        self.assertTrue(topic["realtimePromptEligible"])
+        self.assertEqual(
+            "SUPPORTED_TOPIC_WITHOUT_PERSONALIZATION",
+            topic["realtimeEligibilityReason"],
+        )
+
+    def test_active_interest_key_is_resolved_from_catalog_name(self) -> None:
+        pipeline = self.pipeline([candidate("DINOSAURS", alias="공룡")])
+
+        topic = pipeline.analyze_event(
+            event(),
+            [self.active(12, "공룡")],
+        )["topics"][0]
+
+        self.assertEqual(SAME_AS_ACTIVE, topic["relationToActive"])
+        self.assertEqual("DINOSAURS", topic["relatedActiveInterest"]["interestKey"])
+
+    def test_only_final_child_stt_is_accepted(self) -> None:
+        pipeline = self.pipeline([])
+        parent_event = event()
+        parent_event["speaker"] = "PARENT"
+        partial_event = event()
+        partial_event["isFinal"] = False
+
+        with self.assertRaises(ValueError):
+            pipeline.analyze_event(parent_event, [])
+        with self.assertRaises(ValueError):
+            pipeline.analyze_event(partial_event, [])
+
+    def test_threshold_status_is_exposed_for_observability(self) -> None:
+        result = self.pipeline([]).analyze_event(event(), [])
+
+        self.assertEqual(0.84, result["analysisPolicy"]["semanticMinSimilarity"])
+        self.assertEqual(
+            0.01,
+            result["analysisPolicy"]["semanticMinTop1Top2Margin"],
+        )
+        self.assertEqual("1.0.1", result["analysisPolicy"]["configVersion"])
+        self.assertEqual(
+            "MVP_ROUGH_THRESHOLD",
+            result["analysisPolicy"]["thresholdStatus"],
+        )
+
+    def test_semantic_ranking_evidence_is_preserved(self) -> None:
+        topic = self.pipeline([candidate("DINOSAURS")]).analyze_event(
+            event(),
+            [],
+        )["topics"][0]
+
+        self.assertEqual(0.9, topic["evidence"]["top1Similarity"])
+        self.assertAlmostEqual(0.88, topic["evidence"]["top2Similarity"])
+        self.assertEqual(0.02, topic["evidence"]["top1Top2Margin"])
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,0 +1,25 @@
+:root {
+  --color-background: #fbfbfb;
+  --color-surface: #ffffff;
+  --color-text-primary: #2b2b2b;
+  --color-text-secondary: #888888;
+  --color-border: #e2e2e2;
+  --color-accent: #ffc505;
+  --color-accent-glow: rgba(255, 197, 5, 0.3);
+  --font-family-pretendard: "Pretendard", "Noto Sans KR", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-size-navigation: 20px;
+  --font-size-body: 22.348px;
+  --font-size-card-title: 40px;
+  --font-size-display: 54.629px;
+  --font-weight-regular: 400;
+  --font-weight-medium: 500;
+  --font-weight-bold: 700;
+  --space-navigation-label: 6px;
+  --space-navigation: 80px;
+  --space-content-top: 139px;
+  --space-content-columns: 68px;
+  --space-card-columns: 13px;
+  --radius-card: 20px;
+  --shadow-action: 0 4px 10px rgba(0, 0, 0, 0.1);
+  --shadow-feature-emphasis: 0 0 100px rgba(255, 197, 5, 0.3);
+}

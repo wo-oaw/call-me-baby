@@ -1,15 +1,22 @@
 import { FIGMA_ASSETS } from "../../constants/figmaAssets";
 import { ROUTES } from "../../constants/routes";
-import type { MockChild } from "../../data/mockChildren";
 import { Button } from "./Button";
 
-type ChildCardProps = {
-  child: MockChild;
-  onDelete?: (child: MockChild) => void;
-  onStartCall?: (child: MockChild) => void;
+type ChildCardChild = {
+  id: number;
+  name: string;
+  birthDate: string;
+  profileImage: string | null;
+  accent: "yellow" | "purple" | "green";
+  gender?: "female" | "male" | "none";
+  tags?: string[];
 };
 
-const GENDER_LABELS: Record<NonNullable<MockChild["gender"]>, string> = {
+type ChildCardProps = {
+  child: ChildCardChild;
+};
+
+const GENDER_LABELS: Record<NonNullable<ChildCardChild["gender"]>, string> = {
   female: "여",
   male: "남",
   none: "",

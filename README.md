@@ -14,10 +14,11 @@
 - 백엔드 공통 기반과 OAuth 기반 JPA Entity·Repository 구현 완료
 - OAuth 기준 Flyway V1 migration과 API 문서 수정 완료
 - OAuth 기준 `SocialAccount` Entity·Repository와 기존 JPA 동기화 완료
-- React 프론트엔드 소스 코드는 아직 구현 전
-- AI Worker 및 실시간 WebSocket/SSE 이벤트 실행 코드는 아직 구현 전이며, 계약 문서는 작성 완료
+- 프론트엔드는 화면·라우팅·API 연결을 진행 중이며 부모·아이 실제 LiveKit 통화 화면 연결이 남아 있음
+- AI topic pipeline과 Redis session API는 AI 영역에 구현되어 있으나 Spring SSE와 프론트 실시간 연결은 아직 남아 있음
 - JPA Entity, Repository, Flyway V1 migration 구현 완료
-- Redis key/TTL, S3 연동, LiveKit 연동은 아직 구현 전
+- Redis key/TTL과 통화방·LiveKit Token·Webhook 연동은 구현 완료
+- S3 연동과 LiveKit Data Packet 기반 공동 그림판은 아직 구현 전
 - 개발 프로파일에서 H2 in-memory로 애플리케이션 실행 확인 완료
 - 개발 프로파일의 Redis health check는 Redis 미실행 상태에서도 기본 실행을 확인할 수 있도록 임시 비활성화
 
@@ -577,13 +578,13 @@ WHERE is_default = TRUE
 | 아이 상세 조회 | GET | `/children/{childId}` | 구현 완료 |
 | 아이 수정 | PATCH | `/children/{childId}` | 구현 완료 |
 | 아이 삭제 | DELETE | `/children/{childId}` | 구현 완료 |
-| 통화 가능한 아이 조회 | GET | `/children/callable` | 미구현 |
+| 통화 가능한 아이 사전 조회 | - | - | MVP 제외. 일반 `/children`에서 선택 후 통화방 생성 단계에서 검증 |
 | 기본 관심사 조회 | GET | `/interests?default=true&active=true` | 구현 완료 |
 | 아이 관심사 조회 | GET | `/children/{childId}/interests` | 구현 완료 |
 | 아이 관심사 전체 변경 | PUT | `/children/{childId}/interests` | 구현 완료 |
 | AI 발견 관심사 조회 | GET | `/children/{childId}/interest-suggestions` | 구현 완료 |
 | AI 발견 관심사 승인·거절 | PATCH | `/children/{childId}/interest-suggestions/{interestId}` | 구현 완료 |
-| 오늘의 그림 주제 조회 | GET | `/children/{childId}/drawing-topics` | 미구현 |
+| 오늘의 그림 주제 조회 | GET | `/children/{childId}/drawing-topics` | 향후 구현 |
 
 프로필 이미지가 프론트의 고정 이미지라면 별도의 이미지 목록 API를 만들지 않는다.
 
@@ -749,22 +750,32 @@ MVP에서는 다음 방향을 우선한다.
 
 ---
 
-## 14. 현재 기준 다음 작업 후보
+## 14. 현재 기준 개발 현황과 다음 순서
 
-새 Codex에서는 다음 작업부터 이어갈 수 있다.
+### 완료된 작업
 
-1. ~~전체 API 명세 확정~~ 완료: `docs/api/openapi.yaml`
-2. ~~API별 Request/Response schema 작성~~ 완료: OpenAPI request/response schema에 반영
-3. ~~공통 성공·오류 응답 규격 작성~~ 완료: `docs/api/API_REVIEW.md`와 OpenAPI에 반영
-4. ~~Spring Boot 기본 프로젝트 생성~~ 완료: `Backend/`
-5. ~~백엔드 도메인별 controller/dto/entity/repository/service 패키지 구조 생성~~ 완료
-6. ~~OAuth 기준 JPA Entity·Repository 및 Flyway migration 동기화~~ 완료
-7. ~~Redis Key 규칙과 TTL 구현~~ 완료: OAuth state·loginCode Redis 저장
-8. ~~OAuth 인증·provider 사용자 매핑·JWT 인증·Refresh Token rotation 구현~~ 완료: authorize·callback·exchange 및 JWT·Refresh Token 연결
-9. 아이·관심사·통화방 Controller/Service 구현
-10. S3 presigned upload와 최종 그림 확정 구현
-11. LiveKit 참여 Token 및 Webhook 구현
-12. SSE 또는 WebSocket 이벤트 계약 확정 및 AI 질문 추천 연결
-13. 그림일기 비동기 생성·재시도·확정 흐름 구현
+- [x] Spring 공통 기반, 공통 응답·예외 처리, 프로필 구성
+- [x] MySQL/H2 JPA Entity·Repository·Flyway migration
+- [x] 카카오·네이버·구글 OAuth callback·provider adapter·계정 upsert
+- [x] JWT 인증, Refresh Token rotation·재사용 감지·로그아웃
+- [x] 부모 API와 인증·소유권·비활성화·탈퇴 테스트
+- [x] 아이 CRUD, 부모별 최대 4명 제한, 인증·소유권 테스트
+- [x] 기본 관심사·아이 관심사·AI 발견 관심사 API
+- [x] Redis 기반 통화방 lock·초대 링크·게스트 세션·상태 저장
+- [x] 통화방 CRUD 흐름, 부모·아이 LiveKit Token, Webhook 상태 동기화, 2인 통합 테스트
+- [x] Bearer 통화방 API CSRF 예외와 Cookie refresh/logout CSRF 보호
+- [x] 초대 URL 환경변수화 및 MVP 통화방 정책 문서화
+
+### 앞으로의 구현 순서
+
+1. **부모·아이 실제 LiveKit 화면 연결**: 통화방 생성/초대 참여 응답의 URL과 Token으로 역할별 화면을 입장시킨다.
+2. **공동 그림판**: LiveKit Data Packet 이벤트와 Redis snapshot/version을 연결한다.
+3. **S3 최종 그림 저장**: presigned URL 발급, object key 연결, 최종 그림 확정을 구현한다.
+4. **SSE AI 질문 추천**: mock SSE부터 연결하고 AI topic pipeline/Redis session을 실제 이벤트 생산자로 연결한다.
+5. **그림일기 생성**: STT·대화·최종 그림을 이용한 비동기 생성과 재시도/확정 상태를 구현한다.
+6. **통합 테스트·배포 검증**: OAuth, 권한, 중복 통화, LiveKit 재접속/Webhook, S3·AI 장애를 검증한다.
+
+MVP에서는 `GET /children/callable`을 만들지 않는다. 부모는 일반 아이 목록에서 선택하고,
+통화방 생성 Service의 아이별 Redis lock으로 중복 통화를 최종 방어한다.
 
 새로운 작업을 시작하기 전에 이 문서와 충돌하는 부분이 있다면 임의로 변경하지 말고 충돌 내용을 먼저 알려 주세요.

@@ -49,6 +49,10 @@ class HybridInterestExtractorTest(unittest.TestCase):
         self.assertIn("SEMANTIC", dinosaur["matchTypes"])
         self.assertEqual("POSITIVE", dinosaur["preference"])
         self.assertTrue(dinosaur["eligibleForPending"])
+        semantic_evidence = dinosaur["semanticEvidence"][0]
+        self.assertEqual(0.9, semantic_evidence["top1Similarity"])
+        self.assertIsNone(semantic_evidence["top2Similarity"])
+        self.assertEqual(0.1, semantic_evidence["top1Top2Margin"])
         self.assertEqual("AFTER_CANDIDATE_MERGE", result["hybridPolicy"]["decisionStage"])
 
     def test_e5_unknown_repetition_becomes_pending(self) -> None:

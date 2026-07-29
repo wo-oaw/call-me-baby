@@ -2,7 +2,7 @@
 
 ## 결론
 
-현재 REST·실시간 계약으로 다음 범위는 바로 병렬 개발을 시작해도 됩니다.
+현재 REST·실시간 계약은 다음 구현을 시작할 수 있도록 정리되어 있습니다. 단, 아래 항목 중 통화방·LiveKit을 제외한 그림판·S3·SSE·일기 기능은 아직 백엔드 구현 전입니다.
 
 - 카카오·네이버·구글 OAuth 로그인과 자체 JWT 발급
 - Refresh Token Cookie·rotation·CSRF
@@ -12,10 +12,12 @@
 - 그림일기 CRUD와 생성 상태 관리
 - 통화방 SSE 이벤트와 LiveKit Data Packet 공동 그림판
 
-남은 항목은 실제 OAuth SDK/provider payload, 외부 서비스 연결, 통합 테스트로 검증할 구현 항목입니다.
+완료된 범위는 OAuth·JWT·부모·아이·관심사·Redis 통화방 상태·통화방 REST·LiveKit Token/Webhook입니다. 남은 항목은 프론트 LiveKit 화면 연결, 그림판·S3·SSE·AI·일기 외부 연동과 통합 테스트입니다.
 
-아이 관련 API 중 아이 CRUD와 관심사 API는 구현되어 있습니다. `GET /children/callable`과
-`GET /children/{childId}/drawing-topics`는 OpenAPI 계약만 정의되어 있고 백엔드 Controller는 아직 구현되지 않았습니다.
+아이 CRUD와 관심사 API는 구현되어 있습니다. MVP에서는 `GET /children/callable`을 만들지 않습니다.
+부모가 일반 `GET /children`에서 아이를 선택하고 통화방 생성을 요청하면, Service의 아이별 Redis lock이
+중복 통화를 최종 검증합니다. `GET /children/{childId}/drawing-topics`는 그림 주제 기능 단계에서 구현할
+미래 계약입니다.
 
 ## 공통 API 규칙
 
@@ -32,10 +34,14 @@
 - 로그인 완료 후 Access Token은 JSON으로 반환하고 Refresh Token은 `HttpOnly` Cookie로 설정합니다.
 - `/auth/refresh`와 `/auth/logout`은 request body 없이 `refresh_token` Cookie를 사용합니다.
 - Cookie 기반 refresh·logout 요청은 `CookieCsrfTokenRepository`와 `X-XSRF-TOKEN` 요청 헤더 방식으로 CSRF를 방어합니다.
+- Bearer access token 기반 통화방 API(`/api/call-rooms/**`)와 LiveKit 서명 검증 Webhook(`/api/webhooks/livekit`)은 CSRF 예외로 처리합니다. 두 요청은 각각 Bearer 또는 LiveKit 서명으로 인증되며 브라우저 Cookie 인증을 사용하지 않습니다.
+- Postman과 프론트가 Cookie 기반 요청을 준비할 수 있도록 `GET /api/auth/csrf`가 XSRF-TOKEN Cookie와 `X-XSRF-TOKEN` 헤더 이름을 발급합니다.
 - Refresh Token은 원문이 아니라 SHA-256 hash만 저장하며, refresh 성공 시 기존 토큰을 폐기하고 같은 token family의 새 토큰으로 회전합니다.
 - 폐기된 Refresh Token이 다시 제출되면 `REFRESH_TOKEN_REUSED`로 판단하고 해당 token family의 활성 토큰을 모두 폐기합니다.
 - 로그아웃은 현재 기기의 Refresh Token만 폐기하고 `refresh_token` Cookie를 만료시킵니다.
 - LiveKit Webhook은 Bearer 인증이 아니라 LiveKit 서명 검증을 사용합니다.
+- LiveKit Webhook은 `Authorization` JWT의 issuer/API key와 본문 SHA-256 claim을 검증합니다. `call-room-{callRoomId}` 형식의 방만 처리하며, 참가자 입장·퇴장 상태는 `call:participants:{callRoomId}` Redis Set에 기록합니다.
+- `room_finished` 또는 마지막 참가자 퇴장(`numParticipants=0`)을 받으면 통화방을 `ENDED`로 동기화하고 아이별 통화 lock과 참가자 Set을 정리합니다. 중복 Webhook은 상태 전이와 Redis 연산의 멱등성으로 안전하게 처리합니다.
 
 ### OAuth Authorization Code 흐름
 
@@ -112,6 +118,7 @@ Access Token JSON + refresh_token HttpOnly Cookie
 - 초대 링크, 게스트 세션, 캔버스 스냅샷, 실시간 제안, 임시 STT 데이터는 Redis TTL로 관리합니다.
 - 부모·아이·일기 삭제 시 연결된 S3 객체는 Spring Service에서 별도로 삭제합니다.
 - 동일 아이의 중복 통화는 `POST /call-rooms`에서 Redis 분산 lock으로 원자적으로 방지합니다.
+- `POST /call-rooms/{callRoomId}/livekit-token`은 인증된 부모만 호출할 수 있으며, 부모가 소유한 `WAITING` 또는 `ACTIVE` 통화방에 대해서만 짧은 만료의 부모 토큰을 발급합니다.
 
 ## DB와 계정 정합성
 
@@ -131,6 +138,8 @@ social_accounts
 
 서비스 약관 동의는 OAuth provider 약관 동의와 별개로 OAuth exchange 단계에서 확인합니다. 신규 회원은 `termsAgreed=true`인 경우에만 `Parent`를 생성하며, 현재 MVP에서는 `terms_agreed` 컬럼이나 동의 여부를 회원 테이블에 저장하지 않습니다.
 
+`GET/PATCH /api/parents/me`의 부모 정보 응답에는 로그인에 사용한 OAuth provider를 소문자로 정규화한 `provider` 필드(`kakao`, `naver`, `google`)가 포함됩니다. 기존 데이터에 연결된 소셜 계정이 없는 경우에만 `null`일 수 있으며, 프론트는 이 값을 `authProvider` 저장소 동기화에 사용합니다.
+
 ## 확인된 정합성
 
 | 점검 항목 | 결과 |
@@ -148,7 +157,7 @@ social_accounts
 | 그림 파일 처리 | JSON에 원본을 넣지 않고 presigned URL 사용 |
 | Actuator 경로 | `/actuator/health` |
 | 일기 생성 상태 | DB 기본 `PENDING`에서 비동기 처리 |
-| `/children/callable` 충돌 | Spring path variable 충돌 주의사항 유지 |
+| 통화 가능한 아이 사전 조회 | MVP 제외. 일반 아이 목록 선택 후 통화방 생성·Redis lock 단계에서 검증 |
 
 ## 상태 전이와 중복 요청
 

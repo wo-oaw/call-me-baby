@@ -15,13 +15,13 @@ import {
   requestLogout,
 } from "../api/auth";
 import {
-  getAuthProvider,
   getAccessToken,
   removeAuthProvider,
   removeAccessToken,
   setAuthProvider,
   setAccessToken,
 } from "./authStorage";
+import { DEV_BYPASS_USER, isDevBypassToken } from "./devBypass";
 import type { AuthStatus, CurrentUser } from "./types";
 
 type AuthContextValue = {
@@ -47,12 +47,15 @@ export function AuthProvider({ children }: AuthProviderProps) {
     initialAccessToken ? "loading" : "unauthenticated",
   );
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [hasAccessToken, setHasAccessToken] = useState(Boolean(initialAccessToken));
+  const [hasAccessToken, setHasAccessToken] = useState(
+    Boolean(initialAccessToken),
+  );
   const hydratedTokenRef = useRef<string | null>(null);
   const requestSequenceRef = useRef(0);
 
   const clearAuthState = useCallback((preserveProvider = false) => {
     requestSequenceRef.current += 1;
+    hydratedTokenRef.current = null;
     removeAccessToken();
     if (!preserveProvider) {
       removeAuthProvider();
@@ -68,6 +71,12 @@ export function AuthProvider({ children }: AuthProviderProps) {
     setStatus("loading");
     setErrorMessage(null);
 
+    if (isDevBypassToken(initialToken)) {
+      setUser(DEV_BYPASS_USER);
+      setStatus("authenticated");
+      return;
+    }
+
     try {
       let activeToken = initialToken;
       let currentUser: CurrentUser;
@@ -82,7 +91,9 @@ export function AuthProvider({ children }: AuthProviderProps) {
         try {
           activeToken = await refreshAccessToken();
         } catch {
-          clearAuthState();
+          if (requestSequence === requestSequenceRef.current) {
+            clearAuthState();
+          }
           return;
         }
 
@@ -95,36 +106,22 @@ export function AuthProvider({ children }: AuthProviderProps) {
         return;
       }
 
-      const rememberedProvider = currentUser.provider ?? getAuthProvider();
-
       if (currentUser.provider) {
         setAuthProvider(currentUser.provider);
-      } else if (rememberedProvider) {
-        currentUser = {
-          ...currentUser,
-          provider: rememberedProvider,
-        };
+      } else {
+        removeAuthProvider();
       }
 
       setUser(currentUser);
       setStatus("authenticated");
-    } catch (error) {
+    } catch {
       if (requestSequence !== requestSequenceRef.current) {
         return;
       }
 
-      if (error instanceof AuthApiError && error.status === 401) {
-        clearAuthState();
-        return;
-      }
-
-      setUser(null);
-      setStatus("error");
-      setErrorMessage(
-        error instanceof Error
-          ? error.message
-          : "사용자 정보를 불러오는 중 오류가 발생했습니다.",
-      );
+      // A token that cannot be verified must never grant access to protected
+      // routes. Clear it for network errors and malformed API responses too.
+      clearAuthState();
     }
   }, [clearAuthState]);
 
@@ -165,21 +162,14 @@ export function AuthProvider({ children }: AuthProviderProps) {
   const logout = useCallback(async () => {
     const accessToken = getAccessToken();
 
-    if (!accessToken) {
-      clearAuthState();
-      return;
-    }
-
     try {
-      await requestLogout(accessToken);
+      // The refresh-token cookie is what the API revokes, so attempt logout
+      // even when the access token has already expired or was removed.
+      await requestLogout(accessToken ?? undefined);
+    } catch {
+      // Local logout must still succeed when the API is unreachable.
+    } finally {
       clearAuthState();
-    } catch (error) {
-      if (error instanceof AuthApiError && error.status === 401) {
-        clearAuthState();
-        return;
-      }
-
-      throw error;
     }
   }, [clearAuthState]);
 
