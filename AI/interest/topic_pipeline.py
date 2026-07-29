@@ -108,7 +108,7 @@ class TopicPipeline:
         return normalized
 
     @staticmethod
-    def _validate_event(event: Mapping[str, Any]) -> None:
+    def validate_event(event: Mapping[str, Any]) -> None:
         if not isinstance(event, Mapping):
             raise ValueError("event must be an object")
         for field in ("eventId", "text"):
@@ -330,7 +330,7 @@ class TopicPipeline:
         active_interests: Sequence[Mapping[str, Any]],
     ) -> dict[str, Any]:
         """Analyze one finalized child STT event without storing session state."""
-        self._validate_event(event)
+        self.validate_event(event)
         normalized_active = self._normalize_active_interests(active_interests)
         text = event["text"].strip()
         extraction = self.extractor.extract(text)

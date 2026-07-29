@@ -183,10 +183,13 @@ OpenTelemetry trace를 Spring 요청→AI 작업→콜백까지 이어 붙이고
 - 관계 판정 실패 시 `UNRESOLVED`로 폴백하여 질문 경로를 막지 않음
 - 질문은 검수된 질문 풀을 우선 사용하고 LLM은 아직 필수 경로에 넣지 않음
 - 테스트에서 동일·관련·무관·부정·관계 계산 불가 경계를 고정
+- 통화방별 인메모리 상태에서 `eventId`, `promptId`, `decisionId` 멱등 처리
+- 서로 다른 발화 인덱스 기준 토픽·선호 신호와 `CONTINUE/SKIP/NONE` 누적
+- 부모 문구가 실제 노출된 시점부터 같은 토픽에 120초 러프 쿨다운 적용
 
 ### 다음 단계에 적용
 
-- 세션 누적 시 `eventId` 멱등성, 토픽 쿨다운, Redis TTL과 키 ACL
+- 인메모리 세션 계약을 Redis로 옮기고 TTL과 키 ACL 적용
 - FastAPI 추가 시 내부 서비스 인증, 스키마·크기·rate limit 검증
 - LiveKit 연결 시 AI Agent subscribe-only 토큰과 아이 microphone 선택 구독
 - OpenTelemetry trace, 단계별 latency·fallback·score 분포 지표

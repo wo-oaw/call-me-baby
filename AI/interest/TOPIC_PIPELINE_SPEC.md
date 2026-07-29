@@ -369,11 +369,70 @@ E5-only 후보는 두 조건을 **모두** 만족해야 채택한다. 이 값은
 
 최소기능의 `topicKey`는 카탈로그 `interestKey`를 그대로 사용하고, 부모에게 보여줄 `topicName`에는 발화에서 직접 매칭된 구체적인 별칭을 우선 사용한다. 카탈로그에 없는 열린 토픽의 영구 식별자 정책은 아직 확정하지 않는다.
 
+### 7.4 통화 중 세션 누적 계약
+
+2단계 최소기능은 `InMemoryTopicSessionManager`가 통화방별 상태를 관리한다. 아직 HTTP API 계약이 아니며, 3단계에서 같은 도메인 동작을 FastAPI와 Redis로 감싼다.
+
+`process_event(event, active_interests)`는 다음을 보장한다.
+
+- 세션은 `callRoomId`에 묶이고 하나의 `childId`만 허용한다.
+- 같은 `eventId`는 다시 분석하거나 누적하지 않고 `duplicateEvent=true`를 반환한다.
+- 같은 `eventId`에 다른 발화 payload가 들어오면 ID 재사용 오류로 거절한다.
+- 재전송 이벤트에서는 `DUPLICATE_EVENT`로 실시간 문구 노출을 차단한다.
+- 토픽의 반복 횟수는 서로 다른 `utteranceIndex`만 센다.
+- 같은 발화 인덱스가 다른 이벤트 ID로 다시 와도 선호 횟수는 처음 결과만 센다.
+
+세션 토픽 요약 예시:
+
+```json
+{
+  "topicKey": "DINOSAURS",
+  "utteranceCount": 2,
+  "evidenceEventIds": ["evt-001", "evt-002"],
+  "evidenceUtteranceIndexes": [3, 5],
+  "childPreferenceCounts": {
+    "POSITIVE": 1,
+    "NEGATIVE": 0,
+    "UNKNOWN": 1,
+    "CONFLICT": 0
+  },
+  "realtimeDecisionCounts": {
+    "CONTINUE": 1,
+    "SKIP": 0,
+    "NONE": 0
+  }
+}
+```
+
+질문 확인 문구가 부모 화면에 실제로 노출됐을 때만 다음 명령으로 쿨다운을 시작한다.
+
+```text
+mark_prompted(callRoomId, childId, promptId, topicKey, sourceEventId)
+```
+
+- 토픽 탐지만으로 쿨다운을 시작하지 않는다.
+- 기본값은 같은 토픽 기준 `120초`이며 생성자 설정으로 변경할 수 있는 러프한 값이다.
+- `promptId` 재전송은 같은 결과를 반환하고 쿨다운 시작 시각이나 횟수를 바꾸지 않는다.
+- 노출 직후 응답 전 상태는 `NONE`이다.
+
+부모 응답은 다음 명령으로 저장한다.
+
+```text
+record_decision(callRoomId, childId, promptId, decisionId, CONTINUE | SKIP)
+```
+
+- `decisionId` 재전송은 멱등 처리한다.
+- 한 번 결정된 prompt에는 다른 결정을 덮어쓰지 않는다.
+- `CONTINUE/SKIP`은 현재 대화 선호 신호이며 지속 관심사 정답으로 사용하지 않는다.
+- 통화 종료 시 `delete_session`으로 인메모리 원문과 상태를 제거한다.
+
+현재 저장소는 단일 프로세스 인메모리 PoC이므로 재시작 복구와 TTL을 보장하지 않는다. 이 제약은 3단계 Redis 구현에서 해결한다.
+
 ## 8. 단계별 구현 계획
 
 한 번에 전체 파이프라인을 만들지 않고 아래 게이트를 순서대로 통과한다.
 
-### 1단계: 순수 토픽 분석 로직 — 이번 최초 구현 범위
+### 1단계: 순수 토픽 분석 로직 — 완료
 
 목표:
 
@@ -407,13 +466,22 @@ E5-only 후보는 두 조건을 **모두** 만족해야 채택한다. 이 값은
 - 모든 결과에 발화·매칭·유사도 근거가 포함된다.
 - 기존 PoC 테스트를 깨뜨리지 않는다.
 
-### 2단계: 통화 중 세션 누적
+### 2단계: 통화 중 세션 누적 — 이번 구현 범위
 
 - `eventId` 중복 방지
 - 토픽별 서로 다른 발화 횟수 누적
 - `CONTINUE`, `SKIP`, `NONE` 저장
 - 토픽 쿨다운과 질문 중복 방지
 - 초기에는 인메모리 저장소로 동작 검증
+
+완료 조건:
+
+- 같은 `eventId`가 재전송되어도 분석·누적·질문 노출이 반복되지 않는다.
+- 같은 토픽의 서로 다른 발화와 아이의 선호 표현이 누적된다.
+- 부모 문구 노출 및 `CONTINUE/SKIP/NONE` 상태가 토픽에 연결된다.
+- 실제 노출 시점부터 설정 가능한 쿨다운이 적용된다.
+- 통화방과 아이가 일치하지 않는 요청은 거절한다.
+- 세션 삭제 후 임시 상태가 남지 않는다.
 
 ### 3단계: API와 Redis
 
