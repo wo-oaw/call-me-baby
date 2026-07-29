@@ -21,11 +21,6 @@ import {
   setAuthProvider,
   setAccessToken,
 } from "./authStorage";
-import { DEV_BYPASS_USER, isDevBypassToken } from "./devBypass";
-import {
-  DEV_AUTH_BYPASS_ENABLED,
-  DEV_AUTH_USER,
-} from "./devAuth";
 import type { AuthStatus, CurrentUser } from "./types";
 
 type AuthContextValue = {
@@ -46,15 +41,9 @@ type AuthProviderProps = {
 
 export function AuthProvider({ children }: AuthProviderProps) {
   const initialAccessToken = getAccessToken();
-  const [user, setUser] = useState<CurrentUser | null>(
-    DEV_AUTH_BYPASS_ENABLED ? DEV_AUTH_USER : null,
-  );
+  const [user, setUser] = useState<CurrentUser | null>(null);
   const [status, setStatus] = useState<AuthStatus>(
-    DEV_AUTH_BYPASS_ENABLED
-      ? "authenticated"
-      : initialAccessToken
-        ? "loading"
-        : "unauthenticated",
+    initialAccessToken ? "loading" : "unauthenticated",
   );
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [hasAccessToken, setHasAccessToken] = useState(
@@ -80,12 +69,6 @@ export function AuthProvider({ children }: AuthProviderProps) {
     const requestSequence = ++requestSequenceRef.current;
     setStatus("loading");
     setErrorMessage(null);
-
-    if (isDevBypassToken(initialToken)) {
-      setUser(DEV_BYPASS_USER);
-      setStatus("authenticated");
-      return;
-    }
 
     try {
       let activeToken = initialToken;
@@ -136,13 +119,6 @@ export function AuthProvider({ children }: AuthProviderProps) {
   }, [clearAuthState]);
 
   useEffect(() => {
-    if (DEV_AUTH_BYPASS_ENABLED) {
-      setUser(DEV_AUTH_USER);
-      setHasAccessToken(false);
-      setStatus("authenticated");
-      return;
-    }
-
     const accessToken = getAccessToken();
 
     if (!accessToken) {
@@ -159,10 +135,6 @@ export function AuthProvider({ children }: AuthProviderProps) {
   }, [clearAuthState, loadUser]);
 
   const completeLogin = useCallback((accessToken: string) => {
-    if (DEV_AUTH_BYPASS_ENABLED) {
-      return;
-    }
-
     setAccessToken(accessToken);
     setHasAccessToken(true);
     hydratedTokenRef.current = accessToken;
@@ -170,13 +142,6 @@ export function AuthProvider({ children }: AuthProviderProps) {
   }, [loadUser]);
 
   const reloadUser = useCallback(async () => {
-    if (DEV_AUTH_BYPASS_ENABLED) {
-      setUser(DEV_AUTH_USER);
-      setHasAccessToken(false);
-      setStatus("authenticated");
-      return;
-    }
-
     const accessToken = getAccessToken();
 
     if (!accessToken) {
@@ -188,10 +153,6 @@ export function AuthProvider({ children }: AuthProviderProps) {
   }, [clearAuthState, loadUser]);
 
   const logout = useCallback(async () => {
-    if (DEV_AUTH_BYPASS_ENABLED) {
-      return;
-    }
-
     const accessToken = getAccessToken();
 
     try {

@@ -1,6 +1,5 @@
 import { refreshAccessToken } from "./auth";
 import { getAccessToken, setAccessToken } from "../auth/authStorage";
-import { isDevBypassToken } from "../auth/devBypass";
 import { CHILD_CHARACTERS } from "../constants/figmaAssets";
 import { saveStoredChildren } from "../data/childrenStorage";
 
@@ -108,8 +107,7 @@ const DEFAULT_MOCK_CHILDREN: Child[] = [
 function isMockChildrenApiEnabled() {
   return (
     import.meta.env.DEV &&
-    (isDevBypassToken(getAccessToken()) ||
-      import.meta.env.VITE_USE_MOCK_API === "true")
+    import.meta.env.VITE_USE_MOCK_API === "true"
   );
 }
 
