@@ -5,15 +5,17 @@ import unittest
 from pathlib import Path
 
 
-INTEREST_DIR = Path(__file__).resolve().parents[1]
+INTEREST_DIR = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(INTEREST_DIR))
 
 from interest_extractor import KiwiInterestExtractor  # noqa: E402
-from ngram_experiment import (  # noqa: E402
-    EojeolNgramInterestExtractor,
+from poc.ngram_experiment import (  # noqa: E402
     evaluate,
-    generate_eojeol_ngrams,
     load_test_samples,
+)
+from ngram_interest_extractor import (  # noqa: E402
+    EojeolNgramInterestExtractor,
+    generate_eojeol_ngrams,
 )
 
 

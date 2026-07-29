@@ -78,7 +78,7 @@ Kiwi는 형태소 분석 과정에서 자체 언어모델로 문맥을 고려한
 ### 측정 방법
 
 ```bash
-python ngram_experiment.py --repeat 50
+python -m poc.ngram_experiment --repeat 50
 ```
 
 - 정확도: 각 문장에서 해당 한 글자와 연결된 관심사 집합이 정답과 정확히 일치한 비율

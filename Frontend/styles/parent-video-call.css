@@ -499,18 +499,29 @@
 }
 
 .conversation-pet-panel .conversation-pet-next {
-  width: 40px;
-  min-height: 40px;
+  width: fit-content;
+  min-height: 64px;
   position: relative;
   justify-content: center;
-  padding: 0;
+  gap: 8px;
+  padding: 20px 16px;
+  border: 1px solid #dcdcdc;
+  border-radius: 200px;
+  background: #fff;
+  color: #8f8f8f;
+  font-size: 24px;
+  font-weight: 500;
+  line-height: 1;
+  box-shadow: none;
 }
 
-.conversation-pet-next > span:first-child {
-  font-size: 16px;
+.conversation-pet-next > img {
+  width: 24px;
+  height: 24px;
+  flex: 0 0 auto;
+  object-fit: contain;
 }
 
-.conversation-pet-next-tooltip,
 .call-mode-action-tooltip {
   position: absolute;
   z-index: 30;
@@ -528,19 +539,6 @@
   transition-property: opacity, filter, transform;
   transition-duration: 140ms;
   transition-timing-function: cubic-bezier(0.2, 0, 0, 1);
-}
-
-.conversation-pet-next-tooltip {
-  bottom: calc(100% + 7px);
-  left: 50%;
-  transform: translate(-50%, 4px) scale(0.96);
-}
-
-.conversation-pet-next:hover .conversation-pet-next-tooltip,
-.conversation-pet-next:focus-visible .conversation-pet-next-tooltip {
-  opacity: 1;
-  filter: blur(0);
-  transform: translate(-50%, 0) scale(1);
 }
 
 .conversation-pet-image {
@@ -572,13 +570,54 @@
   justify-content: flex-start;
 }
 
+.parent-call-toolbar-group.is-device-group .parent-call-control {
+  width: 100px;
+  min-width: 100px;
+  height: 100px;
+  min-height: 100px;
+  border-radius: 35px;
+}
+
+.parent-call-toolbar-group.is-device-group .parent-call-control-icon {
+  width: 100px;
+  height: 100px;
+  border-radius: 35px;
+}
+
+.parent-call-toolbar-group.is-device-group .parent-call-control-icon img.is-microphone-icon {
+  width: 46px;
+  height: 60px;
+}
+
+.parent-call-toolbar-group.is-device-group .parent-call-control-icon img.is-camera-icon {
+  width: 56px;
+  height: 40px;
+}
+
+.parent-call-toolbar-group.is-device-group .parent-call-control-icon img.is-speaker-icon {
+  width: 50px;
+  height: 48px;
+}
+
+.parent-call-toolbar-group.is-device-group .parent-call-control-icon img.is-end-call-icon {
+  width: 56px;
+  height: 26px;
+}
+
+.parent-call-toolbar-group.is-device-group
+  .parent-call-control:not(.is-action, .is-danger)
+  .parent-call-control-icon::after {
+  width: 58px;
+  height: 3px;
+}
+
 .parent-call-toolbar-group.is-feature-group {
   justify-content: flex-end;
 }
 
 .parent-call-toolbar-divider {
   width: 1px;
-  height: 42px;
+  height: 100px;
   flex: 0 0 auto;
   background: #e8e1d6;
 }
@@ -727,6 +766,72 @@
 
 .parent-call-control-tooltip {
   bottom: calc(100% + 9px);
+}
+
+.parent-call-control.is-feature {
+  width: 100px;
+  min-width: 100px;
+  height: 130px;
+  min-height: 130px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  border-radius: 35px;
+}
+
+.parent-call-control.is-feature .parent-call-control-icon {
+  width: 100px;
+  height: 100px;
+  flex: 0 0 100px;
+  border-radius: 35px;
+  background: rgba(255, 255, 255, .1);
+  box-shadow: none;
+}
+
+.parent-call-control.is-feature .parent-call-control-icon > img {
+  width: 80px;
+  height: 80px;
+  opacity: 1;
+  filter: grayscale(1) brightness(1.01);
+}
+
+.parent-call-control.is-feature .parent-call-control-icon::after {
+  display: none;
+}
+
+.parent-call-control.is-feature .parent-call-control-label {
+  width: 100%;
+  color: #888;
+  font-size: 20px;
+  font-weight: 500;
+  line-height: 24px;
+  text-align: center;
+  white-space: nowrap;
+  transition-property: color;
+  transition-duration: 160ms;
+  transition-timing-function: ease;
+}
+
+.parent-call-control.is-feature.is-active .parent-call-control-icon {
+  background: rgba(255, 197, 5, .15);
+}
+
+.parent-call-control.is-feature.is-active .parent-call-control-icon > img {
+  filter: none;
+}
+
+.parent-call-control.is-feature.is-active .parent-call-control-label {
+  color: #222;
+}
+
+.parent-call-control.is-feature.is-off:hover .parent-call-control-icon,
+.parent-call-control.is-feature:hover .parent-call-control-icon {
+  background: rgba(255, 197, 5, .15);
+  box-shadow: 0 8px 18px rgba(67, 50, 28, .12);
+}
+
+.parent-call-control.is-feature.is-off:hover .parent-call-control-icon > img {
+  filter: grayscale(1) brightness(1.01);
 }
 
 .parent-video-call-page button:focus-visible,

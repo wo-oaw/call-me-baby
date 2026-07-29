@@ -60,6 +60,17 @@ class E5InterestRetrieverTest(unittest.TestCase):
         self.assertEqual("DINOSAURS", result["candidates"][0]["interestKey"])
         self.assertEqual("E5_SEMANTIC", result["candidates"][0]["method"])
 
+    def test_scores_relations_from_cached_catalog_embeddings(self) -> None:
+        scores = self.retriever.score_interest_relations(
+            "DINOSAURS",
+            ["DINOSAURS", "MUSIC_INSTRUMENTS"],
+        )
+
+        self.assertAlmostEqual(1.0, scores["DINOSAURS"])
+        self.assertAlmostEqual(0.0, scores["MUSIC_INSTRUMENTS"])
+        passage_calls = [call for call in self.encoder.calls if len(call) == 51]
+        self.assertEqual(1, len(passage_calls))
+
     def test_validates_empty_text_and_top_k(self) -> None:
         with self.assertRaises(ValueError):
             self.retriever.search("")

@@ -7,7 +7,7 @@ import time
 from pathlib import Path
 from typing import Any, Sequence
 
-from e5_experiment import (
+from .e5_experiment import (
     classification_metrics,
     retrieval_metrics,
     top1_margin_predictions,
@@ -127,7 +127,7 @@ def run_experiment(device: str = "cpu") -> dict[str, Any]:
     ]
 
     return {
-        "holdout": "samples/hybrid_session_holdout_v1.json",
+        "holdout": "poc/samples/hybrid_session_holdout_v1.json",
         "holdoutUsedForCalibration": False,
         "device": device,
         "legacyTop3Threshold": legacy_result,

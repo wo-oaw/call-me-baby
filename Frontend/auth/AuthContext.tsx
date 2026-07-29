@@ -21,6 +21,7 @@ import {
   setAuthProvider,
   setAccessToken,
 } from "./authStorage";
+import { DEV_BYPASS_USER, isDevBypassToken } from "./devBypass";
 import type { AuthStatus, CurrentUser } from "./types";
 
 type AuthContextValue = {
@@ -69,6 +70,12 @@ export function AuthProvider({ children }: AuthProviderProps) {
     const requestSequence = ++requestSequenceRef.current;
     setStatus("loading");
     setErrorMessage(null);
+
+    if (isDevBypassToken(initialToken)) {
+      setUser(DEV_BYPASS_USER);
+      setStatus("authenticated");
+      return;
+    }
 
     try {
       let activeToken = initialToken;

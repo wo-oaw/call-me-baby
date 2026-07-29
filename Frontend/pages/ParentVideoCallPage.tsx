@@ -7,13 +7,14 @@ import {
 } from "react";
 import { useNavigate } from "react-router-dom";
 import cameraIcon from "../assets/parent-video-call/camera.svg";
-import drawingIcon from "../assets/parent-video-call/drawing.svg";
+import drawingIcon from "../assets/parent-video-call/drawing-feature.svg";
 import endCallIcon from "../assets/parent-video-call/end-call.svg";
 import microphonePurpleIcon from "../assets/parent-video-call/microphone-purple.svg";
 import microphoneIcon from "../assets/parent-video-call/microphone.svg";
-import recommendationPetIcon from "../assets/parent-video-call/recommendation-pet.svg";
+import recommendationPetIcon from "../assets/parent-video-call/pet-feature.svg";
+import resetAltIcon from "../assets/parent-video-call/reset-alt.svg";
 import speakerIcon from "../assets/parent-video-call/speaker.svg";
-import stickerIcon from "../assets/parent-video-call/sticker.svg";
+import stickerIcon from "../assets/parent-video-call/sticker-feature.svg";
 import conversationPet from "../assets/video-call/conversation-pet.webp";
 import { ConfirmModal } from "../components/common/ConfirmModal";
 import { DrawingBoard } from "../components/video-call/DrawingBoard";
@@ -42,12 +43,14 @@ type ControlButtonProps = {
   active?: boolean;
   controlClassName?: string;
   danger?: boolean;
+  feature?: boolean;
   icon: string;
   iconClassName?: string;
   label: string;
   onClick: () => void;
   status?: string;
   toggle?: boolean;
+  visibleLabel?: string;
 };
 
 const CONVERSATION_TOPICS = [
@@ -75,27 +78,32 @@ function CallControlButton({
   active = true,
   controlClassName = "",
   danger = false,
+  feature = false,
   icon,
   iconClassName,
   label,
   onClick,
   status,
   toggle = true,
+  visibleLabel,
 }: ControlButtonProps) {
-  const isToggle = toggle && !danger;
+  const isToggle = (toggle || feature) && !danger;
   const tooltip = `${label}${status ? ` · ${status}` : ""}`;
 
   return (
     <button
       aria-label={tooltip}
       aria-pressed={isToggle ? active : undefined}
-      className={`parent-call-control ${controlClassName}${active && !danger ? " is-active" : ""}${isToggle && !active ? " is-off" : ""}${danger ? " is-danger" : ""}${!toggle && !danger ? " is-action" : ""}`}
+      className={`parent-call-control${feature ? " is-feature" : ""}${active && !danger ? " is-active" : ""}${isToggle && !active ? " is-off" : ""}${danger ? " is-danger" : ""}${!toggle && !danger && !feature ? " is-action" : ""}`}
       onClick={onClick}
       type="button"
     >
       <span className="parent-call-control-icon">
         <img alt="" className={iconClassName} src={icon} />
       </span>
+      {visibleLabel && (
+        <span className="parent-call-control-label">{visibleLabel}</span>
+      )}
       <span aria-hidden="true" className="parent-call-control-tooltip" role="tooltip">
         {tooltip}
       </span>
@@ -370,26 +378,30 @@ export function ParentVideoCallPage({ childName = "서윤" }: ParentVideoCallPag
         <div className="parent-call-toolbar-group is-feature-group">
           <CallControlButton
             active={mode === "drawing"}
+            feature
             icon={drawingIcon}
             label="그림판"
             onClick={() => openMode(mode === "drawing" ? "call" : "drawing")}
             status={mode === "drawing" ? "닫기" : "함께 그리기"}
-            toggle={false}
+            visibleLabel="그림판 열기"
           />
           <CallControlButton
             active={mode === "stickers"}
+            feature
             icon={stickerIcon}
             label="스티커"
             onClick={() => openMode(mode === "stickers" ? "call" : "stickers")}
             status={mode === "stickers" ? "닫기" : `${stickers.length}개 적용`}
-            toggle={false}
+            visibleLabel="스티커"
           />
           <CallControlButton
             active={petOpen}
+            feature
             icon={recommendationPetIcon}
             label="대화추천 펫"
             onClick={togglePet}
             status={petOpen ? "추천 중" : "꺼짐"}
+            visibleLabel="대화추천 펫"
           />
         </div>
       </nav>
@@ -495,13 +507,10 @@ function ConversationPetPanel({
           className="conversation-pet-next"
           disabled={!open}
           onClick={onNext}
-          title="다른 주제"
           type="button"
         >
-          <span aria-hidden="true">↻</span>
-          <span aria-hidden="true" className="conversation-pet-next-tooltip">
-            다른 주제
-          </span>
+          <img aria-hidden="true" src={resetAltIcon} alt="" />
+          <span>다른 주제</span>
         </button>
       </div>
       <img alt="대화 주제를 추천하는 여우 펫" className="conversation-pet-image" src={conversationPet} />

@@ -5,10 +5,10 @@ import unittest
 from pathlib import Path
 
 
-INTEREST_DIR = Path(__file__).resolve().parents[1]
+INTEREST_DIR = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(INTEREST_DIR))
 
-from e5_experiment import (  # noqa: E402
+from poc.e5_experiment import (  # noqa: E402
     calibrate_threshold,
     classification_metrics,
     load_samples,
