@@ -245,6 +245,14 @@ export async function createCallRoom(childId: number) {
   return parseCallRoomSession(data);
 }
 
+export async function endCallRoom(callRoomId: number) {
+  await requestData(
+    `/api/call-rooms/${callRoomId}/end`,
+    { method: "POST" },
+    { requiresAuth: true },
+  );
+}
+
 export async function verifyCallInvite(inviteToken: string) {
   const data = await requestData(
     `/api/call-invites/${encodeURIComponent(inviteToken)}`,

@@ -6,6 +6,7 @@ type ParentCallPageProps = {
   session: CallRoomSession;
   childName: string;
   childProfileImage: string | null;
+  onBeforeEnd?: () => Promise<void>;
   onEnd: () => void;
 };
 
@@ -13,6 +14,7 @@ export function ParentCallPage({
   session,
   childName,
   childProfileImage,
+  onBeforeEnd,
   onEnd,
 }: ParentCallPageProps) {
   const [error, setError] = useState<string | null>(null);
@@ -45,6 +47,7 @@ export function ParentCallPage({
         childProfileImage={childProfileImage}
         copyLabel={error ? "다시 복사" : copied ? "복사됨" : "링크 복사"}
         inviteUrl={session.inviteUrl}
+        onBeforeEnd={onBeforeEnd}
         onCopyInvite={() => void copyInvite()}
         onEnd={onEnd}
         onError={(livekitError) => setError(livekitError.message)}
