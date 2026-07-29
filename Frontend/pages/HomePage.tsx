@@ -1,7 +1,7 @@
 import { Link } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
 import arrowNextIcon from "../src/assets/home/arrow-next.svg";
-import diaryImage from "../src/assets/home/diary.png";
+import diaryImage from "../src/assets/home/picture-diary-characters.png";
 import videoCallImage from "../src/assets/home/video-call.png";
 import { ROUTES } from "../constants/routes";
 import "../styles/home.css";
@@ -46,6 +46,15 @@ export function HomePage() {
 
   return (
     <section className="home-dashboard" aria-labelledby="home-dashboard-title">
+      <div className="home-dashboard-decorations" aria-hidden="true">
+        <span className="home-dashboard-decoration home-dashboard-decoration-star" />
+        <span className="home-dashboard-decoration home-dashboard-decoration-heart" />
+        <span className="home-dashboard-decoration home-dashboard-decoration-wave" />
+        <span className="home-dashboard-decoration home-dashboard-decoration-stroke home-dashboard-decoration-stroke-sky" />
+        <span className="home-dashboard-decoration home-dashboard-decoration-stroke home-dashboard-decoration-stroke-pink" />
+        <span className="home-dashboard-decoration home-dashboard-decoration-dots" />
+      </div>
+
       <div className="home-dashboard-intro">
         <h1 id="home-dashboard-title">
           <span>{displayName}님</span>
