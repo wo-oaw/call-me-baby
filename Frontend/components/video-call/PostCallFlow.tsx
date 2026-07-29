@@ -13,6 +13,12 @@ type InterestCategory = {
   items: string[];
 };
 
+const MAX_MEMO_LENGTH = 320;
+const MAX_INTERESTS = 5;
+
+// TODO: SST 통화 분석 API가 연결되면 응답으로 교체합니다.
+const SUGGESTED_INTERESTS = ["그림·색칠", "공룡", "우주·천문"];
+
 const INTEREST_CATEGORIES: InterestCategory[] = [
   {
     name: "이야기·상상·캐릭터",
@@ -66,8 +72,19 @@ const INITIAL_MEMO = [
 export function PostCallFlow({ onComplete }: PostCallFlowProps) {
   const [memo, setMemo] = useState(INITIAL_MEMO);
   const [interestModalOpen, setInterestModalOpen] = useState(false);
-  const [selectedInterests, setSelectedInterests] = useState<string[]>(["그림·색칠"]);
+  const [selectedInterests, setSelectedInterests] = useState<string[]>([]);
   const [saved, setSaved] = useState(false);
+  const displayedInterests = [...new Set([...SUGGESTED_INTERESTS, ...selectedInterests])];
+
+  const toggleSuggestedInterest = (interest: string) => {
+    setSelectedInterests((current) => {
+      if (current.includes(interest)) {
+        return current.filter((item) => item !== interest);
+      }
+      if (current.length >= MAX_INTERESTS) return current;
+      return [...current, interest];
+    });
+  };
 
   if (saved) {
     return (
@@ -90,33 +107,50 @@ export function PostCallFlow({ onComplete }: PostCallFlowProps) {
           <label className="post-call-memo-field">
             <span className="sr-only">통화 메모</span>
             <textarea
-              aria-describedby="post-call-memo-help"
-              onChange={(event) => setMemo(event.target.value)}
+              aria-describedby="post-call-memo-count"
+              aria-label="통화 메모"
+              maxLength={MAX_MEMO_LENGTH}
+              onChange={(event) => setMemo(event.target.value.slice(0, MAX_MEMO_LENGTH))}
               value={memo}
             />
+            <span aria-live="polite" className="post-call-memo-count" id="post-call-memo-count">
+              {memo.length}/{MAX_MEMO_LENGTH}
+            </span>
           </label>
 
           <div className="post-call-interest-panel">
             <div className="post-call-interest-heading">
               <div>
                 <span>오늘 발견한 관심사</span>
-                <small id="post-call-memo-help">아이 프로필에 추가할 항목을 골라주세요.</small>
+                <small>통화 분석으로 제안된 관심사 중 프로필에 추가할 항목을 골라주세요.</small>
               </div>
-              <span className="post-call-ai-badge">AI 추천</span>
+              <span className="post-call-ai-badge">SST 추천</span>
             </div>
 
             <div className="post-call-interest-row">
               <div className="post-call-interest-chips">
-                {selectedInterests.map((interest) => (
-                  <span key={interest}>✓ {interest}</span>
+                {displayedInterests.map((interest) => (
+                  <button
+                    aria-pressed={selectedInterests.includes(interest)}
+                    className={selectedInterests.includes(interest) ? "is-selected" : ""}
+                    key={interest}
+                    onClick={() => toggleSuggestedInterest(interest)}
+                    type="button"
+                  >
+                    {interest}
+                  </button>
                 ))}
-                {selectedInterests.length === 0 && <span className="is-empty">아직 선택하지 않았어요</span>}
+                <button className="is-add" onClick={() => setInterestModalOpen(true)} type="button">
+                  + 직접 추가
+                </button>
               </div>
-              <button onClick={() => setInterestModalOpen(true)} type="button">
-                + 직접 추가
-              </button>
+              <span className="post-call-interest-count">
+                {selectedInterests.length}/{MAX_INTERESTS}
+              </span>
             </div>
-            <p>선택한 항목은 다음 통화의 대화 추천에 활용돼요.</p>
+            <p>
+              키워드를 누르면 추가되고, 한 번 더 누르면 해제돼요.
+            </p>
           </div>
 
           <div className="post-call-pet" aria-hidden="true">
@@ -169,7 +203,7 @@ function InterestPicker({ selected, onCancel, onConfirm }: InterestPickerProps) 
       if (current.includes(interest)) {
         return current.filter((item) => item !== interest);
       }
-      if (current.length >= 5) return current;
+      if (current.length >= MAX_INTERESTS) return current;
       return [...current, interest];
     });
   };
@@ -198,7 +232,7 @@ function InterestPicker({ selected, onCancel, onConfirm }: InterestPickerProps) 
           <button type="button">검색</button>
         </div>
 
-        <p className="interest-picker-limit">10개 대분류에서 골라주세요 · 최대 5개</p>
+        <p className="interest-picker-limit">10개 대분류에서 골라주세요 · 최대 {MAX_INTERESTS}개</p>
 
         <div className="interest-picker-body">
           <nav aria-label="관심사 대분류" className="interest-picker-categories">
@@ -232,7 +266,7 @@ function InterestPicker({ selected, onCancel, onConfirm }: InterestPickerProps) 
                 <button
                   aria-pressed={draft.includes(interest)}
                   className={draft.includes(interest) ? "is-selected" : ""}
-                  disabled={!draft.includes(interest) && draft.length >= 5}
+                  disabled={!draft.includes(interest) && draft.length >= MAX_INTERESTS}
                   key={interest}
                   onClick={() => toggleInterest(interest)}
                   type="button"
@@ -246,7 +280,7 @@ function InterestPicker({ selected, onCancel, onConfirm }: InterestPickerProps) 
         </div>
 
         <div className="interest-picker-selection">
-          <strong>선택한 관심사 {draft.length}/5</strong>
+          <strong>선택한 관심사 {draft.length}/{MAX_INTERESTS}</strong>
           <div>
             {draft.map((interest) => (
               <button aria-label={`${interest} 삭제`} key={interest} onClick={() => toggleInterest(interest)} type="button">
