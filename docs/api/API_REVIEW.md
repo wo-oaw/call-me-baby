@@ -2,7 +2,7 @@
 
 ## 결론
 
-현재 REST·실시간 계약으로 다음 범위는 바로 병렬 개발을 시작해도 됩니다.
+현재 REST·실시간 계약은 다음 구현을 시작할 수 있도록 정리되어 있습니다. 단, 아래 항목 중 통화방·LiveKit을 제외한 그림판·S3·SSE·일기 기능은 아직 백엔드 구현 전입니다.
 
 - 카카오·네이버·구글 OAuth 로그인과 자체 JWT 발급
 - Refresh Token Cookie·rotation·CSRF
@@ -12,10 +12,12 @@
 - 그림일기 CRUD와 생성 상태 관리
 - 통화방 SSE 이벤트와 LiveKit Data Packet 공동 그림판
 
-남은 항목은 실제 OAuth SDK/provider payload, 외부 서비스 연결, 통합 테스트로 검증할 구현 항목입니다.
+완료된 범위는 OAuth·JWT·부모·아이·관심사·Redis 통화방 상태·통화방 REST·LiveKit Token/Webhook입니다. 남은 항목은 프론트 LiveKit 화면 연결, 그림판·S3·SSE·AI·일기 외부 연동과 통합 테스트입니다.
 
-아이 관련 API 중 아이 CRUD와 관심사 API는 구현되어 있습니다. `GET /children/callable`과
-`GET /children/{childId}/drawing-topics`는 OpenAPI 계약만 정의되어 있고 백엔드 Controller는 아직 구현되지 않았습니다.
+아이 CRUD와 관심사 API는 구현되어 있습니다. MVP에서는 `GET /children/callable`을 만들지 않습니다.
+부모가 일반 `GET /children`에서 아이를 선택하고 통화방 생성을 요청하면, Service의 아이별 Redis lock이
+중복 통화를 최종 검증합니다. `GET /children/{childId}/drawing-topics`는 그림 주제 기능 단계에서 구현할
+미래 계약입니다.
 
 ## 공통 API 규칙
 
@@ -155,7 +157,7 @@ social_accounts
 | 그림 파일 처리 | JSON에 원본을 넣지 않고 presigned URL 사용 |
 | Actuator 경로 | `/actuator/health` |
 | 일기 생성 상태 | DB 기본 `PENDING`에서 비동기 처리 |
-| `/children/callable` 충돌 | Spring path variable 충돌 주의사항 유지 |
+| 통화 가능한 아이 사전 조회 | MVP 제외. 일반 아이 목록 선택 후 통화방 생성·Redis lock 단계에서 검증 |
 
 ## 상태 전이와 중복 요청
 

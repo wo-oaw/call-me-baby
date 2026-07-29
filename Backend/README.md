@@ -250,18 +250,29 @@ src/main/java/com/callmebaby
 - API 계약을 변경할 때는 `openapi.yaml`을 먼저 수정합니다.
 - 공통 규칙이나 상태 전이를 변경하면 `API_REVIEW.md`도 수정합니다.
 
-## 8. 작업 순서
+## 8. 작업 순서와 현재 상태
 
-1. 공통 응답과 전역 예외 처리 (완료)
-2. OAuth2 Client와 자체 JWT 인증 기반
-3. OAuth provider 사용자 매핑과 `social_accounts`
-4. Flyway migration과 JPA Entity·Repository 동기화 (완료)
-5. 부모·아이·관심사 API
-6. Redis 기반 OAuth 임시 상태와 통화방 잠금
-7. S3 presigned URL
-8. LiveKit Token과 Webhook
-9. fetch 기반 SSE 이벤트와 LiveKit Data Packet 공동 그림판 연결
-10. AI 대화 제안과 그림일기 생성 연결
+완료:
+
+1. 공통 응답·전역 예외 처리·Spring 기반
+2. OAuth2 Client, provider 사용자 매핑, `social_accounts`, 자체 JWT 인증
+3. Refresh Token rotation·재사용 감지·로그아웃·CSRF
+4. Flyway migration과 JPA Entity·Repository 동기화
+5. 부모·아이·관심사 API와 인증·소유권·최대 4명 제한 테스트
+6. Redis 기반 OAuth 임시 상태와 통화방 잠금·초대·게스트 세션
+7. 통화방 REST API, LiveKit Token·Webhook, 부모·아이 2인 통합 테스트
+
+다음 순서:
+
+1. 프론트 부모·아이 LiveKit 실제 화면 연결
+2. LiveKit Data Packet 공동 그림판과 Redis 캔버스 snapshot
+3. S3 presigned URL과 최종 그림 확정
+4. fetch 기반 SSE와 AI topic pipeline/Redis session 연결
+5. AI 대화 제안과 그림일기 생성 연결
+6. 전체 통합 테스트와 배포 검증
+
+MVP에서는 별도의 통화 가능 아이 조회 API를 만들지 않는다. 일반 아이 목록에서 아이를 선택하고
+통화방을 생성할 때 Service의 아이별 Redis lock으로 중복 통화를 방어한다.
 
 처음부터 모든 API를 만들지 않고 공통 기반과 MVP 핵심 흐름을 우선 구현합니다.
 

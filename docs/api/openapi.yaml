@@ -177,16 +177,6 @@ paths:
         '201': { $ref: '#/components/responses/ChildSuccess' }
         '400': { $ref: '#/components/responses/Error' }
         default: { $ref: '#/components/responses/Error' }
-  /children/callable:
-    description: 현재 백엔드 Controller 미구현. 통화방 기능 구현 단계에서 추가합니다.
-    get:
-      tags: [Children]
-      operationId: getCallableChildren
-      summary: 통화 가능한 아이 조회
-      responses:
-        '200': { $ref: '#/components/responses/CallableChildrenSuccess' }
-        '400': { $ref: '#/components/responses/Error' }
-        default: { $ref: '#/components/responses/Error' }
   /children/{childId}:
     parameters:
       - { $ref: '#/components/parameters/ChildId' }
@@ -833,11 +823,6 @@ components:
       content:
         application/json:
           schema: { $ref: '#/components/schemas/ChildListResponse' }
-    CallableChildrenSuccess:
-      description: 통화 가능한 아이 목록
-      content:
-        application/json:
-          schema: { $ref: '#/components/schemas/CallableChildrenResponse' }
     InterestListSuccess:
       description: 관심사 목록
       content:
@@ -1017,13 +1002,6 @@ components:
           required: [data]
           properties:
             data: { $ref: '#/components/schemas/ChildListData' }
-    CallableChildrenResponse:
-      allOf:
-        - $ref: '#/components/schemas/ApiSuccessBase'
-        - type: object
-          required: [data]
-          properties:
-            data: { $ref: '#/components/schemas/CallableChildrenData' }
     InterestListResponse:
       allOf:
         - $ref: '#/components/schemas/ApiSuccessBase'
@@ -1259,23 +1237,6 @@ components:
         items:
           type: array
           items: { $ref: '#/components/schemas/Child' }
-    CallableChild:
-      type: object
-      required: [id, name, callable, reason, activeCallRoomId]
-      properties:
-        id: { type: integer, format: int32, minimum: 1 }
-        name: { type: string }
-        profileImageUrl: { type: [string, 'null'], format: uri }
-        callable: { type: boolean }
-        reason: { type: [string, 'null'] }
-        activeCallRoomId: { type: [integer, 'null'], format: int32 }
-    CallableChildrenData:
-      type: object
-      required: [items]
-      properties:
-        items:
-          type: array
-          items: { $ref: '#/components/schemas/CallableChild' }
     Interest:
       type: object
       required: [id, name, isDefault, isActive]
