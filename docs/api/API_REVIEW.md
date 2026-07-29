@@ -6,13 +6,16 @@
 
 - 카카오·네이버·구글 OAuth 로그인과 자체 JWT 발급
 - Refresh Token Cookie·rotation·CSRF
-- 부모 계정과 아이 CRUD, 관심사 조회·변경
+- 부모 계정과 아이 CRUD, 관심사 조회·변경·AI 발견 관심사 결정
 - 통화방 생성·초대 링크·종료 상태 관리
 - 그림 주제·캔버스 스냅샷·S3 업로드 URL·최종 그림 확정
 - 그림일기 CRUD와 생성 상태 관리
 - 통화방 SSE 이벤트와 LiveKit Data Packet 공동 그림판
 
 남은 항목은 실제 OAuth SDK/provider payload, 외부 서비스 연결, 통합 테스트로 검증할 구현 항목입니다.
+
+아이 관련 API 중 아이 CRUD와 관심사 API는 구현되어 있습니다. `GET /children/callable`과
+`GET /children/{childId}/drawing-topics`는 OpenAPI 계약만 정의되어 있고 백엔드 Controller는 아직 구현되지 않았습니다.
 
 ## 공통 API 규칙
 
@@ -124,9 +127,11 @@ social_accounts
 - UNIQUE(parent_id, provider)
 ```
 
-`parents`에는 이메일을 저장하지 않습니다. 따라서 provider가 이메일을 제공하더라도 이메일로 계정을 자동 병합하지 않습니다. 여러 provider를 하나의 부모 계정에 연결할 수 있지만, 동일 부모 계정에 같은 provider를 중복 연결하지 않도록 `(parent_id, provider)`를 unique로 제한합니다.
+`parents`에는 이메일을 저장하지 않습니다. 따라서 provider가 이메일을 제공하더라도 이메일로 계정을 자동 병합하지 않습니다. 현재 정책에서는 서로 다른 provider 계정을 하나의 부모 계정으로 연결하거나 기존 계정을 병합하지 않습니다. 각 provider 계정은 `provider + provider_user_id` 조합으로 별도의 부모 계정을 생성하거나 기존 부모 계정을 식별합니다. `(parent_id, provider)` unique 제약은 동일 부모 계정에 같은 provider가 중복 연결되는 상황을 방어합니다.
 
 서비스 약관 동의는 OAuth provider 약관 동의와 별개로 OAuth exchange 단계에서 확인합니다. 신규 회원은 `termsAgreed=true`인 경우에만 `Parent`를 생성하며, 현재 MVP에서는 `terms_agreed` 컬럼이나 동의 여부를 회원 테이블에 저장하지 않습니다.
+
+`GET/PATCH /api/parents/me`의 부모 정보 응답에는 로그인에 사용한 OAuth provider를 소문자로 정규화한 `provider` 필드(`kakao`, `naver`, `google`)가 포함됩니다. 기존 데이터에 연결된 소셜 계정이 없는 경우에만 `null`일 수 있으며, 프론트는 이 값을 `authProvider` 저장소 동기화에 사용합니다.
 
 ## 확인된 정합성
 
@@ -136,6 +141,7 @@ social_accounts
 | HTTP method와 path | OAuth 흐름을 포함한 현재 API 목록과 일치 |
 | PK 형식 | `INT` 기준 |
 | 계정 식별 | `provider + provider_user_id` 기준 |
+| 서로 다른 provider 계정의 자동 병합 | 지원하지 않음. 이메일을 포함한 provider 프로필 정보로 계정을 병합하지 않음 |
 | 동일 부모의 provider 중복 연결 | `(parent_id, provider)` unique |
 | 임시 OAuth 상태 | Redis TTL 또는 보안 Cookie |
 | Refresh Token | hash 저장·rotation·HttpOnly Cookie |

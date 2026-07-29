@@ -15,6 +15,7 @@ public enum ErrorCode {
     FORBIDDEN("FORBIDDEN", "접근 권한이 없습니다.", HttpStatus.FORBIDDEN),
     RESOURCE_NOT_FOUND("RESOURCE_NOT_FOUND", "요청한 리소스를 찾을 수 없습니다.", HttpStatus.NOT_FOUND),
     DUPLICATE_RESOURCE("DUPLICATE_RESOURCE", "이미 존재하는 리소스입니다.", HttpStatus.CONFLICT),
+    CHILD_LIMIT_EXCEEDED("CHILD_LIMIT_EXCEEDED", "아이 수 제한을 초과했습니다.", HttpStatus.BAD_REQUEST),
     CHILD_ALREADY_IN_CALL("CHILD_ALREADY_IN_CALL", "아이가 이미 통화 중입니다.", HttpStatus.CONFLICT),
     INVITE_EXPIRED("INVITE_EXPIRED", "초대 링크가 만료되었습니다.", HttpStatus.GONE),
     INVALID_STATUS_TRANSITION("INVALID_STATUS_TRANSITION", "허용되지 않는 상태 변경입니다.", HttpStatus.BAD_REQUEST),

@@ -1,11 +1,13 @@
 export const ROUTES = {
   landing: "/",
   login: "/login",
+  childRoom: (roomToken: string | number) => `/room/${roomToken}`,
   home: "/home",
   children: "/children",
   childNew: "/children/new",
   childEdit: (childId: string | number) => `/children/${childId}/edit`,
   callPrepare: "/call/prepare",
+  callWaiting: "/call/waiting",
   call: "/call",
   drawing: "/call/drawing",
   diary: "/diary",
@@ -14,13 +16,19 @@ export const ROUTES = {
 } as const;
 
 export const ROUTE_PATTERNS = {
+  childRoom: "/room/:roomToken",
   childEdit: "/children/:childId/edit",
   diaryDetail: "/diary/:diaryId",
 };
 
-export const NAV_ITEMS = [
-  { label: "홈", to: ROUTES.home, icon: "⌂" },
-  { label: "아이 관리", to: ROUTES.children, icon: "♡" },
+export const MEMBER_NAV_ITEMS = [
+  { label: "영상통화", to: ROUTES.call, icon: "▣" },
   { label: "그림일기", to: ROUTES.diary, icon: "▧" },
-  { label: "마이페이지", to: ROUTES.mypage, icon: "○" },
+  { label: "아이관리", to: ROUTES.children, icon: "●" },
+  { label: "마이", to: ROUTES.mypage, icon: "◒" },
+];
+
+export const GUEST_NAV_ITEMS = [
+  ...MEMBER_NAV_ITEMS.slice(0, 3),
+  { label: "로그인", to: ROUTES.login, icon: "→" },
 ];

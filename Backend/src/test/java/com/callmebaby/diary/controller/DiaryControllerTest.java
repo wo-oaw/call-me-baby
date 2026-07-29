@@ -1,0 +1,546 @@
+package com.callmebaby.diary.controller;
+
+import java.time.Instant;
+import java.time.LocalDate;
+
+import com.callmebaby.callroom.entity.CallRoom;
+import com.callmebaby.callroom.repository.CallRoomRepository;
+import com.callmebaby.child.entity.Child;
+import com.callmebaby.child.repository.ChildRepository;
+import com.callmebaby.diary.entity.Diary;
+import com.callmebaby.diary.repository.DiaryRepository;
+import com.callmebaby.parent.entity.Parent;
+import com.callmebaby.parent.repository.ParentRepository;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.web.servlet.MockMvc;
+
+import static org.hamcrest.Matchers.nullValue;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.springframework.http.MediaType.APPLICATION_JSON;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+@SpringBootTest
+@AutoConfigureMockMvc
+@ActiveProfiles("dev")
+class DiaryControllerTest {
+    @Autowired
+    private MockMvc mockMvc;
+
+    @Autowired
+    private ParentRepository parentRepository;
+
+    @Autowired
+    private ChildRepository childRepository;
+
+    @Autowired
+    private CallRoomRepository callRoomRepository;
+
+    @Autowired
+    private DiaryRepository diaryRepository;
+
+    @Test
+    void requestDiaryGenerationCreatesDiaryWithMemo() throws Exception {
+        Parent parent = parentRepository.save(Parent.create("Diary Generation Parent"));
+        Child child = childRepository.save(Child.create(
+                parent,
+                "Diary Generation Child",
+                LocalDate.of(2020, 1, 1),
+                null,
+                null
+        ));
+        CallRoom callRoom = callRoomRepository.save(CallRoom.create(child));
+        callRoom.end(Instant.parse("2026-07-28T05:00:00Z"));
+        callRoomRepository.saveAndFlush(callRoom);
+
+        mockMvc.perform(post("/api/call-rooms/{callRoomId}/diary-generation", callRoom.getId())
+                        .contentType(APPLICATION_JSON)
+                        .content("{\"memoContent\":\"통화 후 바로 남긴 메모\"}")
+                        .with(jwt().jwt(token -> token.subject(parent.getId().toString())))
+                        .with(csrf()))
+                .andExpect(status().isAccepted())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data.callRoomId").value(callRoom.getId()))
+                .andExpect(jsonPath("$.data.diaryStatus").value("COMPLETED"))
+                .andExpect(jsonPath("$.data.requestedAt").isNotEmpty());
+
+        Diary diary = diaryRepository.findByCallRoom_Id(callRoom.getId()).orElseThrow();
+        assertTrue(diary.hasMemo());
+    }
+
+    @Test
+    void requestDiaryGenerationRejectsDuplicateCallRoom() throws Exception {
+        Parent parent = parentRepository.save(Parent.create("Diary Duplicate Parent"));
+        Child child = childRepository.save(Child.create(
+                parent,
+                "Diary Duplicate Child",
+                LocalDate.of(2020, 1, 1),
+                null,
+                null
+        ));
+        CallRoom callRoom = callRoomRepository.save(CallRoom.create(child));
+        callRoom.end(Instant.parse("2026-07-28T05:00:00Z"));
+        callRoomRepository.saveAndFlush(callRoom);
+        diaryRepository.save(Diary.create(callRoom, LocalDate.of(2026, 7, 28)));
+
+        mockMvc.perform(post("/api/call-rooms/{callRoomId}/diary-generation", callRoom.getId())
+                        .contentType(APPLICATION_JSON)
+                        .content("{\"memoContent\":\"중복 메모\"}")
+                        .with(jwt().jwt(token -> token.subject(parent.getId().toString())))
+                        .with(csrf()))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.success").value(false))
+                .andExpect(jsonPath("$.error.code").value("DUPLICATE_RESOURCE"));
+    }
+
+    @Test
+    void requestDiaryGenerationRejectsOtherParentsCallRoom() throws Exception {
+        Parent parent = parentRepository.save(Parent.create("Diary Generation Forbidden Parent"));
+        Parent otherParent = parentRepository.save(Parent.create("Diary Generation Owner"));
+        Child otherChild = childRepository.save(Child.create(
+                otherParent,
+                "Other Generation Child",
+                LocalDate.of(2021, 1, 1),
+                null,
+                null
+        ));
+        CallRoom callRoom = callRoomRepository.save(CallRoom.create(otherChild));
+        callRoom.end(Instant.parse("2026-07-28T05:00:00Z"));
+        callRoomRepository.saveAndFlush(callRoom);
+
+        mockMvc.perform(post("/api/call-rooms/{callRoomId}/diary-generation", callRoom.getId())
+                        .contentType(APPLICATION_JSON)
+                        .content("{\"memoContent\":\"권한 없는 생성\"}")
+                        .with(jwt().jwt(token -> token.subject(parent.getId().toString())))
+                        .with(csrf()))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.success").value(false))
+                .andExpect(jsonPath("$.error.code").value("RESOURCE_NOT_FOUND"));
+    }
+
+    @Test
+    void requestDiaryGenerationRejectsUnfinishedCallRoom() throws Exception {
+        Parent parent = parentRepository.save(Parent.create("Diary Unfinished Parent"));
+        Child child = childRepository.save(Child.create(
+                parent,
+                "Diary Unfinished Child",
+                LocalDate.of(2020, 1, 1),
+                null,
+                null
+        ));
+        CallRoom callRoom = callRoomRepository.save(CallRoom.create(child));
+
+        mockMvc.perform(post("/api/call-rooms/{callRoomId}/diary-generation", callRoom.getId())
+                        .contentType(APPLICATION_JSON)
+                        .content("{\"memoContent\":\"아직 끝나지 않은 통화\"}")
+                        .with(jwt().jwt(token -> token.subject(parent.getId().toString())))
+                        .with(csrf()))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.success").value(false))
+                .andExpect(jsonPath("$.error.code").value("INVALID_STATUS_TRANSITION"));
+    }
+
+    @Test
+    void retryDiaryGenerationRegeneratesFailedDiary() throws Exception {
+        Parent parent = parentRepository.save(Parent.create("Diary Retry Parent"));
+        Child child = childRepository.save(Child.create(
+                parent,
+                "Diary Retry Child",
+                LocalDate.of(2020, 1, 1),
+                null,
+                null
+        ));
+        Diary diary = saveFailedDiary(child, LocalDate.of(2026, 7, 28));
+
+        mockMvc.perform(post("/api/diaries/{diaryId}/retry", diary.getId())
+                        .with(jwt().jwt(token -> token.subject(parent.getId().toString())))
+                        .with(csrf()))
+                .andExpect(status().isAccepted())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data.diaryId").value(diary.getId()))
+                .andExpect(jsonPath("$.data.diaryStatus").value("COMPLETED"))
+                .andExpect(jsonPath("$.data.requestedAt").isNotEmpty());
+    }
+
+    @Test
+    void retryDiaryGenerationRejectsNonFailedDiary() throws Exception {
+        Parent parent = parentRepository.save(Parent.create("Diary Retry Invalid Parent"));
+        Child child = childRepository.save(Child.create(
+                parent,
+                "Diary Retry Invalid Child",
+                LocalDate.of(2020, 1, 1),
+                null,
+                null
+        ));
+        Diary diary = saveDiary(child, LocalDate.of(2026, 7, 28), "Already Completed Diary");
+
+        mockMvc.perform(post("/api/diaries/{diaryId}/retry", diary.getId())
+                        .with(jwt().jwt(token -> token.subject(parent.getId().toString())))
+                        .with(csrf()))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.success").value(false))
+                .andExpect(jsonPath("$.error.code").value("INVALID_STATUS_TRANSITION"));
+    }
+
+    @Test
+    void retryDiaryGenerationRejectsOtherParentsDiary() throws Exception {
+        Parent parent = parentRepository.save(Parent.create("Diary Retry Forbidden Parent"));
+        Parent otherParent = parentRepository.save(Parent.create("Diary Retry Owner"));
+        Child otherChild = childRepository.save(Child.create(
+                otherParent,
+                "Other Retry Child",
+                LocalDate.of(2021, 1, 1),
+                null,
+                null
+        ));
+        Diary diary = saveFailedDiary(otherChild, LocalDate.of(2026, 7, 28));
+
+        mockMvc.perform(post("/api/diaries/{diaryId}/retry", diary.getId())
+                        .with(jwt().jwt(token -> token.subject(parent.getId().toString())))
+                        .with(csrf()))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.success").value(false))
+                .andExpect(jsonPath("$.error.code").value("RESOURCE_NOT_FOUND"));
+    }
+
+    @Test
+    void confirmDiaryChangesCompletedDiaryToConfirmed() throws Exception {
+        Parent parent = parentRepository.save(Parent.create("Diary Confirm Parent"));
+        Child child = childRepository.save(Child.create(
+                parent,
+                "Diary Confirm Child",
+                LocalDate.of(2020, 1, 1),
+                null,
+                null
+        ));
+        Diary diary = saveDiary(child, LocalDate.of(2026, 7, 28), "Confirm Diary");
+
+        mockMvc.perform(post("/api/diaries/{diaryId}/confirm", diary.getId())
+                        .with(jwt().jwt(token -> token.subject(parent.getId().toString())))
+                        .with(csrf()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data.diaryId").value(diary.getId()))
+                .andExpect(jsonPath("$.data.diaryStatus").value("CONFIRMED"))
+                .andExpect(jsonPath("$.data.requestedAt").value(nullValue()))
+                .andExpect(jsonPath("$.data.confirmedAt").isNotEmpty());
+    }
+
+    @Test
+    void confirmDiaryRejectsNonCompletedDiary() throws Exception {
+        Parent parent = parentRepository.save(Parent.create("Diary Confirm Invalid Parent"));
+        Child child = childRepository.save(Child.create(
+                parent,
+                "Diary Confirm Invalid Child",
+                LocalDate.of(2020, 1, 1),
+                null,
+                null
+        ));
+        Diary diary = saveFailedDiary(child, LocalDate.of(2026, 7, 28));
+
+        mockMvc.perform(post("/api/diaries/{diaryId}/confirm", diary.getId())
+                        .with(jwt().jwt(token -> token.subject(parent.getId().toString())))
+                        .with(csrf()))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.success").value(false))
+                .andExpect(jsonPath("$.error.code").value("INVALID_STATUS_TRANSITION"));
+    }
+
+    @Test
+    void confirmDiaryRejectsOtherParentsDiary() throws Exception {
+        Parent parent = parentRepository.save(Parent.create("Diary Confirm Forbidden Parent"));
+        Parent otherParent = parentRepository.save(Parent.create("Diary Confirm Owner"));
+        Child otherChild = childRepository.save(Child.create(
+                otherParent,
+                "Other Confirm Child",
+                LocalDate.of(2021, 1, 1),
+                null,
+                null
+        ));
+        Diary diary = saveDiary(otherChild, LocalDate.of(2026, 7, 28), "Other Confirm Diary");
+
+        mockMvc.perform(post("/api/diaries/{diaryId}/confirm", diary.getId())
+                        .with(jwt().jwt(token -> token.subject(parent.getId().toString())))
+                        .with(csrf()))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.success").value(false))
+                .andExpect(jsonPath("$.error.code").value("RESOURCE_NOT_FOUND"));
+    }
+
+    @Test
+    void getDiariesReturnsOnlyCurrentParentsChildDiaries() throws Exception {
+        Parent parent = parentRepository.save(Parent.create("Diary List Parent"));
+        Child child = childRepository.save(Child.create(
+                parent,
+                "Diary List Child",
+                LocalDate.of(2020, 1, 1),
+                null,
+                null
+        ));
+        Diary olderDiary = saveDiary(child, LocalDate.of(2026, 7, 20), "Older Diary");
+        Diary newerDiary = saveDiary(child, LocalDate.of(2026, 7, 21), "Newer Diary");
+
+        Parent otherParent = parentRepository.save(Parent.create("Other Diary List Parent"));
+        Child otherChild = childRepository.save(Child.create(
+                otherParent,
+                "Other Diary List Child",
+                LocalDate.of(2021, 1, 1),
+                null,
+                null
+        ));
+        saveDiary(otherChild, LocalDate.of(2026, 7, 22), "Other Parent Diary");
+
+        mockMvc.perform(get("/api/children/{childId}/diaries", child.getId())
+                        .param("page", "0")
+                        .param("size", "10")
+                        .with(jwt().jwt(token -> token.subject(parent.getId().toString()))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data.totalElements").value(2))
+                .andExpect(jsonPath("$.data.items[0].id").value(newerDiary.getId()))
+                .andExpect(jsonPath("$.data.items[0].title").value("Newer Diary"))
+                .andExpect(jsonPath("$.data.items[1].id").value(olderDiary.getId()));
+    }
+
+    @Test
+    void getDiariesRejectsOtherParentsChild() throws Exception {
+        Parent parent = parentRepository.save(Parent.create("Diary Forbidden Parent"));
+        Parent otherParent = parentRepository.save(Parent.create("Diary Child Owner"));
+        Child otherChild = childRepository.save(Child.create(
+                otherParent,
+                "Owned By Other Parent",
+                LocalDate.of(2021, 1, 1),
+                null,
+                null
+        ));
+
+        mockMvc.perform(get("/api/children/{childId}/diaries", otherChild.getId())
+                        .with(jwt().jwt(token -> token.subject(parent.getId().toString()))))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.success").value(false))
+                .andExpect(jsonPath("$.error.code").value("RESOURCE_NOT_FOUND"));
+    }
+
+    @Test
+    void getDiaryReturnsCurrentParentsDiaryDetail() throws Exception {
+        Parent parent = parentRepository.save(Parent.create("Diary Detail Parent"));
+        Child child = childRepository.save(Child.create(
+                parent,
+                "Diary Detail Child",
+                LocalDate.of(2020, 1, 1),
+                null,
+                null
+        ));
+        Diary diary = saveDiary(child, LocalDate.of(2026, 7, 21), "Detail Diary");
+
+        mockMvc.perform(get("/api/diaries/{diaryId}", diary.getId())
+                        .with(jwt().jwt(token -> token.subject(parent.getId().toString()))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data.id").value(diary.getId()))
+                .andExpect(jsonPath("$.data.callRoomId").value(diary.getCallRoom().getId()))
+                .andExpect(jsonPath("$.data.childId").value(child.getId()))
+                .andExpect(jsonPath("$.data.title").value("Detail Diary"))
+                .andExpect(jsonPath("$.data.diaryStatus").value("COMPLETED"));
+    }
+
+    @Test
+    void getDiaryRejectsOtherParentsDiary() throws Exception {
+        Parent parent = parentRepository.save(Parent.create("Diary Detail Forbidden Parent"));
+        Parent otherParent = parentRepository.save(Parent.create("Diary Detail Owner"));
+        Child otherChild = childRepository.save(Child.create(
+                otherParent,
+                "Other Detail Child",
+                LocalDate.of(2021, 1, 1),
+                null,
+                null
+        ));
+        Diary diary = saveDiary(otherChild, LocalDate.of(2026, 7, 21), "Other Detail Diary");
+
+        mockMvc.perform(get("/api/diaries/{diaryId}", diary.getId())
+                        .with(jwt().jwt(token -> token.subject(parent.getId().toString()))))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.success").value(false))
+                .andExpect(jsonPath("$.error.code").value("RESOURCE_NOT_FOUND"));
+    }
+
+    @Test
+    void deleteDiaryRemovesCurrentParentsDiary() throws Exception {
+        Parent parent = parentRepository.save(Parent.create("Diary Delete Parent"));
+        Child child = childRepository.save(Child.create(
+                parent,
+                "Diary Delete Child",
+                LocalDate.of(2020, 1, 1),
+                null,
+                null
+        ));
+        Diary diary = saveDiary(child, LocalDate.of(2026, 7, 21), "Delete Diary");
+
+        mockMvc.perform(delete("/api/diaries/{diaryId}", diary.getId())
+                        .with(jwt().jwt(token -> token.subject(parent.getId().toString())))
+                        .with(csrf()))
+                .andExpect(status().isNoContent());
+
+        assertFalse(diaryRepository.findById(diary.getId()).isPresent());
+    }
+
+    @Test
+    void deleteDiaryRejectsOtherParentsDiary() throws Exception {
+        Parent parent = parentRepository.save(Parent.create("Diary Delete Forbidden Parent"));
+        Parent otherParent = parentRepository.save(Parent.create("Diary Delete Owner"));
+        Child otherChild = childRepository.save(Child.create(
+                otherParent,
+                "Other Delete Child",
+                LocalDate.of(2021, 1, 1),
+                null,
+                null
+        ));
+        Diary diary = saveDiary(otherChild, LocalDate.of(2026, 7, 21), "Other Delete Diary");
+
+        mockMvc.perform(delete("/api/diaries/{diaryId}", diary.getId())
+                        .with(jwt().jwt(token -> token.subject(parent.getId().toString())))
+                        .with(csrf()))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.success").value(false))
+                .andExpect(jsonPath("$.error.code").value("RESOURCE_NOT_FOUND"));
+
+        assertTrue(diaryRepository.findById(diary.getId()).isPresent());
+    }
+
+    @Test
+    void saveAndGetDiaryMemo() throws Exception {
+        Parent parent = parentRepository.save(Parent.create("Diary Memo Parent"));
+        Child child = childRepository.save(Child.create(
+                parent,
+                "Diary Memo Child",
+                LocalDate.of(2020, 1, 1),
+                null,
+                null
+        ));
+        Diary diary = saveDiary(child, LocalDate.of(2026, 7, 21), "Memo Diary");
+
+        mockMvc.perform(put("/api/diaries/{diaryId}/memo", diary.getId())
+                        .contentType(APPLICATION_JSON)
+                        .content("{\"memoContent\":\"오늘은 색을 많이 썼다.\"}")
+                        .with(jwt().jwt(token -> token.subject(parent.getId().toString())))
+                        .with(csrf()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data.diaryId").value(diary.getId()))
+                .andExpect(jsonPath("$.data.memoContent").value("오늘은 색을 많이 썼다."));
+
+        mockMvc.perform(get("/api/diaries/{diaryId}/memo", diary.getId())
+                        .with(jwt().jwt(token -> token.subject(parent.getId().toString()))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data.diaryId").value(diary.getId()))
+                .andExpect(jsonPath("$.data.memoContent").value("오늘은 색을 많이 썼다."));
+    }
+
+    @Test
+    void deleteDiaryMemoClearsMemo() throws Exception {
+        Parent parent = parentRepository.save(Parent.create("Diary Memo Delete Parent"));
+        Child child = childRepository.save(Child.create(
+                parent,
+                "Diary Memo Delete Child",
+                LocalDate.of(2020, 1, 1),
+                null,
+                null
+        ));
+        Diary diary = saveDiary(child, LocalDate.of(2026, 7, 21), "Memo Delete Diary");
+        diary.saveMemo("삭제할 메모");
+        diaryRepository.saveAndFlush(diary);
+
+        mockMvc.perform(delete("/api/diaries/{diaryId}/memo", diary.getId())
+                        .with(jwt().jwt(token -> token.subject(parent.getId().toString())))
+                        .with(csrf()))
+                .andExpect(status().isNoContent());
+
+        mockMvc.perform(get("/api/diaries/{diaryId}/memo", diary.getId())
+                        .with(jwt().jwt(token -> token.subject(parent.getId().toString()))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data.memoContent").value(nullValue()));
+    }
+
+    @Test
+    void memoApiRejectsOtherParentsDiary() throws Exception {
+        Parent parent = parentRepository.save(Parent.create("Diary Memo Forbidden Parent"));
+        Parent otherParent = parentRepository.save(Parent.create("Diary Memo Owner"));
+        Child otherChild = childRepository.save(Child.create(
+                otherParent,
+                "Other Memo Child",
+                LocalDate.of(2021, 1, 1),
+                null,
+                null
+        ));
+        Diary diary = saveDiary(otherChild, LocalDate.of(2026, 7, 21), "Other Memo Diary");
+
+        mockMvc.perform(get("/api/diaries/{diaryId}/memo", diary.getId())
+                        .with(jwt().jwt(token -> token.subject(parent.getId().toString()))))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.error.code").value("RESOURCE_NOT_FOUND"));
+
+        mockMvc.perform(put("/api/diaries/{diaryId}/memo", diary.getId())
+                        .contentType(APPLICATION_JSON)
+                        .content("{\"memoContent\":\"권한 없는 메모\"}")
+                        .with(jwt().jwt(token -> token.subject(parent.getId().toString())))
+                        .with(csrf()))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.error.code").value("RESOURCE_NOT_FOUND"));
+
+        mockMvc.perform(delete("/api/diaries/{diaryId}/memo", diary.getId())
+                        .with(jwt().jwt(token -> token.subject(parent.getId().toString())))
+                        .with(csrf()))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.error.code").value("RESOURCE_NOT_FOUND"));
+    }
+
+    @Test
+    void saveDiaryMemoRejectsTooLongContent() throws Exception {
+        Parent parent = parentRepository.save(Parent.create("Diary Memo Validation Parent"));
+        Child child = childRepository.save(Child.create(
+                parent,
+                "Diary Memo Validation Child",
+                LocalDate.of(2020, 1, 1),
+                null,
+                null
+        ));
+        Diary diary = saveDiary(child, LocalDate.of(2026, 7, 21), "Memo Validation Diary");
+        String memoContent = "a".repeat(5001);
+
+        mockMvc.perform(put("/api/diaries/{diaryId}/memo", diary.getId())
+                        .contentType(APPLICATION_JSON)
+                        .content("{\"memoContent\":\"" + memoContent + "\"}")
+                        .with(jwt().jwt(token -> token.subject(parent.getId().toString())))
+                        .with(csrf()))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("INVALID_REQUEST"));
+    }
+
+    private Diary saveDiary(Child child, LocalDate diaryDate, String title) {
+        CallRoom callRoom = callRoomRepository.save(CallRoom.create(child));
+        Diary diary = Diary.create(callRoom, diaryDate);
+        diary.complete(title, "Generated diary body");
+        return diaryRepository.save(diary);
+    }
+
+    private Diary saveFailedDiary(Child child, LocalDate diaryDate) {
+        CallRoom callRoom = callRoomRepository.save(CallRoom.create(child));
+        Diary diary = Diary.create(callRoom, diaryDate);
+        diary.startProcessing();
+        diary.fail();
+        return diaryRepository.save(diary);
+    }
+}

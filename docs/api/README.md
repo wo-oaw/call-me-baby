@@ -24,7 +24,23 @@
 - 회원가입·로그인은 카카오·네이버·구글 OAuth Authorization Code 흐름을 사용합니다.
 - OAuth callback에는 자체 Access Token을 query string으로 넣지 않고 일회용 로그인 코드만 전달합니다.
 - OAuth provider 사용자 식별은 `provider + provider_user_id` 조합으로 합니다.
-- 동일 부모 계정에는 같은 OAuth provider를 중복 연결하지 않습니다. DB는 `(parent_id, provider)` unique 제약으로 이를 보장합니다.
+- OAuth 계정은 자동으로 병합하거나 서로 다른 provider를 기존 부모 계정에 연결하지 않습니다. 카카오·네이버·구글 계정은 각각 `provider + provider_user_id`로 별도의 부모 계정을 식별하며, 이메일도 병합 기준으로 사용하지 않습니다. DB의 `(parent_id, provider)` unique 제약은 동일 provider의 중복 연결을 방어합니다.
+- 부모 탈퇴는 `DELETE /api/parents/me`로 처리하며 데이터를 보존한 채 계정을 비활성화하고 Refresh Token을 폐기합니다.
+- `GET/PATCH /api/parents/me`의 부모 정보에는 OAuth provider(`kakao`, `naver`, `google`)가 `provider` 필드로 포함됩니다. 프론트는 이를 `authProvider` 저장소와 동기화합니다.
 - 그림일기 응답에는 AI 생성 제목 `title`이 포함되며 최대 100자입니다. 생성 전에는 `title`과 `body`가 `null`일 수 있습니다.
 - LiveKit Webhook은 일반 Bearer 인증이 아니라 LiveKit 서명 검증을 사용합니다.
 - SSE와 LiveKit Data Packet의 상세 계약은 [`../realtime/REALTIME_CONTRACT.md`](../realtime/REALTIME_CONTRACT.md)를 따릅니다.
+
+## 아이·관심사 구현 현황
+
+| 범위 | 상태 | 비고 |
+|---|---|---|
+| 아이 목록·생성·상세·수정·삭제 | 구현 완료 | `GET/POST /api/children`, `GET/PATCH/DELETE /api/children/{childId}` |
+| 아이 API 인증·소유권·최대 4명 제한 | 구현 완료 | 비인증·타 부모 접근·5번째 생성 테스트 포함 |
+| 기본 관심사 조회 | 구현 완료 | `GET /api/interests` |
+| 아이 관심사 조회·전체 변경 | 구현 완료 | `GET/PUT /api/children/{childId}/interests` |
+| AI 발견 관심사 조회·승인·거절 | 구현 완료 | `GET /api/children/{childId}/interest-suggestions`, `PATCH /api/children/{childId}/interest-suggestions/{interestId}` |
+| 통화 가능한 아이 조회 | 미구현 | `GET /api/children/callable`는 계약만 존재 |
+| 오늘의 그림 주제 조회 | 미구현 | `GET /api/children/{childId}/drawing-topics`는 계약만 존재 |
+
+아이 CRUD 응답에는 현재 관심사·통화 가능 여부를 포함하지 않습니다. 관심사는 별도 관심사 API를 사용합니다.

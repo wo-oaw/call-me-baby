@@ -57,6 +57,17 @@ spring:
             user-name-attribute: sub
 
 app:
+  child:
+    max-count: ${CHILD_MAX_COUNT:4}
+  call-room:
+    invite-base-url: ${CALL_ROOM_INVITE_BASE_URL:http://localhost:5173/call/invites}
+    child-lock-expiration-seconds: ${CALL_ROOM_CHILD_LOCK_EXPIRATION_SECONDS:3600}
+    invite-expiration-seconds: ${CALL_ROOM_INVITE_EXPIRATION_SECONDS:600}
+    guest-session-expiration-seconds: ${CALL_ROOM_GUEST_SESSION_EXPIRATION_SECONDS:3600}
+    livekit-token-expiration-seconds: ${CALL_ROOM_LIVEKIT_TOKEN_EXPIRATION_SECONDS:3600}
+    canvas-snapshot-expiration-seconds: ${CALL_ROOM_CANVAS_SNAPSHOT_EXPIRATION_SECONDS:7200}
+    suggestions-expiration-seconds: ${CALL_ROOM_SUGGESTIONS_EXPIRATION_SECONDS:7200}
+    stt-expiration-seconds: ${CALL_ROOM_STT_EXPIRATION_SECONDS:7200}
   cors:
     allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173}
   oauth:
@@ -73,3 +84,5 @@ app:
       secure: ${REFRESH_TOKEN_COOKIE_SECURE:false}
       same-site: ${REFRESH_TOKEN_COOKIE_SAME_SITE:Lax}
       cookie-path: /api/auth
+  h2-console:
+    enabled: false

@@ -1,0 +1,135 @@
+package com.callmebaby.diary.service;
+
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
+
+import com.callmebaby.callroom.entity.CallRoom;
+import com.callmebaby.callroom.entity.RoomStatus;
+import com.callmebaby.callroom.repository.CallRoomRepository;
+import com.callmebaby.common.exception.BusinessException;
+import com.callmebaby.common.exception.ErrorCode;
+import com.callmebaby.diary.dto.DiaryGenerationResponse;
+import com.callmebaby.diary.dto.DiaryStatusResponse;
+import com.callmebaby.diary.entity.Diary;
+import com.callmebaby.diary.entity.DiaryStatus;
+import com.callmebaby.diary.repository.DiaryRepository;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+public class DiaryCommandService {
+    private final DiaryRepository diaryRepository;
+    private final CallRoomRepository callRoomRepository;
+    private final DiaryGenerator diaryGenerator;
+    private final Clock clock;
+
+    @Autowired
+    public DiaryCommandService(
+            DiaryRepository diaryRepository,
+            CallRoomRepository callRoomRepository,
+            DiaryGenerator diaryGenerator
+    ) {
+        this(diaryRepository, callRoomRepository, diaryGenerator, Clock.systemUTC());
+    }
+
+    DiaryCommandService(
+            DiaryRepository diaryRepository,
+            CallRoomRepository callRoomRepository,
+            DiaryGenerator diaryGenerator,
+            Clock clock
+    ) {
+        this.diaryRepository = diaryRepository;
+        this.callRoomRepository = callRoomRepository;
+        this.diaryGenerator = diaryGenerator;
+        this.clock = clock;
+    }
+
+    @Transactional
+    public DiaryGenerationResponse requestDiaryGeneration(
+            Integer parentId,
+            Integer callRoomId,
+            String memoContent
+    ) {
+        CallRoom callRoom = callRoomRepository.findById(callRoomId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.RESOURCE_NOT_FOUND));
+        validateOwner(callRoom, parentId);
+        validateEnded(callRoom);
+
+        if (diaryRepository.existsByCallRoom_Id(callRoomId)) {
+            throw new BusinessException(ErrorCode.DUPLICATE_RESOURCE);
+        }
+
+        Instant requestedAt = clock.instant();
+        LocalDate diaryDate = requestedAt.atZone(ZoneOffset.UTC).toLocalDate();
+        Diary diary = Diary.create(callRoom, diaryDate);
+        if (memoContent != null) {
+            diary.saveMemo(memoContent);
+        }
+
+        diary.startProcessing();
+        diaryRepository.saveAndFlush(diary);
+        runGeneration(diary);
+
+        return DiaryGenerationResponse.of(diary, requestedAt);
+    }
+
+    @Transactional
+    public DiaryGenerationResponse retryDiaryGeneration(Integer parentId, Integer diaryId) {
+        Diary diary = diaryRepository.findByIdAndCallRoom_Child_Parent_Id(diaryId, parentId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.RESOURCE_NOT_FOUND));
+        if (diary.getDiaryStatus() != DiaryStatus.FAILED) {
+            throw new BusinessException(ErrorCode.INVALID_STATUS_TRANSITION);
+        }
+
+        Instant requestedAt = clock.instant();
+        diary.retry();
+        runGeneration(diary);
+        return DiaryGenerationResponse.of(diary, requestedAt);
+    }
+
+    @Transactional
+    public DiaryStatusResponse confirmDiary(Integer parentId, Integer diaryId) {
+        Diary diary = diaryRepository.findByIdAndCallRoom_Child_Parent_Id(diaryId, parentId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.RESOURCE_NOT_FOUND));
+        if (diary.getDiaryStatus() != DiaryStatus.COMPLETED) {
+            throw new BusinessException(ErrorCode.INVALID_STATUS_TRANSITION);
+        }
+
+        Instant confirmedAt = clock.instant();
+        diary.confirm();
+        return DiaryStatusResponse.confirmed(diary, confirmedAt);
+    }
+
+    @Transactional
+    public void deleteDiary(Integer parentId, Integer diaryId) {
+        Diary diary = diaryRepository.findByIdAndCallRoom_Child_Parent_Id(diaryId, parentId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.RESOURCE_NOT_FOUND));
+        diaryRepository.delete(diary);
+    }
+
+    private void validateOwner(CallRoom callRoom, Integer parentId) {
+        Integer ownerParentId = callRoom.getChild().getParent().getId();
+        if (!ownerParentId.equals(parentId)) {
+            throw new BusinessException(ErrorCode.RESOURCE_NOT_FOUND);
+        }
+    }
+
+    private void validateEnded(CallRoom callRoom) {
+        if (callRoom.getRoomStatus() != RoomStatus.ENDED) {
+            throw new BusinessException(ErrorCode.INVALID_STATUS_TRANSITION);
+        }
+    }
+
+    private void runGeneration(Diary diary) {
+        // TODO: 동기 Mock 호출을 비동기 FastAPI AI 생성 작업으로 교체
+        try {
+            DiaryGenerationResult result = diaryGenerator.generate(diary);
+            diary.complete(result.title(), result.body());
+        } catch (RuntimeException exception) {
+            diary.fail();
+        }
+    }
+}

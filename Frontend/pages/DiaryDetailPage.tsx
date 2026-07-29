@@ -1,9 +1,107 @@
+import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { Button } from "../components/common/Button";
 import { EmptyState } from "../components/common/EmptyState";
-import { Placeholder } from "../components/common/Placeholder";
+import { DiaryArtwork } from "../components/diary/DiaryArtwork";
+import { ROUTES } from "../constants/routes";
 import { mockChildren } from "../data/mockChildren";
 import { mockDiaries } from "../data/mockDiaries";
-import { ROUTES } from "../constants/routes";
 
-export function DiaryDetailPage() { const { diaryId } = useParams(); const diary = mockDiaries.find((item) => String(item.id) === diaryId); if (!diary) return <EmptyState title="그림일기를 찾을 수 없어요." action={<Button to={ROUTES.diary}>목록으로 돌아가기</Button>} />; const child = mockChildren.find((item) => item.id === diary.childId); return <div className="page-stack"><div className="detail-heading"><div><p className="eyebrow">MEMORY DIARY</p><h1>{diary.title}</h1><div className="detail-meta"><span>{diary.date}</span><span>{diary.duration}</span><span className="detail-chip">{child?.name}와 함께</span></div></div><Button variant="secondary" to={ROUTES.diary}>← 목록으로</Button></div><div className="diary-detail-book"><section className="detail-art-panel"><p className="paper-label">TODAY'S DRAWING</p><Placeholder className="detail-art-placeholder" icon="✦" label="그림일기 그림" description="AI가 생성한 이미지가 이곳에 표시됩니다." /><p className="detail-caption">아이와 보호자가 함께 만든 오늘의 그림이에요.</p></section><section className="detail-transcript"><div className="transcript-heading"><div><p className="section-label">CONVERSATION</p><h2>오늘의 대화</h2></div><span className="stt-badge">AI 요약 준비됨</span></div><div className="transcript-list">{diary.conversation.map((line, index) => <p key={index}><strong className={line.speaker === "보호자" ? "parent" : ""}>{line.speaker}</strong><span>{line.text}</span></p>)}</div><p className="helper-text">통화 중 나눈 대화를 바탕으로 만들어진 기록이에요.</p></section></div><div className="detail-navigation"><Link to={ROUTES.diaryDetail(Math.max(1, diary.id - 1))}>← 이전 기록</Link><span>CallMeBaby와 함께한 하루</span><Link to={ROUTES.diaryDetail(Math.min(mockDiaries.length, diary.id + 1))}>다음 기록 →</Link></div></div>; }
+function formatDiaryDate(date: string, time: string) {
+  const [year, month, day] = date.split("-").map(Number);
+  return `${year}년 ${month}월 ${day}일 ${time}`;
+}
+
+const MANUSCRIPT_COLUMNS = 20;
+const MANUSCRIPT_MIN_ROWS = 16;
+
+function createManuscriptCells(story: string) {
+  const characters = Array.from(story.replace(/\r?\n/g, " "));
+  const requiredRows = Math.ceil(characters.length / MANUSCRIPT_COLUMNS);
+  const rowCount = Math.max(MANUSCRIPT_MIN_ROWS, requiredRows);
+
+  return Array.from(
+    { length: rowCount * MANUSCRIPT_COLUMNS },
+    (_, index) => characters[index] ?? " ",
+  );
+}
+
+export function DiaryDetailPage() {
+  const { diaryId } = useParams();
+  const [activePage, setActivePage] = useState<"diary" | "memo">("diary");
+  const diary = mockDiaries.find((item) => String(item.id) === diaryId);
+
+  if (!diary) {
+    return (
+      <EmptyState
+        title="그림일기를 찾을 수 없어요."
+        action={<Button to={ROUTES.diary}>목록으로 돌아가기</Button>}
+      />
+    );
+  }
+
+  const child = mockChildren.find((item) => item.id === diary.childId);
+  const manuscriptCells = createManuscriptCells(diary.story);
+
+  return (
+    <div className="diary-detail-page">
+      <header className="diary-detail-heading">
+        <Link to={ROUTES.diary} aria-label="그림일기 목록으로 돌아가기">‹</Link>
+        <h1>{child?.name ?? "아이"}의 그림일기</h1>
+      </header>
+
+      <article className="diary-detail-book-new">
+        {diary.memo && (
+          <button
+            type="button"
+            className={`diary-memo-index ${activePage === "memo" ? "is-active" : ""}`}
+            aria-pressed={activePage === "memo"}
+            onClick={() => setActivePage((current) => current === "memo" ? "diary" : "memo")}
+          >
+            메모
+          </button>
+        )}
+
+        <section className="diary-detail-art-side">
+          <div className="diary-detail-polaroid">
+            <span className="diary-tape" aria-hidden="true" />
+            <DiaryArtwork variant={diary.artwork} />
+            <strong>{formatDiaryDate(diary.date, diary.time)}</strong>
+          </div>
+          <span className="diary-pencil" aria-hidden="true">✎</span>
+        </section>
+
+        <section className="diary-detail-writing" aria-live="polite">
+          {activePage === "memo" && diary.memo ? (
+            <div className="diary-memo-paper">
+              <img
+                className="diary-memo-image"
+                src="/images/parent-memo-note.png"
+                alt=""
+                aria-hidden="true"
+              />
+              <div className="diary-memo-writing">
+                <p>{diary.memo}</p>
+              </div>
+            </div>
+          ) : (
+            <div className="diary-story-paper">
+              <p className="diary-story-accessible">{diary.story}</p>
+              <div className="diary-manuscript-grid" aria-hidden="true">
+                {manuscriptCells.map((character, index) => (
+                  <span key={index}>
+                    {character === " " ? "\u00a0" : character}
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
+        </section>
+
+        <div className="diary-book-rings" aria-hidden="true">
+          <span /><span /><span /><span />
+        </div>
+      </article>
+    </div>
+  );
+}

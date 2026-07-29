@@ -1,5 +1,51 @@
+import { useEffect } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
 import { Button } from "../components/common/Button";
-import { Placeholder } from "../components/common/Placeholder";
+import { FIGMA_ASSETS } from "../constants/figmaAssets";
 import { ROUTES } from "../constants/routes";
+import { getStoredChildren } from "../data/childrenStorage";
 
-export function VideoCallPage() { return <div className="call-page"><div className="call-topbar"><div><span className="live-dot" /><strong>서윤</strong>와 통화 중<span className="call-time">12:48</span></div><span>연결 상태 양호</span></div><div className="video-stage"><Placeholder className="remote-video" icon="☼" label="아이 화면" description="LiveKit 영상 연결 후 아이의 화면이 표시됩니다." /><div className="self-video"><Placeholder label="내 화면" icon="◉" /></div><div className="coach-panel"><span className="coach-icon">✦</span><div><p className="section-label">AI QUESTION</p><h2>오늘 가장 재미있었던 일은 뭐였나요?</h2><p>아이의 이야기를 기다려주세요.</p></div></div></div><div className="call-controls"><Button variant="secondary">🎙 음소거</Button><Button variant="secondary" to={ROUTES.drawing}>✎ 그림판 열기</Button><Button variant="danger" to={ROUTES.diary}>통화 종료</Button></div></div>; }
+export function VideoCallPage() {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const childId = (location.state as { childId?: number } | null)?.childId;
+  const children = getStoredChildren();
+  const child = children.find((item) => item.id === childId) ?? children[0];
+
+  useEffect(() => {
+    if (children.length === 0) navigate(ROUTES.children, { replace: true });
+  }, [children.length, navigate]);
+
+  if (!child) {
+    return null;
+  }
+
+  return (
+    <div className="call-page call-selected-child-page">
+      <section className="call-selected-child" aria-labelledby="selected-child-title">
+        <div className="call-selected-child-profile">
+          <img
+            src={child.profileImage || FIGMA_ASSETS.registerAvatar}
+            alt=""
+          />
+          <h1 id="selected-child-title">{child.name}</h1>
+        </div>
+        <div className="call-selected-child-actions">
+          <Button
+            className="call-start-button"
+            onClick={() => navigate(ROUTES.callWaiting, { state: { childId: child.id } })}
+          >
+            영상통화 시작
+          </Button>
+          <Button
+            className="call-reselect-button"
+            variant="secondary"
+            onClick={() => navigate(ROUTES.children)}
+          >
+            아이 다시 선택
+          </Button>
+        </div>
+      </section>
+    </div>
+  );
+}

@@ -32,6 +32,7 @@ dependencies {
     implementation 'org.flywaydb:flyway-mysql'
     implementation 'io.livekit:livekit-server:0.13.0'
     compileOnly 'org.projectlombok:lombok'
+    implementation 'org.springframework.boot:spring-boot-h2console'
     runtimeOnly 'com.h2database:h2'
     runtimeOnly 'com.mysql:mysql-connector-j'
     annotationProcessor 'org.projectlombok:lombok'

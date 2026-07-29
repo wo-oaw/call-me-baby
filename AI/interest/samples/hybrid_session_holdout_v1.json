@@ -1,0 +1,127 @@
+{
+  "version": "1.0.0",
+  "frozenBeforePolicyEvaluation": true,
+  "description": "Kiwi·빈도·E5 개선 정책을 검증하는 새로운 통화형 holdout 20건",
+  "samples": [
+    {
+      "id": "holdout-role-play-context",
+      "childUtterances": ["나는 의사인 척하고 인형을 치료했어.", "다음에도 이렇게 놀고 싶어."],
+      "expectedInterestKeys": ["ROLE_PLAY"],
+      "expectedPendingKeys": ["ROLE_PLAY"]
+    },
+    {
+      "id": "holdout-board-game-repeat",
+      "childUtterances": ["주사위를 던지고 나온 만큼 움직였어.", "내 차례에 말을 세 칸 옮겼어."],
+      "expectedInterestKeys": ["BOARD_CARD_GAME"],
+      "expectedPendingKeys": ["BOARD_CARD_GAME"]
+    },
+    {
+      "id": "holdout-drawing-positive",
+      "childUtterances": ["하얀 종이에 무지개빛으로 우리 집을 표현하는 게 재미있어."],
+      "expectedInterestKeys": ["DRAWING_COLORING"],
+      "expectedPendingKeys": ["DRAWING_COLORING"]
+    },
+    {
+      "id": "holdout-earth-repeat",
+      "childUtterances": ["땅속에서 뜨거운 것이 올라와 산에서 터졌어.", "돌이 녹아서 흘러가는 모습이 신기했어."],
+      "expectedInterestKeys": ["EARTH_NATURE"],
+      "expectedPendingKeys": ["EARTH_NATURE"]
+    },
+    {
+      "id": "holdout-foreign-positive",
+      "childUtterances": ["다른 나라 사람이 쓰는 말로 인사하는 게 재미있어."],
+      "expectedInterestKeys": ["FOREIGN_LANGUAGE"],
+      "expectedPendingKeys": ["FOREIGN_LANGUAGE"]
+    },
+    {
+      "id": "holdout-cooking-repeat",
+      "childUtterances": ["달걀하고 우유를 그릇에서 저었어.", "반죽이 익으니까 달콤한 냄새가 났어."],
+      "expectedInterestKeys": ["COOKING_BAKING"],
+      "expectedPendingKeys": ["COOKING_BAKING"]
+    },
+    {
+      "id": "holdout-chores-positive",
+      "childUtterances": ["내 장난감을 제자리에 놓고 방을 깨끗하게 하는 게 좋아."],
+      "expectedInterestKeys": ["HOME_CHORES_ROUTINE"],
+      "expectedPendingKeys": ["HOME_CHORES_ROUTINE"]
+    },
+    {
+      "id": "holdout-camping-repeat",
+      "childUtterances": ["밖에서 천으로 만든 집 안에서 잤어.", "아침에는 숲길을 오래 걸었어."],
+      "expectedInterestKeys": ["CAMPING_HIKING_WALK"],
+      "expectedPendingKeys": ["CAMPING_HIKING_WALK"]
+    },
+    {
+      "id": "holdout-photo-positive",
+      "childUtterances": ["내가 장면을 찍어서 이어 붙이는 게 제일 좋아."],
+      "expectedInterestKeys": ["PHOTO_VIDEO_CREATE"],
+      "expectedPendingKeys": ["PHOTO_VIDEO_CREATE"]
+    },
+    {
+      "id": "holdout-science-repeat",
+      "childUtterances": ["색이 다른 물 두 개를 섞어 봤어.", "무슨 색으로 변하는지 다시 확인했어."],
+      "expectedInterestKeys": ["SCIENCE_EXPERIMENT"],
+      "expectedPendingKeys": ["SCIENCE_EXPERIMENT"]
+    },
+    {
+      "id": "holdout-unrelated-school",
+      "childUtterances": ["교실 문을 열고 들어갔어.", "가방을 의자 옆에 두고 앉았어."],
+      "expectedInterestKeys": [],
+      "expectedPendingKeys": []
+    },
+    {
+      "id": "holdout-dinosaur-negative",
+      "childUtterances": ["아주 옛날에 살던 커다란 생물은 무서워서 싫어."],
+      "expectedInterestKeys": ["DINOSAURS"],
+      "expectedPendingKeys": []
+    },
+    {
+      "id": "holdout-zoo-once",
+      "childUtterances": ["울타리 안에서 기린이 나뭇잎 먹는 걸 봤어."],
+      "expectedInterestKeys": ["ZOO_AQUARIUM_FARM"],
+      "expectedPendingKeys": []
+    },
+    {
+      "id": "holdout-game-direct-positive",
+      "childUtterances": ["마인크래프트에서 집 만드는 게 재미있어."],
+      "expectedInterestKeys": ["DIGITAL_GAMES"],
+      "expectedPendingKeys": ["DIGITAL_GAMES"]
+    },
+    {
+      "id": "holdout-pet-repeat",
+      "childUtterances": ["우리 집 멍멍이한테 밥을 줬어.", "멍멍이랑 밖에서 천천히 걸었어."],
+      "expectedInterestKeys": ["PETS"],
+      "expectedPendingKeys": ["PETS"]
+    },
+    {
+      "id": "holdout-ball-negative-swim-positive",
+      "childUtterances": ["공 차는 건 싫어.", "물속에서 헤엄치는 건 정말 좋아해."],
+      "expectedInterestKeys": ["BALL_SPORTS", "SWIMMING_WATER_PLAY"],
+      "expectedPendingKeys": ["SWIMMING_WATER_PLAY"]
+    },
+    {
+      "id": "holdout-family-experience",
+      "childUtterances": ["엄마랑 동생이랑 식탁에 같이 앉았어."],
+      "expectedInterestKeys": ["FAMILY"],
+      "expectedPendingKeys": []
+    },
+    {
+      "id": "holdout-robot-repeat",
+      "childUtterances": ["명령을 넣었더니 기계가 앞으로 갔어.", "이번에는 오른쪽으로 움직이게 시켰어."],
+      "expectedInterestKeys": ["ROBOT_CODING_AI"],
+      "expectedPendingKeys": ["ROBOT_CODING_AI"]
+    },
+    {
+      "id": "holdout-insect-repeat",
+      "childUtterances": ["잎 아래에 다리가 여섯 개 달린 작은 생물이 있었어.", "그 작은 생물이 어디로 가는지 계속 봤어."],
+      "expectedInterestKeys": ["INSECTS_SMALL_CREATURES"],
+      "expectedPendingKeys": ["INSECTS_SMALL_CREATURES"]
+    },
+    {
+      "id": "holdout-video-pronoun-context",
+      "childUtterances": ["장면을 여러 번 찍어서 짧게 이어 봤어.", "그거 다음에도 또 하고 싶어."],
+      "expectedInterestKeys": ["PHOTO_VIDEO_CREATE"],
+      "expectedPendingKeys": ["PHOTO_VIDEO_CREATE"]
+    }
+  ]
+}

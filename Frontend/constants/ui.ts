@@ -1,6 +1,5 @@
 export const MAX_CHILDREN = 4;
 export const DEFAULT_CALL_DURATION = "12분 48초";
-export const SOCIAL_LOGIN_PROVIDERS = ["카카오", "네이버", "구글"];
 
 export const DRAWING_COLORS = [
   { name: "노랑", value: "#FFD84D" },

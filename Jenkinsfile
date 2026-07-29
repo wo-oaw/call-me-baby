@@ -1,3 +1,41 @@
+def sendMattermostNotify(String result, Map info = [:]) {
+    def target = info.target ?: 'backend'
+    def titleLine = result == 'SUCCESS'
+            ? "## Jenkins ${target} deployment success"
+            : result == 'NOT_BUILT'
+                    ? "## Jenkins ${target} deployment skipped"
+                    : "## Jenkins ${target} deployment failed"
+
+    def lines = []
+    if (info.branch) {
+        lines << "**Branch**: ${info.branch}"
+    }
+    if (info.commit) {
+        lines << "**Commit**: ${info.commit}"
+    }
+    if (info.buildUrl) {
+        lines << "**Build**: [Details](${info.buildUrl})"
+    }
+    if (info.details) {
+        lines << "**Details**: ${info.details}"
+    }
+
+    def text = titleLine + (lines ? "\n\n" + lines.join("\n") : "")
+
+    writeFile file: 'mattermost-payload.json', text: groovy.json.JsonOutput.toJson([
+            text    : text,
+            username: 'Jenkins'
+    ])
+
+    withCredentials([string(credentialsId: 'mattermost-webhook', variable: 'MM_WEBHOOK')]) {
+        sh '''
+            curl -sS -f -X POST -H 'Content-Type: application/json' \
+              --data-binary @mattermost-payload.json \
+              "$MM_WEBHOOK" || true
+        '''
+    }
+}
+
 pipeline {
     agent any
 
@@ -6,11 +44,14 @@ pipeline {
         string(name: 'EC2_HOST', defaultValue: 'i15B101.p.ssafy.io', description: 'EC2 host or domain')
         string(name: 'DEPLOY_DIR', defaultValue: '/opt/callmebaby/backend', description: 'Deployment directory on EC2')
         string(name: 'HEALTH_URL', defaultValue: 'http://localhost:8080/actuator/health', description: 'Health check URL from EC2')
+        string(name: 'VERCEL_ORG_ID', defaultValue: 'team_lfiAss8SFPneV5h7n2AsXBWs', description: 'Vercel team/org ID')
+        string(name: 'VERCEL_PROJECT_ID', defaultValue: 'prj_1IiwaxEvdEjLxNZuzAmHsEKjH1Or', description: 'Vercel frontend project ID')
     }
 
     environment {
         DOCKERHUB_CREDENTIALS_ID = 'dockerhub-credentials'
         EC2_SSH_CREDENTIALS_ID = 'ec2-ssh-key'
+        VERCEL_CREDENTIALS_ID = 'vercel-token'
     }
 
     stages {
@@ -20,7 +61,80 @@ pipeline {
             }
         }
 
+        stage('Check Changes') {
+            steps {
+                script {
+                    env.BACKEND_CHANGED = 'false'
+                    env.FRONTEND_CHANGED = 'false'
+                    env.FRONTEND_DEPLOYMENT_URL = ''
+
+                    def changedFiles = sh(
+                            script: '''
+                                parents="$(git rev-list --parents -n 1 "$GIT_COMMIT")"
+                                set -- $parents
+
+                                if [ "$#" -gt 2 ]; then
+                                    git diff --name-only "$GIT_COMMIT^1" "$GIT_COMMIT"
+                                elif [ -n "$GIT_PREVIOUS_COMMIT" ] && git cat-file -e "$GIT_PREVIOUS_COMMIT^{commit}" 2>/dev/null; then
+                                    git diff --name-only "$GIT_PREVIOUS_COMMIT" "$GIT_COMMIT"
+                                elif [ -n "$GIT_PREVIOUS_SUCCESSFUL_COMMIT" ] && git cat-file -e "$GIT_PREVIOUS_SUCCESSFUL_COMMIT^{commit}" 2>/dev/null; then
+                                    git diff --name-only "$GIT_PREVIOUS_SUCCESSFUL_COMMIT" "$GIT_COMMIT"
+                                else
+                                    git diff-tree --no-commit-id --name-only -r -m "$GIT_COMMIT"
+                                fi
+                            ''',
+                            returnStdout: true
+                    ).trim()
+
+                    if (!changedFiles) {
+                        echo 'No change list was available. Continuing backend and frontend deployment.'
+                        env.BACKEND_CHANGED = 'true'
+                        env.FRONTEND_CHANGED = 'true'
+                        return
+                    }
+
+                    def pipelineChanged = changedFiles.readLines().any { file ->
+                        file == 'Jenkinsfile'
+                    }
+
+                    def backendChanged = changedFiles.readLines().any { file ->
+                        pipelineChanged ||
+                                file.startsWith('AI/') ||
+                                file.startsWith('Backend/') ||
+                                file.startsWith('infra/')
+                    }
+
+                    def frontendChanged = changedFiles.readLines().any { file ->
+                        pipelineChanged ||
+                                file.startsWith('Frontend/')
+                    }
+
+                    env.BACKEND_CHANGED = backendChanged ? 'true' : 'false'
+                    env.FRONTEND_CHANGED = frontendChanged ? 'true' : 'false'
+
+                    if (backendChanged) {
+                        echo "Backend-related changes detected:\n${changedFiles}"
+                    } else {
+                        echo "No backend-related changes detected. Skipping backend deployment.\n${changedFiles}"
+                    }
+
+                    if (frontendChanged) {
+                        echo "Frontend-related changes detected:\n${changedFiles}"
+                    } else {
+                        echo "No frontend-related changes detected. Skipping frontend deployment.\n${changedFiles}"
+                    }
+
+                    if (!backendChanged && !frontendChanged) {
+                        currentBuild.result = 'NOT_BUILT'
+                    }
+                }
+            }
+        }
+
         stage('Preflight') {
+            when {
+                expression { env.BACKEND_CHANGED == 'true' }
+            }
             steps {
                 sh '''
                     java -version
@@ -31,6 +145,9 @@ pipeline {
         }
 
         stage('Gradle Test and Build') {
+            when {
+                expression { env.BACKEND_CHANGED == 'true' }
+            }
             steps {
                 dir('Backend') {
                     sh '''
@@ -42,6 +159,9 @@ pipeline {
         }
 
         stage('Docker Build') {
+            when {
+                expression { env.BACKEND_CHANGED == 'true' }
+            }
             steps {
                 script {
                     env.IMAGE_TAG = "${params.DOCKER_IMAGE}:${env.BUILD_NUMBER}"
@@ -54,6 +174,9 @@ pipeline {
         }
 
         stage('Docker Push') {
+            when {
+                expression { env.BACKEND_CHANGED == 'true' }
+            }
             steps {
                 withCredentials([usernamePassword(credentialsId: env.DOCKERHUB_CREDENTIALS_ID, usernameVariable: 'DOCKERHUB_USERNAME', passwordVariable: 'DOCKERHUB_TOKEN')]) {
                     sh '''
@@ -66,6 +189,9 @@ pipeline {
         }
 
         stage('Deploy to EC2') {
+            when {
+                expression { env.BACKEND_CHANGED == 'true' }
+            }
             steps {
                 withCredentials([sshUserPrivateKey(credentialsId: env.EC2_SSH_CREDENTIALS_ID, keyFileVariable: 'SSH_KEY', usernameVariable: 'SSH_USER')]) {
                     sh '''
@@ -77,6 +203,9 @@ pipeline {
         }
 
         stage('Health Check') {
+            when {
+                expression { env.BACKEND_CHANGED == 'true' }
+            }
             steps {
                 withCredentials([sshUserPrivateKey(credentialsId: env.EC2_SSH_CREDENTIALS_ID, keyFileVariable: 'SSH_KEY', usernameVariable: 'SSH_USER')]) {
                     script {
@@ -112,10 +241,77 @@ pipeline {
                 }
             }
         }
+
+        stage('Deploy Frontend to Vercel') {
+            when {
+                expression { env.FRONTEND_CHANGED == 'true' }
+            }
+            steps {
+                script {
+                    withEnv([
+                            "VERCEL_WORKDIR=${env.WORKSPACE}/Frontend",
+                            "VERCEL_ORG_ID=${params.VERCEL_ORG_ID}",
+                            "VERCEL_PROJECT_ID=${params.VERCEL_PROJECT_ID}"
+                    ]) {
+                        withCredentials([string(credentialsId: env.VERCEL_CREDENTIALS_ID, variable: 'VERCEL_TOKEN')]) {
+                            def deployOutput = sh(
+                                    script: '''
+                                        set -eu
+                                        docker run --rm \
+                                          --volumes-from jenkins \
+                                          -e VERCEL_TOKEN="$VERCEL_TOKEN" \
+                                          -e VERCEL_ORG_ID="$VERCEL_ORG_ID" \
+                                          -e VERCEL_PROJECT_ID="$VERCEL_PROJECT_ID" \
+                                          -w "$VERCEL_WORKDIR" \
+                                          node:22-alpine \
+                                          sh -c 'npm install --global vercel && vercel pull --yes --environment=production --token="$VERCEL_TOKEN" && vercel deploy --prod --yes --token="$VERCEL_TOKEN"'
+                                    ''',
+                                    returnStdout: true
+                            ).trim()
+
+                            echo deployOutput
+                            env.FRONTEND_DEPLOYMENT_URL = deployOutput.readLines().last()
+                        }
+                    }
+                }
+            }
+        }
     }
 
     post {
         always {
+            script {
+                def buildResult = currentBuild.currentResult
+                def branch = env.BRANCH_NAME ?: env.GIT_BRANCH ?: 'unknown'
+                def commit = env.GIT_COMMIT ? env.GIT_COMMIT.take(8) : ''
+                def targets = []
+                if (env.BACKEND_CHANGED == 'true') {
+                    targets << 'backend'
+                }
+                if (env.FRONTEND_CHANGED == 'true') {
+                    targets << 'frontend'
+                }
+                def target = targets ? targets.join(' + ') : 'deployment'
+
+                if (env.BACKEND_CHANGED == 'false' && env.FRONTEND_CHANGED == 'false') {
+                    sendMattermostNotify('NOT_BUILT', [
+                            target  : target,
+                            branch  : branch,
+                            commit  : commit,
+                            buildUrl: env.BUILD_URL,
+                            details : 'No AI, Backend, Frontend, infra, or Jenkinsfile changes. Deployment skipped.'
+                    ])
+                } else {
+                    def details = env.FRONTEND_DEPLOYMENT_URL ? "Frontend deployment: ${env.FRONTEND_DEPLOYMENT_URL}" : null
+                    sendMattermostNotify(buildResult, [
+                            target  : target,
+                            branch  : branch,
+                            commit  : commit,
+                            buildUrl: env.BUILD_URL,
+                            details : details
+                    ])
+                }
+            }
             sh 'docker logout || true'
         }
     }

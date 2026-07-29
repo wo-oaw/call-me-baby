@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "server": "vite --mode child --host localhost --open",
     "build": "tsc -b && vite build",
     "preview": "vite preview"
   },
