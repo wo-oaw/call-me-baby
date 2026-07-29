@@ -97,6 +97,26 @@ class CallRoomRedisServiceIntegrationTest {
         assertThat(redisService.findCanvasSnapshot(CALL_ROOM_ID + 1)).isEmpty();
     }
 
+    @Test
+    void savesCanvasSnapshotOnlyWhenVersionIncreases() {
+        assertThat(redisService.saveCanvasSnapshotIfVersionNewer(CALL_ROOM_ID, 2, "{\"version\":2}")).isTrue();
+        assertThat(redisService.saveCanvasSnapshotIfVersionNewer(CALL_ROOM_ID, 2, "{\"version\":2}")).isFalse();
+        assertThat(redisService.saveCanvasSnapshotIfVersionNewer(CALL_ROOM_ID, 1, "{\"version\":1}")).isFalse();
+        assertThat(redisService.saveCanvasSnapshotIfVersionNewer(CALL_ROOM_ID, 3, "{\"version\":3}")).isTrue();
+
+        assertThat(redisService.findCanvasSnapshot(CALL_ROOM_ID)).contains("{\"version\":3}");
+    }
+
+    @Test
+    void expiresCanvasSnapshotSavedByVersionGuard() throws InterruptedException {
+        assertThat(redisService.saveCanvasSnapshotIfVersionNewer(CALL_ROOM_ID, 1, "{\"version\":1}")).isTrue();
+        assertThat(redisService.findCanvasSnapshot(CALL_ROOM_ID)).contains("{\"version\":1}");
+
+        awaitMissing(() -> redisService.findCanvasSnapshot(CALL_ROOM_ID));
+
+        assertThat(redisService.findCanvasSnapshot(CALL_ROOM_ID)).isEmpty();
+    }
+
     private void awaitMissing(SupplierWithException<Optional<String>> lookup) throws InterruptedException {
         long deadline = System.nanoTime() + Duration.ofSeconds(3).toNanos();
         while (System.nanoTime() < deadline) {

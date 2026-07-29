@@ -215,6 +215,63 @@ class CallRoomRedisServiceTest {
     }
 
     @Test
+    void savesCanvasSnapshotOnlyWhenVersionIsNewer() {
+        when(redisTemplate.execute(
+                org.mockito.ArgumentMatchers.<RedisScript<Long>>any(),
+                eq(List.of("call:canvas:15")),
+                eq("2"),
+                eq("{\"version\":2}"),
+                eq("7200")
+        )).thenReturn(1L);
+
+        boolean saved = service.saveCanvasSnapshotIfVersionNewer(15, 2, "{\"version\":2}");
+
+        assertThat(saved).isTrue();
+    }
+
+    @Test
+    void rejectsCanvasSnapshotWhenVersionIsStale() {
+        when(redisTemplate.execute(
+                org.mockito.ArgumentMatchers.<RedisScript<Long>>any(),
+                eq(List.of("call:canvas:15")),
+                eq("2"),
+                eq("{\"version\":2}"),
+                eq("7200")
+        )).thenReturn(0L);
+
+        boolean saved = service.saveCanvasSnapshotIfVersionNewer(15, 2, "{\"version\":2}");
+
+        assertThat(saved).isFalse();
+    }
+
+    @Test
+    void convertsCanvasSnapshotReadFailureToBusinessException() {
+        when(valueOperations.get("call:canvas:15"))
+                .thenThrow(new RedisConnectionFailureException("redis unavailable"));
+
+        assertThatThrownBy(() -> service.findCanvasSnapshot(15))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.INTERNAL_SERVER_ERROR);
+    }
+
+    @Test
+    void convertsCanvasSnapshotVersionSaveFailureToBusinessException() {
+        when(redisTemplate.execute(
+                org.mockito.ArgumentMatchers.<RedisScript<Long>>any(),
+                eq(List.of("call:canvas:15")),
+                eq("2"),
+                eq("{\"version\":2}"),
+                eq("7200")
+        )).thenThrow(new RedisConnectionFailureException("redis unavailable"));
+
+        assertThatThrownBy(() -> service.saveCanvasSnapshotIfVersionNewer(15, 2, "{\"version\":2}"))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.INTERNAL_SERVER_ERROR);
+    }
+
+    @Test
     void tracksLiveKitParticipantsWithTokenTtl() {
         service.markParticipantJoined(15, "parent-1-room-15");
 
