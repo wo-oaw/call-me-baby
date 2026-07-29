@@ -4,6 +4,7 @@ import java.security.SecureRandom;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.Base64;
+import java.util.Optional;
 import java.util.UUID;
 
 import com.callmebaby.callroom.config.CallRoomProperties;
@@ -14,6 +15,7 @@ import com.callmebaby.callroom.dto.CallRoomLiveKitTokenResponse;
 import com.callmebaby.callroom.dto.CallRoomResponse;
 import com.callmebaby.callroom.dto.CallRoomStatusResponse;
 import com.callmebaby.callroom.dto.CanvasSnapshotRequest;
+import com.callmebaby.callroom.dto.CanvasSnapshotResponse;
 import com.callmebaby.callroom.dto.CanvasSnapshotSaveResponse;
 import com.callmebaby.callroom.dto.ChildJoinResponse;
 import com.callmebaby.callroom.entity.CallRoom;
@@ -246,7 +248,7 @@ public class CallRoomService {
         }
 
         Instant savedAt = now();
-        CanvasSnapshotPayload payload = new CanvasSnapshotPayload(
+        CanvasSnapshotResponse payload = new CanvasSnapshotResponse(
                 callRoom.getId(),
                 request.version(),
                 request.width(),
@@ -256,6 +258,14 @@ public class CallRoomService {
         );
         redisService.saveCanvasSnapshot(callRoom.getId(), serialize(payload));
         return new CanvasSnapshotSaveResponse(callRoom.getId(), request.version(), savedAt);
+    }
+
+    @Transactional(readOnly = true)
+    public Optional<CanvasSnapshotResponse> getCanvasSnapshot(Integer parentId, Integer callRoomId) {
+        findActiveParent(parentId);
+        findOwnedCallRoom(parentId, callRoomId);
+        return redisService.findCanvasSnapshot(callRoomId)
+                .map(this::deserializeCanvasSnapshot);
     }
 
     @Transactional
@@ -409,6 +419,14 @@ public class CallRoomService {
         }
     }
 
+    private CanvasSnapshotResponse deserializeCanvasSnapshot(String value) {
+        try {
+            return objectMapper.readValue(value, CanvasSnapshotResponse.class);
+        } catch (Exception exception) {
+            throw new BusinessException(ErrorCode.INTERNAL_SERVER_ERROR, "Canvas snapshot deserialization failed");
+        }
+    }
+
     private void releaseChildLock(CallRoom callRoom) {
         redisService.releaseChildLock(callRoom.getChild().getId(), callRoom.getId());
     }
@@ -427,13 +445,4 @@ public class CallRoomService {
     private record GuestSessionPayload(Integer callRoomId, Integer childId, Instant expiresAt) {
     }
 
-    private record CanvasSnapshotPayload(
-            Integer callRoomId,
-            Integer version,
-            Integer width,
-            Integer height,
-            Object objects,
-            Instant savedAt
-    ) {
-    }
 }

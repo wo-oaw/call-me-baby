@@ -6,6 +6,7 @@ import java.time.LocalDate;
 import java.util.Base64;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Optional;
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 
@@ -37,6 +38,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.http.MediaType.APPLICATION_JSON;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -186,6 +188,65 @@ class CallRoomLiveKitIntegrationTest {
                 .contains("\"height\":768")
                 .contains("\"strokeId\":\"stroke-1\"")
                 .contains("\"savedAt\":");
+    }
+
+    @Test
+    void parentGetsCanvasSnapshotForOwnedCallRoom() throws Exception {
+        Parent parent = parentRepository.save(Parent.create("Canvas Parent"));
+        Child child = childRepository.save(Child.create(
+                parent,
+                "Canvas Child",
+                LocalDate.of(2020, 1, 1),
+                null,
+                null
+        ));
+        CallRoom callRoom = callRoomRepository.save(CallRoom.create(child));
+        when(redisService.findCanvasSnapshot(callRoom.getId())).thenReturn(Optional.of("""
+                {
+                  "callRoomId": %d,
+                  "version": 2,
+                  "width": 1024,
+                  "height": 768,
+                  "objects": [
+                    {
+                      "type": "path",
+                      "strokeId": "stroke-1"
+                    }
+                  ],
+                  "savedAt": "2026-07-29T00:00:00Z"
+                }
+                """.formatted(callRoom.getId())));
+
+        mockMvc.perform(get("/api/call-rooms/{callRoomId}/canvas-snapshot", callRoom.getId())
+                        .with(jwt().jwt(token -> token.subject(parent.getId().toString()))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data.callRoomId").value(callRoom.getId()))
+                .andExpect(jsonPath("$.data.version").value(2))
+                .andExpect(jsonPath("$.data.width").value(1024))
+                .andExpect(jsonPath("$.data.height").value(768))
+                .andExpect(jsonPath("$.data.objects[0].strokeId").value("stroke-1"))
+                .andExpect(jsonPath("$.data.savedAt").value("2026-07-29T00:00:00Z"));
+    }
+
+    @Test
+    void parentGetsNullWhenCanvasSnapshotDoesNotExistForOwnedCallRoom() throws Exception {
+        Parent parent = parentRepository.save(Parent.create("Canvas Parent"));
+        Child child = childRepository.save(Child.create(
+                parent,
+                "Canvas Child",
+                LocalDate.of(2020, 1, 1),
+                null,
+                null
+        ));
+        CallRoom callRoom = callRoomRepository.save(CallRoom.create(child));
+        when(redisService.findCanvasSnapshot(callRoom.getId())).thenReturn(Optional.empty());
+
+        mockMvc.perform(get("/api/call-rooms/{callRoomId}/canvas-snapshot", callRoom.getId())
+                        .with(jwt().jwt(token -> token.subject(parent.getId().toString()))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data").doesNotExist());
     }
 
     private String responseValue(String responseBody, String fieldName) {
