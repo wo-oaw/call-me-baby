@@ -9,6 +9,7 @@ export type CallMode = "call" | "drawing" | "stickers";
 type CallControlsProps = {
   mode: CallMode;
   onModeChange: (mode: CallMode) => void;
+  onBeforeEnd?: () => Promise<void>;
   onEnd: () => void;
 };
 
@@ -55,12 +56,18 @@ function CallControl({
   );
 }
 
-export function CallControls({ mode, onModeChange, onEnd }: CallControlsProps) {
+export function CallControls({
+  mode,
+  onBeforeEnd,
+  onModeChange,
+  onEnd,
+}: CallControlsProps) {
   const room = useRoomContext();
   const microphone = useTrackToggle({ source: Track.Source.Microphone });
   const camera = useTrackToggle({ source: Track.Source.Camera });
 
   const disconnect = async () => {
+    await onBeforeEnd?.();
     await room.disconnect();
     onEnd();
   };

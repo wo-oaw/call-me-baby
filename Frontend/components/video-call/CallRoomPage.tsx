@@ -11,6 +11,7 @@ type ParentRoomProps = {
   inviteUrl: string;
   copyLabel: string;
   onCopyInvite: () => void;
+  onBeforeEnd?: () => Promise<void>;
   onEnd: () => void;
   onError?: (error: Error) => void;
 };
@@ -42,6 +43,7 @@ export function CallRoomPage(props: CallRoomPageProps) {
           childProfileImage={props.childProfileImage}
           copyLabel={props.copyLabel}
           inviteUrl={props.inviteUrl}
+          onBeforeEnd={props.onBeforeEnd}
           onCopyInvite={props.onCopyInvite}
           onEnd={onEnd}
         />

@@ -12,6 +12,7 @@ type ParentCallLayoutProps = {
   inviteUrl: string;
   copyLabel: string;
   onCopyInvite: () => void;
+  onBeforeEnd?: () => Promise<void>;
   onEnd: () => void;
 };
 
@@ -27,6 +28,7 @@ export function ParentCallLayout({
   inviteUrl,
   copyLabel,
   onCopyInvite,
+  onBeforeEnd,
   onEnd,
 }: ParentCallLayoutProps) {
   const [mode, setMode] = useState<CallMode>("call");
@@ -104,7 +106,12 @@ export function ParentCallLayout({
       </section>
 
       <CallTools mode={mode} onClose={() => setMode("call")} />
-      <CallControls mode={mode} onEnd={onEnd} onModeChange={setMode} />
+      <CallControls
+        mode={mode}
+        onBeforeEnd={onBeforeEnd}
+        onEnd={onEnd}
+        onModeChange={setMode}
+      />
     </main>
   );
 }
