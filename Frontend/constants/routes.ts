@@ -1,10 +1,12 @@
 export const ROUTES = {
   landing: "/",
   login: "/login",
+  childRoom: (roomToken: string | number) => `/room/${roomToken}`,
   home: "/home",
   children: "/children",
   childNew: "/children/new",
   childEdit: (childId: string | number) => `/children/${childId}/edit`,
+  callPrepare: "/call/prepare",
   callWaiting: "/call/waiting",
   call: "/call",
   drawing: "/call/drawing",
