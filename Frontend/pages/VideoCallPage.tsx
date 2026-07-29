@@ -20,8 +20,20 @@ export function VideoCallPage() {
     void getChildren()
       .then((result) => {
         if (!active) return;
+
+        if (result.length === 0) {
+          navigate(ROUTES.children, {
+            replace: true,
+            state: {
+              reason: "NO_REGISTERED_CHILD",
+              from: ROUTES.call,
+            },
+          });
+          return;
+        }
+
         setChildren(result);
-        setSelectedChildId(result[0]?.id ?? null);
+        setSelectedChildId(result[0].id);
         setStatus("ready");
       })
       .catch((error: unknown) => {
@@ -33,7 +45,7 @@ export function VideoCallPage() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [navigate]);
 
   const selectedChild = children.find((child) => child.id === selectedChildId) ?? null;
 
@@ -59,17 +71,6 @@ export function VideoCallPage() {
 
   if (status === "loading") {
     return <div className="call-selection-state">아이 목록을 준비하고 있어요…</div>;
-  }
-
-  if (children.length === 0) {
-    return (
-      <section className="call-selection-page call-selection-empty" aria-labelledby="call-empty-title">
-        <span className="role-call-kicker">VIDEO CALL</span>
-        <h1 id="call-empty-title">먼저 아이를 등록해 주세요.</h1>
-        <p>아이를 등록하면 초대 링크를 만들어 영상통화를 시작할 수 있어요.</p>
-        <button onClick={() => navigate(ROUTES.children)} type="button">아이 등록하러 가기</button>
-      </section>
-    );
   }
 
   return (
