@@ -1,0 +1,310 @@
+package com.callmebaby.callroom.service;
+
+import java.security.SecureRandom;
+import java.time.Clock;
+import java.time.Instant;
+import java.util.Base64;
+import java.util.UUID;
+
+import com.callmebaby.callroom.config.CallRoomProperties;
+import com.callmebaby.callroom.dto.CallInviteResponse;
+import com.callmebaby.callroom.dto.CallRoomCreateRequest;
+import com.callmebaby.callroom.dto.CallRoomCreateResponse;
+import com.callmebaby.callroom.dto.CallRoomResponse;
+import com.callmebaby.callroom.dto.CallRoomStatusResponse;
+import com.callmebaby.callroom.dto.ChildJoinResponse;
+import com.callmebaby.callroom.entity.CallRoom;
+import com.callmebaby.callroom.entity.ParticipantRole;
+import com.callmebaby.callroom.entity.RoomStatus;
+import com.callmebaby.callroom.repository.CallRoomRepository;
+import com.callmebaby.child.entity.Child;
+import com.callmebaby.child.repository.ChildRepository;
+import com.callmebaby.common.exception.BusinessException;
+import com.callmebaby.common.exception.ErrorCode;
+import com.callmebaby.integration.livekit.config.LiveKitProperties;
+import com.callmebaby.integration.livekit.service.LiveKitTokenService;
+import com.callmebaby.parent.entity.Parent;
+import com.callmebaby.parent.repository.ParentRepository;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.ObjectMapper;
+
+@Service
+public class CallRoomService {
+    private static final int TOKEN_BYTES = 32;
+
+    private final CallRoomRepository callRoomRepository;
+    private final ChildRepository childRepository;
+    private final ParentRepository parentRepository;
+    private final CallRoomRedisService redisService;
+    private final CallRoomNamingPolicy namingPolicy;
+    private final CallRoomProperties properties;
+    private final LiveKitProperties liveKitProperties;
+    private final LiveKitTokenService liveKitTokenService;
+    private final ObjectMapper objectMapper;
+    private final SecureRandom secureRandom;
+    private final Clock clock;
+
+    @Autowired
+    public CallRoomService(
+            CallRoomRepository callRoomRepository,
+            ChildRepository childRepository,
+            ParentRepository parentRepository,
+            CallRoomRedisService redisService,
+            CallRoomNamingPolicy namingPolicy,
+            CallRoomProperties properties,
+            LiveKitProperties liveKitProperties,
+            LiveKitTokenService liveKitTokenService,
+            ObjectMapper objectMapper
+    ) {
+        this(
+                callRoomRepository,
+                childRepository,
+                parentRepository,
+                redisService,
+                namingPolicy,
+                properties,
+                liveKitProperties,
+                liveKitTokenService,
+                objectMapper,
+                new SecureRandom(),
+                Clock.systemUTC()
+        );
+    }
+
+    CallRoomService(
+            CallRoomRepository callRoomRepository,
+            ChildRepository childRepository,
+            ParentRepository parentRepository,
+            CallRoomRedisService redisService,
+            CallRoomNamingPolicy namingPolicy,
+            CallRoomProperties properties,
+            LiveKitProperties liveKitProperties,
+            LiveKitTokenService liveKitTokenService,
+            ObjectMapper objectMapper,
+            SecureRandom secureRandom,
+            Clock clock
+    ) {
+        this.callRoomRepository = callRoomRepository;
+        this.childRepository = childRepository;
+        this.parentRepository = parentRepository;
+        this.redisService = redisService;
+        this.namingPolicy = namingPolicy;
+        this.properties = properties;
+        this.liveKitProperties = liveKitProperties;
+        this.liveKitTokenService = liveKitTokenService;
+        this.objectMapper = objectMapper;
+        this.secureRandom = secureRandom;
+        this.clock = clock;
+    }
+
+    @Transactional
+    public CallRoomCreateResponse createCallRoom(Integer parentId, CallRoomCreateRequest request) {
+        Parent parent = findActiveParent(parentId);
+        Child child = childRepository.findByIdAndParent_Id(request.childId(), parentId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.RESOURCE_NOT_FOUND));
+
+        String creationLockValue = "create-" + UUID.randomUUID();
+        redisService.acquireChildLockOrThrow(child.getId(), creationLockValue);
+
+        Integer callRoomId = null;
+        try {
+            CallRoom callRoom = callRoomRepository.saveAndFlush(CallRoom.create(child));
+            callRoomId = callRoom.getId();
+            redisService.bindChildLockToCallRoom(child.getId(), callRoomId);
+
+            String inviteToken = generateToken();
+            Instant expiresAt = now().plus(properties.inviteTtl());
+            redisService.saveInvite(
+                    inviteToken,
+                    serialize(new InvitePayload(callRoomId, child.getId(), expiresAt))
+            );
+
+            String liveKitToken = issueToken(
+                    callRoomId,
+                    ParticipantRole.PARENT,
+                    parent.getId(),
+                    parent.getName()
+            );
+            return new CallRoomCreateResponse(
+                    callRoomId,
+                    child.getId(),
+                    callRoom.getRoomStatus(),
+                    inviteToken,
+                    properties.inviteUri(inviteToken),
+                    liveKitProperties.url(),
+                    liveKitToken,
+                    ParticipantRole.PARENT,
+                    expiresAt
+            );
+        } catch (RuntimeException exception) {
+            releaseLockAfterFailure(child.getId(), callRoomId, creationLockValue);
+            throw exception;
+        }
+    }
+
+    @Transactional(readOnly = true)
+    public CallRoomResponse getCallRoom(Integer parentId, Integer callRoomId) {
+        findActiveParent(parentId);
+        return CallRoomResponse.from(findOwnedCallRoom(parentId, callRoomId));
+    }
+
+    @Transactional(readOnly = true)
+    public CallInviteResponse validateInvite(String inviteToken) {
+        InvitePayload invite = findValidInvite(inviteToken);
+        CallRoom callRoom = callRoomRepository.findByIdAndChild_Id(invite.callRoomId(), invite.childId())
+                .orElseThrow(() -> new BusinessException(ErrorCode.RESOURCE_NOT_FOUND));
+
+        if (!isJoinable(callRoom.getRoomStatus())) {
+            throw new BusinessException(ErrorCode.INVALID_STATUS_TRANSITION);
+        }
+
+        Child child = callRoom.getChild();
+        return new CallInviteResponse(
+                true,
+                callRoom.getId(),
+                new CallRoomResponse.ChildSummary(child.getId(), child.getName(), child.getProfileImageKey()),
+                callRoom.getRoomStatus(),
+                invite.expiresAt()
+        );
+    }
+
+    @Transactional
+    public ChildJoinResponse joinCallRoom(String inviteToken) {
+        InvitePayload invite = findValidInvite(inviteToken);
+        CallRoom callRoom = callRoomRepository.findByIdAndChild_Id(invite.callRoomId(), invite.childId())
+                .orElseThrow(() -> new BusinessException(ErrorCode.RESOURCE_NOT_FOUND));
+
+        if (!isJoinable(callRoom.getRoomStatus())) {
+            throw new BusinessException(ErrorCode.INVALID_STATUS_TRANSITION);
+        }
+
+        Instant joinedAt = now();
+        callRoom.activate(joinedAt);
+        callRoomRepository.save(callRoom);
+
+        String guestSessionToken = generateToken();
+        Instant expiresAt = joinedAt.plus(properties.guestSessionTtl());
+        redisService.saveGuestSession(
+                guestSessionToken,
+                serialize(new GuestSessionPayload(callRoom.getId(), callRoom.getChild().getId(), expiresAt))
+        );
+
+        String liveKitToken = issueToken(
+                callRoom.getId(),
+                ParticipantRole.CHILD,
+                callRoom.getChild().getId(),
+                callRoom.getChild().getName()
+        );
+        return new ChildJoinResponse(
+                callRoom.getId(),
+                guestSessionToken,
+                liveKitToken,
+                liveKitProperties.url(),
+                ParticipantRole.CHILD,
+                expiresAt
+        );
+    }
+
+    @Transactional
+    public CallRoomStatusResponse cancelCallRoom(Integer parentId, Integer callRoomId) {
+        findActiveParent(parentId);
+        CallRoom callRoom = findOwnedCallRoom(parentId, callRoomId);
+        callRoom.cancel(now());
+        releaseChildLock(callRoom);
+        return toStatusResponse(callRoom);
+    }
+
+    @Transactional
+    public CallRoomStatusResponse endCallRoom(Integer parentId, Integer callRoomId) {
+        findActiveParent(parentId);
+        CallRoom callRoom = findOwnedCallRoom(parentId, callRoomId);
+        callRoom.end(now());
+        releaseChildLock(callRoom);
+        return toStatusResponse(callRoom);
+    }
+
+    private Parent findActiveParent(Integer parentId) {
+        Parent parent = parentRepository.findById(parentId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.RESOURCE_NOT_FOUND));
+        if (!parent.isAccountStatus()) {
+            throw new BusinessException(ErrorCode.ACCOUNT_INACTIVE);
+        }
+        return parent;
+    }
+
+    private CallRoom findOwnedCallRoom(Integer parentId, Integer callRoomId) {
+        return callRoomRepository.findByIdAndChild_Parent_Id(callRoomId, parentId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.RESOURCE_NOT_FOUND));
+    }
+
+    private InvitePayload findValidInvite(String inviteToken) {
+        InvitePayload invite = redisService.findInvite(inviteToken)
+                .map(payload -> deserialize(payload, InvitePayload.class))
+                .orElseThrow(() -> new BusinessException(ErrorCode.INVITE_EXPIRED));
+        if (!invite.expiresAt().isAfter(now())) {
+            redisService.deleteInvite(inviteToken);
+            throw new BusinessException(ErrorCode.INVITE_EXPIRED);
+        }
+        return invite;
+    }
+
+    private boolean isJoinable(RoomStatus status) {
+        return status == RoomStatus.WAITING || status == RoomStatus.ACTIVE;
+    }
+
+    private String issueToken(Integer callRoomId, ParticipantRole role, Integer participantId, String name) {
+        String roomName = namingPolicy.liveKitRoomName(callRoomId);
+        String identity = namingPolicy.participantIdentity(role, participantId, callRoomId);
+        return liveKitTokenService.issueParticipantToken(roomName, identity, name);
+    }
+
+    private CallRoomStatusResponse toStatusResponse(CallRoom callRoom) {
+        return new CallRoomStatusResponse(callRoom.getId(), callRoom.getRoomStatus(), callRoom.getEndedAt());
+    }
+
+    private Instant now() {
+        return clock.instant();
+    }
+
+    private String generateToken() {
+        byte[] bytes = new byte[TOKEN_BYTES];
+        secureRandom.nextBytes(bytes);
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+    }
+
+    private String serialize(Object value) {
+        try {
+            return objectMapper.writeValueAsString(value);
+        } catch (Exception exception) {
+            throw new BusinessException(ErrorCode.INTERNAL_SERVER_ERROR, "Call room payload serialization failed");
+        }
+    }
+
+    private <T> T deserialize(String value, Class<T> type) {
+        try {
+            return objectMapper.readValue(value, type);
+        } catch (Exception exception) {
+            throw new BusinessException(ErrorCode.INVITE_EXPIRED);
+        }
+    }
+
+    private void releaseChildLock(CallRoom callRoom) {
+        redisService.releaseChildLock(callRoom.getChild().getId(), callRoom.getId());
+    }
+
+    private void releaseLockAfterFailure(Integer childId, Integer callRoomId, String creationLockValue) {
+        if (callRoomId != null) {
+            redisService.releaseChildLock(childId, callRoomId);
+        } else {
+            redisService.releaseChildLock(childId, creationLockValue);
+        }
+    }
+
+    private record InvitePayload(Integer callRoomId, Integer childId, Instant expiresAt) {
+    }
+
+    private record GuestSessionPayload(Integer callRoomId, Integer childId, Instant expiresAt) {
+    }
+}
