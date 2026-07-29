@@ -1,0 +1,266 @@
+import { useMemo, useState } from "react";
+import postCallCharacter from "../../assets/video-call/post-call/character.webp";
+import closeIcon from "../../assets/video-call/post-call/close.svg";
+import memoSavedImage from "../../assets/video-call/post-call/memo-saved.webp";
+import searchIcon from "../../assets/video-call/post-call/search.svg";
+
+type PostCallFlowProps = {
+  onComplete: () => void;
+};
+
+type InterestCategory = {
+  name: string;
+  items: string[];
+};
+
+const INTEREST_CATEGORIES: InterestCategory[] = [
+  {
+    name: "이야기·상상·캐릭터",
+    items: ["동화", "공주", "영웅", "마법", "상상 놀이", "캐릭터"],
+  },
+  {
+    name: "생명·자연·과학",
+    items: ["반려동물", "야생·바다동물", "공룡", "곤충·작은 생물", "식물·기르기", "우주·천문", "과학·실험"],
+  },
+  {
+    name: "만들기·예술·창작",
+    items: ["그림·색칠", "종이접기", "블록", "노래", "악기", "춤", "사진"],
+  },
+  {
+    name: "운동·스포츠",
+    items: ["축구", "수영", "자전거", "달리기", "야구", "태권도"],
+  },
+  {
+    name: "탈것·기계·로봇",
+    items: ["자동차", "기차", "비행기", "중장비", "로봇", "우주선"],
+  },
+  {
+    name: "음식·요리·생활",
+    items: ["요리", "베이킹", "과일", "간식", "시장 놀이", "정리"],
+  },
+  {
+    name: "사람·사회·직업",
+    items: ["가족", "친구", "소방관", "의사", "선생님", "경찰관"],
+  },
+  {
+    name: "게임·놀이·퍼즐",
+    items: ["보드게임", "퍼즐", "숨바꼭질", "역할 놀이", "퀴즈"],
+  },
+  {
+    name: "감정·관계·성장",
+    items: ["기쁨", "속상함", "용기", "친구 관계", "새로운 도전"],
+  },
+  {
+    name: "배움·언어·지식",
+    items: ["한글", "숫자", "영어", "책 읽기", "역사", "세계 문화"],
+  },
+];
+
+const INITIAL_MEMO = [
+  "우와! 정말 멋지게 그렸네. 색깔도 예쁘게 골랐고",
+  "서윤이가 그리고 싶은 걸 자유롭게 표현한 모습이 참 보기 좋아.",
+  "이렇게 끝까지 집중해서 완성한 것도 정말 대단해. 앞으로도 마음껏 상상하고 즐겁게 그려보자!",
+  "서윤이 그림은 세상에 하나뿐인 특별한 작품이야.",
+].join("\n");
+
+export function PostCallFlow({ onComplete }: PostCallFlowProps) {
+  const [memo, setMemo] = useState(INITIAL_MEMO);
+  const [interestModalOpen, setInterestModalOpen] = useState(false);
+  const [selectedInterests, setSelectedInterests] = useState<string[]>(["그림·색칠"]);
+  const [saved, setSaved] = useState(false);
+
+  if (saved) {
+    return (
+      <section aria-labelledby="memo-saved-title" className="post-call-saved-screen">
+        <div className="post-call-saved-content">
+          <h1 id="memo-saved-title">메모가 저장되었어요!</h1>
+          <img alt="여우와 토끼가 함께 만든 그림일기" src={memoSavedImage} />
+          <button onClick={onComplete} type="button">홈으로</button>
+        </div>
+      </section>
+    );
+  }
+
+  return (
+    <div className="post-call-overlay">
+      <section aria-labelledby="post-call-title" aria-modal="true" className="post-call-dialog" role="dialog">
+        <div aria-hidden="true" className="post-call-tape" />
+        <div className="post-call-paper">
+          <h1 id="post-call-title">서윤이와의 통화는 어땠나요?</h1>
+          <label className="post-call-memo-field">
+            <span className="sr-only">통화 메모</span>
+            <textarea
+              aria-describedby="post-call-memo-help"
+              onChange={(event) => setMemo(event.target.value)}
+              value={memo}
+            />
+          </label>
+
+          <div className="post-call-interest-panel">
+            <div className="post-call-interest-heading">
+              <div>
+                <span>오늘 발견한 관심사</span>
+                <small id="post-call-memo-help">아이 프로필에 추가할 항목을 골라주세요.</small>
+              </div>
+              <span className="post-call-ai-badge">AI 추천</span>
+            </div>
+
+            <div className="post-call-interest-row">
+              <div className="post-call-interest-chips">
+                {selectedInterests.map((interest) => (
+                  <span key={interest}>✓ {interest}</span>
+                ))}
+                {selectedInterests.length === 0 && <span className="is-empty">아직 선택하지 않았어요</span>}
+              </div>
+              <button onClick={() => setInterestModalOpen(true)} type="button">
+                + 직접 추가
+              </button>
+            </div>
+            <p>선택한 항목은 다음 통화의 대화 추천에 활용돼요.</p>
+          </div>
+
+          <div className="post-call-pet" aria-hidden="true">
+            <img alt="" src={postCallCharacter} />
+          </div>
+        </div>
+
+        <div className="post-call-actions">
+          <button className="is-skip" onClick={onComplete} type="button">건너뛰기</button>
+          <button className="is-save" disabled={!memo.trim()} onClick={() => setSaved(true)} type="button">저장</button>
+        </div>
+      </section>
+
+      {interestModalOpen && (
+        <InterestPicker
+          selected={selectedInterests}
+          onCancel={() => setInterestModalOpen(false)}
+          onConfirm={(interests) => {
+            setSelectedInterests(interests);
+            setInterestModalOpen(false);
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+type InterestPickerProps = {
+  selected: string[];
+  onCancel: () => void;
+  onConfirm: (interests: string[]) => void;
+};
+
+function InterestPicker({ selected, onCancel, onConfirm }: InterestPickerProps) {
+  const [activeCategory, setActiveCategory] = useState(INTEREST_CATEGORIES[1].name);
+  const [draft, setDraft] = useState(selected);
+  const [query, setQuery] = useState("");
+
+  const category = INTEREST_CATEGORIES.find((item) => item.name === activeCategory) ?? INTEREST_CATEGORIES[0];
+  const matchingItems = useMemo(() => {
+    const normalizedQuery = query.trim().toLowerCase();
+    if (!normalizedQuery) return category.items;
+    return INTEREST_CATEGORIES.flatMap((item) => item.items).filter((item) =>
+      item.toLowerCase().includes(normalizedQuery),
+    );
+  }, [category.items, query]);
+
+  const toggleInterest = (interest: string) => {
+    setDraft((current) => {
+      if (current.includes(interest)) {
+        return current.filter((item) => item !== interest);
+      }
+      if (current.length >= 5) return current;
+      return [...current, interest];
+    });
+  };
+
+  return (
+    <div className="interest-picker-backdrop">
+      <section aria-labelledby="interest-picker-title" aria-modal="true" className="interest-picker" role="dialog">
+        <header>
+          <div>
+            <h2 id="interest-picker-title">아이의 관심사를 선택해 주세요</h2>
+            <p>선택한 항목은 아이 발화의 관심사 유사도를 판단하는 데 활용돼요.</p>
+          </div>
+          <button aria-label="관심사 선택 닫기" onClick={onCancel} type="button">
+            <img alt="" src={closeIcon} />
+          </button>
+        </header>
+
+        <div className="interest-picker-search">
+          <img alt="" src={searchIcon} />
+          <input
+            aria-label="관심사 검색"
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder="예: 공룡, 우주, 축구"
+            value={query}
+          />
+          <button type="button">검색</button>
+        </div>
+
+        <p className="interest-picker-limit">10개 대분류에서 골라주세요 · 최대 5개</p>
+
+        <div className="interest-picker-body">
+          <nav aria-label="관심사 대분류" className="interest-picker-categories">
+            {INTEREST_CATEGORIES.map((item) => (
+              <button
+                aria-current={activeCategory === item.name ? "true" : undefined}
+                className={activeCategory === item.name ? "is-active" : ""}
+                key={item.name}
+                onClick={() => {
+                  setActiveCategory(item.name);
+                  setQuery("");
+                }}
+                type="button"
+              >
+                {activeCategory === item.name && <span aria-hidden="true">✓</span>}
+                {item.name}
+              </button>
+            ))}
+          </nav>
+
+          <div className="interest-picker-options">
+            <div className="interest-picker-options-heading">
+              <div>
+                <h3>{query ? "검색 결과" : category.name}</h3>
+                <p>평소 좋아하거나 자주 이야기하는 것을 골라주세요.</p>
+              </div>
+              <span>{draft.filter((item) => matchingItems.includes(item)).length}개 선택</span>
+            </div>
+            <div className="interest-picker-option-list">
+              {matchingItems.map((interest) => (
+                <button
+                  aria-pressed={draft.includes(interest)}
+                  className={draft.includes(interest) ? "is-selected" : ""}
+                  disabled={!draft.includes(interest) && draft.length >= 5}
+                  key={interest}
+                  onClick={() => toggleInterest(interest)}
+                  type="button"
+                >
+                  {draft.includes(interest) && <span aria-hidden="true">✓</span>}
+                  {interest}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        <div className="interest-picker-selection">
+          <strong>선택한 관심사 {draft.length}/5</strong>
+          <div>
+            {draft.map((interest) => (
+              <button aria-label={`${interest} 삭제`} key={interest} onClick={() => toggleInterest(interest)} type="button">
+                {interest} <span aria-hidden="true">×</span>
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <footer>
+          <button className="is-reset" disabled={draft.length === 0} onClick={() => setDraft([])} type="button">초기화</button>
+          <button className="is-confirm" onClick={() => onConfirm(draft)} type="button">선택 완료</button>
+        </footer>
+      </section>
+    </div>
+  );
+}

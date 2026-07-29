@@ -8,7 +8,8 @@ export function getStoredChildren(): MockChild[] {
   }
 
   try {
-    const stored = window.localStorage.getItem(STORAGE_KEY);
+    window.localStorage.removeItem(STORAGE_KEY);
+    const stored = window.sessionStorage.getItem(STORAGE_KEY);
     if (!stored) {
       return [];
     }
@@ -25,6 +26,7 @@ export function saveStoredChildren(children: MockChild[]) {
     return;
   }
 
-  window.localStorage.setItem(STORAGE_KEY, JSON.stringify(children));
+  window.localStorage.removeItem(STORAGE_KEY);
+  window.sessionStorage.setItem(STORAGE_KEY, JSON.stringify(children));
 }
 

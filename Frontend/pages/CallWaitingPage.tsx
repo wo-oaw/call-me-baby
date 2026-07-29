@@ -2,6 +2,9 @@ import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { Button } from "../components/common/Button";
 import { CallControlButton } from "../components/common/CallControlButton";
+import { LoadingDots } from "../components/common/LoadingDots";
+import cameraIcon from "../assets/parent-video-call/camera.svg";
+import microphoneIcon from "../assets/parent-video-call/microphone.svg";
 import { FIGMA_ASSETS } from "../constants/figmaAssets";
 import { ROUTES } from "../constants/routes";
 import { getStoredChildren } from "../data/childrenStorage";
@@ -16,7 +19,7 @@ export function CallWaitingPage() {
   const [cameraOn, setCameraOn] = useState(true);
 
   useEffect(() => {
-    if (!child) navigate(ROUTES.callChildren, { replace: true });
+    if (!child) navigate(ROUTES.call, { replace: true });
   }, [child, navigate]);
 
   if (!child) {
@@ -33,7 +36,9 @@ export function CallWaitingPage() {
           <img src={profileImage} alt="" />
           <h1>{child.name}와 연결중</h1>
         </div>
-        <span className="call-loading-dots" aria-label="연결 중" />
+        <span className="call-loading-status" role="status" aria-label="연결 중">
+          <LoadingDots className="call-loading-dots" />
+        </span>
       </header>
 
       <section className="call-waiting-content" aria-label="영상통화 대기 화면">
@@ -43,16 +48,22 @@ export function CallWaitingPage() {
           </div>
           <div className="call-waiting-video-controls">
             <CallControlButton
-              icon={<span className="call-glyph call-glyph-mic" />}
+              icon={<img className="is-microphone-icon" src={microphoneIcon} alt="" />}
               label="마이크"
               active={microphoneOn}
+              hideLabel
+              tooltip={`마이크 · ${microphoneOn ? "켜짐" : "꺼짐"}`}
+              aria-label={`마이크 ${microphoneOn ? "켜짐" : "꺼짐"}`}
               aria-pressed={microphoneOn}
               onClick={() => setMicrophoneOn((value) => !value)}
             />
             <CallControlButton
-              icon={<span className="call-glyph call-glyph-camera" />}
-              label="영상"
+              icon={<img className="is-camera-icon" src={cameraIcon} alt="" />}
+              label="비디오"
               active={cameraOn}
+              hideLabel
+              tooltip={`비디오 · ${cameraOn ? "켜짐" : "꺼짐"}`}
+              aria-label={`비디오 ${cameraOn ? "켜짐" : "꺼짐"}`}
               aria-pressed={cameraOn}
               onClick={() => setCameraOn((value) => !value)}
             />
@@ -72,7 +83,7 @@ export function CallWaitingPage() {
 
         <Button
           className="call-waiting-end-button"
-          onClick={() => navigate(ROUTES.callChildren)}
+          onClick={() => navigate(ROUTES.call)}
         >
           종료
         </Button>

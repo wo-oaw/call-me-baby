@@ -1,0 +1,206 @@
+package com.callmebaby.callroom.controller;
+
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.time.LocalDate;
+import java.util.Base64;
+import java.util.HashMap;
+import java.util.Map;
+import javax.crypto.Mac;
+import javax.crypto.spec.SecretKeySpec;
+
+import com.callmebaby.callroom.entity.CallRoom;
+import com.callmebaby.callroom.entity.RoomStatus;
+import com.callmebaby.callroom.repository.CallRoomRepository;
+import com.callmebaby.callroom.service.CallRoomRedisService;
+import com.callmebaby.child.entity.Child;
+import com.callmebaby.child.repository.ChildRepository;
+import com.callmebaby.integration.livekit.config.LiveKitProperties;
+import com.callmebaby.parent.entity.Parent;
+import com.callmebaby.parent.repository.ParentRepository;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.when;
+import static org.springframework.http.MediaType.APPLICATION_JSON;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+@SpringBootTest
+@AutoConfigureMockMvc
+@ActiveProfiles("dev")
+class CallRoomLiveKitIntegrationTest {
+    private final Map<String, String> invitePayloads = new HashMap<>();
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    @Autowired
+    private ParentRepository parentRepository;
+
+    @Autowired
+    private ChildRepository childRepository;
+
+    @Autowired
+    private CallRoomRepository callRoomRepository;
+
+    @Autowired
+    private LiveKitProperties liveKitProperties;
+
+    @MockitoBean
+    private CallRoomRedisService redisService;
+
+    @BeforeEach
+    void setUp() {
+        invitePayloads.clear();
+        doAnswer(invocation -> {
+            invitePayloads.put(invocation.getArgument(0), invocation.getArgument(1));
+            return null;
+        }).when(redisService).saveInvite(anyString(), anyString());
+        when(redisService.findInvite(anyString()))
+                .thenAnswer(invocation -> java.util.Optional.ofNullable(
+                        invitePayloads.get(invocation.getArgument(0))
+                ));
+    }
+
+    @Test
+    void parentAndChildJoinSameLiveKitRoomWithDifferentIdentitiesThenRoomFinishes() throws Exception {
+        Parent parent = parentRepository.save(Parent.create("Integration Parent"));
+        Child child = childRepository.save(Child.create(
+                parent,
+                "Integration Child",
+                LocalDate.of(2020, 1, 1),
+                null,
+                null
+        ));
+
+        MvcResult createResult = mockMvc.perform(post("/api/call-rooms")
+                        .contentType(APPLICATION_JSON)
+                        .content("{\"childId\":%d}".formatted(child.getId()))
+                        .with(jwt().jwt(token -> token.subject(parent.getId().toString()))))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data.roomStatus").value("WAITING"))
+                .andExpect(jsonPath("$.data.participantRole").value("PARENT"))
+                .andReturn();
+
+        String createBody = createResult.getResponse().getContentAsString();
+        String inviteToken = responseValue(createBody, "inviteToken");
+        String parentToken = responseValue(createBody, "livekitToken");
+        Integer callRoomId = Integer.valueOf(responseValue(createBody, "callRoomId"));
+
+        MvcResult joinResult = mockMvc.perform(post("/api/call-invites/{inviteToken}/join", inviteToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data.callRoomId").value(callRoomId))
+                .andExpect(jsonPath("$.data.participantRole").value("CHILD"))
+                .andReturn();
+
+        String childToken = responseValue(
+                joinResult.getResponse().getContentAsString(),
+                "livekitToken"
+        );
+        CallRoom activeRoom = callRoomRepository.findById(callRoomId).orElseThrow();
+
+        assertThat(activeRoom.getRoomStatus()).isEqualTo(RoomStatus.ACTIVE);
+        assertThat(activeRoom.getStartedAt()).isNotNull();
+        assertThat(tokenPayload(parentToken))
+                .contains("\"sub\":\"parent-%d-room-%d\"".formatted(parent.getId(), callRoomId))
+                .contains("\"room\":\"call-room-%d\"".formatted(callRoomId));
+        assertThat(tokenPayload(childToken))
+                .contains("\"sub\":\"child-%d-room-%d\"".formatted(child.getId(), callRoomId))
+                .contains("\"room\":\"call-room-%d\"".formatted(callRoomId));
+        assertThat(parentToken).isNotEqualTo(childToken);
+
+        String roomFinishedBody = "{\"event\":\"room_finished\","
+                + "\"room\":{\"name\":\"call-room-" + callRoomId + "\"}}";
+        mockMvc.perform(post("/api/webhooks/livekit")
+                        .contentType(APPLICATION_JSON)
+                        .content(roomFinishedBody)
+                        .header("Authorization", authorizationFor(roomFinishedBody)))
+                .andExpect(status().isNoContent());
+
+        CallRoom endedRoom = callRoomRepository.findById(callRoomId).orElseThrow();
+        assertThat(endedRoom.getRoomStatus()).isEqualTo(RoomStatus.ENDED);
+        assertThat(endedRoom.getEndedAt()).isNotNull();
+    }
+
+    private String responseValue(String responseBody, String fieldName) {
+        String marker = "\"" + fieldName + "\":";
+        int valueStart = responseBody.indexOf(marker);
+        assertThat(valueStart).as("response field %s", fieldName).isGreaterThanOrEqualTo(0);
+        valueStart += marker.length();
+
+        if (responseBody.charAt(valueStart) == '"') {
+            int stringEnd = responseBody.indexOf('"', valueStart + 1);
+            return responseBody.substring(valueStart + 1, stringEnd);
+        }
+
+        int valueEnd = valueStart;
+        while (valueEnd < responseBody.length()
+                && Character.isDigit(responseBody.charAt(valueEnd))) {
+            valueEnd++;
+        }
+        return responseBody.substring(valueStart, valueEnd);
+    }
+
+    private String tokenPayload(String token) {
+        return new String(
+                Base64.getUrlDecoder().decode(token.split("\\.")[1]),
+                StandardCharsets.UTF_8
+        );
+    }
+
+    private String authorizationFor(String body) {
+        String header = base64Url("{\"alg\":\"HS256\",\"typ\":\"JWT\"}");
+        String payload = base64Url("{\"iss\":\"" + liveKitProperties.apiKey()
+                + "\",\"sha256\":\"" + sha256(body) + "\"}");
+        String signingInput = header + "." + payload;
+        return signingInput + "." + base64Url(hmacSha256(signingInput));
+    }
+
+    private String sha256(String value) {
+        try {
+            return Base64.getEncoder().encodeToString(
+                    MessageDigest.getInstance("SHA-256")
+                            .digest(value.getBytes(StandardCharsets.UTF_8))
+            );
+        } catch (Exception exception) {
+            throw new AssertionError(exception);
+        }
+    }
+
+    private String base64Url(String value) {
+        return Base64.getUrlEncoder().withoutPadding()
+                .encodeToString(value.getBytes(StandardCharsets.UTF_8));
+    }
+
+    private String base64Url(byte[] value) {
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(value);
+    }
+
+    private byte[] hmacSha256(String value) {
+        try {
+            Mac mac = Mac.getInstance("HmacSHA256");
+            mac.init(new SecretKeySpec(
+                    liveKitProperties.apiSecret().getBytes(StandardCharsets.UTF_8),
+                    "HmacSHA256"
+            ));
+            return mac.doFinal(value.getBytes(StandardCharsets.UTF_8));
+        } catch (Exception exception) {
+            throw new AssertionError(exception);
+        }
+    }
+}

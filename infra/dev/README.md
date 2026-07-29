@@ -74,6 +74,10 @@ docker cp callmebaby-caddy:/data/caddy/pki/authorities/local/root.crt C:\Temp\ca
 
 설치 후 브라우저를 재시작합니다. 현재 컴퓨터와 다른 컴퓨터 모두 같은 루트 인증서를 설치해야 합니다.
 
+## LiveKit Webhook 상태 동기화 확인
+
+현재 `infra/livekit/livekit.yaml`은 EC2 백엔드 `https://dev.callmebaby.kro.kr/api/webhooks/livekit`로 Webhook을 전송하도록 설정되어 있습니다. 설정을 바꾼 뒤에는 LiveKit 컨테이너를 재시작해야 합니다. 로컬 백엔드를 사용할 때는 이 URL을 `http://host.docker.internal:8080/api/webhooks/livekit`로 되돌리면 됩니다.
+
 ## 6. 영상통화 확인
 
 ```text

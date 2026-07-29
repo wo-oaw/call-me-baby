@@ -1,0 +1,98 @@
+package com.callmebaby.callroom.controller;
+
+import com.callmebaby.callroom.dto.CallInviteResponse;
+import com.callmebaby.callroom.dto.CallRoomCreateRequest;
+import com.callmebaby.callroom.dto.CallRoomCreateResponse;
+import com.callmebaby.callroom.dto.CallRoomLiveKitTokenResponse;
+import com.callmebaby.callroom.dto.CallRoomResponse;
+import com.callmebaby.callroom.dto.CallRoomStatusResponse;
+import com.callmebaby.callroom.dto.ChildJoinResponse;
+import com.callmebaby.callroom.service.CallRoomService;
+import com.callmebaby.common.exception.BusinessException;
+import com.callmebaby.common.exception.ErrorCode;
+import com.callmebaby.common.response.ApiResponse;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.Positive;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
+import org.springframework.validation.annotation.Validated;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+@Validated
+@RestController
+@RequestMapping("/api")
+public class CallRoomController {
+    private final CallRoomService callRoomService;
+
+    public CallRoomController(CallRoomService callRoomService) {
+        this.callRoomService = callRoomService;
+    }
+
+    @PostMapping("/call-rooms")
+    public ResponseEntity<ApiResponse<CallRoomCreateResponse>> createCallRoom(
+            Authentication authentication,
+            @Valid @RequestBody CallRoomCreateRequest request
+    ) {
+        CallRoomCreateResponse response = callRoomService.createCallRoom(currentParentId(authentication), request);
+        return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(response));
+    }
+
+    @GetMapping("/call-rooms/{callRoomId}")
+    public ApiResponse<CallRoomResponse> getCallRoom(
+            Authentication authentication,
+            @PathVariable @Positive Integer callRoomId
+    ) {
+        return ApiResponse.success(callRoomService.getCallRoom(currentParentId(authentication), callRoomId));
+    }
+
+    @PostMapping("/call-rooms/{callRoomId}/livekit-token")
+    public ApiResponse<CallRoomLiveKitTokenResponse> issueLiveKitToken(
+            Authentication authentication,
+            @PathVariable @Positive Integer callRoomId
+    ) {
+        return ApiResponse.success(callRoomService.issueLiveKitToken(
+                currentParentId(authentication),
+                callRoomId
+        ));
+    }
+
+    @GetMapping("/call-invites/{inviteToken}")
+    public ApiResponse<CallInviteResponse> validateInvite(@PathVariable String inviteToken) {
+        return ApiResponse.success(callRoomService.validateInvite(inviteToken));
+    }
+
+    @PostMapping("/call-invites/{inviteToken}/join")
+    public ApiResponse<ChildJoinResponse> joinCallRoom(@PathVariable String inviteToken) {
+        return ApiResponse.success(callRoomService.joinCallRoom(inviteToken));
+    }
+
+    @PostMapping("/call-rooms/{callRoomId}/cancel")
+    public ApiResponse<CallRoomStatusResponse> cancelCallRoom(
+            Authentication authentication,
+            @PathVariable @Positive Integer callRoomId
+    ) {
+        return ApiResponse.success(callRoomService.cancelCallRoom(currentParentId(authentication), callRoomId));
+    }
+
+    @PostMapping("/call-rooms/{callRoomId}/end")
+    public ApiResponse<CallRoomStatusResponse> endCallRoom(
+            Authentication authentication,
+            @PathVariable @Positive Integer callRoomId
+    ) {
+        return ApiResponse.success(callRoomService.endCallRoom(currentParentId(authentication), callRoomId));
+    }
+
+    private Integer currentParentId(Authentication authentication) {
+        try {
+            return Integer.valueOf(authentication.getName());
+        } catch (NumberFormatException | NullPointerException exception) {
+            throw new BusinessException(ErrorCode.UNAUTHORIZED);
+        }
+    }
+}

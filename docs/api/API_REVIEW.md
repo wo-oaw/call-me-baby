@@ -32,10 +32,14 @@
 - 로그인 완료 후 Access Token은 JSON으로 반환하고 Refresh Token은 `HttpOnly` Cookie로 설정합니다.
 - `/auth/refresh`와 `/auth/logout`은 request body 없이 `refresh_token` Cookie를 사용합니다.
 - Cookie 기반 refresh·logout 요청은 `CookieCsrfTokenRepository`와 `X-XSRF-TOKEN` 요청 헤더 방식으로 CSRF를 방어합니다.
+- Bearer access token 기반 통화방 API(`/api/call-rooms/**`)와 LiveKit 서명 검증 Webhook(`/api/webhooks/livekit`)은 CSRF 예외로 처리합니다. 두 요청은 각각 Bearer 또는 LiveKit 서명으로 인증되며 브라우저 Cookie 인증을 사용하지 않습니다.
+- Postman과 프론트가 Cookie 기반 요청을 준비할 수 있도록 `GET /api/auth/csrf`가 XSRF-TOKEN Cookie와 `X-XSRF-TOKEN` 헤더 이름을 발급합니다.
 - Refresh Token은 원문이 아니라 SHA-256 hash만 저장하며, refresh 성공 시 기존 토큰을 폐기하고 같은 token family의 새 토큰으로 회전합니다.
 - 폐기된 Refresh Token이 다시 제출되면 `REFRESH_TOKEN_REUSED`로 판단하고 해당 token family의 활성 토큰을 모두 폐기합니다.
 - 로그아웃은 현재 기기의 Refresh Token만 폐기하고 `refresh_token` Cookie를 만료시킵니다.
 - LiveKit Webhook은 Bearer 인증이 아니라 LiveKit 서명 검증을 사용합니다.
+- LiveKit Webhook은 `Authorization` JWT의 issuer/API key와 본문 SHA-256 claim을 검증합니다. `call-room-{callRoomId}` 형식의 방만 처리하며, 참가자 입장·퇴장 상태는 `call:participants:{callRoomId}` Redis Set에 기록합니다.
+- `room_finished` 또는 마지막 참가자 퇴장(`numParticipants=0`)을 받으면 통화방을 `ENDED`로 동기화하고 아이별 통화 lock과 참가자 Set을 정리합니다. 중복 Webhook은 상태 전이와 Redis 연산의 멱등성으로 안전하게 처리합니다.
 
 ### OAuth Authorization Code 흐름
 
@@ -112,6 +116,7 @@ Access Token JSON + refresh_token HttpOnly Cookie
 - 초대 링크, 게스트 세션, 캔버스 스냅샷, 실시간 제안, 임시 STT 데이터는 Redis TTL로 관리합니다.
 - 부모·아이·일기 삭제 시 연결된 S3 객체는 Spring Service에서 별도로 삭제합니다.
 - 동일 아이의 중복 통화는 `POST /call-rooms`에서 Redis 분산 lock으로 원자적으로 방지합니다.
+- `POST /call-rooms/{callRoomId}/livekit-token`은 인증된 부모만 호출할 수 있으며, 부모가 소유한 `WAITING` 또는 `ACTIVE` 통화방에 대해서만 짧은 만료의 부모 토큰을 발급합니다.
 
 ## DB와 계정 정합성
 
@@ -130,6 +135,8 @@ social_accounts
 `parents`에는 이메일을 저장하지 않습니다. 따라서 provider가 이메일을 제공하더라도 이메일로 계정을 자동 병합하지 않습니다. 현재 정책에서는 서로 다른 provider 계정을 하나의 부모 계정으로 연결하거나 기존 계정을 병합하지 않습니다. 각 provider 계정은 `provider + provider_user_id` 조합으로 별도의 부모 계정을 생성하거나 기존 부모 계정을 식별합니다. `(parent_id, provider)` unique 제약은 동일 부모 계정에 같은 provider가 중복 연결되는 상황을 방어합니다.
 
 서비스 약관 동의는 OAuth provider 약관 동의와 별개로 OAuth exchange 단계에서 확인합니다. 신규 회원은 `termsAgreed=true`인 경우에만 `Parent`를 생성하며, 현재 MVP에서는 `terms_agreed` 컬럼이나 동의 여부를 회원 테이블에 저장하지 않습니다.
+
+`GET/PATCH /api/parents/me`의 부모 정보 응답에는 로그인에 사용한 OAuth provider를 소문자로 정규화한 `provider` 필드(`kakao`, `naver`, `google`)가 포함됩니다. 기존 데이터에 연결된 소셜 계정이 없는 경우에만 `null`일 수 있으며, 프론트는 이 값을 `authProvider` 저장소 동기화에 사용합니다.
 
 ## 확인된 정합성
 

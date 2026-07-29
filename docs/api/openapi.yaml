@@ -87,6 +87,16 @@ paths:
         '400': { $ref: '#/components/responses/Error' }
         '409': { $ref: '#/components/responses/Error' }
         default: { $ref: '#/components/responses/Error' }
+  /auth/csrf:
+    get:
+      tags: [Auth]
+      operationId: getCsrfToken
+      summary: CSRF 토큰 발급
+      description: Postman 또는 브라우저 클라이언트가 CookieCsrfTokenRepository 기반 요청을 준비할 때 XSRF-TOKEN Cookie와 요청 헤더 이름을 확인합니다.
+      security: []
+      responses:
+        '200': { $ref: '#/components/responses/CsrfTokenSuccess' }
+        default: { $ref: '#/components/responses/Error' }
   /auth/refresh:
     post:
       tags: [Auth]
@@ -208,6 +218,7 @@ paths:
       responses:
         '204': { $ref: '#/components/responses/NoContent' }
         '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
         default: { $ref: '#/components/responses/Error' }
   /interests:
     get:
@@ -348,6 +359,9 @@ paths:
       tags: [Call Rooms]
       operationId: issueLiveKitToken
       summary: LiveKit 토큰 재발급
+      description: 인증된 부모가 자신이 소유한 대기 중 또는 진행 중인 통화방에 다시 입장할 때 부모용 LiveKit 토큰을 재발급합니다.
+      security:
+        - bearerAuth: []
       responses:
         '200': { $ref: '#/components/responses/LiveKitTokenSuccess' }
         '400': { $ref: '#/components/responses/Error' }
@@ -667,6 +681,7 @@ paths:
       tags: [Internal]
       operationId: receiveLiveKitWebhook
       summary: LiveKit Webhook 수신
+      description: LiveKit 서버가 서명한 이벤트를 검증하고 call-room-{callRoomId}의 참가자·통화 상태를 동기화합니다. 지원 이벤트는 participant_joined, participant_left, room_finished입니다.
       security: []
       parameters:
         - name: Authorization
@@ -678,7 +693,13 @@ paths:
         required: true
         content:
           application/json:
-            schema: { type: object, additionalProperties: true }
+            schema:
+              type: object
+              additionalProperties: true
+              properties:
+                event: { type: string, enum: [participant_joined, participant_left, room_finished] }
+                room: { type: object, additionalProperties: true }
+                participant: { type: object, additionalProperties: true }
       responses:
         '204': { $ref: '#/components/responses/NoContent' }
         '400': { $ref: '#/components/responses/Error' }
@@ -773,6 +794,15 @@ components:
       content:
         application/json:
           schema: { $ref: '#/components/schemas/AuthResponse' }
+    CsrfTokenSuccess:
+      description: CSRF 토큰과 요청 헤더 이름. 응답과 함께 XSRF-TOKEN Cookie가 발급됩니다.
+      headers:
+        Set-Cookie:
+          description: JavaScript 또는 Postman이 읽을 수 있는 XSRF-TOKEN cookie
+          schema: { type: string }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/CsrfTokenResponse' }
     TokenSuccess:
       description: 새 Access Token. Refresh Token rotation 결과는 Set-Cookie response header로 전달됩니다.
       headers:
@@ -947,6 +977,18 @@ components:
           required: [data]
           properties:
             data: { $ref: '#/components/schemas/AuthData' }
+    CsrfTokenResponse:
+      allOf:
+        - $ref: '#/components/schemas/ApiSuccessBase'
+        - type: object
+          required: [data]
+          properties:
+            data:
+              type: object
+              required: [token, headerName]
+              properties:
+                token: { type: string }
+                headerName: { type: string, example: X-XSRF-TOKEN }
     TokenResponse:
       allOf:
         - $ref: '#/components/schemas/ApiSuccessBase'
@@ -1183,11 +1225,15 @@ components:
         refreshTokenExpiresIn: { type: integer, minimum: 1 }
     Parent:
       type: object
-      required: [id, name, accountStatus]
+      required: [id, name, accountStatus, provider]
       properties:
         id: { type: integer, format: int32, minimum: 1 }
         name: { type: string }
         accountStatus: { type: boolean }
+        provider:
+          type: [string, 'null']
+          enum: [kakao, naver, google, null]
+          description: 부모 계정을 생성하거나 로그인한 OAuth provider
     InterestSummary:
       type: object
       required: [id, name, source]

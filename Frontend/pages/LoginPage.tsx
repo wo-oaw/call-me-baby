@@ -1,6 +1,5 @@
-import { setAuthProvider } from "../auth/authStorage";
-import type { AuthProvider } from "../auth/types";
 import { Button } from "../components/common/Button";
+import { DevBypassLoginButton } from "../components/common/DevBypassLoginButton";
 import {
   SOCIAL_LOGIN_PROVIDERS,
   type SocialProviderKey,
@@ -9,15 +8,8 @@ import {
 const API_BASE_URL =
   import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8080";
 
-const AUTH_PROVIDER_BY_KEY: Record<SocialProviderKey, AuthProvider> = {
-  kakao: "KAKAO",
-  naver: "NAVER",
-  google: "GOOGLE",
-};
-
 export function LoginPage() {
   const startSocialLogin = (provider: SocialProviderKey) => {
-    setAuthProvider(AUTH_PROVIDER_BY_KEY[provider]);
     window.location.href =
       `${API_BASE_URL}/api/auth/oauth/${provider}/authorize`;
   };
@@ -86,6 +78,8 @@ export function LoginPage() {
             </Button>
           ))}
         </div>
+
+        <DevBypassLoginButton />
 
         <p className="login-legal">
           로그인하면 서비스 이용약관과 개인정보처리방침에 동의하게 됩니다.

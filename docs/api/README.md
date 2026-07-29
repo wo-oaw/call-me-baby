@@ -26,6 +26,7 @@
 - OAuth provider 사용자 식별은 `provider + provider_user_id` 조합으로 합니다.
 - OAuth 계정은 자동으로 병합하거나 서로 다른 provider를 기존 부모 계정에 연결하지 않습니다. 카카오·네이버·구글 계정은 각각 `provider + provider_user_id`로 별도의 부모 계정을 식별하며, 이메일도 병합 기준으로 사용하지 않습니다. DB의 `(parent_id, provider)` unique 제약은 동일 provider의 중복 연결을 방어합니다.
 - 부모 탈퇴는 `DELETE /api/parents/me`로 처리하며 데이터를 보존한 채 계정을 비활성화하고 Refresh Token을 폐기합니다.
+- `GET/PATCH /api/parents/me`의 부모 정보에는 OAuth provider(`kakao`, `naver`, `google`)가 `provider` 필드로 포함됩니다. 프론트는 이를 `authProvider` 저장소와 동기화합니다.
 - 그림일기 응답에는 AI 생성 제목 `title`이 포함되며 최대 100자입니다. 생성 전에는 `title`과 `body`가 `null`일 수 있습니다.
 - LiveKit Webhook은 일반 Bearer 인증이 아니라 LiveKit 서명 검증을 사용합니다.
 - SSE와 LiveKit Data Packet의 상세 계약은 [`../realtime/REALTIME_CONTRACT.md`](../realtime/REALTIME_CONTRACT.md)를 따릅니다.
@@ -41,5 +42,16 @@
 | AI 발견 관심사 조회·승인·거절 | 구현 완료 | `GET /api/children/{childId}/interest-suggestions`, `PATCH /api/children/{childId}/interest-suggestions/{interestId}` |
 | 통화 가능한 아이 조회 | 미구현 | `GET /api/children/callable`는 계약만 존재 |
 | 오늘의 그림 주제 조회 | 미구현 | `GET /api/children/{childId}/drawing-topics`는 계약만 존재 |
+
+## 통화방 구현 현황
+
+| 범위 | 상태 | 비고 |
+|---|---|---|
+| 통화방 생성·조회·초대 링크 검증·아이 참여·종료·취소 | 구현 완료 | `POST/GET /api/call-rooms`, `GET/POST /api/call-invites/{inviteToken}`, `POST /api/call-rooms/{callRoomId}/end`, `POST /api/call-rooms/{callRoomId}/cancel` |
+| 통화방 생성 중복 방지 | 구현 완료 | 아이별 Redis lock과 TTL 사용 |
+| 인증된 부모 LiveKit Token 재발급 | 구현 완료 | `POST /api/call-rooms/{callRoomId}/livekit-token`; 부모 Access Token과 통화방 소유권을 검증하고 짧은 만료 토큰을 발급 |
+| LiveKit Webhook 상태 동기화 | 구현 완료 | `POST /api/webhooks/livekit`; 서명 검증 후 `participant_joined`, `participant_left`, `room_finished`를 통화방과 Redis 참가자 상태에 반영 |
+| 부모·아이 2인 LiveKit 통합 흐름 | 구현 완료 | 통화방 생성·부모 Token 발급·초대 링크 참여·아이 Token 발급·`room_finished` 상태 동기화를 H2 기반 Spring Boot 통합 테스트로 검증 |
+| CSRF 토큰 발급·통화방 API 예외 설정 | 구현 완료 | `GET /api/auth/csrf`; Bearer 기반 통화방 API와 LiveKit Webhook은 CSRF 예외, refresh/logout은 CSRF 보호 유지 |
 
 아이 CRUD 응답에는 현재 관심사·통화 가능 여부를 포함하지 않습니다. 관심사는 별도 관심사 API를 사용합니다.
