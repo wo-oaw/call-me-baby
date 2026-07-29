@@ -4,6 +4,8 @@ type CallControlButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
   icon: ReactNode;
   label: string;
   active?: boolean;
+  hideLabel?: boolean;
+  tooltip?: string;
   variant?: "primary" | "danger" | "utility";
 };
 
@@ -11,6 +13,8 @@ export function CallControlButton({
   icon,
   label,
   active = true,
+  hideLabel = false,
+  tooltip,
   variant = "primary",
   className = "",
   ...props
@@ -30,7 +34,12 @@ export function CallControlButton({
       aria-label={props["aria-label"] ?? label}
     >
       <span className="call-control-icon" aria-hidden="true">{icon}</span>
-      <span className="call-control-label">{label}</span>
+      {!hideLabel && <span className="call-control-label">{label}</span>}
+      {tooltip && (
+        <span className="call-control-tooltip" aria-hidden="true" role="tooltip">
+          {tooltip}
+        </span>
+      )}
     </button>
   );
 }
