@@ -3,6 +3,8 @@ package com.callmebaby.callroom.service;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import com.callmebaby.callroom.config.CallRoomProperties;
@@ -10,6 +12,8 @@ import com.callmebaby.callroom.dto.CallRoomCreateRequest;
 import com.callmebaby.callroom.dto.CallRoomCreateResponse;
 import com.callmebaby.callroom.dto.CallRoomLiveKitTokenResponse;
 import com.callmebaby.callroom.dto.CallRoomStatusResponse;
+import com.callmebaby.callroom.dto.CanvasSnapshotRequest;
+import com.callmebaby.callroom.dto.CanvasSnapshotSaveResponse;
 import com.callmebaby.callroom.entity.CallRoom;
 import com.callmebaby.callroom.entity.ParticipantRole;
 import com.callmebaby.callroom.entity.RoomStatus;
@@ -188,6 +192,51 @@ class CallRoomServiceTest {
                 .isInstanceOf(BusinessException.class)
                 .extracting("errorCode")
                 .isEqualTo(ErrorCode.CHILD_ALREADY_IN_CALL);
+    }
+
+    @Test
+    void savesCanvasSnapshotForOwnedJoinableRoom() throws Exception {
+        Parent parent = saveParent(1, "Parent");
+        Child child = saveChild(3, parent, "Child");
+        CallRoom callRoom = saveCallRoom(15, child);
+        when(parentRepository.findById(1)).thenReturn(Optional.of(parent));
+        when(callRoomRepository.findByIdAndChild_Parent_Id(15, 1)).thenReturn(Optional.of(callRoom));
+        when(objectMapper.writeValueAsString(any())).thenReturn("{\"callRoomId\":15,\"version\":2}");
+
+        CanvasSnapshotSaveResponse response = service.saveCanvasSnapshot(
+                1,
+                15,
+                new CanvasSnapshotRequest(
+                        2,
+                        1024,
+                        768,
+                        List.of(Map.of("type", "path", "strokeId", "stroke-1"))
+                )
+        );
+
+        assertThat(response.callRoomId()).isEqualTo(15);
+        assertThat(response.version()).isEqualTo(2);
+        assertThat(response.savedAt()).isEqualTo(NOW);
+        verify(redisService).saveCanvasSnapshot(15, "{\"callRoomId\":15,\"version\":2}");
+    }
+
+    @Test
+    void rejectsCanvasSnapshotSaveForEndedRoom() {
+        Parent parent = saveParent(1, "Parent");
+        Child child = saveChild(3, parent, "Child");
+        CallRoom callRoom = saveCallRoom(15, child);
+        callRoom.end(NOW);
+        when(parentRepository.findById(1)).thenReturn(Optional.of(parent));
+        when(callRoomRepository.findByIdAndChild_Parent_Id(15, 1)).thenReturn(Optional.of(callRoom));
+
+        assertThatThrownBy(() -> service.saveCanvasSnapshot(
+                1,
+                15,
+                new CanvasSnapshotRequest(2, 1024, 768, List.of())
+        ))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.INVALID_STATUS_TRANSITION);
     }
 
     @Test

@@ -6,6 +6,8 @@ import com.callmebaby.callroom.dto.CallRoomCreateResponse;
 import com.callmebaby.callroom.dto.CallRoomLiveKitTokenResponse;
 import com.callmebaby.callroom.dto.CallRoomResponse;
 import com.callmebaby.callroom.dto.CallRoomStatusResponse;
+import com.callmebaby.callroom.dto.CanvasSnapshotRequest;
+import com.callmebaby.callroom.dto.CanvasSnapshotSaveResponse;
 import com.callmebaby.callroom.dto.ChildJoinResponse;
 import com.callmebaby.callroom.service.CallRoomService;
 import com.callmebaby.common.exception.BusinessException;
@@ -20,6 +22,7 @@ import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -70,6 +73,19 @@ public class CallRoomController {
     @PostMapping("/call-invites/{inviteToken}/join")
     public ApiResponse<ChildJoinResponse> joinCallRoom(@PathVariable String inviteToken) {
         return ApiResponse.success(callRoomService.joinCallRoom(inviteToken));
+    }
+
+    @PutMapping("/call-rooms/{callRoomId}/canvas-snapshot")
+    public ApiResponse<CanvasSnapshotSaveResponse> saveCanvasSnapshot(
+            Authentication authentication,
+            @PathVariable @Positive Integer callRoomId,
+            @Valid @RequestBody CanvasSnapshotRequest request
+    ) {
+        return ApiResponse.success(callRoomService.saveCanvasSnapshot(
+                currentParentId(authentication),
+                callRoomId,
+                request
+        ));
     }
 
     @PostMapping("/call-rooms/{callRoomId}/cancel")

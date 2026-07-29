@@ -13,6 +13,8 @@ import com.callmebaby.callroom.dto.CallRoomCreateResponse;
 import com.callmebaby.callroom.dto.CallRoomLiveKitTokenResponse;
 import com.callmebaby.callroom.dto.CallRoomResponse;
 import com.callmebaby.callroom.dto.CallRoomStatusResponse;
+import com.callmebaby.callroom.dto.CanvasSnapshotRequest;
+import com.callmebaby.callroom.dto.CanvasSnapshotSaveResponse;
 import com.callmebaby.callroom.dto.ChildJoinResponse;
 import com.callmebaby.callroom.entity.CallRoom;
 import com.callmebaby.callroom.entity.ParticipantRole;
@@ -232,6 +234,31 @@ public class CallRoomService {
     }
 
     @Transactional
+    public CanvasSnapshotSaveResponse saveCanvasSnapshot(
+            Integer parentId,
+            Integer callRoomId,
+            CanvasSnapshotRequest request
+    ) {
+        findActiveParent(parentId);
+        CallRoom callRoom = findOwnedCallRoom(parentId, callRoomId);
+        if (!isJoinable(callRoom.getRoomStatus())) {
+            throw new BusinessException(ErrorCode.INVALID_STATUS_TRANSITION);
+        }
+
+        Instant savedAt = now();
+        CanvasSnapshotPayload payload = new CanvasSnapshotPayload(
+                callRoom.getId(),
+                request.version(),
+                request.width(),
+                request.height(),
+                request.objects(),
+                savedAt
+        );
+        redisService.saveCanvasSnapshot(callRoom.getId(), serialize(payload));
+        return new CanvasSnapshotSaveResponse(callRoom.getId(), request.version(), savedAt);
+    }
+
+    @Transactional
     public CallRoomStatusResponse cancelCallRoom(Integer parentId, Integer callRoomId) {
         findActiveParent(parentId);
         CallRoom callRoom = findOwnedCallRoom(parentId, callRoomId);
@@ -398,5 +425,15 @@ public class CallRoomService {
     }
 
     private record GuestSessionPayload(Integer callRoomId, Integer childId, Instant expiresAt) {
+    }
+
+    private record CanvasSnapshotPayload(
+            Integer callRoomId,
+            Integer version,
+            Integer width,
+            Integer height,
+            Object objects,
+            Instant savedAt
+    ) {
     }
 }

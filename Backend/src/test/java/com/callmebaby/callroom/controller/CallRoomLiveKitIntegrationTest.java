@@ -20,6 +20,7 @@ import com.callmebaby.parent.entity.Parent;
 import com.callmebaby.parent.repository.ParentRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -30,11 +31,14 @@ import org.springframework.test.web.servlet.MvcResult;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.http.MediaType.APPLICATION_JSON;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -137,6 +141,51 @@ class CallRoomLiveKitIntegrationTest {
         CallRoom endedRoom = callRoomRepository.findById(callRoomId).orElseThrow();
         assertThat(endedRoom.getRoomStatus()).isEqualTo(RoomStatus.ENDED);
         assertThat(endedRoom.getEndedAt()).isNotNull();
+    }
+
+    @Test
+    void parentSavesCanvasSnapshotForOwnedCallRoom() throws Exception {
+        Parent parent = parentRepository.save(Parent.create("Canvas Parent"));
+        Child child = childRepository.save(Child.create(
+                parent,
+                "Canvas Child",
+                LocalDate.of(2020, 1, 1),
+                null,
+                null
+        ));
+        CallRoom callRoom = callRoomRepository.save(CallRoom.create(child));
+
+        mockMvc.perform(put("/api/call-rooms/{callRoomId}/canvas-snapshot", callRoom.getId())
+                        .contentType(APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "version": 2,
+                                  "width": 1024,
+                                  "height": 768,
+                                  "objects": [
+                                    {
+                                      "type": "path",
+                                      "strokeId": "stroke-1"
+                                    }
+                                  ]
+                                }
+                                """)
+                        .with(jwt().jwt(token -> token.subject(parent.getId().toString()))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data.callRoomId").value(callRoom.getId()))
+                .andExpect(jsonPath("$.data.version").value(2))
+                .andExpect(jsonPath("$.data.savedAt").exists());
+
+        ArgumentCaptor<String> snapshotPayloadCaptor = ArgumentCaptor.forClass(String.class);
+        verify(redisService).saveCanvasSnapshot(eq(callRoom.getId()), snapshotPayloadCaptor.capture());
+        assertThat(snapshotPayloadCaptor.getValue())
+                .contains("\"callRoomId\":" + callRoom.getId())
+                .contains("\"version\":2")
+                .contains("\"width\":1024")
+                .contains("\"height\":768")
+                .contains("\"strokeId\":\"stroke-1\"")
+                .contains("\"savedAt\":");
     }
 
     private String responseValue(String responseBody, String fieldName) {
