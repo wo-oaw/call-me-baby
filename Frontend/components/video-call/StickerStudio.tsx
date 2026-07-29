@@ -1,3 +1,4 @@
+import { useRoomContext } from "@livekit/components-react";
 import {
   useEffect,
   useRef,
@@ -6,10 +7,13 @@ import {
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from "react";
+import { RoomEvent } from "livekit-client";
 import {
   CameraOffPlaceholder,
   MediaStatusBadge,
 } from "./ParentMediaStatus";
+import { LocalVideo } from "./LocalVideo";
+import { RemoteVideo } from "./RemoteVideo";
 
 export type StickerTarget = "child" | "parent";
 export type FaceAnchor = "free" | "forehead" | "eyes" | "nose" | "cheek";
@@ -67,6 +71,7 @@ const STICKER_OPTIONS: StickerOption[] = [
 type StickerStudioProps = {
   cameraOn: boolean;
   childName: string;
+  childProfileImage?: string | null;
   conversationPet?: ReactNode;
   conversationPetOpen?: boolean;
   microphoneOn: boolean;
@@ -85,6 +90,7 @@ const FACE_ANCHOR_POSITIONS: Record<Exclude<FaceAnchor, "free">, { x: number; y:
 export function StickerStudio({
   cameraOn,
   childName,
+  childProfileImage = null,
   conversationPet,
   conversationPetOpen = true,
   microphoneOn,
@@ -92,13 +98,71 @@ export function StickerStudio({
   stickers,
   onChange,
 }: StickerStudioProps) {
+  const room = useRoomContext();
   const nextStickerId = useRef(Math.max(0, ...stickers.map((sticker) => sticker.id)) + 1);
+  const stickersRef = useRef(stickers);
+  const onChangeRef = useRef(onChange);
+  const remoteStickerIdsRef = useRef(new Set<string>());
   const [selectedOption, setSelectedOption] = useState<StickerOption>(STICKER_OPTIONS[0]);
   const [selectedStickerId, setSelectedStickerId] = useState<number | null>(
     stickers[stickers.length - 1]?.id ?? null,
   );
   const [hintVisible, setHintVisible] = useState(true);
   const hasPlacedSticker = stickers.length > 0;
+
+  useEffect(() => {
+    stickersRef.current = stickers;
+    onChangeRef.current = onChange;
+  }, [onChange, stickers]);
+
+  useEffect(() => {
+    const handleData = (
+      payload: Uint8Array,
+      _participant?: unknown,
+      _kind?: unknown,
+      topic?: string,
+    ) => {
+      if (topic !== "callmebaby-tools") return;
+
+      try {
+        const message = JSON.parse(new TextDecoder().decode(payload)) as {
+          type?: string;
+          sticker?: { id?: string; emoji?: string; x?: number; y?: number };
+        };
+        const sticker = message.sticker;
+        if (
+          message.type !== "sticker" ||
+          !sticker?.id ||
+          !sticker.emoji ||
+          typeof sticker.x !== "number" ||
+          typeof sticker.y !== "number" ||
+          remoteStickerIdsRef.current.has(sticker.id)
+        ) {
+          return;
+        }
+
+        remoteStickerIdsRef.current.add(sticker.id);
+        const placedSticker: PlacedSticker = {
+          id: nextStickerId.current,
+          optionId: `remote-${sticker.id}`,
+          emoji: sticker.emoji,
+          target: "child",
+          x: sticker.x,
+          y: sticker.y,
+          anchor: "free",
+        };
+        nextStickerId.current += 1;
+        onChangeRef.current([...stickersRef.current, placedSticker]);
+      } catch {
+        // 다른 버전의 클라이언트가 보낸 패킷은 무시합니다.
+      }
+    };
+
+    room.on(RoomEvent.DataReceived, handleData);
+    return () => {
+      room.off(RoomEvent.DataReceived, handleData);
+    };
+  }, [room]);
 
   useEffect(() => {
     const timeout = window.setTimeout(() => setHintVisible(false), 3000);
@@ -126,6 +190,20 @@ export function StickerStudio({
     nextStickerId.current += 1;
     onChange([...stickers, sticker]);
     setSelectedStickerId(sticker.id);
+    void room.localParticipant.publishData(
+      new TextEncoder().encode(
+        JSON.stringify({
+          type: "sticker",
+          sticker: {
+            id: `parent-${sticker.id}`,
+            emoji: sticker.emoji,
+            x: sticker.x,
+            y: sticker.y,
+          },
+        }),
+      ),
+      { reliable: true, topic: "callmebaby-tools" },
+    );
   };
 
   const placeSticker = (
@@ -166,6 +244,7 @@ export function StickerStudio({
         <StickerVideoTile
           microphoneOn={remoteMicrophoneOn}
           label={childName}
+          profileImage={childProfileImage}
           onPlace={(event) => placeSticker("child", event)}
           onPlaceAtCenter={() => addSticker("child", { x: 50, y: 50 })}
           target="child"
@@ -227,6 +306,7 @@ type StickerVideoTileProps = {
   children: ReactNode;
   label: string;
   microphoneOn: boolean;
+  profileImage?: string | null;
   onPlace: (event: ReactPointerEvent<HTMLDivElement>) => void;
   onPlaceAtCenter: () => void;
   target: StickerTarget;
@@ -237,6 +317,7 @@ function StickerVideoTile({
   children,
   label,
   microphoneOn,
+  profileImage = null,
   onPlace,
   onPlaceAtCenter,
   target,
@@ -260,12 +341,14 @@ function StickerVideoTile({
       role="group"
       tabIndex={0}
     >
-      {cameraOn ? (
-        <div aria-hidden="true" className="call-video-slot-placeholder">
-          <span>{label === "나" ? "나" : label.slice(0, 1)}</span>
-        </div>
+      {target === "parent" ? (
+        cameraOn ? (
+          <LocalVideo label={label} profileImage={profileImage} />
+        ) : (
+          <CameraOffPlaceholder label={label} />
+        )
       ) : (
-        <CameraOffPlaceholder label={label} />
+        <RemoteVideo label={label} profileImage={profileImage} />
       )}
       <span className="call-video-name">{label}</span>
       <MediaStatusBadge enabled={microphoneOn} kind="microphone" label={`${label} 마이크`} />
