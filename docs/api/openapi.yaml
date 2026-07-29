@@ -348,6 +348,9 @@ paths:
       tags: [Call Rooms]
       operationId: issueLiveKitToken
       summary: LiveKit 토큰 재발급
+      description: 인증된 부모가 자신이 소유한 대기 중 또는 진행 중인 통화방에 다시 입장할 때 부모용 LiveKit 토큰을 재발급합니다.
+      security:
+        - bearerAuth: []
       responses:
         '200': { $ref: '#/components/responses/LiveKitTokenSuccess' }
         '400': { $ref: '#/components/responses/Error' }
