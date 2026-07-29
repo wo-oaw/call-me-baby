@@ -488,7 +488,7 @@ Flyway migration과 Entity를 만든다.
 <details>
 <summary>다음 작업</summary>
 
-- [ ] 7단계. 통화방 REST API와 LiveKit Token (진행 중)
+- [x] 7단계. 통화방 REST API와 LiveKit Token (완료)
 - [ ] 8단계. 부모·아이 영상통화
 - [ ] 9단계. LiveKit Data Packet 공동 그림판
 - [ ] 10단계. S3 최종 그림 저장
@@ -544,7 +544,7 @@ call:participants:{callRoomId}
 - LiveKit Webhook에서 participant 상태와 통화방 상태 보정
 - 공동 그림판 단계에서 canvas snapshot version 정책 연결
 
-### 7단계. 통화방 REST API와 LiveKit Token — 진행 중
+### 7단계. 통화방 REST API와 LiveKit Token — 완료
 
 <details>
 <summary>feat/#90 완료 범위</summary>
@@ -574,7 +574,18 @@ call:participants:{callRoomId}
 
 </details>
 
-남은 작업은 부모·아이 2인 통합 테스트(`#92`)다.
+<details>
+<summary>feat/#92 완료 범위</summary>
+
+- [x] 부모의 통화방 생성 API와 LiveKit Token 발급 흐름 통합 검증
+- [x] 아이의 초대 링크 참여 API와 LiveKit Token 발급 흐름 통합 검증
+- [x] 부모·아이 토큰이 같은 `call-room-{callRoomId}` 방을 사용하고 서로 다른 identity를 갖는지 검증
+- [x] `room_finished` Webhook으로 통화방 `ENDED` 상태 동기화 검증
+- [x] 실제 LiveKit 서버 없이 H2·Spring Boot·LiveKit SDK 계약을 재현하는 통합 테스트 추가
+
+</details>
+
+7단계의 통화방 REST API, 부모·아이 LiveKit Token, Webhook 상태 동기화 및 2인 통합 테스트가 완료되었다. 다음 구현 단계는 LiveKit Data Packet 공동 그림판이다.
 
 구현 순서:
 
