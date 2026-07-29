@@ -29,6 +29,7 @@ class CallRoomRedisKeyPolicyTest {
         assertThat(policy.canvasKey(15)).isEqualTo("call:canvas:15");
         assertThat(policy.suggestionsKey(15)).isEqualTo("call:suggestions:15");
         assertThat(policy.sttKey(15)).isEqualTo("call:stt:15");
+        assertThat(policy.participantsKey(15)).isEqualTo("call:participants:15");
     }
 
     @Test

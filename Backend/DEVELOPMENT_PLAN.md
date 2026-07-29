@@ -509,6 +509,7 @@ call:guest-session:{token}
 call:canvas:{callRoomId}
 call:suggestions:{callRoomId}
 call:stt:{callRoomId}
+call:participants:{callRoomId}
 ```
 
 완료 작업:
@@ -561,7 +562,19 @@ call:stt:{callRoomId}
 
 </details>
 
-남은 작업은 LiveKit Webhook 상태 동기화(`#91`), 부모·아이 2인 통합 테스트(`#92`)다.
+<details>
+<summary>feat/#91 완료 범위</summary>
+
+- [x] LiveKit Webhook JWT와 본문 SHA-256 서명 검증
+- [x] `participant_joined` 수신 시 통화방 `ACTIVE` 전환 및 Redis 참가자 기록
+- [x] `participant_left` 수신 시 Redis 참가자 제거 및 마지막 참가자 이탈 처리
+- [x] `room_finished` 수신 시 통화방 `ENDED` 전환과 child lock·참가자 Set 정리
+- [x] 중복 Webhook과 존재하지 않는 방을 안전하게 처리하는 테스트 추가
+- [x] Webhook API 명세·Redis key·운영 설정 문서화
+
+</details>
+
+남은 작업은 부모·아이 2인 통합 테스트(`#92`)다.
 
 구현 순서:
 

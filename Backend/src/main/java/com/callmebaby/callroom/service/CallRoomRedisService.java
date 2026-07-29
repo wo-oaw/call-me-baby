@@ -132,6 +132,29 @@ public class CallRoomRedisService {
         return getValue(keyPolicy.sttKey(callRoomId));
     }
 
+    public void markParticipantJoined(Integer callRoomId, String participantIdentity) {
+        withRedis(() -> {
+            String key = keyPolicy.participantsKey(callRoomId);
+            redisTemplate.opsForSet().add(key, requireParticipantIdentity(participantIdentity));
+            redisTemplate.expire(key, keyPolicy.participantsTtl());
+            return null;
+        });
+    }
+
+    public void markParticipantLeft(Integer callRoomId, String participantIdentity) {
+        withRedis(() -> {
+            redisTemplate.opsForSet().remove(
+                    keyPolicy.participantsKey(callRoomId),
+                    requireParticipantIdentity(participantIdentity)
+            );
+            return null;
+        });
+    }
+
+    public boolean clearParticipants(Integer callRoomId) {
+        return deleteValue(keyPolicy.participantsKey(callRoomId));
+    }
+
     private void setValue(String key, String payload, Duration ttl) {
         withRedis(() -> {
             redisTemplate.opsForValue().set(key, requireValue("payload", payload), ttl);
@@ -179,5 +202,13 @@ public class CallRoomRedisService {
             throw new IllegalArgumentException(fieldName + " must not be blank");
         }
         return value.trim();
+    }
+
+    private String requireParticipantIdentity(String participantIdentity) {
+        String identity = requireValue("participantIdentity", participantIdentity);
+        if (identity.length() > 200) {
+            throw new IllegalArgumentException("participantIdentity must be at most 200 characters");
+        }
+        return identity;
     }
 }

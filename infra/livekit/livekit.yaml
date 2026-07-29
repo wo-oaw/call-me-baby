@@ -7,3 +7,7 @@ rtc:
 
 keys:
   devkey: callmebaby-livekit-local-secret-2026-07-23
+
+webhook:
+  urls:
+    - http://host.docker.internal:8080/api/webhooks/livekit
