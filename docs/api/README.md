@@ -49,7 +49,7 @@
 |---|---|---|
 | 통화방 생성·조회·초대 링크 검증·아이 참여·종료·취소 | 구현 완료 | `POST/GET /api/call-rooms`, `GET/POST /api/call-invites/{inviteToken}`, `POST /api/call-rooms/{callRoomId}/end`, `POST /api/call-rooms/{callRoomId}/cancel` |
 | 통화방 생성 중복 방지 | 구현 완료 | 아이별 Redis lock과 TTL 사용 |
-| 인증된 LiveKit Token 재발급 | 예정 | `POST /api/call-rooms/{callRoomId}/livekit-token` |
+| 인증된 부모 LiveKit Token 재발급 | 구현 완료 | `POST /api/call-rooms/{callRoomId}/livekit-token`; 부모 Access Token과 통화방 소유권을 검증하고 짧은 만료 토큰을 발급 |
 | LiveKit Webhook 상태 동기화 | 예정 | `POST /api/webhooks/livekit` |
 
 아이 CRUD 응답에는 현재 관심사·통화 가능 여부를 포함하지 않습니다. 관심사는 별도 관심사 API를 사용합니다.

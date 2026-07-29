@@ -553,6 +553,7 @@ call:stt:{callRoomId}
 - [x] 초대 링크 유효성 확인 API 구현
 - [x] 초대 링크 기반 아이 통화방 참여 API 구현
 - [x] 통화방 종료·취소 API 구현
+- [x] 인증된 부모의 LiveKit Token 재발급 API 구현
 - [x] 아이별 Redis lock과 통화방 생명주기 상태 연동
 - [x] 통화방 API의 부모 소유권·활성 계정 검증
 - [x] 생성·조회·중복 생성·종료 서비스 테스트 추가
@@ -560,7 +561,7 @@ call:stt:{callRoomId}
 
 </details>
 
-남은 작업은 인증된 LiveKit Token 재발급 API(`#89`), LiveKit Webhook 상태 동기화(`#91`), 부모·아이 2인 통합 테스트(`#92`)다.
+남은 작업은 LiveKit Webhook 상태 동기화(`#91`), 부모·아이 2인 통합 테스트(`#92`)다.
 
 구현 순서:
 

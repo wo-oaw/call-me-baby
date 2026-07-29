@@ -8,6 +8,7 @@ import java.util.Optional;
 import com.callmebaby.callroom.config.CallRoomProperties;
 import com.callmebaby.callroom.dto.CallRoomCreateRequest;
 import com.callmebaby.callroom.dto.CallRoomCreateResponse;
+import com.callmebaby.callroom.dto.CallRoomLiveKitTokenResponse;
 import com.callmebaby.callroom.dto.CallRoomStatusResponse;
 import com.callmebaby.callroom.entity.CallRoom;
 import com.callmebaby.callroom.entity.ParticipantRole;
@@ -93,7 +94,8 @@ class CallRoomServiceTest {
         when(liveKitTokenService.issueParticipantToken(
                 "call-room-15",
                 "parent-1-room-15",
-                "Parent"
+                "Parent",
+                java.time.Duration.ofSeconds(3600)
         )).thenReturn("parent-token");
 
         CallRoomCreateResponse response = service.createCallRoom(1, new CallRoomCreateRequest(3));
@@ -118,6 +120,44 @@ class CallRoomServiceTest {
                 .isInstanceOf(BusinessException.class)
                 .extracting("errorCode")
                 .isEqualTo(ErrorCode.RESOURCE_NOT_FOUND);
+    }
+
+    @Test
+    void issuesShortLivedParentTokenOnlyForOwnedJoinableRoom() {
+        Parent parent = saveParent(1, "Parent");
+        Child child = saveChild(3, parent, "Child");
+        CallRoom callRoom = saveCallRoom(15, child);
+        when(parentRepository.findById(1)).thenReturn(Optional.of(parent));
+        when(callRoomRepository.findByIdAndChild_Parent_Id(15, 1)).thenReturn(Optional.of(callRoom));
+        when(liveKitTokenService.issueParticipantToken(
+                "call-room-15",
+                "parent-1-room-15",
+                "Parent",
+                java.time.Duration.ofSeconds(3600)
+        )).thenReturn("reissued-parent-token");
+
+        CallRoomLiveKitTokenResponse response = service.issueLiveKitToken(1, 15);
+
+        assertThat(response.callRoomId()).isEqualTo(15);
+        assertThat(response.livekitToken()).isEqualTo("reissued-parent-token");
+        assertThat(response.livekitUrl()).isEqualTo("wss://livekit.example.com");
+        assertThat(response.participantRole()).isEqualTo(ParticipantRole.PARENT);
+        assertThat(response.expiresAt()).isEqualTo(NOW.plusSeconds(3600));
+    }
+
+    @Test
+    void rejectsTokenIssueForEndedRoom() {
+        Parent parent = saveParent(1, "Parent");
+        Child child = saveChild(3, parent, "Child");
+        CallRoom callRoom = saveCallRoom(15, child);
+        callRoom.end(NOW);
+        when(parentRepository.findById(1)).thenReturn(Optional.of(parent));
+        when(callRoomRepository.findByIdAndChild_Parent_Id(15, 1)).thenReturn(Optional.of(callRoom));
+
+        assertThatThrownBy(() -> service.issueLiveKitToken(1, 15))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.INVALID_STATUS_TRANSITION);
     }
 
     @Test
