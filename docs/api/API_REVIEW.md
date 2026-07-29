@@ -112,6 +112,7 @@ Access Token JSON + refresh_token HttpOnly Cookie
 - 초대 링크, 게스트 세션, 캔버스 스냅샷, 실시간 제안, 임시 STT 데이터는 Redis TTL로 관리합니다.
 - 부모·아이·일기 삭제 시 연결된 S3 객체는 Spring Service에서 별도로 삭제합니다.
 - 동일 아이의 중복 통화는 `POST /call-rooms`에서 Redis 분산 lock으로 원자적으로 방지합니다.
+- `POST /call-rooms/{callRoomId}/livekit-token`은 인증된 부모만 호출할 수 있으며, 부모가 소유한 `WAITING` 또는 `ACTIVE` 통화방에 대해서만 짧은 만료의 부모 토큰을 발급합니다.
 
 ## DB와 계정 정합성
 

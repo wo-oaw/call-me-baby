@@ -3,6 +3,7 @@ package com.callmebaby.callroom.controller;
 import com.callmebaby.callroom.dto.CallInviteResponse;
 import com.callmebaby.callroom.dto.CallRoomCreateRequest;
 import com.callmebaby.callroom.dto.CallRoomCreateResponse;
+import com.callmebaby.callroom.dto.CallRoomLiveKitTokenResponse;
 import com.callmebaby.callroom.dto.CallRoomResponse;
 import com.callmebaby.callroom.dto.CallRoomStatusResponse;
 import com.callmebaby.callroom.dto.ChildJoinResponse;
@@ -48,6 +49,17 @@ public class CallRoomController {
             @PathVariable @Positive Integer callRoomId
     ) {
         return ApiResponse.success(callRoomService.getCallRoom(currentParentId(authentication), callRoomId));
+    }
+
+    @PostMapping("/call-rooms/{callRoomId}/livekit-token")
+    public ApiResponse<CallRoomLiveKitTokenResponse> issueLiveKitToken(
+            Authentication authentication,
+            @PathVariable @Positive Integer callRoomId
+    ) {
+        return ApiResponse.success(callRoomService.issueLiveKitToken(
+                currentParentId(authentication),
+                callRoomId
+        ));
     }
 
     @GetMapping("/call-invites/{inviteToken}")

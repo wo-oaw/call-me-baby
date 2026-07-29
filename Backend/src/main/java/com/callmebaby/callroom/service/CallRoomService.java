@@ -10,6 +10,7 @@ import com.callmebaby.callroom.config.CallRoomProperties;
 import com.callmebaby.callroom.dto.CallInviteResponse;
 import com.callmebaby.callroom.dto.CallRoomCreateRequest;
 import com.callmebaby.callroom.dto.CallRoomCreateResponse;
+import com.callmebaby.callroom.dto.CallRoomLiveKitTokenResponse;
 import com.callmebaby.callroom.dto.CallRoomResponse;
 import com.callmebaby.callroom.dto.CallRoomStatusResponse;
 import com.callmebaby.callroom.dto.ChildJoinResponse;
@@ -151,6 +152,29 @@ public class CallRoomService {
     }
 
     @Transactional(readOnly = true)
+    public CallRoomLiveKitTokenResponse issueLiveKitToken(Integer parentId, Integer callRoomId) {
+        Parent parent = findActiveParent(parentId);
+        CallRoom callRoom = findOwnedCallRoom(parentId, callRoomId);
+        if (!isJoinable(callRoom.getRoomStatus())) {
+            throw new BusinessException(ErrorCode.INVALID_STATUS_TRANSITION);
+        }
+
+        String liveKitToken = issueToken(
+                callRoom.getId(),
+                ParticipantRole.PARENT,
+                parent.getId(),
+                parent.getName()
+        );
+        return new CallRoomLiveKitTokenResponse(
+                callRoom.getId(),
+                liveKitToken,
+                liveKitProperties.url(),
+                ParticipantRole.PARENT,
+                now().plus(properties.liveKitTokenTtl())
+        );
+    }
+
+    @Transactional(readOnly = true)
     public CallInviteResponse validateInvite(String inviteToken) {
         InvitePayload invite = findValidInvite(inviteToken);
         CallRoom callRoom = callRoomRepository.findByIdAndChild_Id(invite.callRoomId(), invite.childId())
@@ -257,7 +281,12 @@ public class CallRoomService {
     private String issueToken(Integer callRoomId, ParticipantRole role, Integer participantId, String name) {
         String roomName = namingPolicy.liveKitRoomName(callRoomId);
         String identity = namingPolicy.participantIdentity(role, participantId, callRoomId);
-        return liveKitTokenService.issueParticipantToken(roomName, identity, name);
+        return liveKitTokenService.issueParticipantToken(
+                roomName,
+                identity,
+                name,
+                properties.liveKitTokenTtl()
+        );
     }
 
     private CallRoomStatusResponse toStatusResponse(CallRoom callRoom) {

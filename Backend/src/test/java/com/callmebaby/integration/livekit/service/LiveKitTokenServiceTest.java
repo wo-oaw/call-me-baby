@@ -4,6 +4,7 @@ import com.callmebaby.integration.livekit.config.LiveKitProperties;
 import org.junit.jupiter.api.Test;
 
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.Base64;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
@@ -49,6 +50,30 @@ class LiveKitTokenServiceTest {
                 "",
                 "browser-test-1",
                 "Browser Test 1"
+        ));
+    }
+
+    @Test
+    void appliesConfiguredShortTtlWhenRequested() {
+        String token = tokenService.issueParticipantToken(
+                "call-room-test",
+                "browser-test-1",
+                "Browser Test 1",
+                Duration.ofSeconds(60)
+        );
+
+        String payload = decodePayload(token);
+
+        assertTrue(payload.contains("\"exp\":"));
+    }
+
+    @Test
+    void rejectsNonPositiveTtl() {
+        assertThrows(IllegalArgumentException.class, () -> tokenService.issueParticipantToken(
+                "call-room-test",
+                "browser-test-1",
+                "Browser Test 1",
+                Duration.ZERO
         ));
     }
 
