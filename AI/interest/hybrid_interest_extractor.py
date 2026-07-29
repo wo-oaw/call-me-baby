@@ -99,6 +99,16 @@ class HybridInterestExtractor(MvpInterestExtractor):
             zip(clauses, semantic_results)
         ):
             preference, preference_evidence = self._clause_preference(clause)
+            top1_similarity = (
+                semantic_result["candidates"][0]["similarity"]
+                if semantic_result["candidates"]
+                else None
+            )
+            top2_similarity = (
+                semantic_result["candidates"][1]["similarity"]
+                if len(semantic_result["candidates"]) > 1
+                else None
+            )
             margin = semantic_result.get("top1Top2Margin")
             if margin is None:
                 margin = (
@@ -147,6 +157,9 @@ class HybridInterestExtractor(MvpInterestExtractor):
                         "clauseText": clause_texts[clause_index],
                         "rank": semantic["rank"],
                         "similarity": semantic["similarity"],
+                        "top1Similarity": top1_similarity,
+                        "top2Similarity": top2_similarity,
+                        "top1Top2Margin": margin,
                     }
                 )
                 for evidence in preference_evidence:
