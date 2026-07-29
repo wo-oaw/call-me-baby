@@ -10,4 +10,4 @@ keys:
 
 webhook:
   urls:
-    - http://host.docker.internal:8080/api/webhooks/livekit
+    - https://dev.callmebaby.kro.kr/api/webhooks/livekit

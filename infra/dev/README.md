@@ -76,7 +76,7 @@ docker cp callmebaby-caddy:/data/caddy/pki/authorities/local/root.crt C:\Temp\ca
 
 ## LiveKit Webhook 상태 동기화 확인
 
-로컬 `infra/livekit/livekit.yaml`에는 `http://host.docker.internal:8080/api/webhooks/livekit`가 기본 설정되어 있습니다. 설정을 바꾼 뒤에는 LiveKit 컨테이너를 재시작해야 합니다. EC2에서는 이 URL을 백엔드가 접근 가능한 실제 HTTPS 또는 사설 네트워크 URL로 바꿔야 합니다.
+현재 `infra/livekit/livekit.yaml`은 EC2 백엔드 `https://dev.callmebaby.kro.kr/api/webhooks/livekit`로 Webhook을 전송하도록 설정되어 있습니다. 설정을 바꾼 뒤에는 LiveKit 컨테이너를 재시작해야 합니다. 로컬 백엔드를 사용할 때는 이 URL을 `http://host.docker.internal:8080/api/webhooks/livekit`로 되돌리면 됩니다.
 
 ## 6. 영상통화 확인
 
