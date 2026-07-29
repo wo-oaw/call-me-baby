@@ -118,10 +118,12 @@ class CallRoomLiveKitIntegrationTest {
         assertThat(activeRoom.getStartedAt()).isNotNull();
         assertThat(tokenPayload(parentToken))
                 .contains("\"sub\":\"parent-%d-room-%d\"".formatted(parent.getId(), callRoomId))
-                .contains("\"room\":\"call-room-%d\"".formatted(callRoomId));
+                .contains("\"room\":\"call-room-%d\"".formatted(callRoomId))
+                .contains("\"canPublishData\":true");
         assertThat(tokenPayload(childToken))
                 .contains("\"sub\":\"child-%d-room-%d\"".formatted(child.getId(), callRoomId))
-                .contains("\"room\":\"call-room-%d\"".formatted(callRoomId));
+                .contains("\"room\":\"call-room-%d\"".formatted(callRoomId))
+                .contains("\"canPublishData\":true");
         assertThat(parentToken).isNotEqualTo(childToken);
 
         String roomFinishedBody = "{\"event\":\"room_finished\","

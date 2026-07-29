@@ -5,6 +5,7 @@ import java.time.Duration;
 import com.callmebaby.integration.livekit.config.LiveKitProperties;
 import io.livekit.server.AccessToken;
 import io.livekit.server.CanPublish;
+import io.livekit.server.CanPublishData;
 import io.livekit.server.CanSubscribe;
 import io.livekit.server.RoomJoin;
 import io.livekit.server.RoomName;
@@ -51,6 +52,7 @@ public class LiveKitTokenService {
                 new RoomJoin(true),
                 new RoomName(roomName),
                 new CanPublish(true),
+                new CanPublishData(true),
                 new CanSubscribe(true)
         );
 
