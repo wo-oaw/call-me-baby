@@ -16,6 +16,8 @@ import com.callmebaby.callroom.repository.CallRoomRepository;
 import com.callmebaby.callroom.service.CallRoomRedisService;
 import com.callmebaby.child.entity.Child;
 import com.callmebaby.child.repository.ChildRepository;
+import com.callmebaby.common.exception.BusinessException;
+import com.callmebaby.common.exception.ErrorCode;
 import com.callmebaby.integration.livekit.config.LiveKitProperties;
 import com.callmebaby.parent.entity.Parent;
 import com.callmebaby.parent.repository.ParentRepository;
@@ -34,6 +36,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.http.MediaType.APPLICATION_JSON;
@@ -156,6 +159,8 @@ class CallRoomLiveKitIntegrationTest {
                 null
         ));
         CallRoom callRoom = callRoomRepository.save(CallRoom.create(child));
+        when(redisService.saveCanvasSnapshotIfVersionNewer(eq(callRoom.getId()), eq(2), anyString()))
+                .thenReturn(true);
 
         mockMvc.perform(put("/api/call-rooms/{callRoomId}/canvas-snapshot", callRoom.getId())
                         .contentType(APPLICATION_JSON)
@@ -180,7 +185,7 @@ class CallRoomLiveKitIntegrationTest {
                 .andExpect(jsonPath("$.data.savedAt").exists());
 
         ArgumentCaptor<String> snapshotPayloadCaptor = ArgumentCaptor.forClass(String.class);
-        verify(redisService).saveCanvasSnapshot(eq(callRoom.getId()), snapshotPayloadCaptor.capture());
+        verify(redisService).saveCanvasSnapshotIfVersionNewer(eq(callRoom.getId()), eq(2), snapshotPayloadCaptor.capture());
         assertThat(snapshotPayloadCaptor.getValue())
                 .contains("\"callRoomId\":" + callRoom.getId())
                 .contains("\"version\":2")
@@ -188,6 +193,66 @@ class CallRoomLiveKitIntegrationTest {
                 .contains("\"height\":768")
                 .contains("\"strokeId\":\"stroke-1\"")
                 .contains("\"savedAt\":");
+    }
+
+    @Test
+    void rejectsStaleCanvasSnapshotVersion() throws Exception {
+        Parent parent = parentRepository.save(Parent.create("Canvas Parent"));
+        Child child = childRepository.save(Child.create(
+                parent,
+                "Canvas Child",
+                LocalDate.of(2020, 1, 1),
+                null,
+                null
+        ));
+        CallRoom callRoom = callRoomRepository.save(CallRoom.create(child));
+        when(redisService.saveCanvasSnapshotIfVersionNewer(eq(callRoom.getId()), eq(2), anyString()))
+                .thenReturn(false);
+
+        mockMvc.perform(put("/api/call-rooms/{callRoomId}/canvas-snapshot", callRoom.getId())
+                        .contentType(APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "version": 2,
+                                  "width": 1024,
+                                  "height": 768,
+                                  "objects": []
+                                }
+                                """)
+                        .with(jwt().jwt(token -> token.subject(parent.getId().toString()))))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.success").value(false))
+                .andExpect(jsonPath("$.error.code").value("CANVAS_SNAPSHOT_VERSION_CONFLICT"));
+    }
+
+    @Test
+    void returnsInternalServerErrorWhenRedisFailsToSaveCanvasSnapshot() throws Exception {
+        Parent parent = parentRepository.save(Parent.create("Canvas Parent"));
+        Child child = childRepository.save(Child.create(
+                parent,
+                "Canvas Child",
+                LocalDate.of(2020, 1, 1),
+                null,
+                null
+        ));
+        CallRoom callRoom = callRoomRepository.save(CallRoom.create(child));
+        when(redisService.saveCanvasSnapshotIfVersionNewer(eq(callRoom.getId()), eq(2), anyString()))
+                .thenThrow(new BusinessException(ErrorCode.INTERNAL_SERVER_ERROR));
+
+        mockMvc.perform(put("/api/call-rooms/{callRoomId}/canvas-snapshot", callRoom.getId())
+                        .contentType(APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "version": 2,
+                                  "width": 1024,
+                                  "height": 768,
+                                  "objects": []
+                                }
+                                """)
+                        .with(jwt().jwt(token -> token.subject(parent.getId().toString()))))
+                .andExpect(status().isInternalServerError())
+                .andExpect(jsonPath("$.success").value(false))
+                .andExpect(jsonPath("$.error.code").value("INTERNAL_SERVER_ERROR"));
     }
 
     @Test
@@ -227,6 +292,27 @@ class CallRoomLiveKitIntegrationTest {
                 .andExpect(jsonPath("$.data.height").value(768))
                 .andExpect(jsonPath("$.data.objects[0].strokeId").value("stroke-1"))
                 .andExpect(jsonPath("$.data.savedAt").value("2026-07-29T00:00:00Z"));
+    }
+
+    @Test
+    void returnsInternalServerErrorWhenRedisFailsToGetCanvasSnapshot() throws Exception {
+        Parent parent = parentRepository.save(Parent.create("Canvas Parent"));
+        Child child = childRepository.save(Child.create(
+                parent,
+                "Canvas Child",
+                LocalDate.of(2020, 1, 1),
+                null,
+                null
+        ));
+        CallRoom callRoom = callRoomRepository.save(CallRoom.create(child));
+        doThrow(new BusinessException(ErrorCode.INTERNAL_SERVER_ERROR))
+                .when(redisService).findCanvasSnapshot(callRoom.getId());
+
+        mockMvc.perform(get("/api/call-rooms/{callRoomId}/canvas-snapshot", callRoom.getId())
+                        .with(jwt().jwt(token -> token.subject(parent.getId().toString()))))
+                .andExpect(status().isInternalServerError())
+                .andExpect(jsonPath("$.success").value(false))
+                .andExpect(jsonPath("$.error.code").value("INTERNAL_SERVER_ERROR"));
     }
 
     @Test

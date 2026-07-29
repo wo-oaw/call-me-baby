@@ -17,6 +17,7 @@ public enum ErrorCode {
     DUPLICATE_RESOURCE("DUPLICATE_RESOURCE", "이미 존재하는 리소스입니다.", HttpStatus.CONFLICT),
     CHILD_LIMIT_EXCEEDED("CHILD_LIMIT_EXCEEDED", "아이 수 제한을 초과했습니다.", HttpStatus.BAD_REQUEST),
     CHILD_ALREADY_IN_CALL("CHILD_ALREADY_IN_CALL", "아이가 이미 통화 중입니다.", HttpStatus.CONFLICT),
+    CANVAS_SNAPSHOT_VERSION_CONFLICT("CANVAS_SNAPSHOT_VERSION_CONFLICT", "Canvas snapshot version is stale.", HttpStatus.CONFLICT),
     INVITE_EXPIRED("INVITE_EXPIRED", "초대 링크가 만료되었습니다.", HttpStatus.GONE),
     INVALID_STATUS_TRANSITION("INVALID_STATUS_TRANSITION", "허용되지 않는 상태 변경입니다.", HttpStatus.BAD_REQUEST),
     INVALID_LIVEKIT_WEBHOOK("INVALID_LIVEKIT_WEBHOOK", "LiveKit webhook verification failed.", HttpStatus.UNAUTHORIZED),

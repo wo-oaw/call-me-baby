@@ -204,6 +204,8 @@ class CallRoomServiceTest {
         when(parentRepository.findById(1)).thenReturn(Optional.of(parent));
         when(callRoomRepository.findByIdAndChild_Parent_Id(15, 1)).thenReturn(Optional.of(callRoom));
         when(objectMapper.writeValueAsString(any())).thenReturn("{\"callRoomId\":15,\"version\":2}");
+        when(redisService.saveCanvasSnapshotIfVersionNewer(15, 2, "{\"callRoomId\":15,\"version\":2}"))
+                .thenReturn(true);
 
         CanvasSnapshotSaveResponse response = service.saveCanvasSnapshot(
                 1,
@@ -219,7 +221,7 @@ class CallRoomServiceTest {
         assertThat(response.callRoomId()).isEqualTo(15);
         assertThat(response.version()).isEqualTo(2);
         assertThat(response.savedAt()).isEqualTo(NOW);
-        verify(redisService).saveCanvasSnapshot(15, "{\"callRoomId\":15,\"version\":2}");
+        verify(redisService).saveCanvasSnapshotIfVersionNewer(15, 2, "{\"callRoomId\":15,\"version\":2}");
     }
 
     @Test
@@ -239,6 +241,27 @@ class CallRoomServiceTest {
                 .isInstanceOf(BusinessException.class)
                 .extracting("errorCode")
                 .isEqualTo(ErrorCode.INVALID_STATUS_TRANSITION);
+    }
+
+    @Test
+    void rejectsStaleCanvasSnapshotVersion() throws Exception {
+        Parent parent = saveParent(1, "Parent");
+        Child child = saveChild(3, parent, "Child");
+        CallRoom callRoom = saveCallRoom(15, child);
+        when(parentRepository.findById(1)).thenReturn(Optional.of(parent));
+        when(callRoomRepository.findByIdAndChild_Parent_Id(15, 1)).thenReturn(Optional.of(callRoom));
+        when(objectMapper.writeValueAsString(any())).thenReturn("{\"callRoomId\":15,\"version\":2}");
+        when(redisService.saveCanvasSnapshotIfVersionNewer(15, 2, "{\"callRoomId\":15,\"version\":2}"))
+                .thenReturn(false);
+
+        assertThatThrownBy(() -> service.saveCanvasSnapshot(
+                1,
+                15,
+                new CanvasSnapshotRequest(2, 1024, 768, List.of())
+        ))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.CANVAS_SNAPSHOT_VERSION_CONFLICT);
     }
 
     @Test

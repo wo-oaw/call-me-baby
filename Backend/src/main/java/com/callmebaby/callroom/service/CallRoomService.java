@@ -256,7 +256,14 @@ public class CallRoomService {
                 request.objects(),
                 savedAt
         );
-        redisService.saveCanvasSnapshot(callRoom.getId(), serialize(payload));
+        boolean saved = redisService.saveCanvasSnapshotIfVersionNewer(
+                callRoom.getId(),
+                request.version(),
+                serialize(payload)
+        );
+        if (!saved) {
+            throw new BusinessException(ErrorCode.CANVAS_SNAPSHOT_VERSION_CONFLICT);
+        }
         return new CanvasSnapshotSaveResponse(callRoom.getId(), request.version(), savedAt);
     }
 
