@@ -19,6 +19,8 @@ tags:
     description: 로그인한 부모 계정 관리
   - name: Children
     description: 아이 프로필 관리
+  - name: Profile Images
+    description: Default profile image presigned URL API
   - name: Interests
     description: 기본 관심사와 아이별 관심사 관리
   - name: Call Rooms
@@ -209,6 +211,16 @@ paths:
         '204': { $ref: '#/components/responses/NoContent' }
         '400': { $ref: '#/components/responses/Error' }
         '401': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+  /profile-images/defaults:
+    get:
+      tags: [Profile Images]
+      operationId: getDefaultProfileImages
+      summary: Get default profile images
+      description: Returns server-allowed default profile image object keys with short-lived S3 presigned GET URLs.
+      responses:
+        '200': { $ref: '#/components/responses/DefaultProfileImageListSuccess' }
+        '400': { $ref: '#/components/responses/Error' }
         default: { $ref: '#/components/responses/Error' }
   /interests:
     get:
@@ -823,6 +835,11 @@ components:
       content:
         application/json:
           schema: { $ref: '#/components/schemas/ChildListResponse' }
+    DefaultProfileImageListSuccess:
+      description: Default profile image list
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/DefaultProfileImageListResponse' }
     InterestListSuccess:
       description: 관심사 목록
       content:
@@ -1002,6 +1019,13 @@ components:
           required: [data]
           properties:
             data: { $ref: '#/components/schemas/ChildListData' }
+    DefaultProfileImageListResponse:
+      allOf:
+        - $ref: '#/components/schemas/ApiSuccessBase'
+        - type: object
+          required: [data]
+          properties:
+            data: { $ref: '#/components/schemas/DefaultProfileImageListData' }
     InterestListResponse:
       allOf:
         - $ref: '#/components/schemas/ApiSuccessBase'
@@ -1237,6 +1261,28 @@ components:
         items:
           type: array
           items: { $ref: '#/components/schemas/Child' }
+    DefaultProfileImage:
+      type: object
+      required: [profileImageKey, profileImageUrl, expiresAt]
+      properties:
+        profileImageKey:
+          type: string
+          maxLength: 500
+          example: profiles/default/profile-image-01.png
+        profileImageUrl:
+          type: string
+          format: uri
+          description: Short-lived S3 presigned GET URL
+        expiresAt:
+          type: string
+          format: date-time
+    DefaultProfileImageListData:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/DefaultProfileImage' }
     Interest:
       type: object
       required: [id, name, isDefault, isActive]
