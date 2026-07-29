@@ -457,7 +457,7 @@ Flyway migration과 Entity를 만든다.
 완료 표시는 구현 코드뿐 아니라 관련 테스트와 API 문서까지 반영된 단계에만 붙인다. 기능이 완료될 때마다 해당 단계 제목의 `— 완료` 표시와 아래 현황을 함께 갱신한다.
 
 <details>
-<summary>완료된 단계 (0~5단계)</summary>
+<summary>완료된 단계 (0~6단계)</summary>
 
 - [x] 0단계. 기반 상태 정상화
 - [x] 1단계. API 계약과 결정사항 확정
@@ -465,22 +465,29 @@ Flyway migration과 Entity를 만든다.
 - [x] 3단계. 데이터베이스와 JPA
 - [x] 4단계. 인증·부모 API
 - [x] 5단계. 아이·관심사 API 핵심 범위
+- [x] 6단계. Redis 기반 통화방 상태
 
 </details>
 
 <details open>
 <summary>현재 작업</summary>
 
-- [x] `feat/#240` 부모 정보 조회 API에 OAuth provider 응답 추가
-  - 백엔드 DTO·Service·통합 테스트 반영
-  - OpenAPI·API 검토 문서·Postman Collection 반영
+- [x] `feat/#86` 통화 상태 Redis key·TTL 정책 구현
+  - `app.call-room` 설정, 환경변수 샘플, key prefix·TTL 정책 반영
+  - LiveKit 방 이름과 participant identity 규칙 반영
+- [x] `feat/#87` 통화 상태 전이 및 중복 요청 방지 구현
+  - `CallRoom` 상태 전이 검증과 terminal 상태 중복 요청 no-op 처리
+  - 아이별 Redis lock 획득·조회·값 일치 기반 해제 구현
+- [x] `feat/#88` Redis 통합 테스트 및 장애 처리 구현
+  - 초대 링크, 게스트 세션, 캔버스, 질문, STT 임시 Redis 저장소 구현
+  - Redis 장애를 공통 `BusinessException`으로 변환
+  - Redis 서비스 단위 테스트와 Redis 가용 시 실행되는 통합 테스트 반영
 
 </details>
 
 <details>
 <summary>다음 작업</summary>
 
-- [ ] 6단계. Redis 기반 통화방 상태
 - [ ] 7단계. 통화방 REST API와 LiveKit Token
 - [ ] 8단계. 부모·아이 영상통화
 - [ ] 9단계. LiveKit Data Packet 공동 그림판
@@ -491,9 +498,9 @@ Flyway migration과 Entity를 만든다.
 
 </details>
 
-### 6단계. Redis 기반 통화방 상태
+### 6단계. Redis 기반 통화방 상태 — 완료
 
-구현할 Redis 기능:
+구현한 Redis 기능:
 
 ```text
 call:lock:child:{childId}
@@ -504,24 +511,37 @@ call:suggestions:{callRoomId}
 call:stt:{callRoomId}
 ```
 
-작업:
+완료 작업:
 
-- Redis key prefix 상수화
-- TTL 상수화
-- 아이별 분산 lock 구현
-- 초대 링크 만료 구현
-- 게스트 세션 발급·검증 구현
+- `app.call-room` 설정과 환경변수 샘플 추가
+- Redis key prefix와 TTL 정책 상수화
+- LiveKit 방 이름 `call-room-{callRoomId}` 규칙 추가
+- 부모·아이·AI Agent participant identity 규칙 추가
+- 아이별 Redis lock 획득·조회·값 일치 기반 해제 구현
+- 중복 lock 요청 시 `CHILD_ALREADY_IN_CALL` 반환 기반 구현
+- `CallRoom` 상태 전이 검증 구현
+- 동일 terminal 상태 중복 요청은 no-op으로 처리
+- 초대 링크 저장·조회·삭제와 TTL 만료 기반 구현
+- 게스트 세션 저장·조회·삭제와 TTL 만료 기반 구현
 - 캔버스 snapshot 저장·조회 구현
-- 임시 STT·제안 저장 구현
+- 임시 STT·제안 저장·조회 구현
+- Redis 장애를 공통 `INTERNAL_SERVER_ERROR` 응답으로 변환할 수 있게 `BusinessException` 처리
 
-필수 테스트:
+검증:
 
-- 같은 아이의 동시 통화방 생성
-- 만료된 초대 링크
-- 잘못된 초대 링크
-- 정상 종료 후 lock 해제
-- 비정상 종료 후 TTL 만료
-- Redis에 없는 캔버스 조회
+- Redis key·TTL 정책 단위 테스트
+- 통화방 상태 전이 단위 테스트
+- Redis child lock 중복 요청과 값 일치 기반 해제 단위 테스트
+- 초대 링크·게스트 세션·캔버스·임시 STT·제안 저장소 단위 테스트
+- Redis 장애 처리 단위 테스트
+- Redis 가용 환경에서 child lock, 초대 링크 TTL 만료, 잘못된 초대 링크, Redis에 없는 캔버스 조회를 확인하는 통합 테스트
+
+남은 연결 작업:
+
+- 통화방 REST API에서 Redis lock과 초대 링크 저장소 사용
+- 종료·취소 API에서 Redis lock, invite, guest session 정리
+- LiveKit Webhook에서 participant 상태와 통화방 상태 보정
+- 공동 그림판 단계에서 canvas snapshot version 정책 연결
 
 ### 7단계. 통화방 REST API와 LiveKit Token
 

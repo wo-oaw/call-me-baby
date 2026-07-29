@@ -1,0 +1,11 @@
+{
+  "name": "call-me-baby-figma-prototype",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "../node_modules/.bin/vite",
+    "build": "../node_modules/.bin/vite build",
+    "typecheck": "../node_modules/.bin/tsc --noEmit --jsx react-jsx --module esnext --moduleResolution bundler --target es2020 --lib dom,es2020 --skipLibCheck index.ts preview.tsx"
+  }
+}
