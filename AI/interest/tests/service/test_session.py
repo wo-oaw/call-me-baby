@@ -1,0 +1,332 @@
+from __future__ import annotations
+
+import sys
+import unittest
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+
+INTEREST_DIR = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(INTEREST_DIR))
+
+from topic_pipeline import TopicPipeline  # noqa: E402
+from topic_session import (  # noqa: E402
+    CONTINUE,
+    NONE,
+    SKIP,
+    InMemoryTopicSessionManager,
+)
+
+
+class FakeClock:
+    def __init__(self) -> None:
+        self.current = datetime(2026, 7, 29, 12, 0, tzinfo=timezone.utc)
+
+    def __call__(self) -> datetime:
+        return self.current
+
+    def advance(self, seconds: float) -> None:
+        self.current += timedelta(seconds=seconds)
+
+
+class StubTopicPipeline:
+    def __init__(self) -> None:
+        self.call_count = 0
+
+    @staticmethod
+    def validate_event(event: dict) -> None:
+        TopicPipeline.validate_event(event)
+
+    def analyze_event(self, event: dict, active_interests: list[dict]) -> dict:
+        self.call_count += 1
+        topic_key = event.get("testTopicKey", "DINOSAURS")
+        topic_name = event.get("testTopicName", "공룡")
+        preference = event.get("testPreference", "UNKNOWN")
+        eligible = preference != "NEGATIVE"
+        reason = "SUPPORTED_TOPIC" if eligible else "EXPLICIT_NEGATIVE"
+        return {
+            "schemaVersion": "1.0",
+            "inputPolicy": "CHILD_FINAL_STT_ONLY",
+            "eventId": event["eventId"],
+            "callRoomId": event["callRoomId"],
+            "childId": event["childId"],
+            "utteranceIndex": event["utteranceIndex"],
+            "analysisPolicy": {"purpose": "REALTIME_TOPIC_CANDIDATE"},
+            "topics": [
+                {
+                    "topicKey": topic_key,
+                    "topicName": topic_name,
+                    "catalogInterestKey": topic_key,
+                    "catalogInterestName": topic_name,
+                    "categoryCode": "LIFE_SCIENCE",
+                    "categoryName": "생명·자연·과학",
+                    "relationToActive": "NEW_UNRELATED",
+                    "relatedActiveInterest": None,
+                    "personalizationBoost": False,
+                    "matchTypes": ["DIRECT"],
+                    "preference": preference,
+                    "realtimePromptEligible": eligible,
+                    "realtimeEligibilityReason": reason,
+                    "promptText": (
+                        f"{topic_name} 이야기를 더 이어가 볼까요?"
+                        if eligible
+                        else None
+                    ),
+                    "evidence": {
+                        "text": event["text"],
+                        "semanticSimilarity": 0.9,
+                        "top1Similarity": 0.9,
+                        "top2Similarity": 0.88,
+                        "top1Top2Margin": 0.02,
+                        "matchedAliases": [topic_name],
+                        "preferenceEvidence": [],
+                    },
+                }
+            ],
+        }
+
+
+def event(
+    event_id: str,
+    utterance_index: int,
+    *,
+    preference: str = "UNKNOWN",
+    topic_key: str = "DINOSAURS",
+    topic_name: str = "공룡",
+) -> dict:
+    return {
+        "schemaVersion": "1.0",
+        "eventId": event_id,
+        "callRoomId": 101,
+        "childId": 7,
+        "utteranceIndex": utterance_index,
+        "speaker": "CHILD",
+        "isFinal": True,
+        "text": f"{topic_name} 이야기",
+        "testPreference": preference,
+        "testTopicKey": topic_key,
+        "testTopicName": topic_name,
+    }
+
+
+class TopicSessionTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self.clock = FakeClock()
+        self.pipeline = StubTopicPipeline()
+        self.manager = InMemoryTopicSessionManager(
+            pipeline=self.pipeline,
+            cooldown_seconds=120,
+            clock=self.clock,
+        )
+
+    def process(self, value: dict) -> dict:
+        return self.manager.process_event(value, [])
+
+    @staticmethod
+    def only_topic(result: dict) -> dict:
+        return result["session"]["topics"][0]
+
+    def test_duplicate_event_is_not_reanalyzed_or_accumulated(self) -> None:
+        first = self.process(event("evt-001", 1))
+        duplicate = self.process(event("evt-001", 1))
+
+        self.assertFalse(first["duplicateEvent"])
+        self.assertTrue(duplicate["duplicateEvent"])
+        self.assertEqual(1, self.pipeline.call_count)
+        self.assertEqual(1, duplicate["session"]["processedEventCount"])
+        self.assertEqual(1, self.only_topic(duplicate)["utteranceCount"])
+        duplicate_topic = duplicate["analysis"]["topics"][0]
+        self.assertFalse(duplicate_topic["realtimePromptEligible"])
+        self.assertEqual(
+            "DUPLICATE_EVENT",
+            duplicate_topic["realtimeEligibilityReason"],
+        )
+
+        conflicting = event("evt-001", 1)
+        conflicting["text"] = "같은 ID의 다른 발화"
+        with self.assertRaises(ValueError):
+            self.process(conflicting)
+
+    def test_topic_accumulates_distinct_utterances_and_preferences(self) -> None:
+        self.process(event("evt-001", 1, preference="POSITIVE"))
+        result = self.process(event("evt-002", 2, preference="UNKNOWN"))
+        topic = self.only_topic(result)
+
+        self.assertEqual(2, topic["utteranceCount"])
+        self.assertEqual([1, 2], topic["evidenceUtteranceIndexes"])
+        self.assertEqual(["evt-001", "evt-002"], topic["evidenceEventIds"])
+        self.assertEqual(1, topic["childPreferenceCounts"]["POSITIVE"])
+        self.assertEqual(1, topic["childPreferenceCounts"]["UNKNOWN"])
+
+    def test_same_utterance_index_is_not_counted_twice(self) -> None:
+        self.process(event("evt-001", 1, preference="POSITIVE"))
+        result = self.process(event("evt-002", 1, preference="NEGATIVE"))
+        topic = self.only_topic(result)
+
+        self.assertEqual(1, topic["utteranceCount"])
+        self.assertEqual(1, topic["childPreferenceCounts"]["POSITIVE"])
+        self.assertEqual(0, topic["childPreferenceCounts"]["NEGATIVE"])
+        self.assertEqual(["evt-001", "evt-002"], topic["evidenceEventIds"])
+
+    def test_cooldown_starts_only_after_prompt_is_exposed(self) -> None:
+        self.process(event("evt-001", 1))
+        before_prompt = self.process(event("evt-002", 2))
+        self.assertTrue(
+            before_prompt["analysis"]["topics"][0]["realtimePromptEligible"]
+        )
+
+        self.manager.mark_prompted(
+            call_room_id=101,
+            child_id=7,
+            prompt_id="prompt-001",
+            topic_key="DINOSAURS",
+            source_event_id="evt-002",
+        )
+        self.clock.advance(30)
+        during = self.process(event("evt-003", 3))
+        during_topic = during["analysis"]["topics"][0]
+
+        self.assertFalse(during_topic["realtimePromptEligible"])
+        self.assertEqual("TOPIC_COOLDOWN", during_topic["realtimeEligibilityReason"])
+        self.assertEqual(90, during_topic["cooldown"]["remainingSeconds"])
+
+        self.clock.advance(91)
+        after = self.process(event("evt-004", 4))
+        self.assertTrue(after["analysis"]["topics"][0]["realtimePromptEligible"])
+
+    def test_continue_and_skip_are_stored_per_prompt(self) -> None:
+        self.process(event("evt-001", 1))
+        prompt = self.manager.mark_prompted(
+            call_room_id=101,
+            child_id=7,
+            prompt_id="prompt-001",
+            topic_key="DINOSAURS",
+            source_event_id="evt-001",
+        )
+        self.assertEqual(NONE, prompt["prompt"]["decision"])
+        self.assertEqual(1, self.only_topic(prompt)["realtimeDecisionCounts"][NONE])
+
+        continued = self.manager.record_decision(
+            call_room_id=101,
+            child_id=7,
+            prompt_id="prompt-001",
+            decision_id="decision-001",
+            decision=CONTINUE,
+        )
+        self.assertEqual(CONTINUE, continued["prompt"]["decision"])
+        counts = self.only_topic(continued)["realtimeDecisionCounts"]
+        self.assertEqual(1, counts[CONTINUE])
+        self.assertEqual(0, counts[NONE])
+
+        duplicate = self.manager.record_decision(
+            call_room_id=101,
+            child_id=7,
+            prompt_id="prompt-001",
+            decision_id="decision-001",
+            decision=CONTINUE,
+        )
+        self.assertTrue(duplicate["duplicateDecision"])
+
+        self.clock.advance(121)
+        self.process(
+            event(
+                "evt-002",
+                2,
+                topic_key="MUSIC_INSTRUMENTS",
+                topic_name="악기",
+            )
+        )
+        self.manager.mark_prompted(
+            call_room_id=101,
+            child_id=7,
+            prompt_id="prompt-002",
+            topic_key="MUSIC_INSTRUMENTS",
+            source_event_id="evt-002",
+        )
+        skipped = self.manager.record_decision(
+            call_room_id=101,
+            child_id=7,
+            prompt_id="prompt-002",
+            decision_id="decision-002",
+            decision=SKIP,
+        )
+        music = next(
+            topic
+            for topic in skipped["session"]["topics"]
+            if topic["topicKey"] == "MUSIC_INSTRUMENTS"
+        )
+        self.assertEqual(1, music["realtimeDecisionCounts"][SKIP])
+
+    def test_prompt_and_decision_ids_are_idempotent(self) -> None:
+        self.process(event("evt-001", 1))
+        first = self.manager.mark_prompted(
+            call_room_id=101,
+            child_id=7,
+            prompt_id="prompt-001",
+            topic_key="DINOSAURS",
+            source_event_id="evt-001",
+        )
+        duplicate = self.manager.mark_prompted(
+            call_room_id=101,
+            child_id=7,
+            prompt_id="prompt-001",
+            topic_key="DINOSAURS",
+            source_event_id="evt-001",
+        )
+
+        self.assertFalse(first["duplicatePrompt"])
+        self.assertTrue(duplicate["duplicatePrompt"])
+        self.assertEqual(
+            first["prompt"]["promptedAt"],
+            duplicate["prompt"]["promptedAt"],
+        )
+        self.assertEqual(1, self.only_topic(duplicate)["promptCount"])
+
+    def test_session_is_bound_to_child_and_can_be_deleted(self) -> None:
+        self.process(event("evt-001", 1))
+        wrong_child = event("evt-002", 2)
+        wrong_child["childId"] = 8
+
+        with self.assertRaises(ValueError):
+            self.process(wrong_child)
+        self.assertTrue(self.manager.delete_session(101, 7))
+        self.assertFalse(self.manager.delete_session(101, 7))
+        with self.assertRaises(ValueError):
+            self.manager.get_snapshot(101, 7)
+
+    def test_exported_state_restores_full_session_contract(self) -> None:
+        original_event = event("evt-001", 1, preference="POSITIVE")
+        self.process(original_event)
+        self.manager.mark_prompted(
+            call_room_id=101,
+            child_id=7,
+            prompt_id="prompt-001",
+            topic_key="DINOSAURS",
+            source_event_id="evt-001",
+        )
+        self.manager.record_decision(
+            call_room_id=101,
+            child_id=7,
+            prompt_id="prompt-001",
+            decision_id="decision-001",
+            decision=CONTINUE,
+        )
+        state = self.manager.export_state(101, 7)
+
+        restored = InMemoryTopicSessionManager(
+            pipeline=self.pipeline,
+            cooldown_seconds=120,
+            clock=self.clock,
+        )
+        restored.restore_state(state)
+
+        self.assertEqual(
+            self.manager.get_snapshot(101, 7),
+            restored.get_snapshot(101, 7),
+        )
+        duplicate = restored.process_event(original_event, [])
+        self.assertTrue(duplicate["duplicateEvent"])
+
+
+if __name__ == "__main__":
+    unittest.main()

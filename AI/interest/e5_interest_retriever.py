@@ -1,3 +1,5 @@
+"""multilingual-E5 기반 고정 관심사 카탈로그 검색."""
+
 from __future__ import annotations
 
 import argparse
@@ -50,7 +52,7 @@ def build_interest_passage(
 
 
 class E5InterestRetriever:
-    """Rank the fixed interest catalog with multilingual E5 embeddings."""
+    """관심사 문서 캐시와 발화 의미 유사도 계산."""
 
     def __init__(
         self,
@@ -64,6 +66,10 @@ class E5InterestRetriever:
             build_interest_passage(interest, passage_variant)
             for interest in interests.values()
         )
+        self._passage_index_by_key = {
+            passage.interest_key: index
+            for index, passage in enumerate(self.passages)
+        }
         self.passage_variant = passage_variant
         self.device = device
         self.encoder = encoder or self._load_encoder(device)
@@ -96,6 +102,7 @@ class E5InterestRetriever:
         return array
 
     def warm_up(self) -> dict[str, Any]:
+        # 카탈로그 임베딩 최초 계산 후 요청마다 재사용
         if self._passage_embeddings is None:
             self._passage_embeddings = self._encode(
                 [passage.text for passage in self.passages]
@@ -162,6 +169,40 @@ class E5InterestRetriever:
 
     def search(self, text: str, top_k: int = 3) -> dict[str, Any]:
         return self.search_batch([text], top_k)[0]
+
+    def score_interest_relations(
+        self,
+        query_interest_key: str,
+        target_interest_keys: Sequence[str],
+    ) -> dict[str, float]:
+        """Score semantic relations between catalog interests using cached vectors."""
+        if query_interest_key not in self._passage_index_by_key:
+            raise ValueError(f"unknown query interest key: {query_interest_key}")
+        if isinstance(target_interest_keys, (str, bytes)):
+            raise ValueError("target_interest_keys must be a sequence of strings")
+
+        unknown_keys = [
+            key
+            for key in target_interest_keys
+            if key not in self._passage_index_by_key
+        ]
+        if unknown_keys:
+            raise ValueError(f"unknown target interest keys: {unknown_keys}")
+        if not target_interest_keys:
+            return {}
+
+        self.warm_up()
+        assert self._passage_embeddings is not None
+        query_index = self._passage_index_by_key[query_interest_key]
+        query_embedding = self._passage_embeddings[query_index]
+
+        return {
+            key: float(
+                query_embedding
+                @ self._passage_embeddings[self._passage_index_by_key[key]]
+            )
+            for key in target_interest_keys
+        }
 
 
 def main() -> None:

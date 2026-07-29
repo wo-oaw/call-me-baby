@@ -13,7 +13,10 @@ from interest_extractor import (
     _token_signature,
     normalize_surface,
 )
-from ngram_experiment import DEFAULT_RULES_PATH, EojeolNgramInterestExtractor
+from ngram_interest_extractor import (
+    DEFAULT_RULES_PATH,
+    EojeolNgramInterestExtractor,
+)
 
 
 DEFAULT_PREFERENCE_RULES_PATH = Path(__file__).with_name("preference_rules_v1.json")

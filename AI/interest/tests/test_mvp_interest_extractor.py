@@ -10,7 +10,7 @@ INTEREST_DIR = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(INTEREST_DIR))
 
 from mvp_interest_extractor import MvpInterestExtractor  # noqa: E402
-from mvp_experiment import evaluate_pending, load_mvp_samples  # noqa: E402
+from poc.mvp_experiment import evaluate_pending, load_mvp_samples  # noqa: E402
 
 
 class MvpInterestExtractorTest(unittest.TestCase):
@@ -26,7 +26,9 @@ class MvpInterestExtractorTest(unittest.TestCase):
         }
 
     def test_fixed_mvp_samples(self) -> None:
-        sample_path = INTEREST_DIR / "samples" / "mvp_interest_test_v1.json"
+        sample_path = (
+            INTEREST_DIR / "poc" / "samples" / "mvp_interest_test_v1.json"
+        )
         with sample_path.open(encoding="utf-8") as file:
             samples = json.load(file)["samples"]
 

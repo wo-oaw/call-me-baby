@@ -1,12 +1,12 @@
 {
-  "version": "1.0.0",
+  "version": "1.0.1",
   "modelName": "intfloat/multilingual-e5-small",
   "modelRevision": "fd1525a9fd15316a2d503bf26ab031a61d056e98",
   "passageVariant": "NAME_DESCRIPTION",
   "topK": 3,
-  "minSimilarity": 0.8409885168075562,
+  "minSimilarity": 0.84,
   "semanticCandidatePolicy": "TOP1_SCORE_AND_MARGIN",
-  "minTop1Top2Margin": 0.008860111236572266,
-  "calibratedOn": "samples/e5_semantic_test_v1.json#dev",
-  "status": "POC_NOT_PRODUCTION_THRESHOLD"
+  "minTop1Top2Margin": 0.01,
+  "calibratedOn": "poc/samples/e5_semantic_test_v1.json#dev",
+  "status": "MVP_ROUGH_THRESHOLD"
 }
