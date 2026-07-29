@@ -11,6 +11,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.data.redis.RedisConnectionFailureException;
 import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.data.redis.core.SetOperations;
 import org.springframework.data.redis.core.ValueOperations;
 import org.springframework.data.redis.core.script.RedisScript;
 
@@ -25,12 +26,14 @@ import static org.mockito.Mockito.when;
 class CallRoomRedisServiceTest {
     private StringRedisTemplate redisTemplate;
     private ValueOperations<String, String> valueOperations;
+    private SetOperations<String, String> setOperations;
     private CallRoomRedisService service;
 
     @BeforeEach
     void setUp() {
         redisTemplate = mock(StringRedisTemplate.class);
         valueOperations = mock(ValueOperations.class);
+        setOperations = mock(SetOperations.class);
         CallRoomRedisKeyPolicy keyPolicy = new CallRoomRedisKeyPolicy(new CallRoomProperties(
                 "http://localhost:5173/call/invites",
                 3600,
@@ -43,6 +46,7 @@ class CallRoomRedisServiceTest {
         ));
 
         when(redisTemplate.opsForValue()).thenReturn(valueOperations);
+        when(redisTemplate.opsForSet()).thenReturn(setOperations);
         service = new CallRoomRedisService(redisTemplate, keyPolicy);
     }
 
@@ -208,6 +212,23 @@ class CallRoomRedisServiceTest {
         verify(valueOperations).set("call:canvas:15", "{\"version\":1}", Duration.ofSeconds(7200));
         verify(valueOperations).set("call:suggestions:15", "[{\"id\":\"sug-1\"}]", Duration.ofSeconds(7200));
         verify(valueOperations).set("call:stt:15", "{\"segments\":[]}", Duration.ofSeconds(7200));
+    }
+
+    @Test
+    void tracksLiveKitParticipantsWithTokenTtl() {
+        service.markParticipantJoined(15, "parent-1-room-15");
+
+        verify(setOperations).add("call:participants:15", "parent-1-room-15");
+        verify(redisTemplate).expire("call:participants:15", Duration.ofSeconds(3600));
+    }
+
+    @Test
+    void removesParticipantAndClearsRoomPresence() {
+        service.markParticipantLeft(15, "child-3-room-15");
+        service.clearParticipants(15);
+
+        verify(setOperations).remove("call:participants:15", "child-3-room-15");
+        verify(redisTemplate).delete("call:participants:15");
     }
 
     @Test
