@@ -15,6 +15,14 @@ class CallRoomNamingPolicyTest {
     }
 
     @Test
+    void parsesOnlyCallMeBabyRoomNames() {
+        assertThat(policy.parseCallRoomId("call-room-15")).contains(15);
+        assertThat(policy.parseCallRoomId("call-room-0")).isEmpty();
+        assertThat(policy.parseCallRoomId("other-room-15")).isEmpty();
+        assertThat(policy.parseCallRoomId("call-room-not-a-number")).isEmpty();
+    }
+
+    @Test
     void buildsParticipantIdentitiesFromRoleAndIds() {
         assertThat(policy.parentIdentity(7, 15)).isEqualTo("parent-7-room-15");
         assertThat(policy.childIdentity(3, 15)).isEqualTo("child-3-room-15");

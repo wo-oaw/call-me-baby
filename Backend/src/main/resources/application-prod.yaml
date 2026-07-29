@@ -36,6 +36,7 @@ app:
     url: ${LIVEKIT_URL}
     api-key: ${LIVEKIT_API_KEY}
     api-secret: ${LIVEKIT_API_SECRET}
+    verification-enabled: ${APP_LIVEKIT_VERIFICATION_ENABLED:true}
   auth:
     refresh-token:
       secure: ${REFRESH_TOKEN_COOKIE_SECURE:true}

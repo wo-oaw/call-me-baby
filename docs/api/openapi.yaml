@@ -208,6 +208,7 @@ paths:
       responses:
         '204': { $ref: '#/components/responses/NoContent' }
         '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
         default: { $ref: '#/components/responses/Error' }
   /interests:
     get:
@@ -670,6 +671,7 @@ paths:
       tags: [Internal]
       operationId: receiveLiveKitWebhook
       summary: LiveKit Webhook 수신
+      description: LiveKit 서버가 서명한 이벤트를 검증하고 call-room-{callRoomId}의 참가자·통화 상태를 동기화합니다. 지원 이벤트는 participant_joined, participant_left, room_finished입니다.
       security: []
       parameters:
         - name: Authorization
@@ -681,7 +683,13 @@ paths:
         required: true
         content:
           application/json:
-            schema: { type: object, additionalProperties: true }
+            schema:
+              type: object
+              additionalProperties: true
+              properties:
+                event: { type: string, enum: [participant_joined, participant_left, room_finished] }
+                room: { type: object, additionalProperties: true }
+                participant: { type: object, additionalProperties: true }
       responses:
         '204': { $ref: '#/components/responses/NoContent' }
         '400': { $ref: '#/components/responses/Error' }

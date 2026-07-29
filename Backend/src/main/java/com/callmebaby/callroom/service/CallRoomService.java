@@ -237,6 +237,7 @@ public class CallRoomService {
         CallRoom callRoom = findOwnedCallRoom(parentId, callRoomId);
         callRoom.cancel(now());
         releaseChildLock(callRoom);
+        redisService.clearParticipants(callRoom.getId());
         return toStatusResponse(callRoom);
     }
 
@@ -246,7 +247,49 @@ public class CallRoomService {
         CallRoom callRoom = findOwnedCallRoom(parentId, callRoomId);
         callRoom.end(now());
         releaseChildLock(callRoom);
+        redisService.clearParticipants(callRoom.getId());
         return toStatusResponse(callRoom);
+    }
+
+    @Transactional
+    public void synchronizeParticipantJoined(Integer callRoomId, String participantIdentity) {
+        CallRoom callRoom = findCallRoomForWebhook(callRoomId);
+        if (callRoom == null || isTerminal(callRoom.getRoomStatus())) {
+            return;
+        }
+
+        if (callRoom.getRoomStatus() == RoomStatus.WAITING) {
+            callRoom.activate(now());
+            callRoomRepository.save(callRoom);
+        }
+        redisService.markParticipantJoined(callRoomId, participantIdentity);
+    }
+
+    @Transactional
+    public void synchronizeParticipantLeft(
+            Integer callRoomId,
+            String participantIdentity,
+            int remainingParticipants
+    ) {
+        CallRoom callRoom = findCallRoomForWebhook(callRoomId);
+        if (callRoom == null) {
+            return;
+        }
+
+        redisService.markParticipantLeft(callRoomId, participantIdentity);
+        if (remainingParticipants == 0) {
+            finishFromWebhook(callRoom);
+        }
+    }
+
+    @Transactional
+    public void synchronizeRoomFinished(Integer callRoomId) {
+        CallRoom callRoom = findCallRoomForWebhook(callRoomId);
+        if (callRoom == null) {
+            return;
+        }
+
+        finishFromWebhook(callRoom);
     }
 
     private Parent findActiveParent(Integer parentId) {
@@ -261,6 +304,26 @@ public class CallRoomService {
     private CallRoom findOwnedCallRoom(Integer parentId, Integer callRoomId) {
         return callRoomRepository.findByIdAndChild_Parent_Id(callRoomId, parentId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.RESOURCE_NOT_FOUND));
+    }
+
+    private CallRoom findCallRoomForWebhook(Integer callRoomId) {
+        return callRoomRepository.findById(callRoomId).orElse(null);
+    }
+
+    private void finishFromWebhook(CallRoom callRoom) {
+        if (callRoom.getRoomStatus() == RoomStatus.WAITING
+                || callRoom.getRoomStatus() == RoomStatus.ACTIVE) {
+            callRoom.end(now());
+            callRoomRepository.save(callRoom);
+        }
+        releaseChildLock(callRoom);
+        redisService.clearParticipants(callRoom.getId());
+    }
+
+    private boolean isTerminal(RoomStatus status) {
+        return status == RoomStatus.ENDED
+                || status == RoomStatus.CANCELLED
+                || status == RoomStatus.FAILED;
     }
 
     private InvitePayload findValidInvite(String inviteToken) {
