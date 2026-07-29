@@ -13,6 +13,7 @@ import com.callmebaby.callroom.dto.CallRoomCreateResponse;
 import com.callmebaby.callroom.dto.CallRoomLiveKitTokenResponse;
 import com.callmebaby.callroom.dto.CallRoomStatusResponse;
 import com.callmebaby.callroom.dto.CanvasSnapshotRequest;
+import com.callmebaby.callroom.dto.CanvasSnapshotResponse;
 import com.callmebaby.callroom.dto.CanvasSnapshotSaveResponse;
 import com.callmebaby.callroom.entity.CallRoom;
 import com.callmebaby.callroom.entity.ParticipantRole;
@@ -34,6 +35,7 @@ import tools.jackson.databind.ObjectMapper;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
@@ -237,6 +239,43 @@ class CallRoomServiceTest {
                 .isInstanceOf(BusinessException.class)
                 .extracting("errorCode")
                 .isEqualTo(ErrorCode.INVALID_STATUS_TRANSITION);
+    }
+
+    @Test
+    void getsCanvasSnapshotForOwnedRoom() throws Exception {
+        Parent parent = saveParent(1, "Parent");
+        Child child = saveChild(3, parent, "Child");
+        CallRoom callRoom = saveCallRoom(15, child);
+        CanvasSnapshotResponse snapshot = new CanvasSnapshotResponse(
+                15,
+                2,
+                1024,
+                768,
+                List.of(Map.of("type", "path", "strokeId", "stroke-1")),
+                NOW
+        );
+        when(parentRepository.findById(1)).thenReturn(Optional.of(parent));
+        when(callRoomRepository.findByIdAndChild_Parent_Id(15, 1)).thenReturn(Optional.of(callRoom));
+        when(redisService.findCanvasSnapshot(15)).thenReturn(Optional.of("{\"callRoomId\":15,\"version\":2}"));
+        when(objectMapper.readValue(anyString(), eq(CanvasSnapshotResponse.class))).thenReturn(snapshot);
+
+        Optional<CanvasSnapshotResponse> response = service.getCanvasSnapshot(1, 15);
+
+        assertThat(response).contains(snapshot);
+    }
+
+    @Test
+    void returnsEmptyWhenCanvasSnapshotDoesNotExistForOwnedRoom() {
+        Parent parent = saveParent(1, "Parent");
+        Child child = saveChild(3, parent, "Child");
+        CallRoom callRoom = saveCallRoom(15, child);
+        when(parentRepository.findById(1)).thenReturn(Optional.of(parent));
+        when(callRoomRepository.findByIdAndChild_Parent_Id(15, 1)).thenReturn(Optional.of(callRoom));
+        when(redisService.findCanvasSnapshot(15)).thenReturn(Optional.empty());
+
+        Optional<CanvasSnapshotResponse> response = service.getCanvasSnapshot(1, 15);
+
+        assertThat(response).isEmpty();
     }
 
     @Test

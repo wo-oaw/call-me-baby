@@ -7,6 +7,7 @@ import com.callmebaby.callroom.dto.CallRoomLiveKitTokenResponse;
 import com.callmebaby.callroom.dto.CallRoomResponse;
 import com.callmebaby.callroom.dto.CallRoomStatusResponse;
 import com.callmebaby.callroom.dto.CanvasSnapshotRequest;
+import com.callmebaby.callroom.dto.CanvasSnapshotResponse;
 import com.callmebaby.callroom.dto.CanvasSnapshotSaveResponse;
 import com.callmebaby.callroom.dto.ChildJoinResponse;
 import com.callmebaby.callroom.service.CallRoomService;
@@ -86,6 +87,17 @@ public class CallRoomController {
                 callRoomId,
                 request
         ));
+    }
+
+    @GetMapping("/call-rooms/{callRoomId}/canvas-snapshot")
+    public ApiResponse<CanvasSnapshotResponse> getCanvasSnapshot(
+            Authentication authentication,
+            @PathVariable @Positive Integer callRoomId
+    ) {
+        return ApiResponse.success(callRoomService.getCanvasSnapshot(
+                currentParentId(authentication),
+                callRoomId
+        ).orElse(null));
     }
 
     @PostMapping("/call-rooms/{callRoomId}/cancel")
