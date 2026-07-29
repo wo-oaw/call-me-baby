@@ -1510,6 +1510,43 @@ button:disabled { cursor: not-allowed; }
   transform: translate(-50%, -50%);
 }
 
+.figma-nav-icon-diary img {
+  width: 100%;
+  height: 100%;
+}
+
+.figma-nav-icon-video img {
+  top: 50.82375%;
+  left: 51.19%;
+  width: 67.600125%;
+  height: 47.32425%;
+}
+
+.figma-nav-icon-child img {
+  top: 58.365%;
+  width: 65%;
+  height: 81.72925%;
+}
+
+.figma-nav-icon-mypage img {
+  width: 100%;
+  height: 100%;
+}
+
+.figma-nav-icon-video .figma-nav-icon-on,
+.figma-nav-icon-diary .figma-nav-icon-on,
+.figma-nav-icon-child .figma-nav-icon-on,
+.figma-nav-icon-mypage .figma-nav-icon-on {
+  filter: brightness(0) saturate(100%) invert(74%) sepia(99%) saturate(1215%) hue-rotate(359deg) brightness(103%) contrast(105%);
+}
+
+.figma-nav-item:hover .figma-nav-icon-video .figma-nav-icon-on,
+.figma-nav-item:hover .figma-nav-icon-diary .figma-nav-icon-on,
+.figma-nav-item:hover .figma-nav-icon-child .figma-nav-icon-on,
+.figma-nav-item:hover .figma-nav-icon-mypage .figma-nav-icon-on {
+  filter: brightness(0) saturate(100%) invert(74%) sepia(99%) saturate(1215%) hue-rotate(359deg) brightness(103%) contrast(105%) drop-shadow(0 0 9px rgba(255, 199, 59, .86));
+}
+
 .figma-nav-icon-login::after {
   font-size: var(--figma-nav-icon-size);
 }
@@ -2692,8 +2729,8 @@ button:disabled { cursor: not-allowed; }
     inset: auto;
     top: 50%;
     left: 50%;
-    width: 51px;
-    height: 36px;
+    width: 41px;
+    height: 28px;
     max-width: none;
     max-height: none;
     object-fit: contain;
@@ -2709,8 +2746,15 @@ button:disabled { cursor: not-allowed; }
   }
 
   .app-shell:has(.onboarding-developed) .figma-nav-icon-child img {
-    width: 48px;
-    height: 48px;
+    width: 39px;
+    height: 49px;
+  }
+
+  .app-shell:has(.onboarding-developed) .figma-nav-icon-mypage img {
+    width: 60px;
+    height: 60px;
+    max-width: none;
+    max-height: none;
   }
 
   .app-shell:has(.onboarding-developed) .figma-nav-icon-login::before {

@@ -9,6 +9,10 @@ import character08 from "../src/assets/characters/character-08.png";
 import profileCloseIcon from "../src/assets/call/profile-close.svg";
 import profileEditIcon from "../src/assets/call/profile-edit.svg";
 import profilePlaceholderIcon from "../src/assets/call/profile-placeholder.svg";
+import headerChildrenIcon from "../src/assets/header/nav-children.svg";
+import headerDiaryIcon from "../src/assets/header/nav-diary.svg";
+import headerMyPageIcon from "../src/assets/header/nav-mypage.svg";
+import headerVideoCallIcon from "../src/assets/header/nav-video-call.svg";
 
 export const CHILD_CHARACTERS = [
   character01,
@@ -28,15 +32,15 @@ export const FIGMA_ASSETS = {
   close: profileCloseIcon,
   registerAvatar: profilePlaceholderIcon,
   registerAvatarEdit: profileEditIcon,
-  videoCall: "https://www.figma.com/api/mcp/asset/47795f78-f1ce-4a01-b25a-0b1ed9b828ae",
-  drawingDiary: "https://www.figma.com/api/mcp/asset/2326c8a9-58d3-43bd-b011-f87e1a8e9380",
-  children: "https://www.figma.com/api/mcp/asset/7cd472ca-2043-4739-9724-5a863d7e1dde",
-  myPage: "https://www.figma.com/api/mcp/asset/7595596b-ce65-4b62-9d8e-5877555ac890",
+  videoCall: headerVideoCallIcon,
+  drawingDiary: headerDiaryIcon,
+  children: headerChildrenIcon,
+  myPage: headerMyPageIcon,
   hover: {
-    videoCall: "https://www.figma.com/api/mcp/asset/4a512ece-8342-4c06-a33d-5c2ab603c3b1",
-    drawingDiary: "https://www.figma.com/api/mcp/asset/1cccb59c-b907-4f29-85d4-dea4f3c57e40",
-    children: "https://www.figma.com/api/mcp/asset/569de534-12d3-4214-ae66-ee73bd9edddc",
-    myPage: "https://www.figma.com/api/mcp/asset/cfea7c47-d28d-4b33-adb6-317da3e20af1",
+    videoCall: headerVideoCallIcon,
+    drawingDiary: headerDiaryIcon,
+    children: headerChildrenIcon,
+    myPage: headerMyPageIcon,
   },
   childCharacters: CHILD_CHARACTERS,
 } as const;
