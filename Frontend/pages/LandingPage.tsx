@@ -66,10 +66,7 @@ const diaryPreviews = [
 ] as const;
 
 export function LandingPage() {
-  const serviceReveal = useScrollReveal<HTMLDivElement>();
-  const featureReveal = useScrollReveal<HTMLElement>({ scrub: true });
-  const memoryReveal = useScrollReveal<HTMLDivElement>();
-  const diaryReveal = useScrollReveal<HTMLDivElement>();
+  const introductionRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
     const revealTargets = document.querySelectorAll<HTMLElement>(
@@ -320,50 +317,6 @@ export function LandingPage() {
           />
         </figure>
       </section>
-
-      <section className="landing-service" id="landing-2" aria-labelledby="landing-service-title">
-        <h2 id="landing-service-title">얼굴을 보며 나눈 이야기가<br />아이의 소중한 하루가 돼요</h2>
-        <p>부모와 아이가 영상통화로 만나 대화하고, 웃고, 함께 그림을 그려요.</p>
-        <div className="landing-service__visual">
-          <img className="landing-service__background" src={serviceBackground} alt="" aria-hidden="true" />
-          <div ref={serviceReveal.ref} className="landing-service__video-reveal scroll-reveal" style={getScrollRevealStyle(serviceReveal.progress, serviceReveal.distance)} data-figma-node-id="1085:3499" data-figma-animation="Fade-In + Slide up">
-            <img className="landing-service__video" src={serviceVideo} alt="부모와 아이의 영상통화 화면" />
-          </div>
-        </div>
-      </section>
-
-      <section ref={featureReveal.ref} className="landing-features" aria-labelledby="landing-features-title">
-        <div className="landing-features__pin">
-          <h2 id="landing-features-title">통화부터 기록까지, 한 번에 이어져요</h2>
-          <div className="landing-features__grid" data-figma-animation="Stagger + Fade-In + Slide Up">
-            {features.map((feature, index) => (
-              <article className={`landing-feature landing-feature--${feature.tone} scroll-reveal`} key={feature.title} style={getScrollRevealStyle(getStaggerScrollProgress(featureReveal.progress, index), featureReveal.distance)} data-figma-node-id={feature.figmaNodeId} data-figma-animation="Stagger + Fade-In + Slide Up">
-                <div className="landing-feature__image"><img src={feature.image} alt="" /></div>
-                <h3>{feature.title}</h3>
-                <p>{feature.description}</p>
-              </article>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      <section className="landing-diary" aria-labelledby="landing-diary-title">
-        <div className="landing-diary__content">
-          <h2 id="landing-diary-title">오늘 함께 만든 마음을<br />오래도록 간직해요</h2>
-          <p>평범한 하루도 우리 가족만의 특별한 그림일기가 됩니다.</p>
-          <h3>저장된 그림일기</h3>
-          <div ref={memoryReveal.ref} className="landing-memory-list scroll-reveal" style={getScrollRevealStyle(memoryReveal.progress, memoryReveal.distance)} aria-label="그림일기 미리보기" data-figma-animation="Fade-In + Slide Up">
-            {memoryTones.map((tone) => <div className={`landing-memory landing-memory--${tone}`} key={tone}><img src={diaryThumbnails} alt="" /></div>)}
-          </div>
-          <Link className="landing-action landing-action--primary landing-action--compact" to={ROUTES.login} data-figma-interaction="Navigate to 소셜 로그인">우리 가족 시작하기</Link>
-        </div>
-        <div className="landing-diary__visual">
-          <img className="landing-diary__background" src={diaryBackground} alt="" aria-hidden="true" />
-          <div ref={diaryReveal.ref} className="landing-diary__reveal scroll-reveal" style={getScrollRevealStyle(diaryReveal.progress, diaryReveal.distance)} data-figma-node-id="1085:3465" data-figma-animation="Hover Zoom + Fade-In + Slide Up">
-            <div className="landing-thumbnail-effect"><img src={diaryHero} alt="부모와 아이가 함께 만든 그림일기" /></div>
-          </div>
-        </div>
-      </section>
-    </main>
+    </div>
   );
 }
