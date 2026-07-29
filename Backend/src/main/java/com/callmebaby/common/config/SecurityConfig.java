@@ -48,7 +48,10 @@ public class SecurityConfig {
                             .csrfTokenRequestHandler(new CsrfTokenRequestAttributeHandler())
                             .ignoringRequestMatchers(
                                     "/api/auth/oauth/exchange",
-                                    "/api/call-invites/**"
+                                    "/api/call-invites/**",
+                                    "/api/call-rooms",
+                                    "/api/call-rooms/**",
+                                    "/api/webhooks/livekit"
                             );
 
                     if (h2ConsoleEnabled) {

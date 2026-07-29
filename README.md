@@ -17,7 +17,8 @@
 - React 프론트엔드 소스 코드는 아직 구현 전
 - AI Worker 및 실시간 WebSocket/SSE 이벤트 실행 코드는 아직 구현 전이며, 계약 문서는 작성 완료
 - JPA Entity, Repository, Flyway V1 migration 구현 완료
-- Redis key/TTL, S3 연동, LiveKit 연동은 아직 구현 전
+- Redis key/TTL과 통화방·LiveKit Token·Webhook 연동은 구현 완료
+- S3 연동과 LiveKit Data Packet 기반 공동 그림판은 아직 구현 전
 - 개발 프로파일에서 H2 in-memory로 애플리케이션 실행 확인 완료
 - 개발 프로파일의 Redis health check는 Redis 미실행 상태에서도 기본 실행을 확인할 수 있도록 임시 비활성화
 

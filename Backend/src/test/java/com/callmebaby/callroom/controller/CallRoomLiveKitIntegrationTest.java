@@ -16,7 +16,6 @@ import com.callmebaby.callroom.service.CallRoomRedisService;
 import com.callmebaby.child.entity.Child;
 import com.callmebaby.child.repository.ChildRepository;
 import com.callmebaby.integration.livekit.config.LiveKitProperties;
-import com.callmebaby.integration.livekit.service.LiveKitWebhookService;
 import com.callmebaby.parent.entity.Parent;
 import com.callmebaby.parent.repository.ParentRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -34,7 +33,6 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.when;
 import static org.springframework.http.MediaType.APPLICATION_JSON;
-import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -60,9 +58,6 @@ class CallRoomLiveKitIntegrationTest {
 
     @Autowired
     private LiveKitProperties liveKitProperties;
-
-    @Autowired
-    private LiveKitWebhookService webhookService;
 
     @MockitoBean
     private CallRoomRedisService redisService;
@@ -94,8 +89,7 @@ class CallRoomLiveKitIntegrationTest {
         MvcResult createResult = mockMvc.perform(post("/api/call-rooms")
                         .contentType(APPLICATION_JSON)
                         .content("{\"childId\":%d}".formatted(child.getId()))
-                        .with(jwt().jwt(token -> token.subject(parent.getId().toString())))
-                        .with(csrf()))
+                        .with(jwt().jwt(token -> token.subject(parent.getId().toString()))))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.success").value(true))
                 .andExpect(jsonPath("$.data.roomStatus").value("WAITING"))
@@ -132,7 +126,11 @@ class CallRoomLiveKitIntegrationTest {
 
         String roomFinishedBody = "{\"event\":\"room_finished\","
                 + "\"room\":{\"name\":\"call-room-" + callRoomId + "\"}}";
-        webhookService.receive(roomFinishedBody, authorizationFor(roomFinishedBody));
+        mockMvc.perform(post("/api/webhooks/livekit")
+                        .contentType(APPLICATION_JSON)
+                        .content(roomFinishedBody)
+                        .header("Authorization", authorizationFor(roomFinishedBody)))
+                .andExpect(status().isNoContent());
 
         CallRoom endedRoom = callRoomRepository.findById(callRoomId).orElseThrow();
         assertThat(endedRoom.getRoomStatus()).isEqualTo(RoomStatus.ENDED);

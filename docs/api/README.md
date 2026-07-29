@@ -52,5 +52,6 @@
 | 인증된 부모 LiveKit Token 재발급 | 구현 완료 | `POST /api/call-rooms/{callRoomId}/livekit-token`; 부모 Access Token과 통화방 소유권을 검증하고 짧은 만료 토큰을 발급 |
 | LiveKit Webhook 상태 동기화 | 구현 완료 | `POST /api/webhooks/livekit`; 서명 검증 후 `participant_joined`, `participant_left`, `room_finished`를 통화방과 Redis 참가자 상태에 반영 |
 | 부모·아이 2인 LiveKit 통합 흐름 | 구현 완료 | 통화방 생성·부모 Token 발급·초대 링크 참여·아이 Token 발급·`room_finished` 상태 동기화를 H2 기반 Spring Boot 통합 테스트로 검증 |
+| CSRF 토큰 발급·통화방 API 예외 설정 | 구현 완료 | `GET /api/auth/csrf`; Bearer 기반 통화방 API와 LiveKit Webhook은 CSRF 예외, refresh/logout은 CSRF 보호 유지 |
 
 아이 CRUD 응답에는 현재 관심사·통화 가능 여부를 포함하지 않습니다. 관심사는 별도 관심사 API를 사용합니다.
