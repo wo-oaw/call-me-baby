@@ -6,41 +6,62 @@ import {
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from "react";
-import microphoneIcon from "../../assets/parent-video-call/microphone.svg";
+import {
+  CameraOffPlaceholder,
+  MediaStatusBadge,
+} from "./ParentMediaStatus";
 
 export type StickerTarget = "child" | "parent";
 export type FaceAnchor = "free" | "forehead" | "eyes" | "nose" | "cheek";
 
 export type PlacedSticker = {
   id: number;
+  optionId: string;
   emoji: string;
   target: StickerTarget;
   x: number;
   y: number;
-  scale: number;
-  rotation: number;
   anchor: FaceAnchor;
 };
 
 type StickerOption = {
+  id: string;
   emoji: string;
   label: string;
   anchor: FaceAnchor;
 };
 
 const STICKER_OPTIONS: StickerOption[] = [
-  { emoji: "⭐", label: "별", anchor: "free" },
-  { emoji: "❤️", label: "하트", anchor: "cheek" },
-  { emoji: "🐽", label: "돼지 코", anchor: "nose" },
-  { emoji: "👑", label: "왕관", anchor: "forehead" },
-  { emoji: "👓", label: "안경", anchor: "eyes" },
-  { emoji: "🎀", label: "리본", anchor: "forehead" },
-  { emoji: "😊", label: "미소", anchor: "free" },
-  { emoji: "🦋", label: "나비", anchor: "free" },
-  { emoji: "🍬", label: "사탕", anchor: "free" },
-  { emoji: "😇", label: "천사", anchor: "forehead" },
-  { emoji: "😍", label: "하트 눈", anchor: "eyes" },
-  { emoji: "🕶️", label: "선글라스", anchor: "eyes" },
+  { id: "star", emoji: "⭐", label: "별", anchor: "free" },
+  { id: "heart", emoji: "❤️", label: "하트", anchor: "cheek" },
+  { id: "pig-nose", emoji: "🐽", label: "돼지 코", anchor: "nose" },
+  { id: "crown", emoji: "👑", label: "왕관", anchor: "forehead" },
+  { id: "glasses", emoji: "👓", label: "안경", anchor: "eyes" },
+  { id: "ribbon", emoji: "🎀", label: "리본", anchor: "forehead" },
+  { id: "smile", emoji: "😊", label: "미소", anchor: "free" },
+  { id: "butterfly", emoji: "🦋", label: "나비", anchor: "free" },
+  { id: "candy", emoji: "🍬", label: "사탕", anchor: "free" },
+  { id: "angel", emoji: "😇", label: "천사", anchor: "forehead" },
+  { id: "heart-eyes", emoji: "😍", label: "하트 눈", anchor: "eyes" },
+  { id: "sunglasses", emoji: "🕶️", label: "선글라스", anchor: "eyes" },
+  { id: "flower", emoji: "🌸", label: "꽃", anchor: "free" },
+  { id: "rainbow", emoji: "🌈", label: "무지개", anchor: "free" },
+  { id: "cloud", emoji: "☁️", label: "구름", anchor: "free" },
+  { id: "moon", emoji: "🌙", label: "달", anchor: "free" },
+  { id: "sun", emoji: "☀️", label: "해", anchor: "free" },
+  { id: "cat", emoji: "🐱", label: "고양이 귀", anchor: "forehead" },
+  { id: "dog", emoji: "🐶", label: "강아지 귀", anchor: "forehead" },
+  { id: "bunny-ears", emoji: "🐰", label: "토끼 귀", anchor: "forehead" },
+  { id: "mustache", emoji: "🥸", label: "콧수염", anchor: "nose" },
+  { id: "blush", emoji: "☺️", label: "볼터치", anchor: "cheek" },
+  { id: "dinosaur", emoji: "🦖", label: "공룡", anchor: "free" },
+  { id: "bear", emoji: "🐻", label: "곰", anchor: "free" },
+  { id: "rabbit", emoji: "🐇", label: "토끼", anchor: "free" },
+  { id: "balloon", emoji: "🎈", label: "풍선", anchor: "free" },
+  { id: "cake", emoji: "🎂", label: "케이크", anchor: "free" },
+  { id: "sparkles", emoji: "✨", label: "반짝이", anchor: "free" },
+  { id: "music", emoji: "🎵", label: "음표", anchor: "free" },
+  { id: "magic-wand", emoji: "🪄", label: "마법봉", anchor: "free" },
 ] as const;
 
 type StickerStudioProps = {
@@ -94,12 +115,11 @@ export function StickerStudio({
         : FACE_ANCHOR_POSITIONS[selectedOption.anchor];
     const sticker: PlacedSticker = {
       id: nextStickerId.current,
+      optionId: selectedOption.id,
       emoji: selectedOption.emoji,
       target,
       x: position.x,
       y: position.y,
-      scale: selectedOption.anchor === "free" ? 1 : 1.15,
-      rotation: selectedOption.emoji === "🎀" ? -8 : 0,
       anchor: selectedOption.anchor,
     };
 
@@ -184,9 +204,10 @@ export function StickerStudio({
           {STICKER_OPTIONS.map((option) => (
             <button
               aria-label={option.label}
-              aria-pressed={selectedOption.emoji === option.emoji}
-              className={selectedOption.emoji === option.emoji ? "is-selected" : ""}
-              key={`${option.emoji}-${option.label}`}
+              aria-pressed={selectedOption.id === option.id}
+              className={selectedOption.id === option.id ? "is-selected" : ""}
+              data-sticker-option={option.id}
+              key={option.id}
               onClick={() => setSelectedOption(option)}
               title={`${option.label}${option.anchor !== "free" ? " · 얼굴 포인트 추적" : ""}`}
               type="button"
@@ -244,18 +265,10 @@ function StickerVideoTile({
           <span>{label === "나" ? "나" : label.slice(0, 1)}</span>
         </div>
       ) : (
-        <div className="call-camera-off-state">
-          <span aria-hidden="true">▣</span>
-          <strong>카메라 꺼짐</strong>
-        </div>
+        <CameraOffPlaceholder label={label} />
       )}
       <span className="call-video-name">{label}</span>
-      <span
-        aria-label={microphoneOn ? `${label} 마이크 켜짐` : `${label} 마이크 꺼짐`}
-        className={`parent-call-mic-badge${microphoneOn ? " is-on" : " is-off"}`}
-      >
-        <img alt="" src={microphoneIcon} />
-      </span>
+      <MediaStatusBadge enabled={microphoneOn} kind="microphone" label={`${label} 마이크`} />
       <div
         aria-label={`${label} 얼굴 추적 오버레이`}
         className="call-mediapipe-layer"
@@ -357,7 +370,7 @@ export function StickerLayer({
             style={{
               left: `${sticker.x}%`,
               top: `${sticker.y}%`,
-              transform: `translate(-50%, -50%) rotate(${sticker.rotation}deg) scale(${sticker.scale})`,
+              transform: "translate(-50%, -50%)",
             }}
           >
             <span aria-label={sticker.emoji} className="call-placed-sticker-emoji" role="img">
@@ -380,37 +393,6 @@ export function StickerLayer({
               </button>
             )}
 
-            {selected && (
-              <>
-                <button
-                  aria-label="스티커 회전"
-                  className="call-sticker-handle is-rotate"
-                  onClick={(event) => {
-                    event.stopPropagation();
-                    onUpdate?.(sticker.id, { rotation: sticker.rotation + 15 });
-                  }}
-                  type="button"
-                >
-                  ↻
-                </button>
-                <button
-                  aria-label="스티커 크기 키우기"
-                  className="call-sticker-handle is-resize"
-                  onClick={(event) => {
-                    event.stopPropagation();
-                    onUpdate?.(sticker.id, {
-                      scale: sticker.scale >= 1.75 ? 0.75 : sticker.scale + 0.25,
-                    });
-                  }}
-                  type="button"
-                >
-                  ↘
-                </button>
-                {sticker.anchor !== "free" && (
-                  <span className="call-face-anchor-badge">얼굴 추적</span>
-                )}
-              </>
-            )}
           </div>
         );
       })}

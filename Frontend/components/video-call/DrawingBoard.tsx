@@ -13,7 +13,10 @@ import penIcon from "../../assets/video-call/drawing/pen.svg";
 import redoIcon from "../../assets/video-call/drawing/redo.svg";
 import saveIcon from "../../assets/video-call/drawing/save.svg";
 import undoIcon from "../../assets/video-call/drawing/undo.svg";
-import microphoneIcon from "../../assets/parent-video-call/microphone.svg";
+import {
+  CameraOffPlaceholder,
+  MediaStatusBadge,
+} from "./ParentMediaStatus";
 import {
   clampPointerPercent,
   createDrawingPointerChannel,
@@ -21,6 +24,7 @@ import {
 } from "./drawingPointerChannel";
 
 type DrawingBoardProps = {
+  cameraOn: boolean;
   childName: string;
   conversationPet?: ReactNode;
   conversationPetOpen?: boolean;
@@ -44,6 +48,7 @@ const DRAWING_COLORS = [
 const STROKE_WIDTHS = [3, 7, 13] as const;
 
 export function DrawingBoard({
+  cameraOn,
   childName,
   conversationPet,
   conversationPetOpen = true,
@@ -310,7 +315,7 @@ export function DrawingBoard({
       <aside aria-label="통화 참가자와 그림판 작업" className="call-drawing-sidebar">
         <div className="call-drawing-participants">
           <MiniVideoTile label={childName} microphoneOn={remoteMicrophoneOn} />
-          <MiniVideoTile label="나" microphoneOn={microphoneOn} />
+          <MiniVideoTile cameraOn={cameraOn} label="나" microphoneOn={microphoneOn} />
         </div>
 
         <div className="call-drawing-side-actions">
@@ -322,7 +327,7 @@ export function DrawingBoard({
             type="button"
           >
             <img alt="" src={saveIcon} />
-            <span aria-hidden="true" className="call-mode-action-tooltip">그림 저장</span>
+            <span className="call-drawing-save-label">그림 저장</span>
           </button>
         </div>
       </aside>
@@ -433,23 +438,23 @@ export function DrawingBoard({
 }
 
 type MiniVideoTileProps = {
+  cameraOn?: boolean;
   label: string;
   microphoneOn: boolean;
 };
 
-function MiniVideoTile({ label, microphoneOn }: MiniVideoTileProps) {
+function MiniVideoTile({ cameraOn = true, label, microphoneOn }: MiniVideoTileProps) {
   return (
     <div className="call-drawing-mini-video" data-livekit-video-slot={label === "나" ? "local" : "remote"}>
-      <div aria-hidden="true" className="call-video-slot-placeholder">
-        <span>{label === "나" ? "나" : label.slice(0, 1)}</span>
-      </div>
+      {cameraOn ? (
+        <div aria-hidden="true" className="call-video-slot-placeholder">
+          <span>{label === "나" ? "나" : label.slice(0, 1)}</span>
+        </div>
+      ) : (
+        <CameraOffPlaceholder label={label} />
+      )}
       <span>{label}</span>
-      <span
-        aria-label={microphoneOn ? `${label} 마이크 켜짐` : `${label} 마이크 꺼짐`}
-        className={`parent-call-mic-badge${microphoneOn ? " is-on" : " is-off"}`}
-      >
-        <img alt="" src={microphoneIcon} />
-      </span>
+      <MediaStatusBadge enabled={microphoneOn} kind="microphone" label={`${label} 마이크`} />
     </div>
   );
 }
