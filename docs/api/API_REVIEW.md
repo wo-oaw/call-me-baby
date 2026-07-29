@@ -32,6 +32,8 @@
 - 로그인 완료 후 Access Token은 JSON으로 반환하고 Refresh Token은 `HttpOnly` Cookie로 설정합니다.
 - `/auth/refresh`와 `/auth/logout`은 request body 없이 `refresh_token` Cookie를 사용합니다.
 - Cookie 기반 refresh·logout 요청은 `CookieCsrfTokenRepository`와 `X-XSRF-TOKEN` 요청 헤더 방식으로 CSRF를 방어합니다.
+- Bearer access token 기반 통화방 API(`/api/call-rooms/**`)와 LiveKit 서명 검증 Webhook(`/api/webhooks/livekit`)은 CSRF 예외로 처리합니다. 두 요청은 각각 Bearer 또는 LiveKit 서명으로 인증되며 브라우저 Cookie 인증을 사용하지 않습니다.
+- Postman과 프론트가 Cookie 기반 요청을 준비할 수 있도록 `GET /api/auth/csrf`가 XSRF-TOKEN Cookie와 `X-XSRF-TOKEN` 헤더 이름을 발급합니다.
 - Refresh Token은 원문이 아니라 SHA-256 hash만 저장하며, refresh 성공 시 기존 토큰을 폐기하고 같은 token family의 새 토큰으로 회전합니다.
 - 폐기된 Refresh Token이 다시 제출되면 `REFRESH_TOKEN_REUSED`로 판단하고 해당 token family의 활성 토큰을 모두 폐기합니다.
 - 로그아웃은 현재 기기의 Refresh Token만 폐기하고 `refresh_token` Cookie를 만료시킵니다.

@@ -587,6 +587,13 @@ call:participants:{callRoomId}
 
 7단계의 통화방 REST API, 부모·아이 LiveKit Token, Webhook 상태 동기화 및 2인 통합 테스트가 완료되었다. 다음 구현 단계는 LiveKit Data Packet 공동 그림판이다.
 
+#### S15P11B101-251 보안·테스트 보완
+
+- [x] Bearer 기반 통화방 API와 LiveKit Webhook의 CSRF 예외 설정
+- [x] Cookie 기반 refresh/logout CSRF 보호 유지
+- [x] `GET /api/auth/csrf` 토큰 발급 API 추가
+- [x] 실제 배포 서버 Postman 통화방·LiveKit 토큰 테스트 절차 문서화
+
 구현 순서:
 
 1. 통화방 생성
