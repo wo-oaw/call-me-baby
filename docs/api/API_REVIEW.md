@@ -36,6 +36,8 @@
 - 폐기된 Refresh Token이 다시 제출되면 `REFRESH_TOKEN_REUSED`로 판단하고 해당 token family의 활성 토큰을 모두 폐기합니다.
 - 로그아웃은 현재 기기의 Refresh Token만 폐기하고 `refresh_token` Cookie를 만료시킵니다.
 - LiveKit Webhook은 Bearer 인증이 아니라 LiveKit 서명 검증을 사용합니다.
+- LiveKit Webhook은 `Authorization` JWT의 issuer/API key와 본문 SHA-256 claim을 검증합니다. `call-room-{callRoomId}` 형식의 방만 처리하며, 참가자 입장·퇴장 상태는 `call:participants:{callRoomId}` Redis Set에 기록합니다.
+- `room_finished` 또는 마지막 참가자 퇴장(`numParticipants=0`)을 받으면 통화방을 `ENDED`로 동기화하고 아이별 통화 lock과 참가자 Set을 정리합니다. 중복 Webhook은 상태 전이와 Redis 연산의 멱등성으로 안전하게 처리합니다.
 
 ### OAuth Authorization Code 흐름
 

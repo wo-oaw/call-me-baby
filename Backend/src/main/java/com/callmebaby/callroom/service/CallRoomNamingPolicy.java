@@ -1,5 +1,7 @@
 package com.callmebaby.callroom.service;
 
+import java.util.Optional;
+
 import com.callmebaby.callroom.entity.ParticipantRole;
 import org.springframework.stereotype.Component;
 
@@ -9,6 +11,20 @@ public class CallRoomNamingPolicy {
 
     public String liveKitRoomName(Integer callRoomId) {
         return LIVEKIT_ROOM_PREFIX + requirePositive("callRoomId", callRoomId);
+    }
+
+    public Optional<Integer> parseCallRoomId(String roomName) {
+        if (roomName == null || !roomName.startsWith(LIVEKIT_ROOM_PREFIX)) {
+            return Optional.empty();
+        }
+
+        String idPart = roomName.substring(LIVEKIT_ROOM_PREFIX.length());
+        try {
+            int callRoomId = Integer.parseInt(idPart);
+            return callRoomId > 0 ? Optional.of(callRoomId) : Optional.empty();
+        } catch (NumberFormatException exception) {
+            return Optional.empty();
+        }
     }
 
     public String parentIdentity(Integer parentId, Integer callRoomId) {

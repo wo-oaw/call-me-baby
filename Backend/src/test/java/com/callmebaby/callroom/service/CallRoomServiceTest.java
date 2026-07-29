@@ -190,6 +190,52 @@ class CallRoomServiceTest {
                 .isEqualTo(ErrorCode.CHILD_ALREADY_IN_CALL);
     }
 
+    @Test
+    void activatesRoomAndTracksParticipantWhenLiveKitReportsJoin() {
+        Parent parent = saveParent(1, "Parent");
+        Child child = saveChild(3, parent, "Child");
+        CallRoom callRoom = saveCallRoom(15, child);
+        when(callRoomRepository.findById(15)).thenReturn(Optional.of(callRoom));
+
+        service.synchronizeParticipantJoined(15, "parent-1-room-15");
+
+        assertThat(callRoom.getRoomStatus()).isEqualTo(RoomStatus.ACTIVE);
+        assertThat(callRoom.getStartedAt()).isEqualTo(NOW);
+        verify(callRoomRepository).save(callRoom);
+        verify(redisService).markParticipantJoined(15, "parent-1-room-15");
+    }
+
+    @Test
+    void finishesRoomAndReleasesRedisStateWhenLiveKitRoomEnds() {
+        Parent parent = saveParent(1, "Parent");
+        Child child = saveChild(3, parent, "Child");
+        CallRoom callRoom = saveCallRoom(15, child);
+        callRoom.activate(NOW);
+        when(callRoomRepository.findById(15)).thenReturn(Optional.of(callRoom));
+
+        service.synchronizeRoomFinished(15);
+
+        assertThat(callRoom.getRoomStatus()).isEqualTo(RoomStatus.ENDED);
+        assertThat(callRoom.getEndedAt()).isEqualTo(NOW);
+        verify(callRoomRepository).save(callRoom);
+        verify(redisService).releaseChildLock(3, 15);
+        verify(redisService).clearParticipants(15);
+    }
+
+    @Test
+    void doesNotEndRoomWhenAnotherParticipantRemainsAfterLeave() {
+        Parent parent = saveParent(1, "Parent");
+        Child child = saveChild(3, parent, "Child");
+        CallRoom callRoom = saveCallRoom(15, child);
+        callRoom.activate(NOW);
+        when(callRoomRepository.findById(15)).thenReturn(Optional.of(callRoom));
+
+        service.synchronizeParticipantLeft(15, "child-3-room-15", 1);
+
+        assertThat(callRoom.getRoomStatus()).isEqualTo(RoomStatus.ACTIVE);
+        verify(redisService).markParticipantLeft(15, "child-3-room-15");
+    }
+
     private Parent saveParent(Integer id, String name) {
         Parent parent = Parent.create(name);
         ReflectionTestUtils.setField(parent, "id", id);
