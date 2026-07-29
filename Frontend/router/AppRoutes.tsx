@@ -3,6 +3,7 @@ import { PageLayout } from "../components/layout/PageLayout";
 import { ROUTES, ROUTE_PATTERNS } from "../constants/routes";
 import { CallPreparePage } from "../pages/CallPreparePage";
 import { CallWaitingPage } from "../pages/CallWaitingPage";
+import { CallInvitePage } from "../pages/CallInvitePage";
 import { ChildFormPage } from "../pages/ChildFormPage";
 import { ChildrenPage } from "../pages/ChildrenPage";
 import { DiaryDetailPage } from "../pages/DiaryDetailPage";
@@ -36,7 +37,12 @@ export function AppRoutes() {
       <Route path="/oauth/callback" element={<OAuthCallbackPage />} />
       <Route path={ROUTES.login} element={<LoginPage />} />
 
+      <Route path={ROUTE_PATTERNS.callInvite} element={<CallInvitePage />} />
       <Route path={ROUTE_PATTERNS.childRoom} element={<ChildRoomPage />} />
+
+      <Route element={<ProtectedRoute />}>
+        <Route path={ROUTES.callWaiting} element={<CallWaitingPage />} />
+      </Route>
 
       <Route element={<PageLayout />}>
         <Route element={<ProtectedRoute />}>
@@ -45,7 +51,6 @@ export function AppRoutes() {
           <Route path={ROUTES.childNew} element={<ChildFormPage />} />
           <Route path={ROUTE_PATTERNS.childEdit} element={<ChildFormPage />} />
           <Route path={ROUTES.callPrepare} element={<CallPreparePage />} />
-          <Route path={ROUTES.callWaiting} element={<CallWaitingPage />} />
           <Route path={ROUTES.call} element={<VideoCallPage />} />
           <Route path={ROUTES.drawing} element={<DrawingPage />} />
           <Route path={ROUTES.diary} element={<DiaryPage />} />
