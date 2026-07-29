@@ -1,3 +1,5 @@
+"""통화 중 토픽·선호·부모 응답을 누적하는 세션 규칙을 정의"""
+
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
@@ -59,7 +61,7 @@ class _SessionState:
 
 
 class InMemoryTopicSessionManager:
-    """Accumulate real-time topic signals before Redis is introduced."""
+    """단일 프로세스 메모리에 토픽 세션 상태를 누적"""
 
     def __init__(
         self,
@@ -230,7 +232,7 @@ class InMemoryTopicSessionManager:
         event: Mapping[str, Any],
         active_interests: Sequence[Mapping[str, Any]],
     ) -> dict[str, Any]:
-        """Analyze one STT event once and accumulate unique utterance signals."""
+        """확정 STT를 한 번만 분석하고 발화 단위 신호를 누적"""
         self.pipeline.validate_event(event)
         session = self._session(event["callRoomId"], event["childId"])
 
@@ -299,7 +301,7 @@ class InMemoryTopicSessionManager:
         topic_key: str,
         source_event_id: str,
     ) -> dict[str, Any]:
-        """Start cooldown only after the parent prompt was actually exposed."""
+        """부모 화면에 확인 문구가 실제 노출된 시점부터 쿨다운을 시작"""
         prompt_id = self._non_empty_string(prompt_id, "promptId")
         topic_key = self._non_empty_string(topic_key, "topicKey")
         source_event_id = self._non_empty_string(source_event_id, "sourceEventId")
@@ -357,7 +359,7 @@ class InMemoryTopicSessionManager:
         decision_id: str,
         decision: str,
     ) -> dict[str, Any]:
-        """Store one parent CONTINUE/SKIP signal idempotently."""
+        """부모의 CONTINUE/SKIP 응답을 한 번만 저장"""
         prompt_id = self._non_empty_string(prompt_id, "promptId")
         decision_id = self._non_empty_string(decision_id, "decisionId")
         decision = self._non_empty_string(decision, "decision")
@@ -482,8 +484,188 @@ class InMemoryTopicSessionManager:
         with session.lock:
             return self._snapshot(session)
 
+    def _persisted_state(self, session: _SessionState) -> dict[str, Any]:
+        """Redis에서도 복원할 수 있는 JSON 호환 상태를 생성"""
+        return {
+            "schemaVersion": "1.0",
+            "callRoomId": session.call_room_id,
+            "childId": session.child_id,
+            "processedEvents": deepcopy(session.processed_events),
+            "processedEventFingerprints": dict(
+                session.processed_event_fingerprints
+            ),
+            "topics": {
+                topic_key: {
+                    "topicKey": topic.topic_key,
+                    "topicName": topic.topic_name,
+                    "catalogInterestName": topic.catalog_interest_name,
+                    "relationToActive": topic.relation_to_active,
+                    "relatedActiveInterest": deepcopy(
+                        topic.related_active_interest
+                    ),
+                    "evidenceEventIds": list(topic.evidence_event_ids),
+                    "utterancePreferences": {
+                        str(index): preference
+                        for index, preference in topic.utterance_preferences.items()
+                    },
+                    "matchTypes": sorted(topic.match_types),
+                    "maxSemanticSimilarity": topic.max_semantic_similarity,
+                    "promptIds": list(topic.prompt_ids),
+                    "lastPromptedAt": (
+                        topic.last_prompted_at.isoformat()
+                        if topic.last_prompted_at is not None
+                        else None
+                    ),
+                }
+                for topic_key, topic in session.topics.items()
+            },
+            "prompts": {
+                prompt_id: self._serialize_prompt(prompt)
+                for prompt_id, prompt in session.prompts.items()
+            },
+            "decisions": {
+                decision_id: [prompt_id, decision]
+                for decision_id, (prompt_id, decision) in session.decisions.items()
+            },
+        }
+
+    def export_state(self, call_room_id: int, child_id: int) -> dict[str, Any]:
+        """현재 세션을 저장소용 상태로 내보냄"""
+        session = self._existing_session(call_room_id, child_id)
+        with session.lock:
+            return self._persisted_state(session)
+
+    @staticmethod
+    def _parse_datetime(value: Any, field_name: str) -> datetime | None:
+        if value is None:
+            return None
+        if not isinstance(value, str):
+            raise ValueError(f"{field_name} must be an ISO datetime")
+        parsed = datetime.fromisoformat(value)
+        if parsed.tzinfo is None:
+            raise ValueError(f"{field_name} must include timezone")
+        return parsed
+
+    def restore_state(self, state: Mapping[str, Any]) -> None:
+        """Redis에서 읽은 JSON 호환 상태를 인메모리 객체로 복원"""
+        if not isinstance(state, Mapping) or state.get("schemaVersion") != "1.0":
+            raise ValueError("unsupported topic session state")
+        call_room_id = self._positive_int(state.get("callRoomId"), "callRoomId")
+        child_id = self._positive_int(state.get("childId"), "childId")
+        session = _SessionState(call_room_id=call_room_id, child_id=child_id)
+
+        processed_events = state.get("processedEvents", {})
+        fingerprints = state.get("processedEventFingerprints", {})
+        topics = state.get("topics", {})
+        prompts = state.get("prompts", {})
+        decisions = state.get("decisions", {})
+        for field_name, value in (
+            ("processedEvents", processed_events),
+            ("processedEventFingerprints", fingerprints),
+            ("topics", topics),
+            ("prompts", prompts),
+            ("decisions", decisions),
+        ):
+            if not isinstance(value, Mapping):
+                raise ValueError(f"{field_name} must be an object")
+
+        session.processed_events = deepcopy(dict(processed_events))
+        session.processed_event_fingerprints = {
+            str(event_id): str(fingerprint)
+            for event_id, fingerprint in fingerprints.items()
+        }
+
+        for topic_key, raw_topic in topics.items():
+            if not isinstance(raw_topic, Mapping):
+                raise ValueError("topic state must be an object")
+            utterance_preferences = raw_topic.get("utterancePreferences", {})
+            if not isinstance(utterance_preferences, Mapping):
+                raise ValueError("utterancePreferences must be an object")
+            topic = _TopicState(
+                topic_key=self._non_empty_string(topic_key, "topicKey"),
+                topic_name=self._non_empty_string(
+                    raw_topic.get("topicName"),
+                    "topicName",
+                ),
+                catalog_interest_name=self._non_empty_string(
+                    raw_topic.get("catalogInterestName"),
+                    "catalogInterestName",
+                ),
+                relation_to_active=self._non_empty_string(
+                    raw_topic.get("relationToActive"),
+                    "relationToActive",
+                ),
+                related_active_interest=deepcopy(
+                    raw_topic.get("relatedActiveInterest")
+                ),
+                evidence_event_ids=[
+                    str(event_id)
+                    for event_id in raw_topic.get("evidenceEventIds", [])
+                ],
+                utterance_preferences={
+                    int(index): str(preference)
+                    for index, preference in utterance_preferences.items()
+                },
+                match_types=set(raw_topic.get("matchTypes", [])),
+                max_semantic_similarity=raw_topic.get("maxSemanticSimilarity"),
+                prompt_ids=[
+                    str(prompt_id)
+                    for prompt_id in raw_topic.get("promptIds", [])
+                ],
+                last_prompted_at=self._parse_datetime(
+                    raw_topic.get("lastPromptedAt"),
+                    "lastPromptedAt",
+                ),
+            )
+            session.topics[topic.topic_key] = topic
+
+        for prompt_id, raw_prompt in prompts.items():
+            if not isinstance(raw_prompt, Mapping):
+                raise ValueError("prompt state must be an object")
+            prompted_at = self._parse_datetime(
+                raw_prompt.get("promptedAt"),
+                "promptedAt",
+            )
+            if prompted_at is None:
+                raise ValueError("promptedAt is required")
+            prompt = _PromptRecord(
+                prompt_id=self._non_empty_string(prompt_id, "promptId"),
+                topic_key=self._non_empty_string(
+                    raw_prompt.get("topicKey"),
+                    "topicKey",
+                ),
+                source_event_id=self._non_empty_string(
+                    raw_prompt.get("sourceEventId"),
+                    "sourceEventId",
+                ),
+                prompt_text=self._non_empty_string(
+                    raw_prompt.get("promptText"),
+                    "promptText",
+                ),
+                prompted_at=prompted_at,
+                decision=str(raw_prompt.get("decision", NONE)),
+                decision_id=raw_prompt.get("decisionId"),
+                decided_at=self._parse_datetime(
+                    raw_prompt.get("decidedAt"),
+                    "decidedAt",
+                ),
+            )
+            session.prompts[prompt.prompt_id] = prompt
+
+        for decision_id, value in decisions.items():
+            if not isinstance(value, list) or len(value) != 2:
+                raise ValueError("decision state must contain promptId and decision")
+            session.decisions[str(decision_id)] = (str(value[0]), str(value[1]))
+
+        if set(session.processed_events) != set(
+            session.processed_event_fingerprints
+        ):
+            raise ValueError("processed event state is inconsistent")
+        with self._sessions_lock:
+            self._sessions[call_room_id] = session
+
     def delete_session(self, call_room_id: int, child_id: int) -> bool:
-        """Delete one completed call session from the temporary store."""
+        """통화가 끝난 세션을 임시 저장소에서 제거"""
         call_room_id = self._positive_int(call_room_id, "callRoomId")
         child_id = self._positive_int(child_id, "childId")
         with self._sessions_lock:

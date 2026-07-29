@@ -417,7 +417,7 @@ def run_experiment(repeat: int = 5, device: str = "cpu") -> dict[str, Any]:
     )
 
     return {
-        "testSet": "samples/e5_semantic_test_v1.json",
+        "testSet": "poc/samples/e5_semantic_test_v1.json",
         "selectionPolicy": (
             "Select passage variant on dev F1, Recall@3, precision; "
             "apply its threshold unchanged to test."

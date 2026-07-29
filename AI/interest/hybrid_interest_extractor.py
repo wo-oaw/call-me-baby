@@ -1,3 +1,5 @@
+"""Kiwi 어휘 후보와 E5 의미 후보 기반 토픽 후보 생성."""
+
 from __future__ import annotations
 
 import argparse
@@ -25,7 +27,7 @@ def load_hybrid_config(path: Path | str = DEFAULT_CONFIG_PATH) -> dict[str, Any]
 
 
 class HybridInterestExtractor(MvpInterestExtractor):
-    """Merge Kiwi and E5 candidates before preference and session decisions."""
+    """Kiwi·E5 후보 병합과 선호·부정 규칙 적용."""
 
     def __init__(
         self,
@@ -83,6 +85,7 @@ class HybridInterestExtractor(MvpInterestExtractor):
         return text[start:end].strip()
 
     def extract(self, text: str) -> dict[str, Any]:
+        """한 발화의 어휘·의미 후보와 선호 근거 추출."""
         result = super().extract(text)
         clauses = self._split_clauses(result["morphemes"])
         clause_texts = [self._clause_text(text, clause) for clause in clauses]
@@ -124,6 +127,7 @@ class HybridInterestExtractor(MvpInterestExtractor):
                 interest = self.interests[semantic["interestKey"]]
                 candidate = candidates.get(interest.key)
                 if candidate is None:
+                    # E5-only 후보의 Top 1 점수와 margin 확인
                     is_conservative_match = (
                         semantic["rank"] == 1
                         and margin >= self.semantic_min_margin

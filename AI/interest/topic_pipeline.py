@@ -1,3 +1,5 @@
+"""관심사 PoC 결과를 실시간 대화 토픽 후보로 변환"""
+
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
@@ -16,7 +18,7 @@ RelationScorer = Callable[[str, Sequence[str]], Mapping[str, float]]
 
 
 class TopicPipeline:
-    """Convert interest PoC output into real-time topic candidates."""
+    """한 발화의 토픽과 기존 관심사 관계, 노출 가능 여부를 계산"""
 
     def __init__(
         self,
@@ -214,6 +216,7 @@ class TopicPipeline:
         if not active_interests:
             return NEW_UNRELATED, None
 
+        # 같은 항목은 SAME, E5 기준을 넘는 다른 항목은 RELATED로 구분
         same = self._same_active_interest(candidate, active_interests)
         if same is not None:
             return SAME_AS_ACTIVE, {
@@ -329,7 +332,7 @@ class TopicPipeline:
         event: Mapping[str, Any],
         active_interests: Sequence[Mapping[str, Any]],
     ) -> dict[str, Any]:
-        """Analyze one finalized child STT event without storing session state."""
+        """확정된 아이 STT 한 건을 세션 상태 없이 분석"""
         self.validate_event(event)
         normalized_active = self._normalize_active_interests(active_interests)
         text = event["text"].strip()
@@ -350,6 +353,7 @@ class TopicPipeline:
             NEW_UNRELATED: 2,
             UNRESOLVED: 3,
         }
+        # 긍정 신호와 기존 관심사 관계가 강한 후보를 먼저 제안
         topics.sort(
             key=lambda topic: (
                 not topic["realtimePromptEligible"],

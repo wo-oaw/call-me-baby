@@ -6,7 +6,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 
-INTEREST_DIR = Path(__file__).resolve().parents[1]
+INTEREST_DIR = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(INTEREST_DIR))
 
 from topic_pipeline import TopicPipeline  # noqa: E402
@@ -293,6 +293,39 @@ class TopicSessionTest(unittest.TestCase):
         self.assertFalse(self.manager.delete_session(101, 7))
         with self.assertRaises(ValueError):
             self.manager.get_snapshot(101, 7)
+
+    def test_exported_state_restores_full_session_contract(self) -> None:
+        original_event = event("evt-001", 1, preference="POSITIVE")
+        self.process(original_event)
+        self.manager.mark_prompted(
+            call_room_id=101,
+            child_id=7,
+            prompt_id="prompt-001",
+            topic_key="DINOSAURS",
+            source_event_id="evt-001",
+        )
+        self.manager.record_decision(
+            call_room_id=101,
+            child_id=7,
+            prompt_id="prompt-001",
+            decision_id="decision-001",
+            decision=CONTINUE,
+        )
+        state = self.manager.export_state(101, 7)
+
+        restored = InMemoryTopicSessionManager(
+            pipeline=self.pipeline,
+            cooldown_seconds=120,
+            clock=self.clock,
+        )
+        restored.restore_state(state)
+
+        self.assertEqual(
+            self.manager.get_snapshot(101, 7),
+            restored.get_snapshot(101, 7),
+        )
+        duplicate = restored.process_event(original_event, [])
+        self.assertTrue(duplicate["duplicateEvent"])
 
 
 if __name__ == "__main__":

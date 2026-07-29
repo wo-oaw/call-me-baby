@@ -1,3 +1,5 @@
+"""multilingual-E5 기반 고정 관심사 카탈로그 검색."""
+
 from __future__ import annotations
 
 import argparse
@@ -50,7 +52,7 @@ def build_interest_passage(
 
 
 class E5InterestRetriever:
-    """Rank the fixed interest catalog with multilingual E5 embeddings."""
+    """관심사 문서 캐시와 발화 의미 유사도 계산."""
 
     def __init__(
         self,
@@ -100,6 +102,7 @@ class E5InterestRetriever:
         return array
 
     def warm_up(self) -> dict[str, Any]:
+        # 카탈로그 임베딩 최초 계산 후 요청마다 재사용
         if self._passage_embeddings is None:
             self._passage_embeddings = self._encode(
                 [passage.text for passage in self.passages]

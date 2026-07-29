@@ -371,7 +371,9 @@ E5-only 후보는 두 조건을 **모두** 만족해야 채택한다. 이 값은
 
 ### 7.4 통화 중 세션 누적 계약
 
-2단계 최소기능은 `InMemoryTopicSessionManager`가 통화방별 상태를 관리한다. 아직 HTTP API 계약이 아니며, 3단계에서 같은 도메인 동작을 FastAPI와 Redis로 감싼다.
+`InMemoryTopicSessionManager`가 정의한 통화방별 도메인 규칙을
+`RedisTopicSessionManager`가 그대로 실행하고 저장한다. 인메모리 구현은 빠른
+단위 테스트와 직렬화 계약 검증에 사용하며, 실제 HTTP 요청은 Redis 구현을 사용한다.
 
 `process_event(event, active_interests)`는 다음을 보장한다.
 
@@ -424,9 +426,28 @@ record_decision(callRoomId, childId, promptId, decisionId, CONTINUE | SKIP)
 - `decisionId` 재전송은 멱등 처리한다.
 - 한 번 결정된 prompt에는 다른 결정을 덮어쓰지 않는다.
 - `CONTINUE/SKIP`은 현재 대화 선호 신호이며 지속 관심사 정답으로 사용하지 않는다.
-- 통화 종료 시 `delete_session`으로 인메모리 원문과 상태를 제거한다.
+- 통화 종료 시 `delete_session`으로 원문과 임시 상태를 제거한다.
 
-현재 저장소는 단일 프로세스 인메모리 PoC이므로 재시작 복구와 TTL을 보장하지 않는다. 이 제약은 3단계 Redis 구현에서 해결한다.
+### 7.5 FastAPI·Redis 계약
+
+FastAPI는 Spring·AI Agent가 호출하는 내부 API로만 사용한다. 모든 세션 API는
+`X-Internal-Api-Key`를 검사하고 Pydantic 스키마에서 알 수 없는 필드, 부모 STT,
+미확정 STT, 잘못된 식별자와 과도하게 긴 발화를 거절한다. 검증 오류 응답에는
+원문 STT와 API 키를 포함하지 않는다.
+
+Redis 키는 `ai:call:{callRoomId}:topic-session:v1`이며 JSON 직렬화된 세션 하나를
+저장한다. 기본 TTL은 `7200초`이고 상태가 변경될 때 갱신한다. 동시에 같은 통화를
+갱신할 때는 `WATCH/MULTI` 낙관적 트랜잭션으로 유실 갱신을 막는다. Redis 장애 시
+세션 API는 `503`을 반환하며 중복 제안 가능성이 있는 메모리 폴백은 하지 않는다.
+
+API 경로:
+
+- `POST /internal/ai/topic-sessions/events`
+- `POST /internal/ai/topic-sessions/{callRoomId}/prompts`
+- `POST /internal/ai/topic-sessions/{callRoomId}/decisions`
+- `GET /internal/ai/topic-sessions/{callRoomId}?childId={childId}`
+- `DELETE /internal/ai/topic-sessions/{callRoomId}?childId={childId}`
+- `GET /health/live`, `GET /health/ready`
 
 ## 8. 단계별 구현 계획
 
@@ -466,7 +487,7 @@ record_decision(callRoomId, childId, promptId, decisionId, CONTINUE | SKIP)
 - 모든 결과에 발화·매칭·유사도 근거가 포함된다.
 - 기존 PoC 테스트를 깨뜨리지 않는다.
 
-### 2단계: 통화 중 세션 누적 — 이번 구현 범위
+### 2단계: 통화 중 세션 누적 — 완료
 
 - `eventId` 중복 방지
 - 토픽별 서로 다른 발화 횟수 누적
@@ -483,12 +504,19 @@ record_decision(callRoomId, childId, promptId, decisionId, CONTINUE | SKIP)
 - 통화방과 아이가 일치하지 않는 요청은 거절한다.
 - 세션 삭제 후 임시 상태가 남지 않는다.
 
-### 3단계: API와 Redis
+### 3단계: API와 Redis — 완료
 
 - FastAPI 입력·응답 계약 구현
 - 모델과 E5 벡터를 시작 시 한 번 로딩
 - Redis 통화 상태와 TTL 적용
 - 실패 재시도 및 통화 종료 정리
+
+완료 조건:
+
+- 프로세스를 다시 만들어도 TTL 안의 통화 상태를 Redis에서 복구한다.
+- 동시에 들어온 갱신에서 먼저 저장된 상태를 덮어쓰지 않는다.
+- 내부 API 인증과 입력 스키마 검증을 통과한 요청만 세션을 변경한다.
+- Redis 준비 상태를 readiness에서 확인하고 장애 시 `503`으로 실패를 격리한다.
 
 ### 4단계: 음성 파이프라인
 
@@ -544,4 +572,6 @@ record_decision(callRoomId, childId, promptId, decisionId, CONTINUE | SKIP)
 
 ## 11. 이번 착수 범위 요약
 
-`#145`의 첫 작업에서는 문서와 순수 분석 로직만 다룬다. 먼저 기존 관심사 추출 결과를 토픽 중심 결과로 해석하고, ACTIVE 관심사와의 관계 및 근거를 반환하는 최소기능을 만든다. 이 단계가 테스트로 검증된 뒤에만 세션 상태, API, Redis, 음성 입력을 순서대로 추가한다.
+`#145`는 현재 순수 토픽 분석, 통화 중 세션 누적, FastAPI·Redis 전환까지
+구현한다. 아직 포함하지 않는 범위는 LiveKit 음성 입력, Spring·화면 연동,
+질문 생성과 통화 후 최종 관심사 승인 흐름이다.

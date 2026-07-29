@@ -80,7 +80,9 @@ class KiwiInterestExtractorTest(unittest.TestCase):
         self.assertEqual("생명·자연·과학", dinosaur["categoryName"])
 
     def test_sample_expectations_are_detected(self) -> None:
-        sample_path = INTEREST_DIR / "samples" / "sample_utterances.json"
+        sample_path = (
+            INTEREST_DIR / "poc" / "samples" / "sample_utterances.json"
+        )
         with sample_path.open(encoding="utf-8") as file:
             samples = json.load(file)
 

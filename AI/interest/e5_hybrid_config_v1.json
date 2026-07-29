@@ -7,6 +7,6 @@
   "minSimilarity": 0.84,
   "semanticCandidatePolicy": "TOP1_SCORE_AND_MARGIN",
   "minTop1Top2Margin": 0.01,
-  "calibratedOn": "samples/e5_semantic_test_v1.json#dev",
+  "calibratedOn": "poc/samples/e5_semantic_test_v1.json#dev",
   "status": "MVP_ROUGH_THRESHOLD"
 }

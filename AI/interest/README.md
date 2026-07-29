@@ -5,10 +5,21 @@
 > 범위는 [실시간 토픽·관심사 후보 파이프라인 명세](TOPIC_PIPELINE_SPEC.md)를
 > 따른다.
 
-현재 최소 구현은 `topic_pipeline.py`의 단일 발화 분석과
-`topic_session.py`의 인메모리 통화 세션 누적까지 포함한다. 세션 계층은
-중복 이벤트, 토픽별 발화·선호, 부모 `CONTINUE/SKIP`, 토픽 쿨다운을 다루며
-FastAPI와 Redis 연동은 다음 단계다.
+현재 최소 구현은 단일 발화 분석, 통화 세션 누적, FastAPI 내부 API와
+Redis 영속화를 포함한다. 세션 계층은 중복 이벤트, 토픽별 발화·선호,
+부모 `CONTINUE/SKIP`, 토픽 쿨다운을 다룬다. 인메모리 구현은 도메인 규칙과
+단위 테스트에 남겨두고 실제 API 요청은 같은 계약을 Redis에 저장한다.
+
+## 폴더 구조
+
+```text
+interest/
+├─ topic_*.py      실시간 토픽 분석·세션·FastAPI 서비스
+├─ redis_*.py      Redis 세션 저장소
+├─ poc/            실험 스크립트와 평가 데이터·결과
+├─ tests/service/  실시간 서비스 계층 테스트
+└─ *.py, *.json    서비스 추출기와 버전 고정 설정
+```
 
 ## 목적
 
@@ -128,7 +139,7 @@ Linux:
 전체 샘플을 한 번에 확인할 수도 있다.
 
 ```bash
-python interest_extractor.py --sample-file samples/sample_utterances.json
+python interest_extractor.py --sample-file poc/samples/sample_utterances.json
 ```
 
 ### 출력 예시
@@ -169,12 +180,12 @@ python interest_extractor.py --sample-file samples/sample_utterances.json
 }
 ```
 
-샘플 실행 결과와 현재 한계는 [PoC 검증 결과](samples/poc_result.md)에 기록한다.
+샘플 실행 결과와 현재 한계는 [PoC 검증 결과](poc/samples/poc_result.md)에 기록한다.
 
 한 글자 후보의 2~3어절 문맥 N-gram 비교 실험은 다음 명령으로 재현한다.
 
 ```bash
-python ngram_experiment.py --repeat 50
+python -m poc.ngram_experiment --repeat 50
 ```
 
 비교 실험은 기존 Kiwi 후보 추출 결과를 변경하지 않고, 동일한 20개 문장에 기본 방식과 문맥 N-gram 방식을 각각 적용한다.
@@ -195,10 +206,10 @@ python ngram_experiment.py --repeat 50
 
 ```bash
 python mvp_interest_extractor.py --text "공룡 좋아해." --text "티라노를 또 봤어."
-python mvp_experiment.py --repeat 100 --summary
+python -m poc.mvp_experiment --repeat 100 --summary
 ```
 
-고정 테스트셋은 `samples/mvp_interest_test_v1.json`에 있으며, E5 정확도나 최종 통합 파이프라인 정확도를 평가하는 데이터가 아니다.
+고정 테스트셋은 `poc/samples/mvp_interest_test_v1.json`에 있으며, E5 정확도나 최종 통합 파이프라인 정확도를 평가하는 데이터가 아니다.
 
 ## E5 의미 후보와 하이브리드 판정
 
@@ -216,11 +227,11 @@ E5 자체는 감정 모델이 아니므로 유사도 점수로 긍정·부정을
 ```bash
 python e5_interest_retriever.py --text "아주 옛날의 거대한 생물이 궁금해"
 python hybrid_interest_extractor.py --text "아주 옛날의 거대한 생물을 좋아해"
-python e5_experiment.py --repeat 3 --summary
-python hybrid_holdout_experiment.py --summary
+python -m poc.e5_experiment --repeat 3 --summary
+python -m poc.hybrid_holdout_experiment --summary
 ```
 
-현재 `e5_hybrid_config_v1.json`의 유사도와 점수 차 기준은 소규모 PoC dev 데이터에서 얻은 값이며 운영 확정값이 아니다. 정책 결정에 사용하지 않은 별도 20개 세션 홀드아웃도 함께 평가한다. 자세한 결과는 [E5 PoC 검증 결과](samples/e5_poc_result.md)에 기록한다.
+현재 `e5_hybrid_config_v1.json`의 유사도와 점수 차 기준은 소규모 PoC dev 데이터에서 얻은 값이며 운영 확정값이 아니다. 정책 결정에 사용하지 않은 별도 20개 세션 홀드아웃도 함께 평가한다. 자세한 결과는 [E5 PoC 검증 결과](poc/samples/e5_poc_result.md)에 기록한다.
 
 ## 별칭 정책
 
@@ -270,3 +281,30 @@ python hybrid_holdout_experiment.py --summary
 카탈로그 작성, Kiwi 형태소 분석과 별칭 매칭은 로컬 CPU에서 개발한다.
 
 E5 임베딩을 연결하는 단계부터 GPU 서버에서 정확도와 추론 지연 시간을 확인한다. 문맥 판별 모델은 MVP 필수 범위에 포함하지 않으며, 후보 수를 제한한 뒤 실시간 또는 통화 종료 후 비동기 처리 가능성을 검증한다.
+
+### FastAPI·Redis 실행
+
+개발 의존성을 설치한 뒤 Redis를 실행하고 내부 API를 시작한다.
+
+```powershell
+python -m pip install -r requirements-dev.txt
+$env:AI_INTERNAL_API_KEY="32자-이상의-임의-서비스-전용-키로-교체한다"
+$env:AI_REDIS_URL="redis://localhost:6379/0"
+python -m uvicorn topic_api:create_default_app --factory --host 127.0.0.1 --port 8001
+```
+
+주요 설정은 `.env.example`에 정리한다. 실행 환경에서는 API 키를 저장소나
+로그에 남기지 않고 Secret으로 주입한다. 기본 Redis 세션 TTL은 2시간이며
+상태 변경 시 갱신한다. 통화 종료 시 DELETE API로 즉시 정리한다.
+
+내부 API는 `X-Internal-Api-Key` 헤더를 요구하며 다음 경로를 제공한다.
+
+- `POST /internal/ai/topic-sessions/events`: 확정 아이 STT 분석·누적
+- `POST /internal/ai/topic-sessions/{callRoomId}/prompts`: 실제 질문 노출 기록
+- `POST /internal/ai/topic-sessions/{callRoomId}/decisions`: 부모 응답 기록
+- `GET /internal/ai/topic-sessions/{callRoomId}`: 현재 세션 조회
+- `DELETE /internal/ai/topic-sessions/{callRoomId}`: 통화 종료 상태 삭제
+- `GET /health/live`, `GET /health/ready`: 프로세스·Redis 준비 상태 확인
+
+Redis 키는 `ai:call:{callRoomId}:topic-session:v1` 형식을 사용한다. 운영 Redis는
+외부에 노출하지 않고 이 키 범위만 허용하는 AI 전용 ACL 계정을 사용한다.

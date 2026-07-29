@@ -9,7 +9,7 @@ from typing import Any, Sequence
 
 from interest_extractor import KiwiInterestExtractor
 from mvp_interest_extractor import MvpInterestExtractor
-from ngram_experiment import evaluate, load_test_samples, measure_latency
+from .ngram_experiment import evaluate, load_test_samples, measure_latency
 
 
 DEFAULT_MVP_TEST_PATH = Path(__file__).with_name("samples") / "mvp_interest_test_v1.json"
@@ -155,8 +155,8 @@ def run_experiment(repeat: int = 50) -> dict[str, Any]:
     final_mvp = MvpInterestExtractor()
 
     return {
-        "comparisonTestSet": "samples/single_char_ngram_test_v1.json",
-        "mvpDecisionTestSet": "samples/mvp_interest_test_v1.json",
+        "comparisonTestSet": "poc/samples/single_char_ngram_test_v1.json",
+        "mvpDecisionTestSet": "poc/samples/mvp_interest_test_v1.json",
         "repeat": repeat,
         "baselineBeforeNgram": {
             "focusCandidateMetrics": evaluate(baseline, focus_samples),
