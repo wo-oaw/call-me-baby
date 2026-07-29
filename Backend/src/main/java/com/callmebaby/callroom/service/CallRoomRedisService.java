@@ -20,6 +20,20 @@ public class CallRoomRedisService {
                     + "else return 0 end",
             Long.class
     );
+    private static final DefaultRedisScript<Long> SAVE_CANVAS_IF_VERSION_NEWER = new DefaultRedisScript<>(
+            "local current = redis.call('get', KEYS[1]) "
+                    + "local requestedVersion = tonumber(ARGV[1]) "
+                    + "if current then "
+                    + "local decoded = cjson.decode(current) "
+                    + "local currentVersion = tonumber(decoded['version']) "
+                    + "if currentVersion ~= nil and currentVersion >= requestedVersion then "
+                    + "return 0 "
+                    + "end "
+                    + "end "
+                    + "redis.call('set', KEYS[1], ARGV[2], 'EX', ARGV[3]) "
+                    + "return 1",
+            Long.class
+    );
 
     private final StringRedisTemplate redisTemplate;
     private final CallRoomRedisKeyPolicy keyPolicy;
@@ -110,6 +124,19 @@ public class CallRoomRedisService {
 
     public void saveCanvasSnapshot(Integer callRoomId, String payload) {
         setValue(keyPolicy.canvasKey(callRoomId), payload, keyPolicy.canvasSnapshotTtl());
+    }
+
+    public boolean saveCanvasSnapshotIfVersionNewer(Integer callRoomId, Integer version, String payload) {
+        return withRedis(() -> {
+            Long saved = redisTemplate.execute(
+                    SAVE_CANVAS_IF_VERSION_NEWER,
+                    List.of(keyPolicy.canvasKey(callRoomId)),
+                    String.valueOf(requirePositive("version", version)),
+                    requireValue("payload", payload),
+                    String.valueOf(keyPolicy.canvasSnapshotTtl().toSeconds())
+            );
+            return Long.valueOf(1L).equals(saved);
+        });
     }
 
     public Optional<String> findCanvasSnapshot(Integer callRoomId) {
