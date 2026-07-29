@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
+import { ConfirmModal } from "../components/common/ConfirmModal";
 import { SocialProviderIcon } from "../components/common/SocialProviderIcon";
 import { ROUTES } from "../constants/routes";
 
@@ -47,6 +48,7 @@ export function MyPage() {
   } = useAuth();
   const [activeTab, setActiveTab] = useState<MyPageTab>("account");
   const [isLoggingOut, setIsLoggingOut] = useState(false);
+  const [isWithdrawConfirmOpen, setIsWithdrawConfirmOpen] = useState(false);
   const [actionMessage, setActionMessage] = useState<string | null>(null);
 
   const accountIdentifier =
@@ -76,8 +78,24 @@ export function MyPage() {
     }
   };
 
+  const handleWithdraw = () => {
+    setIsWithdrawConfirmOpen(false);
+    setActionMessage(
+      "회원탈퇴 API가 백엔드에 구현된 뒤 연결할 예정입니다.",
+    );
+  };
+
   return (
     <div className="mypage">
+      <div className="mypage-pencil-decorations" aria-hidden="true">
+        <span className="login-pencil login-pencil-yellow mypage-pencil mypage-pencil-1" />
+        <span className="login-pencil login-pencil-lavender mypage-pencil mypage-pencil-2" />
+        <span className="login-pencil login-pencil-mint mypage-pencil mypage-pencil-3" />
+        <span className="login-pencil login-pencil-pink mypage-pencil mypage-pencil-4" />
+        <span className="login-pencil login-pencil-sky mypage-pencil mypage-pencil-5" />
+        <span className="login-pencil login-pencil-yellow-secondary mypage-pencil mypage-pencil-6" />
+      </div>
+
       <h1>마이페이지</h1>
 
       <div className="mypage-layout">
@@ -138,7 +156,7 @@ export function MyPage() {
               <div className="mypage-account-actions">
                 <button
                   type="button"
-                  className="mypage-text-action"
+                  className="mypage-account-action mypage-account-action-logout"
                   disabled={isLoggingOut}
                   onClick={() => void handleLogout()}
                 >
@@ -146,12 +164,8 @@ export function MyPage() {
                 </button>
                 <button
                   type="button"
-                  className="mypage-text-action"
-                  onClick={() =>
-                    setActionMessage(
-                      "회원탈퇴 API가 백엔드에 구현된 뒤 연결할 예정입니다.",
-                    )
-                  }
+                  className="mypage-account-action mypage-account-action-withdraw"
+                  onClick={() => setIsWithdrawConfirmOpen(true)}
                 >
                   회원탈퇴
                 </button>
@@ -242,6 +256,16 @@ export function MyPage() {
           )}
         </section>
       </div>
+
+      <ConfirmModal
+        open={isWithdrawConfirmOpen}
+        title="정말 회원탈퇴를 진행하시겠어요?"
+        description="탈퇴 후에는 저장된 정보와 기록을 복구하기 어려울 수 있어요."
+        cancelLabel="취소"
+        confirmLabel="회원탈퇴 확인"
+        onCancel={() => setIsWithdrawConfirmOpen(false)}
+        onConfirm={handleWithdraw}
+      />
     </div>
   );
 }
