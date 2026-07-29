@@ -492,7 +492,7 @@ Flyway migration과 Entity를 만든다.
 
 - [x] 7단계. 통화방 REST API와 LiveKit Token
 - [ ] 8단계. 부모·아이 실제 영상통화 화면 연결
-- [ ] 9단계. LiveKit Data Packet 공동 그림판과 Redis 캔버스 스냅샷
+- [x] 9단계. LiveKit Data Packet 공동 그림판 백엔드 지원과 Redis 캔버스 스냅샷
 - [ ] 10단계. S3 최종 그림 업로드·확정
 - [ ] 11단계. SSE 기반 AI 질문 추천 연결
 - [ ] 12단계. STT·그림·대화 내용을 이용한 그림일기 생성
@@ -515,13 +515,14 @@ Flyway migration과 Entity를 만든다.
 - [x] 부모·아이 LiveKit Token 발급, Webhook 상태 동기화, 2인 통합 테스트
 - [x] Bearer 통화방 API CSRF 예외, Cookie refresh/logout CSRF 보호, Postman 검증 문서
 - [x] 초대 URL 환경변수화 및 MVP 통화방 흐름 문서 정리
+- [x] LiveKit Data Packet 발행 권한, 캔버스 스냅샷 저장·조회 API, Redis version 충돌 방지와 장애 테스트
 
 </details>
 
 ### 5.2 다음 개발 순서와 완료 조건
 
 1. **영상통화 화면 연결**: 프론트가 통화방 생성 응답의 `livekitUrl`·`livekitToken`으로 부모 화면을 입장시키고, 초대 링크 참여 응답으로 아이 화면을 입장시킨다.
-2. **공동 그림판**: LiveKit Data Packet으로 실시간 선 데이터를 전달하고, Redis에는 재접속용 최신 snapshot과 version을 저장한다.
+2. **공동 그림판**: 백엔드는 LiveKit Data Packet 발행 권한과 Redis snapshot 저장·조회·version 충돌 방지를 제공한다. 프론트는 LiveKit Data Packet으로 실시간 선 데이터를 전달하고, Redis snapshot을 재접속 복구에 사용한다.
 3. **최종 그림 저장**: 통화 종료 전후에 프론트가 최종 이미지를 업로드할 presigned URL을 받고, S3 object key를 통화방과 연결한다.
 4. **AI 질문 추천**: 우선 mock 이벤트와 SSE 연결을 완성한 뒤, 현재 AI topic pipeline/Redis session API를 실제 이벤트 생산자로 연결한다.
 5. **그림일기 생성**: 최종 그림과 STT/대화 데이터를 이용해 비동기 `PENDING → PROCESSING → COMPLETED/FAILED` 흐름을 완성한다.
@@ -576,7 +577,7 @@ call:participants:{callRoomId}
 - 통화방 REST API에서 Redis lock과 초대 링크 저장소 사용
 - 종료·취소 API에서 Redis lock, invite, guest session 정리
 - LiveKit Webhook에서 participant 상태와 통화방 상태 보정
-- 공동 그림판 단계에서 canvas snapshot version 정책 연결
+- 공동 그림판 프론트에서 Redis canvas snapshot 저장·조회 API 연결
 
 ### 7단계. 통화방 REST API와 LiveKit Token — 완료
 
@@ -668,7 +669,7 @@ LiveKit 연결 전 확인:
 
 이 단계에서는 AI와 공동 그림판을 아직 연결하지 않아도 된다.
 
-### 9단계. LiveKit Data Packet 공동 그림판
+### 9단계. LiveKit Data Packet 공동 그림판 — 백엔드 지원 완료
 
 #### 입장 시 동작
 
@@ -719,15 +720,53 @@ debounce 후 Redis snapshot 저장
 
 필수 구현:
 
-- 부모와 아이 모두 Data Packet publish 권한 보유
-- `topic=canvas`로 그림 이벤트 구분
-- 이벤트를 받은 즉시 상대 캔버스에 반영
-- `operationId` 중복 제거
-- `sequence` 순서 검사
-- 1~2초 debounce snapshot 저장
-- 통화 종료 전 최종 snapshot 저장
-- 재접속 시 snapshot 우선 복구
-- 최종 그림은 S3 업로드 후 확정
+- [x] 부모와 아이 모두 Data Packet publish 권한 보유
+- [ ] `topic=canvas`로 그림 이벤트 구분
+- [ ] 이벤트를 받은 즉시 상대 캔버스에 반영
+- [ ] `operationId` 중복 제거
+- [ ] `sequence` 순서 검사
+- [x] 1~2초 debounce snapshot 저장을 위한 백엔드 저장 API 제공
+- [ ] 통화 종료 전 최종 snapshot 저장
+- [x] 재접속 시 snapshot 우선 복구를 위한 백엔드 조회 API 제공
+- [ ] 최종 그림은 S3 업로드 후 확정
+
+<details>
+<summary>백엔드 완료 범위</summary>
+
+- [x] `feat/#258` LiveKit Token에 `canPublishData=true` grant 추가
+  - 부모 통화방 생성 응답의 LiveKit Token과 아이 초대 링크 참여 응답의 LiveKit Token 모두 Data Packet 발행 권한을 포함한다.
+  - LiveKit Token 단위 테스트와 부모·아이 2인 통합 테스트에서 `canPublishData` claim을 검증한다.
+- [x] `feat/#259` 캔버스 스냅샷 저장 API 구현
+  - `PUT /api/call-rooms/{callRoomId}/canvas-snapshot`
+  - 인증된 부모의 활성 계정과 통화방 소유권을 검증한다.
+  - `WAITING`, `ACTIVE` 상태의 통화방에만 저장을 허용한다.
+  - Redis `call:canvas:{callRoomId}` key에 TTL 기반 snapshot payload를 저장한다.
+  - 저장 성공 시 `callRoomId`, `version`, `savedAt`을 반환한다.
+- [x] `feat/#260` 캔버스 스냅샷 조회 API 구현
+  - `GET /api/call-rooms/{callRoomId}/canvas-snapshot`
+  - 인증된 부모의 활성 계정과 통화방 소유권을 검증한다.
+  - snapshot이 있으면 `callRoomId`, `version`, `width`, `height`, `objects`, `savedAt`을 반환한다.
+  - snapshot이 없으면 OpenAPI 계약에 맞게 `data=null` 성공 응답을 반환한다.
+- [x] `feat/#261` 스냅샷 version 충돌 방지 구현
+  - Redis Lua script로 기존 snapshot version 조회·비교·저장을 원자적으로 처리한다.
+  - 기존 version보다 큰 요청만 저장한다.
+  - 같거나 낮은 version 요청은 `CANVAS_SNAPSHOT_VERSION_CONFLICT`와 `409 CONFLICT`로 거절한다.
+- [x] `feat/#262` Redis 통합 테스트 및 장애 처리 보완
+  - Redis 가용 환경에서 조건부 저장, 동일·낮은 version 거절, version 증가 저장을 검증한다.
+  - 조건부 저장된 canvas snapshot도 TTL로 만료되는지 검증한다.
+  - Redis 조회·저장 장애가 `INTERNAL_SERVER_ERROR`로 변환되는지 단위/API 통합 테스트로 검증한다.
+
+</details>
+
+남은 연결 작업:
+
+- 프론트에서 LiveKit Data Packet `topic=canvas` 송수신 연결
+- 프론트에서 `STROKE_STARTED`, `STROKE_POINTS`, `STROKE_ENDED`, `CANVAS_CLEARED` 처리
+- 프론트에서 `operationId` 중복 제거와 `sequence` 순서 검사 적용
+- 프론트에서 1~2초 debounce로 `PUT /api/call-rooms/{callRoomId}/canvas-snapshot` 호출
+- 프론트 재접속 시 `GET /api/call-rooms/{callRoomId}/canvas-snapshot`으로 캔버스 복구
+- 통화 종료 전 최종 snapshot 저장 후 10단계 S3 최종 그림 확정 흐름으로 연결
+- 그림 주제 조회·선택 API는 MVP 범위에서 제외한다.
 
 MVP에서 그림 이벤트를 Spring WebSocket으로 중계하지 않는다. LiveKit Data Packet에서 해결하기 어려운 문제가 확인될 때만 Spring WebSocket을 추가한다.
 
