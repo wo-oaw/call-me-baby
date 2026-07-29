@@ -1,4 +1,5 @@
 import {
+  useEffect,
   useRef,
   useState,
   type KeyboardEvent as ReactKeyboardEvent,
@@ -37,14 +38,8 @@ const STICKER_OPTIONS: StickerOption[] = [
   { emoji: "😊", label: "미소", anchor: "free" },
   { emoji: "🦋", label: "나비", anchor: "free" },
   { emoji: "🍬", label: "사탕", anchor: "free" },
-  { emoji: "🦄", label: "유니콘", anchor: "free" },
-  { emoji: "🌵", label: "선인장", anchor: "free" },
   { emoji: "😇", label: "천사", anchor: "forehead" },
   { emoji: "😍", label: "하트 눈", anchor: "eyes" },
-  { emoji: "💕", label: "두근두근", anchor: "free" },
-  { emoji: "🤍", label: "흰 하트", anchor: "free" },
-  { emoji: "👍", label: "최고", anchor: "free" },
-  { emoji: "👀", label: "눈", anchor: "eyes" },
   { emoji: "🕶️", label: "선글라스", anchor: "eyes" },
 ] as const;
 
@@ -52,6 +47,7 @@ type StickerStudioProps = {
   cameraOn: boolean;
   childName: string;
   conversationPet?: ReactNode;
+  conversationPetOpen?: boolean;
   microphoneOn: boolean;
   remoteMicrophoneOn?: boolean;
   stickers: PlacedSticker[];
@@ -69,6 +65,7 @@ export function StickerStudio({
   cameraOn,
   childName,
   conversationPet,
+  conversationPetOpen = true,
   microphoneOn,
   remoteMicrophoneOn = true,
   stickers,
@@ -79,6 +76,13 @@ export function StickerStudio({
   const [selectedStickerId, setSelectedStickerId] = useState<number | null>(
     stickers[stickers.length - 1]?.id ?? null,
   );
+  const [hintVisible, setHintVisible] = useState(true);
+  const hasPlacedSticker = stickers.length > 0;
+
+  useEffect(() => {
+    const timeout = window.setTimeout(() => setHintVisible(false), 3000);
+    return () => window.clearTimeout(timeout);
+  }, []);
 
   const addSticker = (
     target: StickerTarget,
@@ -129,8 +133,11 @@ export function StickerStudio({
   };
 
   return (
-    <div className="call-sticker-layout">
-      <div className="call-sticker-hint">
+    <div className={`call-sticker-layout${conversationPetOpen ? " is-pet-open" : " is-pet-closed"}`}>
+      <div
+        aria-hidden={!hintVisible || hasPlacedSticker}
+        className={`call-sticker-hint${!hintVisible || hasPlacedSticker ? " is-hidden" : ""}`}
+      >
         <span aria-hidden="true">✨</span>
         스티커를 고른 뒤 붙이고 싶은 화면을 눌러주세요
       </div>
@@ -185,7 +192,6 @@ export function StickerStudio({
               type="button"
             >
               <span aria-hidden="true">{option.emoji}</span>
-              {option.anchor !== "free" && <small>FACE</small>}
             </button>
           ))}
         </div>

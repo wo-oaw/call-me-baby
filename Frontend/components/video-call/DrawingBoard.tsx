@@ -23,6 +23,7 @@ import {
 type DrawingBoardProps = {
   childName: string;
   conversationPet?: ReactNode;
+  conversationPetOpen?: boolean;
   microphoneOn: boolean;
   remoteMicrophoneOn?: boolean;
 };
@@ -45,6 +46,7 @@ const STROKE_WIDTHS = [3, 7, 13] as const;
 export function DrawingBoard({
   childName,
   conversationPet,
+  conversationPetOpen = true,
   microphoneOn,
   remoteMicrophoneOn = true,
 }: DrawingBoardProps) {
@@ -325,7 +327,10 @@ export function DrawingBoard({
         </div>
       </aside>
 
-      <section aria-label="함께 그리는 그림판" className="call-drawing-board">
+      <section
+        aria-label="함께 그리는 그림판"
+        className={`call-drawing-board${conversationPetOpen ? " is-pet-open" : " is-pet-closed"}`}
+      >
         <div className="call-mode-pet-overlay">{conversationPet}</div>
         <div aria-label="그림 도구" className="call-drawing-toolbar" role="toolbar">
           <ToolButton
