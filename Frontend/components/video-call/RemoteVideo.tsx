@@ -26,7 +26,7 @@ export function RemoteVideo({ label, profileImage = null }: RemoteVideoProps) {
         <div className="livekit-waiting-state">
           <span className="livekit-waiting-orbit" aria-hidden="true" />
           <strong>{label}의 입장을 기다리고 있어요</strong>
-          <span>초대 링크를 열고 참여하면 영상이 나타납니다.</span>
+          <span>통화에 참여하면 영상이 나타납니다.</span>
         </div>
       </div>
     );

@@ -1,4 +1,11 @@
 import {
+  useConnectionQualityIndicator,
+  useLocalParticipant,
+  useRemoteParticipants,
+  useRoomContext,
+  useTrackToggle,
+} from "@livekit/components-react";
+import {
   useEffect,
   useLayoutEffect,
   useRef,
@@ -6,6 +13,8 @@ import {
   type Ref,
 } from "react";
 import { useNavigate } from "react-router-dom";
+import { ConnectionQuality as LiveKitConnectionQuality, Track } from "livekit-client";
+import type { CallRoomSession } from "../api/callRooms";
 import cameraIcon from "../assets/parent-video-call/camera.svg";
 import drawingIcon from "../assets/parent-video-call/drawing-feature.svg";
 import endCallIcon from "../assets/parent-video-call/end-call.svg";
@@ -17,15 +26,11 @@ import stickerIcon from "../assets/parent-video-call/sticker-feature.svg";
 import conversationPet from "../assets/video-call/conversation-pet.webp";
 import { ConfirmModal } from "../components/common/ConfirmModal";
 import { DrawingBoard } from "../components/video-call/DrawingBoard";
-import {
-  CameraOffPlaceholder,
-  MediaStatusBadge,
-} from "../components/video-call/ParentMediaStatus";
-import {
-  createCallStateChannel,
-  type CallStateMessage,
-} from "../components/video-call/callStateChannel";
+import { LiveKitRoomProvider } from "../components/video-call/LiveKitRoomProvider";
+import { LocalVideo } from "../components/video-call/LocalVideo";
+import { MediaStatusBadge } from "../components/video-call/ParentMediaStatus";
 import { PostCallFlow } from "../components/video-call/PostCallFlow";
+import { RemoteVideo } from "../components/video-call/RemoteVideo";
 import {
   StickerLayer,
   StickerStudio,
@@ -37,14 +42,14 @@ import "../styles/parent-video-call.css";
 
 type CallMode = "call" | "drawing" | "stickers";
 type ConnectionQuality = "excellent" | "good" | "poor";
-type ParentMediaState = {
-  isMicEnabled: boolean;
-  isCameraEnabled: boolean;
-  isSpeakerEnabled: boolean;
-};
 
 type ParentVideoCallPageProps = {
+  session?: CallRoomSession;
   childName?: string;
+  childProfileImage?: string | null;
+  onBeforeEnd?: () => Promise<void>;
+  onEnd?: () => void;
+  onError?: (error: Error) => void;
 };
 
 type ControlButtonProps = {
@@ -153,16 +158,67 @@ function formatDuration(totalSeconds: number) {
     .join(":");
 }
 
-export function ParentVideoCallPage({ childName = "서윤" }: ParentVideoCallPageProps) {
+export function ParentVideoCallPage({
+  session,
+  childName = "서윤",
+  childProfileImage = null,
+  onBeforeEnd,
+  onEnd,
+  onError,
+}: ParentVideoCallPageProps) {
+  if (session && session.participantRole !== "PARENT") {
+    return (
+      <div className="role-call-error" role="alert">
+        <strong>부모 통화 권한을 확인할 수 없어요.</strong>
+        <span>통화방을 다시 만들어 주세요.</span>
+        {onEnd && <button onClick={onEnd} type="button">통화방 나가기</button>}
+      </div>
+    );
+  }
+
+  return (
+    <LiveKitRoomProvider
+      connect={Boolean(session)}
+      livekitToken={session?.livekitToken ?? ""}
+      livekitUrl={session?.livekitUrl ?? ""}
+      onError={onError}
+      role="PARENT"
+    >
+      <ParentVideoCallExperience
+        childName={childName}
+        childProfileImage={childProfileImage}
+        onBeforeEnd={onBeforeEnd}
+        onEnd={onEnd}
+        onError={onError}
+      />
+    </LiveKitRoomProvider>
+  );
+}
+
+type ParentVideoCallExperienceProps = Omit<
+  ParentVideoCallPageProps,
+  "session"
+>;
+
+function ParentVideoCallExperience({
+  childName = "서윤",
+  childProfileImage = null,
+  onBeforeEnd,
+  onEnd,
+  onError,
+}: ParentVideoCallExperienceProps) {
   const navigate = useNavigate();
-  const activeChildName = childName.trim() || "서윤";
-  const [duration, setDuration] = useState(12 * 60 + 48);
-  const [mediaState, setMediaState] = useState<ParentMediaState>({
-    isMicEnabled: true,
-    isCameraEnabled: true,
-    isSpeakerEnabled: true,
+  const room = useRoomContext();
+  const microphone = useTrackToggle({ source: Track.Source.Microphone });
+  const camera = useTrackToggle({ source: Track.Source.Camera });
+  const { localParticipant } = useLocalParticipant();
+  const remoteParticipants = useRemoteParticipants();
+  const { quality } = useConnectionQualityIndicator({
+    participant: localParticipant,
   });
-  const [childMicrophoneOn, setChildMicrophoneOn] = useState(true);
+  const activeChildName = childName.trim() || "서윤";
+  const [duration, setDuration] = useState(0);
+  const [isSpeakerEnabled, setIsSpeakerEnabled] = useState(true);
   const [mode, setMode] = useState<CallMode>("call");
   const [petOpen, setPetOpen] = useState(true);
   const [topicIndex, setTopicIndex] = useState(0);
@@ -170,49 +226,26 @@ export function ParentVideoCallPage({ childName = "서윤" }: ParentVideoCallPag
   const [endCallPending, setEndCallPending] = useState(false);
   const [postCallOpen, setPostCallOpen] = useState(false);
   const [announcement, setAnnouncement] = useState("");
-  const callStateChannelRef = useRef<BroadcastChannel | null>(null);
   const callLayoutRef = useRef<HTMLElement | null>(null);
   const remoteTileRef = useRef<HTMLDivElement | null>(null);
-  const { isMicEnabled, isCameraEnabled, isSpeakerEnabled } = mediaState;
-  const microphoneOnRef = useRef(isMicEnabled);
-  const connectionQuality: ConnectionQuality = "excellent";
+  const isMicEnabled = microphone.enabled;
+  const isCameraEnabled = camera.enabled;
+  const childMicrophoneOn =
+    remoteParticipants[0]?.isMicrophoneEnabled ?? false;
+  const connectionQuality: ConnectionQuality =
+    quality === LiveKitConnectionQuality.Poor ||
+    quality === LiveKitConnectionQuality.Lost
+      ? "poor"
+      : quality === LiveKitConnectionQuality.Good ||
+          quality === LiveKitConnectionQuality.Unknown
+        ? "good"
+        : "excellent";
 
   useEffect(() => {
-    microphoneOnRef.current = isMicEnabled;
-    callStateChannelRef.current?.postMessage({
-      participant: "parent",
-      type: "state",
-      microphoneOn: isMicEnabled,
-    } satisfies CallStateMessage);
-  }, [isMicEnabled]);
-
-  useEffect(() => {
-    const channel = createCallStateChannel();
-    if (!channel) return;
-
-    callStateChannelRef.current = channel;
-    channel.onmessage = (event: MessageEvent<CallStateMessage>) => {
-      const message = event.data;
-      if (!message || message.participant !== "child") return;
-
-      if (message.type === "request") {
-        channel.postMessage({
-          participant: "parent",
-          type: "state",
-          microphoneOn: microphoneOnRef.current,
-        } satisfies CallStateMessage);
-        return;
-      }
-
-      setChildMicrophoneOn(message.microphoneOn);
-    };
-    channel.postMessage({ participant: "parent", type: "request" } satisfies CallStateMessage);
-
-    return () => {
-      channel.close();
-      callStateChannelRef.current = null;
-    };
-  }, []);
+    remoteParticipants.forEach((participant) => {
+      participant.setVolume(isSpeakerEnabled ? 1 : 0);
+    });
+  }, [isSpeakerEnabled, remoteParticipants]);
 
   useLayoutEffect(() => {
     const layout = callLayoutRef.current;
@@ -255,22 +288,29 @@ export function ParentVideoCallPage({ childName = "서윤" }: ParentVideoCallPag
     return () => window.removeEventListener("keydown", closeModeWithEscape);
   }, [endCallPending, mode]);
 
-  const updateDevice = (
+  const updateDevice = async (
     device: "microphone" | "camera" | "speaker",
     label: string,
   ) => {
-    const deviceKeys = {
-      microphone: "isMicEnabled",
-      camera: "isCameraEnabled",
-      speaker: "isSpeakerEnabled",
-    } as const;
-    const stateKey = deviceKeys[device];
+    try {
+      if (device === "speaker") {
+        setIsSpeakerEnabled((enabled) => {
+          setAnnouncement(`${label}가 ${enabled ? "꺼졌어요" : "켜졌어요"}.`);
+          return !enabled;
+        });
+        return;
+      }
 
-    setMediaState((currentState) => {
-      const isOn = currentState[stateKey];
-      setAnnouncement(`${label}가 ${isOn ? "꺼졌어요" : "켜졌어요"}.`);
-      return { ...currentState, [stateKey]: !isOn };
-    });
+      const control = device === "microphone" ? microphone : camera;
+      const wasEnabled = control.enabled;
+      await control.toggle();
+      setAnnouncement(`${label}가 ${wasEnabled ? "꺼졌어요" : "켜졌어요"}.`);
+    } catch (error) {
+      const mediaError =
+        error instanceof Error ? error : new Error(`${label} 상태를 바꾸지 못했어요.`);
+      onError?.(mediaError);
+      setAnnouncement(mediaError.message);
+    }
   };
 
   const openMode = (nextMode: CallMode) => {
@@ -310,7 +350,14 @@ export function ParentVideoCallPage({ childName = "서윤" }: ParentVideoCallPag
   );
 
   if (postCallOpen) {
-    return <PostCallFlow onComplete={() => navigate(ROUTES.home)} />;
+    return (
+      <PostCallFlow
+        onComplete={() => {
+          if (onEnd) onEnd();
+          else navigate(ROUTES.home);
+        }}
+      />
+    );
   }
 
   return (
@@ -329,6 +376,7 @@ export function ParentVideoCallPage({ childName = "서윤" }: ParentVideoCallPag
       {mode === "drawing" && (
         <DrawingBoard
           childName={activeChildName}
+          childProfileImage={childProfileImage}
           conversationPet={conversationPetPanel}
           conversationPetOpen={petOpen}
           cameraOn={isCameraEnabled}
@@ -341,6 +389,7 @@ export function ParentVideoCallPage({ childName = "서윤" }: ParentVideoCallPag
         <StickerStudio
           cameraOn={isCameraEnabled}
           childName={activeChildName}
+          childProfileImage={childProfileImage}
           conversationPet={conversationPetPanel}
           conversationPetOpen={petOpen}
           microphoneOn={isMicEnabled}
@@ -361,6 +410,7 @@ export function ParentVideoCallPage({ childName = "서윤" }: ParentVideoCallPag
               className="is-remote"
               label={activeChildName}
               microphoneOn={childMicrophoneOn}
+              profileImage={childProfileImage}
               stickers={[]}
               target="child"
               tileRef={remoteTileRef}
@@ -368,7 +418,6 @@ export function ParentVideoCallPage({ childName = "서윤" }: ParentVideoCallPag
 
             <aside className="parent-call-side-column">
               <VideoTile
-                cameraOn={isCameraEnabled}
                 className="is-local"
                 label="나"
                 microphoneOn={isMicEnabled}
@@ -390,7 +439,7 @@ export function ParentVideoCallPage({ childName = "서윤" }: ParentVideoCallPag
             icon={microphoneIcon}
             iconClassName="is-microphone-icon"
             label="마이크"
-            onClick={() => updateDevice("microphone", "마이크")}
+            onClick={() => void updateDevice("microphone", "마이크")}
             status={isMicEnabled ? "켜짐" : "꺼짐"}
           />
           <CallControlButton
@@ -398,7 +447,7 @@ export function ParentVideoCallPage({ childName = "서윤" }: ParentVideoCallPag
             icon={cameraIcon}
             iconClassName="is-camera-icon"
             label="비디오"
-            onClick={() => updateDevice("camera", "비디오")}
+            onClick={() => void updateDevice("camera", "비디오")}
             status={isCameraEnabled ? "켜짐" : "꺼짐"}
           />
           <CallControlButton
@@ -406,7 +455,7 @@ export function ParentVideoCallPage({ childName = "서윤" }: ParentVideoCallPag
             icon={speakerIcon}
             iconClassName="is-speaker-icon"
             label="사운드"
-            onClick={() => updateDevice("speaker", "사운드")}
+            onClick={() => void updateDevice("speaker", "사운드")}
             status={isSpeakerEnabled ? "켜짐" : "꺼짐"}
           />
           <CallControlButton
@@ -460,7 +509,20 @@ export function ParentVideoCallPage({ childName = "서윤" }: ParentVideoCallPag
         onCancel={() => setEndCallPending(false)}
         onConfirm={() => {
           setEndCallPending(false);
-          setPostCallOpen(true);
+          void (async () => {
+            try {
+              await onBeforeEnd?.();
+              await room.disconnect();
+              setPostCallOpen(true);
+            } catch (error) {
+              const endError =
+                error instanceof Error
+                  ? error
+                  : new Error("통화를 종료하지 못했어요.");
+              onError?.(endError);
+              setAnnouncement(endError.message);
+            }
+          })();
         }}
       />
     </main>
@@ -468,20 +530,20 @@ export function ParentVideoCallPage({ childName = "서윤" }: ParentVideoCallPag
 }
 
 type VideoTileProps = {
-  cameraOn?: boolean;
   className?: string;
   label: string;
   microphoneOn: boolean;
+  profileImage?: string | null;
   stickers: PlacedSticker[];
   target: StickerTarget;
   tileRef?: Ref<HTMLDivElement>;
 };
 
 function VideoTile({
-  cameraOn = true,
   className = "",
   label,
   microphoneOn,
+  profileImage = null,
   stickers,
   target,
   tileRef,
@@ -494,12 +556,10 @@ function VideoTile({
       ref={tileRef}
     >
       <div className="parent-call-livekit-slot">
-        {cameraOn ? (
-          <div aria-hidden="true" className="parent-call-video-placeholder">
-            <span>{label === "나" ? "나" : label.slice(0, 1)}</span>
-          </div>
+        {target === "parent" ? (
+          <LocalVideo label={label} profileImage={profileImage} />
         ) : (
-          <CameraOffPlaceholder label={label} />
+          <RemoteVideo label={label} profileImage={profileImage} />
         )}
       </div>
 
