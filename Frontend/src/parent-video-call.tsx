@@ -13,7 +13,9 @@ if (rootElement === null) {
 createRoot(rootElement).render(
   <StrictMode>
     <BrowserRouter>
-      <ParentVideoCallPage />
+      <ParentVideoCallPage
+        childName={new URLSearchParams(window.location.search).get("childName") ?? undefined}
+      />
     </BrowserRouter>
   </StrictMode>,
 );

@@ -2,6 +2,7 @@ export const ROUTES = {
   landing: "/",
   login: "/login",
   childRoom: (roomToken: string | number) => `/room/${roomToken}`,
+  callInvite: (inviteToken: string) => `/call/invites/${inviteToken}`,
   home: "/home",
   children: "/children",
   childNew: "/children/new",
@@ -17,6 +18,7 @@ export const ROUTES = {
 
 export const ROUTE_PATTERNS = {
   childRoom: "/room/:roomToken",
+  callInvite: "/call/invites/:inviteToken",
   childEdit: "/children/:childId/edit",
   diaryDetail: "/diary/:diaryId",
 };

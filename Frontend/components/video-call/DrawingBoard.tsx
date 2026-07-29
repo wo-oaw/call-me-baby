@@ -5,19 +5,26 @@ import {
   useRef,
   useState,
   type PointerEvent as ReactPointerEvent,
+  type ReactNode,
 } from "react";
-import endCallIcon from "../../assets/parent-video-call/end-call.svg";
 import clearIcon from "../../assets/video-call/drawing/clear.svg";
-import closeIcon from "../../assets/video-call/drawing/close.svg";
 import eraserIcon from "../../assets/video-call/drawing/eraser.svg";
 import penIcon from "../../assets/video-call/drawing/pen.svg";
 import redoIcon from "../../assets/video-call/drawing/redo.svg";
 import saveIcon from "../../assets/video-call/drawing/save.svg";
 import undoIcon from "../../assets/video-call/drawing/undo.svg";
+import microphoneIcon from "../../assets/parent-video-call/microphone.svg";
+import {
+  clampPointerPercent,
+  createDrawingPointerChannel,
+  type DrawingPointerMessage,
+} from "./drawingPointerChannel";
 
 type DrawingBoardProps = {
-  onClose: () => void;
-  onEndCall: () => void;
+  childName: string;
+  conversationPet?: ReactNode;
+  microphoneOn: boolean;
+  remoteMicrophoneOn?: boolean;
 };
 
 type DrawingTool = "pen" | "eraser";
@@ -36,8 +43,10 @@ const DRAWING_COLORS = [
 const STROKE_WIDTHS = [3, 7, 13] as const;
 
 export function DrawingBoard({
-  onClose,
-  onEndCall,
+  childName,
+  conversationPet,
+  microphoneOn,
+  remoteMicrophoneOn = true,
 }: DrawingBoardProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const canvasWrapRef = useRef<HTMLDivElement>(null);
@@ -51,6 +60,42 @@ export function DrawingBoard({
   const [color, setColor] = useState<string>(DRAWING_COLORS[1]);
   const [strokeWidth, setStrokeWidth] = useState<number>(STROKE_WIDTHS[1]);
   const [saved, setSaved] = useState(false);
+  const [parentPointer, setParentPointer] = useState({
+    x: 78,
+    y: 35,
+    active: false,
+    visible: true,
+  });
+  const [childPointer, setChildPointer] = useState({
+    x: 48,
+    y: 56,
+    active: false,
+    visible: true,
+  });
+  const pointerChannelRef = useRef<BroadcastChannel | null>(null);
+
+  useEffect(() => {
+    const channel = createDrawingPointerChannel();
+    if (!channel) return;
+
+    pointerChannelRef.current = channel;
+    channel.onmessage = (event: MessageEvent<DrawingPointerMessage>) => {
+      const message = event.data;
+      if (!message || message.participant !== "child") return;
+
+      setChildPointer({
+        x: clampPointerPercent(message.x),
+        y: clampPointerPercent(message.y),
+        active: message.active,
+        visible: message.visible,
+      });
+    };
+
+    return () => {
+      channel.close();
+      pointerChannelRef.current = null;
+    };
+  }, []);
 
   const updateHistoryState = useCallback((index: number, length: number) => {
     historyIndexRef.current = index;
@@ -141,15 +186,39 @@ export function DrawingBoard({
     };
   };
 
+  const getPointerPercent = (event: ReactPointerEvent<HTMLCanvasElement>) => {
+    const rect = event.currentTarget.getBoundingClientRect();
+    return {
+      x: clampPointerPercent(((event.clientX - rect.left) / rect.width) * 100),
+      y: clampPointerPercent(((event.clientY - rect.top) / rect.height) * 100),
+    };
+  };
+
+  const updateParentPointer = (
+    event: ReactPointerEvent<HTMLCanvasElement>,
+    active: boolean,
+  ) => {
+    const pointer = getPointerPercent(event);
+    setParentPointer({ ...pointer, active, visible: true });
+    pointerChannelRef.current?.postMessage({
+      ...pointer,
+      active,
+      participant: "parent",
+      visible: true,
+    } satisfies DrawingPointerMessage);
+  };
+
   const startDrawing = (event: ReactPointerEvent<HTMLCanvasElement>) => {
     const canvas = canvasRef.current;
     if (!canvas) return;
     event.currentTarget.setPointerCapture(event.pointerId);
+    updateParentPointer(event, true);
     drawingRef.current = true;
     lastPointRef.current = getCanvasPoint(event);
   };
 
   const draw = (event: ReactPointerEvent<HTMLCanvasElement>) => {
+    updateParentPointer(event, drawingRef.current);
     const canvas = canvasRef.current;
     if (!canvas || !drawingRef.current) return;
 
@@ -177,7 +246,18 @@ export function DrawingBoard({
     if (event.currentTarget.hasPointerCapture(event.pointerId)) {
       event.currentTarget.releasePointerCapture(event.pointerId);
     }
+    updateParentPointer(event, false);
     commitSnapshot();
+  };
+
+  const hideParentPointer = () => {
+    setParentPointer((current) => ({ ...current, active: false, visible: false }));
+    pointerChannelRef.current?.postMessage({
+      ...parentPointer,
+      active: false,
+      participant: "parent",
+      visible: false,
+    } satisfies DrawingPointerMessage);
   };
 
   const undo = () => {
@@ -227,8 +307,8 @@ export function DrawingBoard({
     <div className="call-drawing-layout">
       <aside aria-label="통화 참가자와 그림판 작업" className="call-drawing-sidebar">
         <div className="call-drawing-participants">
-          <MiniVideoTile label="서윤" />
-          <MiniVideoTile label="나" />
+          <MiniVideoTile label={childName} microphoneOn={remoteMicrophoneOn} />
+          <MiniVideoTile label="나" microphoneOn={microphoneOn} />
         </div>
 
         <div className="call-drawing-side-actions">
@@ -242,31 +322,11 @@ export function DrawingBoard({
             <img alt="" src={saveIcon} />
             <span aria-hidden="true" className="call-mode-action-tooltip">그림 저장</span>
           </button>
-          <button
-            aria-label="그림판 닫기"
-            className="call-drawing-side-button"
-            onClick={onClose}
-            title="그림판 닫기"
-            type="button"
-          >
-            <img alt="" src={closeIcon} />
-            <span aria-hidden="true" className="call-mode-action-tooltip">그림판 닫기</span>
-          </button>
         </div>
-
-        <button
-          aria-label="통화 종료"
-          className="call-end-wide-button"
-          onClick={onEndCall}
-          title="통화 종료"
-          type="button"
-        >
-          <img alt="" className="call-mode-end-icon" src={endCallIcon} />
-          <span aria-hidden="true" className="call-mode-action-tooltip">통화 종료</span>
-        </button>
       </aside>
 
       <section aria-label="함께 그리는 그림판" className="call-drawing-board">
+        <div className="call-mode-pet-overlay">{conversationPet}</div>
         <div aria-label="그림 도구" className="call-drawing-toolbar" role="toolbar">
           <ToolButton
             active={tool === "pen"}
@@ -340,11 +400,24 @@ export function DrawingBoard({
             onPointerCancel={finishDrawing}
             onPointerDown={startDrawing}
             onPointerMove={draw}
+            onPointerLeave={hideParentPointer}
             onPointerUp={finishDrawing}
             ref={canvasRef}
           />
-          <span className="call-collab-pointer is-child">서윤</span>
-          <span className="call-collab-pointer is-parent">나</span>
+          <span
+            aria-hidden="true"
+            className={`call-collab-pointer is-child${childPointer.visible ? " is-visible" : ""}${childPointer.active ? " is-drawing" : ""}`}
+            style={{ left: `${childPointer.x}%`, top: `${childPointer.y}%` }}
+          >
+            {childName}
+          </span>
+          <span
+            aria-hidden="true"
+            className={`call-collab-pointer is-parent${parentPointer.visible ? " is-visible" : ""}${parentPointer.active ? " is-drawing" : ""}`}
+            style={{ left: `${parentPointer.x}%`, top: `${parentPointer.y}%` }}
+          >
+            나
+          </span>
           <div aria-live="polite" className={`call-drawing-save-toast${saved ? " is-visible" : ""}`}>
             <span aria-hidden="true">✓</span> 그림을 저장했어요
           </div>
@@ -356,15 +429,22 @@ export function DrawingBoard({
 
 type MiniVideoTileProps = {
   label: string;
+  microphoneOn: boolean;
 };
 
-function MiniVideoTile({ label }: MiniVideoTileProps) {
+function MiniVideoTile({ label, microphoneOn }: MiniVideoTileProps) {
   return (
     <div className="call-drawing-mini-video" data-livekit-video-slot={label === "나" ? "local" : "remote"}>
       <div aria-hidden="true" className="call-video-slot-placeholder">
         <span>{label === "나" ? "나" : label.slice(0, 1)}</span>
       </div>
       <span>{label}</span>
+      <span
+        aria-label={microphoneOn ? `${label} 마이크 켜짐` : `${label} 마이크 꺼짐`}
+        className={`parent-call-mic-badge${microphoneOn ? " is-on" : " is-off"}`}
+      >
+        <img alt="" src={microphoneIcon} />
+      </span>
     </div>
   );
 }
