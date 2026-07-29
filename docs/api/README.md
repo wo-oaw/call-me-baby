@@ -40,8 +40,8 @@
 | 기본 관심사 조회 | 구현 완료 | `GET /api/interests` |
 | 아이 관심사 조회·전체 변경 | 구현 완료 | `GET/PUT /api/children/{childId}/interests` |
 | AI 발견 관심사 조회·승인·거절 | 구현 완료 | `GET /api/children/{childId}/interest-suggestions`, `PATCH /api/children/{childId}/interest-suggestions/{interestId}` |
-| 통화 가능한 아이 조회 | 미구현 | `GET /api/children/callable`는 계약만 존재 |
-| 오늘의 그림 주제 조회 | 미구현 | `GET /api/children/{childId}/drawing-topics`는 계약만 존재 |
+| 통화 가능한 아이 사전 조회 | MVP 제외 | 일반 `GET /api/children`에서 선택하고 통화방 생성 단계에서 Redis lock으로 최종 검증 |
+| 오늘의 그림 주제 조회 | 향후 구현 | `GET /api/children/{childId}/drawing-topics`는 그림 주제 기능 단계의 미래 계약 |
 
 ## 통화방 구현 현황
 
@@ -55,3 +55,10 @@
 | CSRF 토큰 발급·통화방 API 예외 설정 | 구현 완료 | `GET /api/auth/csrf`; Bearer 기반 통화방 API와 LiveKit Webhook은 CSRF 예외, refresh/logout은 CSRF 보호 유지 |
 
 아이 CRUD 응답에는 현재 관심사·통화 가능 여부를 포함하지 않습니다. 관심사는 별도 관심사 API를 사용합니다.
+
+### 통화방 MVP 흐름
+
+1. 부모가 `GET /api/children`으로 자신의 아이 목록을 조회합니다.
+2. 선택한 `childId`로 `POST /api/call-rooms`를 호출합니다.
+3. 통화방 생성 시 아이별 Redis lock이 중복 통화를 최종 방어합니다. 따라서 MVP에서는 `GET /api/children/callable`을 호출하거나 구현하지 않습니다.
+4. 응답의 `inviteUrl`, `livekitUrl`, `livekitToken`을 사용해 부모 화면을 입장시키고, 초대 링크로 아이 참여를 진행합니다.

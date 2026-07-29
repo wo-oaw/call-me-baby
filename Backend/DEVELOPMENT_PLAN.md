@@ -422,7 +422,7 @@ Flyway migration과 Entity를 만든다.
 - `GET/PATCH /api/parents/me` 응답에 OAuth provider(`kakao`, `naver`, `google`) 포함 완료
 - `S15P11B101-240` 기준 OpenAPI·API 검토 문서·Postman Collection 업데이트 완료
 
-### 5단계. 아이·관심사 API — 완료 (통화방 연계 범위 제외)
+### 5단계. 아이·관심사 API — 완료
 
 구현 순서:
 
@@ -442,7 +442,8 @@ Flyway migration과 Entity를 만든다.
 - 위 10개 아이·관심사 API는 백엔드 Controller·Service·Repository와 인증·소유권 검증까지 구현 완료
 - 아이 생성 시 부모별 최대 4명 제한을 `ChildCreationPolicy`로 적용
 - 아이 API의 비인증·타 부모 접근·최대 4명 제한 테스트 완료
-- `GET /children/callable`과 `GET /children/{childId}/drawing-topics`는 통화방·그림 주제 단계에서 구현할 계약만 정의된 상태
+- MVP에서는 `GET /children/callable` 사전 조회를 구현하지 않는다. 부모는 일반 `GET /children`에서 아이를 선택하고, 통화 가능 여부와 중복 통화는 통화방 생성 단계에서 최종 검증한다.
+- `GET /children/{childId}/drawing-topics`는 오늘의 그림 주제 기능이 필요해질 때 구현할 미래 계약으로 남긴다.
 
 핵심 규칙:
 
@@ -466,6 +467,7 @@ Flyway migration과 Entity를 만든다.
 - [x] 4단계. 인증·부모 API
 - [x] 5단계. 아이·관심사 API 핵심 범위
 - [x] 6단계. Redis 기반 통화방 상태
+- [x] MVP 정책 정리. 일반 아이 목록 선택 후 통화방 생성, 아이별 Redis lock으로 중복 통화 방지
 
 </details>
 
@@ -488,15 +490,47 @@ Flyway migration과 Entity를 만든다.
 <details>
 <summary>다음 작업</summary>
 
-- [x] 7단계. 통화방 REST API와 LiveKit Token (완료)
-- [ ] 8단계. 부모·아이 영상통화
-- [ ] 9단계. LiveKit Data Packet 공동 그림판
-- [ ] 10단계. S3 최종 그림 저장
-- [ ] 11단계. SSE와 AI 질문 추천
-- [ ] 12단계. 그림일기 생성
-- [ ] 13단계. 통합 테스트와 배포 준비
+- [x] 7단계. 통화방 REST API와 LiveKit Token
+- [ ] 8단계. 부모·아이 실제 영상통화 화면 연결
+- [ ] 9단계. LiveKit Data Packet 공동 그림판과 Redis 캔버스 스냅샷
+- [ ] 10단계. S3 최종 그림 업로드·확정
+- [ ] 11단계. SSE 기반 AI 질문 추천 연결
+- [ ] 12단계. STT·그림·대화 내용을 이용한 그림일기 생성
+- [ ] 13단계. 프론트·백엔드·AI·LiveKit 통합 테스트와 배포 검증
 
 </details>
+
+<details>
+<summary>완료된 작업 요약</summary>
+
+- [x] 기반·공통 응답·예외 처리·프로필 구성
+- [x] MySQL/H2 JPA Entity·Repository·Flyway migration
+- [x] 카카오·네이버·구글 OAuth provider adapter, callback, social account/parent upsert
+- [x] JWT Access Token, Spring Security 인증, Refresh Token rotation·재사용 감지·로그아웃
+- [x] 부모 정보 조회·수정·비활성화·탈퇴 및 인증·소유권 테스트
+- [x] 아이 CRUD, 부모별 최대 4명 제한, 인증·소유권 테스트
+- [x] 기본 관심사·아이 관심사 조회/변경, AI 발견 관심사 승인·거절
+- [x] Redis 기반 OAuth 임시 상태와 통화방 lock·초대·게스트 세션·상태 저장
+- [x] 통화방 생성·조회·초대 링크·아이 참여·종료·취소 API
+- [x] 부모·아이 LiveKit Token 발급, Webhook 상태 동기화, 2인 통합 테스트
+- [x] Bearer 통화방 API CSRF 예외, Cookie refresh/logout CSRF 보호, Postman 검증 문서
+- [x] 초대 URL 환경변수화 및 MVP 통화방 흐름 문서 정리
+
+</details>
+
+### 5.2 다음 개발 순서와 완료 조건
+
+1. **영상통화 화면 연결**: 프론트가 통화방 생성 응답의 `livekitUrl`·`livekitToken`으로 부모 화면을 입장시키고, 초대 링크 참여 응답으로 아이 화면을 입장시킨다.
+2. **공동 그림판**: LiveKit Data Packet으로 실시간 선 데이터를 전달하고, Redis에는 재접속용 최신 snapshot과 version을 저장한다.
+3. **최종 그림 저장**: 통화 종료 전후에 프론트가 최종 이미지를 업로드할 presigned URL을 받고, S3 object key를 통화방과 연결한다.
+4. **AI 질문 추천**: 우선 mock 이벤트와 SSE 연결을 완성한 뒤, 현재 AI topic pipeline/Redis session API를 실제 이벤트 생산자로 연결한다.
+5. **그림일기 생성**: 최종 그림과 STT/대화 데이터를 이용해 비동기 `PENDING → PROCESSING → COMPLETED/FAILED` 흐름을 완성한다.
+6. **통합 검증·배포**: OAuth, 부모·아이 권한, 통화방 재시도/중복, LiveKit 재접속·Webhook, S3·AI 장애를 테스트하고 운영 환경을 검증한다.
+
+MVP에서 제외한 항목:
+
+- `GET /children/callable`: 일반 아이 목록에서 선택한 뒤 통화방 생성 시 검증하므로 별도 사전 조회 API를 만들지 않는다.
+- 서로 다른 OAuth provider 계정 자동 병합: `provider + provider_user_id`별 별도 계정 정책을 유지한다.
 
 ### 6단계. Redis 기반 통화방 상태 — 완료
 

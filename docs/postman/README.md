@@ -84,10 +84,13 @@ CSRF 토큰은 `GET {{baseUrl}}/api/auth/csrf`로 발급받을 수 있습니다.
 | 통화방 종료 | POST | `{{baseUrl}}/api/call-rooms/{{callRoomId}}/end` | Bearer access token으로 종료; CSRF 헤더 불필요 |
 | 통화방 취소 | POST | `{{baseUrl}}/api/call-rooms/{{callRoomId}}/cancel` | Bearer access token으로 취소; CSRF 헤더 불필요 |
 
-다음 API는 OpenAPI 계약만 있고 현재 백엔드가 구현되지 않았습니다.
+다음 API는 현재 백엔드가 구현되지 않은 미래 기능입니다.
 
-- `GET {{baseUrl}}/api/children/callable`
 - `GET {{baseUrl}}/api/children/{{childId}}/drawing-topics`
+
+통화방 테스트에서는 먼저 `GET {{baseUrl}}/api/children`으로 `childId`를 확인한 뒤
+`POST {{baseUrl}}/api/call-rooms`를 호출합니다. MVP에서는 통화 가능한 아이를 별도로 조회하지 않으며,
+통화방 생성 시 아이별 Redis lock이 중복 통화를 최종 방어합니다.
 
 ## Refresh Token 테스트 주의사항
 
