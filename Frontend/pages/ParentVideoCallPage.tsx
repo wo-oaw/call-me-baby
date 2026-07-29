@@ -1,15 +1,14 @@
 import {
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
-  type Dispatch,
-  type SetStateAction,
+  type Ref,
 } from "react";
 import { useNavigate } from "react-router-dom";
 import cameraIcon from "../assets/parent-video-call/camera.svg";
 import drawingIcon from "../assets/parent-video-call/drawing-feature.svg";
 import endCallIcon from "../assets/parent-video-call/end-call.svg";
-import microphonePurpleIcon from "../assets/parent-video-call/microphone-purple.svg";
 import microphoneIcon from "../assets/parent-video-call/microphone.svg";
 import recommendationPetIcon from "../assets/parent-video-call/pet-feature.svg";
 import resetAltIcon from "../assets/parent-video-call/reset-alt.svg";
@@ -18,6 +17,10 @@ import stickerIcon from "../assets/parent-video-call/sticker-feature.svg";
 import conversationPet from "../assets/video-call/conversation-pet.webp";
 import { ConfirmModal } from "../components/common/ConfirmModal";
 import { DrawingBoard } from "../components/video-call/DrawingBoard";
+import {
+  CameraOffPlaceholder,
+  MediaStatusBadge,
+} from "../components/video-call/ParentMediaStatus";
 import {
   createCallStateChannel,
   type CallStateMessage,
@@ -34,6 +37,11 @@ import "../styles/parent-video-call.css";
 
 type CallMode = "call" | "drawing" | "stickers";
 type ConnectionQuality = "excellent" | "good" | "poor";
+type ParentMediaState = {
+  isMicEnabled: boolean;
+  isCameraEnabled: boolean;
+  isSpeakerEnabled: boolean;
+};
 
 type ParentVideoCallPageProps = {
   childName?: string;
@@ -149,10 +157,12 @@ export function ParentVideoCallPage({ childName = "서윤" }: ParentVideoCallPag
   const navigate = useNavigate();
   const activeChildName = childName.trim() || "서윤";
   const [duration, setDuration] = useState(12 * 60 + 48);
-  const [microphoneOn, setMicrophoneOn] = useState(true);
+  const [mediaState, setMediaState] = useState<ParentMediaState>({
+    isMicEnabled: true,
+    isCameraEnabled: true,
+    isSpeakerEnabled: true,
+  });
   const [childMicrophoneOn, setChildMicrophoneOn] = useState(true);
-  const [cameraOn, setCameraOn] = useState(true);
-  const [soundOn, setSoundOn] = useState(true);
   const [mode, setMode] = useState<CallMode>("call");
   const [petOpen, setPetOpen] = useState(true);
   const [topicIndex, setTopicIndex] = useState(0);
@@ -161,17 +171,20 @@ export function ParentVideoCallPage({ childName = "서윤" }: ParentVideoCallPag
   const [postCallOpen, setPostCallOpen] = useState(false);
   const [announcement, setAnnouncement] = useState("");
   const callStateChannelRef = useRef<BroadcastChannel | null>(null);
-  const microphoneOnRef = useRef(microphoneOn);
+  const callLayoutRef = useRef<HTMLElement | null>(null);
+  const remoteTileRef = useRef<HTMLDivElement | null>(null);
+  const { isMicEnabled, isCameraEnabled, isSpeakerEnabled } = mediaState;
+  const microphoneOnRef = useRef(isMicEnabled);
   const connectionQuality: ConnectionQuality = "excellent";
 
   useEffect(() => {
-    microphoneOnRef.current = microphoneOn;
+    microphoneOnRef.current = isMicEnabled;
     callStateChannelRef.current?.postMessage({
       participant: "parent",
       type: "state",
-      microphoneOn,
+      microphoneOn: isMicEnabled,
     } satisfies CallStateMessage);
-  }, [microphoneOn]);
+  }, [isMicEnabled]);
 
   useEffect(() => {
     const channel = createCallStateChannel();
@@ -201,6 +214,28 @@ export function ParentVideoCallPage({ childName = "서윤" }: ParentVideoCallPag
     };
   }, []);
 
+  useLayoutEffect(() => {
+    const layout = callLayoutRef.current;
+    const remoteTile = remoteTileRef.current;
+    if (!layout || !remoteTile || typeof ResizeObserver === "undefined") return;
+
+    const updateVideoAspectRatio = () => {
+      const { width, height } = remoteTile.getBoundingClientRect();
+      if (width > 0 && height > 0) {
+        layout.style.setProperty("--parent-call-video-aspect", `${width} / ${height}`);
+      }
+    };
+
+    const observer = new ResizeObserver(updateVideoAspectRatio);
+    observer.observe(remoteTile);
+    updateVideoAspectRatio();
+
+    return () => {
+      observer.disconnect();
+      layout.style.removeProperty("--parent-call-video-aspect");
+    };
+  }, [mode, petOpen]);
+
   useEffect(() => {
     const timer = window.setInterval(() => {
       setDuration((currentDuration) => currentDuration + 1);
@@ -212,6 +247,7 @@ export function ParentVideoCallPage({ childName = "서윤" }: ParentVideoCallPag
   useEffect(() => {
     const closeModeWithEscape = (event: KeyboardEvent) => {
       if (event.key === "Escape" && mode !== "call" && !endCallPending) {
+        if (mode === "stickers") setStickers([]);
         setMode("call");
       }
     };
@@ -220,16 +256,27 @@ export function ParentVideoCallPage({ childName = "서윤" }: ParentVideoCallPag
   }, [endCallPending, mode]);
 
   const updateDevice = (
-    setter: Dispatch<SetStateAction<boolean>>,
+    device: "microphone" | "camera" | "speaker",
     label: string,
   ) => {
-    setter((isOn) => {
+    const deviceKeys = {
+      microphone: "isMicEnabled",
+      camera: "isCameraEnabled",
+      speaker: "isSpeakerEnabled",
+    } as const;
+    const stateKey = deviceKeys[device];
+
+    setMediaState((currentState) => {
+      const isOn = currentState[stateKey];
       setAnnouncement(`${label}가 ${isOn ? "꺼졌어요" : "켜졌어요"}.`);
-      return !isOn;
+      return { ...currentState, [stateKey]: !isOn };
     });
   };
 
   const openMode = (nextMode: CallMode) => {
+    if (nextMode === "call" && mode === "stickers") {
+      setStickers([]);
+    }
     setMode(nextMode);
     setAnnouncement(
       nextMode === "drawing"
@@ -284,18 +331,19 @@ export function ParentVideoCallPage({ childName = "서윤" }: ParentVideoCallPag
           childName={activeChildName}
           conversationPet={conversationPetPanel}
           conversationPetOpen={petOpen}
-          microphoneOn={microphoneOn}
+          cameraOn={isCameraEnabled}
+          microphoneOn={isMicEnabled}
           remoteMicrophoneOn={childMicrophoneOn}
         />
       )}
 
       {mode === "stickers" && (
         <StickerStudio
-          cameraOn={cameraOn}
+          cameraOn={isCameraEnabled}
           childName={activeChildName}
           conversationPet={conversationPetPanel}
           conversationPetOpen={petOpen}
-          microphoneOn={microphoneOn}
+          microphoneOn={isMicEnabled}
           remoteMicrophoneOn={childMicrophoneOn}
           stickers={stickers}
           onChange={setStickers}
@@ -307,22 +355,24 @@ export function ParentVideoCallPage({ childName = "서윤" }: ParentVideoCallPag
           <section
             aria-label="영상 통화"
             className={`parent-call-main-layout${petOpen ? " is-pet-open" : " is-pet-closed"}`}
+            ref={callLayoutRef}
           >
             <VideoTile
               className="is-remote"
               label={activeChildName}
               microphoneOn={childMicrophoneOn}
-              stickers={stickers}
+              stickers={[]}
               target="child"
+              tileRef={remoteTileRef}
             />
 
             <aside className="parent-call-side-column">
               <VideoTile
-                cameraOn={cameraOn}
+                cameraOn={isCameraEnabled}
                 className="is-local"
                 label="나"
-                microphoneOn={microphoneOn}
-                stickers={stickers}
+                microphoneOn={isMicEnabled}
+                stickers={[]}
                 target="parent"
               />
 
@@ -335,29 +385,29 @@ export function ParentVideoCallPage({ childName = "서윤" }: ParentVideoCallPag
       <nav aria-label="영상 통화 제어" className="parent-call-toolbar">
         <div className="parent-call-toolbar-group is-device-group">
           <CallControlButton
-            active={microphoneOn}
+            active={isMicEnabled}
             controlClassName="is-microphone-control"
             icon={microphoneIcon}
             iconClassName="is-microphone-icon"
             label="마이크"
-            onClick={() => updateDevice(setMicrophoneOn, "마이크")}
-            status={microphoneOn ? "켜짐" : "꺼짐"}
+            onClick={() => updateDevice("microphone", "마이크")}
+            status={isMicEnabled ? "켜짐" : "꺼짐"}
           />
           <CallControlButton
-            active={cameraOn}
+            active={isCameraEnabled}
             icon={cameraIcon}
             iconClassName="is-camera-icon"
             label="비디오"
-            onClick={() => updateDevice(setCameraOn, "비디오")}
-            status={cameraOn ? "켜짐" : "꺼짐"}
+            onClick={() => updateDevice("camera", "비디오")}
+            status={isCameraEnabled ? "켜짐" : "꺼짐"}
           />
           <CallControlButton
-            active={soundOn}
+            active={isSpeakerEnabled}
             icon={speakerIcon}
             iconClassName="is-speaker-icon"
             label="사운드"
-            onClick={() => updateDevice(setSoundOn, "사운드")}
-            status={soundOn ? "켜짐" : "꺼짐"}
+            onClick={() => updateDevice("speaker", "사운드")}
+            status={isSpeakerEnabled ? "켜짐" : "꺼짐"}
           />
           <CallControlButton
             danger
@@ -424,6 +474,7 @@ type VideoTileProps = {
   microphoneOn: boolean;
   stickers: PlacedSticker[];
   target: StickerTarget;
+  tileRef?: Ref<HTMLDivElement>;
 };
 
 function VideoTile({
@@ -433,12 +484,14 @@ function VideoTile({
   microphoneOn,
   stickers,
   target,
+  tileRef,
 }: VideoTileProps) {
   return (
     <div
       aria-label={`${label} 영상`}
       className={`parent-call-video-tile ${className}`}
       data-livekit-video-slot={target === "parent" ? "local" : "remote"}
+      ref={tileRef}
     >
       <div className="parent-call-livekit-slot">
         {cameraOn ? (
@@ -446,28 +499,22 @@ function VideoTile({
             <span>{label === "나" ? "나" : label.slice(0, 1)}</span>
           </div>
         ) : (
-          <div className="call-camera-off-state">
-            <img alt="" src={cameraIcon} />
-            <strong>카메라가 꺼져 있어요</strong>
-          </div>
+          <CameraOffPlaceholder label={label} />
         )}
       </div>
 
       <span className="call-video-name">{label}</span>
-      <span
-        aria-label={microphoneOn ? `${label} 마이크 켜짐` : `${label} 마이크 꺼짐`}
-        className={`parent-call-mic-badge${microphoneOn ? " is-on" : " is-off"}`}
-      >
-        <img alt="" src={target === "parent" ? microphonePurpleIcon : microphoneIcon} />
-      </span>
+      <MediaStatusBadge enabled={microphoneOn} kind="microphone" label={`${label} 마이크`} />
 
-      <div
-        aria-label={`${label} MediaPipe 얼굴 오버레이`}
-        className="call-mediapipe-layer"
-        data-mediapipe-overlay={target}
-      >
-        <StickerLayer stickers={stickers.filter((sticker) => sticker.target === target)} />
-      </div>
+      {stickers.length > 0 && (
+        <div
+          aria-label={`${label} MediaPipe 얼굴 오버레이`}
+          className="call-mediapipe-layer"
+          data-mediapipe-overlay={target}
+        >
+          <StickerLayer stickers={stickers.filter((sticker) => sticker.target === target)} />
+        </div>
+      )}
     </div>
   );
 }
