@@ -49,10 +49,10 @@ const STICKER_OPTIONS: StickerOption[] = [
 
 type StickerStudioProps = {
   cameraOn: boolean;
+  childName: string;
+  conversationPet?: ReactNode;
   stickers: PlacedSticker[];
   onChange: (stickers: PlacedSticker[]) => void;
-  onClose: () => void;
-  onEndCall: () => void;
 };
 
 const FACE_ANCHOR_POSITIONS: Record<Exclude<FaceAnchor, "free">, { x: number; y: number }> = {
@@ -64,10 +64,10 @@ const FACE_ANCHOR_POSITIONS: Record<Exclude<FaceAnchor, "free">, { x: number; y:
 
 export function StickerStudio({
   cameraOn,
+  childName,
+  conversationPet,
   stickers,
   onChange,
-  onClose,
-  onEndCall,
 }: StickerStudioProps) {
   const nextStickerId = useRef(Math.max(0, ...stickers.map((sticker) => sticker.id)) + 1);
   const [selectedOption, setSelectedOption] = useState<StickerOption>(STICKER_OPTIONS[0]);
@@ -132,7 +132,7 @@ export function StickerStudio({
 
       <div className="call-sticker-video-grid">
         <StickerVideoTile
-          label="서윤"
+          label={childName}
           onPlace={(event) => placeSticker("child", event)}
           onPlaceAtCenter={() => addSticker("child", { x: 50, y: 50 })}
           target="child"
@@ -166,29 +166,6 @@ export function StickerStudio({
       </div>
 
       <div className="call-sticker-bottom">
-        <div className="call-sticker-actions">
-          <button
-            aria-label="스티커 닫기"
-            className="call-sticker-close"
-            onClick={onClose}
-            title="스티커 닫기"
-            type="button"
-          >
-            <span aria-hidden="true" className="call-mode-action-icon">×</span>
-            <span aria-hidden="true" className="call-mode-action-tooltip">스티커 닫기</span>
-          </button>
-          <button
-            aria-label="통화 종료"
-            className="call-end-wide-button"
-            onClick={onEndCall}
-            title="통화 종료"
-            type="button"
-          >
-            <span aria-hidden="true" className="call-mode-action-icon">☎</span>
-            <span aria-hidden="true" className="call-mode-action-tooltip">통화 종료</span>
-          </button>
-        </div>
-
         <div aria-label="스티커 팔레트" className="call-sticker-palette" role="toolbar">
           {STICKER_OPTIONS.map((option) => (
             <button
@@ -206,6 +183,7 @@ export function StickerStudio({
           ))}
         </div>
       </div>
+      <div className="call-mode-pet-overlay">{conversationPet}</div>
     </div>
   );
 }
@@ -384,6 +362,7 @@ export function StickerLayer({
                     event.stopPropagation();
                     onDelete?.(sticker.id);
                   }}
+                  title="스티커 삭제"
                   type="button"
                 >
                   ×

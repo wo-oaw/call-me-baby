@@ -339,12 +339,28 @@
 }
 
 .parent-call-mic-badge.is-off {
-  background: rgba(52, 49, 48, 0.78);
-  opacity: 0.78;
+  background: #3d3935;
+  opacity: 1;
 }
 
+.parent-call-mic-badge.is-on {
+  background: #242629;
+}
+
+.parent-call-mic-badge.is-on img,
 .parent-call-mic-badge.is-off img {
   filter: invert(1);
+}
+
+.parent-call-mic-badge.is-off::after {
+  content: "";
+  width: 25px;
+  height: 2px;
+  position: absolute;
+  border-radius: 999px;
+  background: #ff7a70;
+  box-shadow: 0 0 0 1px #242629;
+  transform: rotate(-45deg);
 }
 
 .call-camera-off-state {
@@ -628,6 +644,17 @@
   background: #ffe9bd;
 }
 
+.parent-call-control.is-microphone-control.is-active .parent-call-control-icon {
+  background: #242629;
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.08),
+    0 8px 16px rgba(36, 38, 41, 0.18);
+}
+
+.parent-call-control.is-microphone-control.is-active .parent-call-control-icon > img {
+  filter: brightness(0) invert(1);
+}
+
 .parent-call-control.is-danger .parent-call-control-icon {
   background: var(--call-danger);
   box-shadow: 0 8px 16px rgba(240, 68, 56, 0.2);
@@ -672,6 +699,10 @@
   box-shadow: 0 10px 22px rgba(42, 37, 32, 0.2);
 }
 
+.parent-call-control.is-microphone-control.is-off .parent-call-control-icon {
+  background: #3d3935;
+}
+
 .parent-call-control.is-action .parent-call-control-icon {
   background: #ffe9bd;
 }
@@ -708,9 +739,27 @@
 /* Drawing mode */
 .call-drawing-layout {
   min-height: 0;
+  position: relative;
   display: grid;
   grid-template-columns: minmax(184px, 220px) minmax(0, 1fr);
   gap: 12px;
+}
+
+.call-mode-pet-overlay {
+  width: min(360px, calc(100% - 28px));
+  max-height: min(230px, calc(100% - 28px));
+  position: absolute;
+  z-index: 12;
+  top: 14px;
+  right: 14px;
+  pointer-events: none;
+}
+
+.call-mode-pet-overlay > .conversation-pet-panel {
+  width: 100%;
+  min-height: 170px;
+  max-height: 230px;
+  pointer-events: auto;
 }
 
 .call-drawing-sidebar {
@@ -757,8 +806,7 @@
   gap: 8px;
 }
 
-.call-drawing-side-button,
-.call-end-wide-button {
+.call-drawing-side-button {
   width: 100%;
   min-height: 52px;
   position: relative;
@@ -784,12 +832,6 @@
   height: 20px;
 }
 
-.call-mode-end-icon {
-  width: 28px;
-  height: 14px;
-  object-fit: contain;
-}
-
 .call-drawing-sidebar .call-mode-action-tooltip {
   top: 50%;
   left: calc(100% + 8px);
@@ -803,27 +845,13 @@
   transform: translate(0, -50%) scale(1);
 }
 
-.call-drawing-side-button:hover,
-.call-end-wide-button:hover {
+.call-drawing-side-button:hover {
   box-shadow: 0 10px 22px rgba(82, 59, 24, 0.14);
   transform: translateY(-1px);
 }
 
-.call-drawing-side-button:active,
-.call-end-wide-button:active {
+.call-drawing-side-button:active {
   transform: scale(0.96);
-}
-
-.call-end-wide-button {
-  margin-top: auto;
-  background: var(--call-danger);
-  color: #fff;
-  box-shadow: 0 8px 18px rgba(240, 68, 56, 0.18);
-}
-
-.call-end-wide-button > .call-mode-action-icon {
-  font-size: 17px;
-  line-height: 1;
 }
 
 .call-drawing-board {
@@ -988,6 +1016,11 @@
   font-size: 9px;
   font-weight: 800;
   pointer-events: none;
+  opacity: 0.42;
+  transform: translate(-4px, -2px) scale(0.92);
+  transition-property: left, top, opacity, transform, box-shadow;
+  transition-duration: 90ms;
+  transition-timing-function: cubic-bezier(0.2, 0, 0, 1);
 }
 
 .call-collab-pointer::before {
@@ -1002,20 +1035,22 @@
 
 .call-collab-pointer.is-child {
   --pointer-color: #ef5b62;
-  top: 56%;
-  left: 48%;
   background: #ef5b62;
 }
 
 .call-collab-pointer.is-parent {
   --pointer-color: #242629;
-  top: 35%;
-  left: 78%;
   background: #242629;
 }
 
-.call-collab-pointer {
+.call-collab-pointer.is-visible {
+  opacity: 1;
+  transform: translate(0, 0) scale(1);
+}
+
+.call-collab-pointer.is-drawing {
   text-shadow: 0 1px 1px rgba(0, 0, 0, 0.16);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--pointer-color) 20%, transparent);
 }
 
 .call-drawing-save-toast {
@@ -1113,63 +1148,11 @@
 .call-sticker-bottom {
   min-height: 118px;
   display: grid;
-  grid-template-columns: 210px minmax(0, 1fr);
-  gap: 10px;
-}
-
-.call-sticker-actions {
-  display: grid;
-  grid-template-rows: repeat(2, 1fr);
-  gap: 8px;
-}
-
-.call-sticker-close {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 9px;
-  border-radius: 15px;
-  background: #ffe69a;
-  color: #655839;
-  font-size: 11px;
-  font-weight: 800;
-  box-shadow: 0 7px 16px rgba(158, 119, 20, 0.08);
-  transition-property: box-shadow, transform;
-  transition-duration: 150ms;
-}
-
-.call-sticker-close .call-mode-action-icon {
-  font-size: 20px;
-  font-weight: 400;
-}
-
-.call-sticker-actions .call-mode-action-tooltip {
-  bottom: calc(100% + 7px);
-  left: 50%;
-  transform: translate(-50%, 4px) scale(0.96);
-}
-
-.call-sticker-actions button:hover .call-mode-action-tooltip,
-.call-sticker-actions button:focus-visible .call-mode-action-tooltip {
-  opacity: 1;
-  filter: blur(0);
-  transform: translate(-50%, 0) scale(1);
-}
-
-.call-sticker-close:hover {
-  box-shadow: 0 10px 22px rgba(82, 59, 24, 0.14);
-  transform: translateY(-1px);
-}
-
-.call-sticker-close:active {
-  transform: scale(0.96);
-}
-
-.call-sticker-actions .call-end-wide-button {
-  margin-top: 0;
+  grid-template-columns: minmax(0, 1fr);
 }
 
 .call-sticker-palette {
+  min-height: 118px;
   display: grid;
   grid-template-columns: repeat(9, minmax(52px, 1fr));
   gap: 7px;
@@ -1256,7 +1239,10 @@
 .call-sticker-handle {
   width: 28px;
   height: 28px;
+  min-width: 40px;
+  min-height: 40px;
   position: absolute;
+  z-index: 2;
   display: grid;
   place-items: center;
   border: 2px solid #fff;
@@ -1275,8 +1261,8 @@
 }
 
 .call-sticker-handle.is-delete {
-  top: -15px;
-  right: -15px;
+  top: -20px;
+  right: -20px;
 }
 
 .call-sticker-handle.is-resize {
@@ -2021,11 +2007,6 @@
     align-content: start;
   }
 
-  .call-drawing-sidebar > .call-end-wide-button {
-    grid-column: 2;
-    margin-top: -60px;
-  }
-
   .call-drawing-board,
   .call-drawing-canvas-wrap {
     min-height: 560px;
@@ -2036,7 +2017,7 @@
   }
 
   .call-sticker-bottom {
-    grid-template-columns: 170px minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .call-sticker-palette {
@@ -2131,12 +2112,6 @@
     transform: translate(-50%, 0) scale(1);
   }
 
-  .call-drawing-sidebar > .call-end-wide-button {
-    grid-column: auto;
-    min-height: 50px;
-    margin-top: 0;
-  }
-
   .call-drawing-toolbar {
     top: 8px;
     left: 8px;
@@ -2162,11 +2137,6 @@
 
   .call-sticker-bottom {
     grid-template-columns: 1fr;
-  }
-
-  .call-sticker-actions {
-    grid-template-columns: repeat(2, 1fr);
-    grid-template-rows: 52px;
   }
 
   .call-sticker-palette {
@@ -2276,9 +2246,7 @@
   .call-mode-action-tooltip,
   .call-drawing-tool,
   .call-drawing-side-button,
-  .call-end-wide-button,
   .call-drawing-save-toast,
-  .call-sticker-close,
   .call-sticker-palette button,
   .post-call-actions button,
   .interest-picker footer button,

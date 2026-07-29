@@ -5,6 +5,10 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from "react";
 import { useParams } from "react-router-dom";
+import {
+  clampPointerPercent,
+  createDrawingPointerChannel,
+} from "../components/video-call/drawingPointerChannel";
 import "../styles/child-room.css";
 
 type RoomScreen = "entry" | "deferred" | "call";
@@ -131,6 +135,33 @@ export function ChildRoomPage() {
   const drawingCanvasRef = useRef<HTMLCanvasElement>(null);
   const drawingHistoryRef = useRef<string[]>([]);
   const drawingRedoRef = useRef<string[]>([]);
+  const drawingPointerChannelRef = useRef<BroadcastChannel | null>(null);
+
+  useEffect(() => {
+    const channel = createDrawingPointerChannel();
+    if (!channel) return;
+
+    drawingPointerChannelRef.current = channel;
+    return () => {
+      channel.close();
+      drawingPointerChannelRef.current = null;
+    };
+  }, []);
+
+  const publishDrawingPointer = (
+    event: ReactPointerEvent<HTMLCanvasElement>,
+    active: boolean,
+    visible = true,
+  ) => {
+    const bounds = event.currentTarget.getBoundingClientRect();
+    drawingPointerChannelRef.current?.postMessage({
+      participant: "child",
+      x: clampPointerPercent(((event.clientX - bounds.left) / bounds.width) * 100),
+      y: clampPointerPercent(((event.clientY - bounds.top) / bounds.height) * 100),
+      active,
+      visible,
+    });
+  };
 
   useEffect(() => {
     const video = localVideoElement;
@@ -241,6 +272,7 @@ export function ChildRoomPage() {
   };
 
   const drawOnCanvas = (event: ReactPointerEvent<HTMLCanvasElement>) => {
+    publishDrawingPointer(event, isDrawing);
     if (!isDrawing) {
       return;
     }
@@ -264,6 +296,7 @@ export function ChildRoomPage() {
     }
 
     canvas.setPointerCapture(event.pointerId);
+    publishDrawingPointer(event, true);
     drawingHistoryRef.current.push(canvas.toDataURL("image/png"));
     drawingRedoRef.current = [];
     const point = getCanvasPoint(event);
@@ -278,6 +311,7 @@ export function ChildRoomPage() {
   };
 
   const stopDrawing = (event: ReactPointerEvent<HTMLCanvasElement>) => {
+    publishDrawingPointer(event, false);
     if (event.currentTarget.hasPointerCapture(event.pointerId)) {
       event.currentTarget.releasePointerCapture(event.pointerId);
     }
