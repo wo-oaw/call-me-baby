@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { setAuthProvider } from "../auth/authStorage";
 import type { AuthProvider } from "../auth/types";
 import { Button } from "../components/common/Button";
+import { DevBypassLoginButton } from "../components/common/DevBypassLoginButton";
 import { ROUTES } from "../constants/routes";
 import {
   SOCIAL_LOGIN_PROVIDERS,
