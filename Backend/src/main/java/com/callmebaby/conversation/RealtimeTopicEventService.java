@@ -25,17 +25,20 @@ public class RealtimeTopicEventService {
     private final CallRoomRepository callRoomRepository;
     private final ChildInterestRepository childInterestRepository;
     private final AiTopicClient aiTopicClient;
+    private final ConversationSuggestionService suggestionService;
     private final TopicIntegrationProperties properties;
 
     public RealtimeTopicEventService(
             CallRoomRepository callRoomRepository,
             ChildInterestRepository childInterestRepository,
             AiTopicClient aiTopicClient,
+            ConversationSuggestionService suggestionService,
             TopicIntegrationProperties properties
     ) {
         this.callRoomRepository = callRoomRepository;
         this.childInterestRepository = childInterestRepository;
         this.aiTopicClient = aiTopicClient;
+        this.suggestionService = suggestionService;
         this.properties = properties;
     }
 
@@ -65,7 +68,7 @@ public class RealtimeTopicEventService {
                 ))
                 .toList();
 
-        return aiTopicClient.analyze(new AiTopicClient.AnalyzeEventRequest(
+        AiTopicClient.AnalyzeEventResult analysis = aiTopicClient.analyze(new AiTopicClient.AnalyzeEventRequest(
                 new AiTopicClient.FinalChildSttEvent(
                         event.schemaVersion(),
                         event.eventId(),
@@ -78,6 +81,8 @@ public class RealtimeTopicEventService {
                 ),
                 activeInterests
         ));
+        suggestionService.saveTopicConfirmations(callRoomId, event.childId(), analysis);
+        return analysis;
     }
 
     private void verifyAgent(String providedApiKey) {

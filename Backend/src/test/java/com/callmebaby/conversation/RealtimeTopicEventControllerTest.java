@@ -64,6 +64,9 @@ class RealtimeTopicEventControllerTest {
     @MockitoBean
     private AiTopicClient aiTopicClient;
 
+    @MockitoBean
+    private ConversationSuggestionService suggestionService;
+
     @Test
     void forwardsFinalChildSttWithOnlyActiveInterests() throws Exception {
         Child child = saveChild("Topic Bridge Child");
@@ -118,6 +121,11 @@ class RealtimeTopicEventControllerTest {
         ArgumentCaptor<AiTopicClient.AnalyzeEventRequest> captor =
                 ArgumentCaptor.forClass(AiTopicClient.AnalyzeEventRequest.class);
         verify(aiTopicClient).analyze(captor.capture());
+        verify(suggestionService).saveTopicConfirmations(
+                org.mockito.ArgumentMatchers.eq(callRoom.getId()),
+                org.mockito.ArgumentMatchers.eq(child.getId()),
+                any()
+        );
         AiTopicClient.AnalyzeEventRequest forwarded = captor.getValue();
         assertThat(forwarded.event().callRoomId()).isEqualTo(callRoom.getId());
         assertThat(forwarded.event().childId()).isEqualTo(child.getId());
