@@ -1,6 +1,5 @@
 import { Navigate, Outlet, useLocation } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
-import { Loading } from "../components/common/Loading";
 import { ROUTES } from "../constants/routes";
 
 export function ProtectedRoute() {
@@ -8,7 +7,7 @@ export function ProtectedRoute() {
   const location = useLocation();
 
   if (status === "loading") {
-    return <Loading label="로그인 정보를 확인하는 중이에요." />;
+    return null;
   }
 
   if (status !== "authenticated") {

@@ -8,7 +8,8 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 public record S3Properties(
         String bucketName,
         String region,
-        long presignedGetExpirationSeconds
+        long presignedGetExpirationSeconds,
+        long presignedPutExpirationSeconds
 ) {
     public S3Properties {
         validateNonBlank("S3 bucket name", bucketName);
@@ -16,10 +17,17 @@ public record S3Properties(
         if (presignedGetExpirationSeconds <= 0) {
             throw new IllegalArgumentException("S3 presigned GET expiration must be positive");
         }
+        if (presignedPutExpirationSeconds <= 0) {
+            throw new IllegalArgumentException("S3 presigned PUT expiration must be positive");
+        }
     }
 
     public Duration presignedGetTtl() {
         return Duration.ofSeconds(presignedGetExpirationSeconds);
+    }
+
+    public Duration presignedPutTtl() {
+        return Duration.ofSeconds(presignedPutExpirationSeconds);
     }
 
     private static void validateNonBlank(String fieldName, String value) {

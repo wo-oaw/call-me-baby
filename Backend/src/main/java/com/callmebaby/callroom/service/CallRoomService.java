@@ -3,6 +3,8 @@ package com.callmebaby.callroom.service;
 import java.security.SecureRandom;
 import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.Base64;
 import java.util.Optional;
 import java.util.UUID;
@@ -18,6 +20,10 @@ import com.callmebaby.callroom.dto.CanvasSnapshotRequest;
 import com.callmebaby.callroom.dto.CanvasSnapshotResponse;
 import com.callmebaby.callroom.dto.CanvasSnapshotSaveResponse;
 import com.callmebaby.callroom.dto.ChildJoinResponse;
+import com.callmebaby.callroom.dto.ConfirmDrawingRequest;
+import com.callmebaby.callroom.dto.DrawingResponse;
+import com.callmebaby.callroom.dto.DrawingUploadUrlRequest;
+import com.callmebaby.callroom.dto.DrawingUploadUrlResponse;
 import com.callmebaby.callroom.entity.CallRoom;
 import com.callmebaby.callroom.entity.ParticipantRole;
 import com.callmebaby.callroom.entity.RoomStatus;
@@ -26,6 +32,8 @@ import com.callmebaby.child.entity.Child;
 import com.callmebaby.child.repository.ChildRepository;
 import com.callmebaby.common.exception.BusinessException;
 import com.callmebaby.common.exception.ErrorCode;
+import com.callmebaby.diary.entity.Diary;
+import com.callmebaby.diary.repository.DiaryRepository;
 import com.callmebaby.integration.livekit.config.LiveKitProperties;
 import com.callmebaby.integration.livekit.service.LiveKitTokenService;
 import com.callmebaby.parent.entity.Parent;
@@ -40,6 +48,7 @@ public class CallRoomService {
     private static final int TOKEN_BYTES = 32;
 
     private final CallRoomRepository callRoomRepository;
+    private final DiaryRepository diaryRepository;
     private final ChildRepository childRepository;
     private final ParentRepository parentRepository;
     private final CallRoomRedisService redisService;
@@ -47,6 +56,7 @@ public class CallRoomService {
     private final CallRoomProperties properties;
     private final LiveKitProperties liveKitProperties;
     private final LiveKitTokenService liveKitTokenService;
+    private final DrawingStorageService drawingStorageService;
     private final ObjectMapper objectMapper;
     private final SecureRandom secureRandom;
     private final Clock clock;
@@ -54,6 +64,7 @@ public class CallRoomService {
     @Autowired
     public CallRoomService(
             CallRoomRepository callRoomRepository,
+            DiaryRepository diaryRepository,
             ChildRepository childRepository,
             ParentRepository parentRepository,
             CallRoomRedisService redisService,
@@ -61,10 +72,12 @@ public class CallRoomService {
             CallRoomProperties properties,
             LiveKitProperties liveKitProperties,
             LiveKitTokenService liveKitTokenService,
+            DrawingStorageService drawingStorageService,
             ObjectMapper objectMapper
     ) {
         this(
                 callRoomRepository,
+                diaryRepository,
                 childRepository,
                 parentRepository,
                 redisService,
@@ -72,6 +85,7 @@ public class CallRoomService {
                 properties,
                 liveKitProperties,
                 liveKitTokenService,
+                drawingStorageService,
                 objectMapper,
                 new SecureRandom(),
                 Clock.systemUTC()
@@ -80,6 +94,7 @@ public class CallRoomService {
 
     CallRoomService(
             CallRoomRepository callRoomRepository,
+            DiaryRepository diaryRepository,
             ChildRepository childRepository,
             ParentRepository parentRepository,
             CallRoomRedisService redisService,
@@ -87,11 +102,13 @@ public class CallRoomService {
             CallRoomProperties properties,
             LiveKitProperties liveKitProperties,
             LiveKitTokenService liveKitTokenService,
+            DrawingStorageService drawingStorageService,
             ObjectMapper objectMapper,
             SecureRandom secureRandom,
             Clock clock
     ) {
         this.callRoomRepository = callRoomRepository;
+        this.diaryRepository = diaryRepository;
         this.childRepository = childRepository;
         this.parentRepository = parentRepository;
         this.redisService = redisService;
@@ -99,6 +116,7 @@ public class CallRoomService {
         this.properties = properties;
         this.liveKitProperties = liveKitProperties;
         this.liveKitTokenService = liveKitTokenService;
+        this.drawingStorageService = drawingStorageService;
         this.objectMapper = objectMapper;
         this.secureRandom = secureRandom;
         this.clock = clock;
@@ -275,6 +293,61 @@ public class CallRoomService {
                 .map(this::deserializeCanvasSnapshot);
     }
 
+    @Transactional(readOnly = true)
+    public DrawingUploadUrlResponse issueDrawingUploadUrl(
+            Integer parentId,
+            Integer callRoomId,
+            DrawingUploadUrlRequest request
+    ) {
+        findActiveParent(parentId);
+        CallRoom callRoom = findOwnedCallRoom(parentId, callRoomId);
+        if (!isDrawingUploadAllowed(callRoom.getRoomStatus())) {
+            throw new BusinessException(ErrorCode.INVALID_STATUS_TRANSITION);
+        }
+
+        return drawingStorageService.issueUploadUrl(
+                parentId,
+                callRoom.getChild().getId(),
+                callRoom.getId(),
+                request
+        );
+    }
+
+    @Transactional
+    public DrawingResponse confirmDrawing(
+            Integer parentId,
+            Integer callRoomId,
+            ConfirmDrawingRequest request
+    ) {
+        findActiveParent(parentId);
+        CallRoom callRoom = findOwnedCallRoom(parentId, callRoomId);
+        if (callRoom.getRoomStatus() != RoomStatus.ENDED) {
+            throw new BusinessException(ErrorCode.INVALID_STATUS_TRANSITION);
+        }
+
+        Integer childId = callRoom.getChild().getId();
+        drawingStorageService.validateFinalDrawingObjectKey(
+                parentId,
+                childId,
+                callRoom.getId(),
+                request.objectKey(),
+                request.contentType()
+        );
+
+        Instant confirmedAt = now();
+        Diary diary = diaryRepository.findByCallRoom_Id(callRoom.getId())
+                .orElseGet(() -> Diary.create(callRoom, diaryDate(confirmedAt)));
+        diary.updateDrawingObjectKey(request.objectKey());
+        diaryRepository.save(diary);
+
+        return new DrawingResponse(
+                callRoom.getId(),
+                request.objectKey(),
+                drawingStorageService.issueDownloadUrl(request.objectKey()),
+                confirmedAt
+        );
+    }
+
     @Transactional
     public CallRoomStatusResponse cancelCallRoom(Integer parentId, Integer callRoomId) {
         findActiveParent(parentId);
@@ -385,6 +458,12 @@ public class CallRoomService {
         return status == RoomStatus.WAITING || status == RoomStatus.ACTIVE;
     }
 
+    private boolean isDrawingUploadAllowed(RoomStatus status) {
+        return status == RoomStatus.WAITING
+                || status == RoomStatus.ACTIVE
+                || status == RoomStatus.ENDED;
+    }
+
     private String issueToken(Integer callRoomId, ParticipantRole role, Integer participantId, String name) {
         String roomName = namingPolicy.liveKitRoomName(callRoomId);
         String identity = namingPolicy.participantIdentity(role, participantId, callRoomId);
@@ -402,6 +481,10 @@ public class CallRoomService {
 
     private Instant now() {
         return clock.instant();
+    }
+
+    private LocalDate diaryDate(Instant instant) {
+        return instant.atZone(ZoneOffset.UTC).toLocalDate();
     }
 
     private String generateToken() {

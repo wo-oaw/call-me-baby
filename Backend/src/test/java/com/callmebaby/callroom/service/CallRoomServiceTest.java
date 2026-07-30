@@ -15,6 +15,10 @@ import com.callmebaby.callroom.dto.CallRoomStatusResponse;
 import com.callmebaby.callroom.dto.CanvasSnapshotRequest;
 import com.callmebaby.callroom.dto.CanvasSnapshotResponse;
 import com.callmebaby.callroom.dto.CanvasSnapshotSaveResponse;
+import com.callmebaby.callroom.dto.ConfirmDrawingRequest;
+import com.callmebaby.callroom.dto.DrawingResponse;
+import com.callmebaby.callroom.dto.DrawingUploadUrlRequest;
+import com.callmebaby.callroom.dto.DrawingUploadUrlResponse;
 import com.callmebaby.callroom.entity.CallRoom;
 import com.callmebaby.callroom.entity.ParticipantRole;
 import com.callmebaby.callroom.entity.RoomStatus;
@@ -23,6 +27,8 @@ import com.callmebaby.child.entity.Child;
 import com.callmebaby.child.repository.ChildRepository;
 import com.callmebaby.common.exception.BusinessException;
 import com.callmebaby.common.exception.ErrorCode;
+import com.callmebaby.diary.entity.Diary;
+import com.callmebaby.diary.repository.DiaryRepository;
 import com.callmebaby.integration.livekit.config.LiveKitProperties;
 import com.callmebaby.integration.livekit.service.LiveKitTokenService;
 import com.callmebaby.parent.entity.Parent;
@@ -37,28 +43,34 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 class CallRoomServiceTest {
     private static final Instant NOW = Instant.parse("2026-07-29T00:00:00Z");
 
     private CallRoomRepository callRoomRepository;
+    private DiaryRepository diaryRepository;
     private ChildRepository childRepository;
     private ParentRepository parentRepository;
     private CallRoomRedisService redisService;
     private LiveKitTokenService liveKitTokenService;
+    private DrawingStorageService drawingStorageService;
     private ObjectMapper objectMapper;
     private CallRoomService service;
 
     @BeforeEach
     void setUp() {
         callRoomRepository = mock(CallRoomRepository.class);
+        diaryRepository = mock(DiaryRepository.class);
         childRepository = mock(ChildRepository.class);
         parentRepository = mock(ParentRepository.class);
         redisService = mock(CallRoomRedisService.class);
         liveKitTokenService = mock(LiveKitTokenService.class);
+        drawingStorageService = mock(DrawingStorageService.class);
         objectMapper = mock(ObjectMapper.class);
 
         CallRoomProperties properties = new CallRoomProperties(
@@ -74,6 +86,7 @@ class CallRoomServiceTest {
         CallRoomNamingPolicy namingPolicy = new CallRoomNamingPolicy();
         service = new CallRoomService(
                 callRoomRepository,
+                diaryRepository,
                 childRepository,
                 parentRepository,
                 redisService,
@@ -81,6 +94,7 @@ class CallRoomServiceTest {
                 properties,
                 new LiveKitProperties("wss://livekit.example.com", "dev-key", "dev-secret", false),
                 liveKitTokenService,
+                drawingStorageService,
                 objectMapper,
                 new java.security.SecureRandom(),
                 Clock.fixed(NOW, ZoneOffset.UTC)
@@ -299,6 +313,122 @@ class CallRoomServiceTest {
         Optional<CanvasSnapshotResponse> response = service.getCanvasSnapshot(1, 15);
 
         assertThat(response).isEmpty();
+    }
+
+    @Test
+    void issuesDrawingUploadUrlForOwnedUploadableRoom() {
+        Parent parent = saveParent(1, "Parent");
+        Child child = saveChild(3, parent, "Child");
+        CallRoom callRoom = saveCallRoom(15, child);
+        DrawingUploadUrlRequest request = new DrawingUploadUrlRequest("drawing.png", "image/png", 1024L);
+        DrawingUploadUrlResponse uploadUrl = new DrawingUploadUrlResponse(
+                "https://s3.example.com/upload",
+                "drawings/final/parents/1/children/3/call-rooms/15/test.png",
+                "PUT",
+                Map.of("Content-Type", "image/png"),
+                300
+        );
+        when(parentRepository.findById(1)).thenReturn(Optional.of(parent));
+        when(callRoomRepository.findByIdAndChild_Parent_Id(15, 1)).thenReturn(Optional.of(callRoom));
+        when(drawingStorageService.issueUploadUrl(1, 3, 15, request)).thenReturn(uploadUrl);
+
+        DrawingUploadUrlResponse response = service.issueDrawingUploadUrl(1, 15, request);
+
+        assertThat(response).isEqualTo(uploadUrl);
+        verify(drawingStorageService).issueUploadUrl(1, 3, 15, request);
+    }
+
+    @Test
+    void rejectsDrawingUploadUrlForCancelledRoom() {
+        Parent parent = saveParent(1, "Parent");
+        Child child = saveChild(3, parent, "Child");
+        CallRoom callRoom = saveCallRoom(15, child);
+        callRoom.cancel(NOW);
+        when(parentRepository.findById(1)).thenReturn(Optional.of(parent));
+        when(callRoomRepository.findByIdAndChild_Parent_Id(15, 1)).thenReturn(Optional.of(callRoom));
+
+        assertThatThrownBy(() -> service.issueDrawingUploadUrl(
+                1,
+                15,
+                new DrawingUploadUrlRequest("drawing.png", "image/png", 1024L)
+        ))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.INVALID_STATUS_TRANSITION);
+        verifyNoInteractions(drawingStorageService);
+    }
+
+    @Test
+    void confirmsFinalDrawingForEndedOwnedRoomAndCreatesDiary() {
+        Parent parent = saveParent(1, "Parent");
+        Child child = saveChild(3, parent, "Child");
+        CallRoom callRoom = saveCallRoom(15, child);
+        callRoom.activate(NOW.minusSeconds(60));
+        callRoom.end(NOW);
+        String objectKey = "drawings/final/parents/1/children/3/call-rooms/15/"
+                + "550e8400-e29b-41d4-a716-446655440000.png";
+        ConfirmDrawingRequest request = new ConfirmDrawingRequest(objectKey, "image/png");
+        when(parentRepository.findById(1)).thenReturn(Optional.of(parent));
+        when(callRoomRepository.findByIdAndChild_Parent_Id(15, 1)).thenReturn(Optional.of(callRoom));
+        when(diaryRepository.findByCallRoom_Id(15)).thenReturn(Optional.empty());
+        when(drawingStorageService.issueDownloadUrl(objectKey)).thenReturn("https://s3.example.com/drawing.png");
+
+        DrawingResponse response = service.confirmDrawing(1, 15, request);
+
+        assertThat(response.callRoomId()).isEqualTo(15);
+        assertThat(response.drawingObjectKey()).isEqualTo(objectKey);
+        assertThat(response.drawingUrl()).isEqualTo("https://s3.example.com/drawing.png");
+        assertThat(response.confirmedAt()).isEqualTo(NOW);
+        verify(drawingStorageService).validateFinalDrawingObjectKey(1, 3, 15, objectKey, "image/png");
+        verify(diaryRepository).save(any(Diary.class));
+    }
+
+    @Test
+    void rejectsFinalDrawingConfirmBeforeCallRoomEnded() {
+        Parent parent = saveParent(1, "Parent");
+        Child child = saveChild(3, parent, "Child");
+        CallRoom callRoom = saveCallRoom(15, child);
+        when(parentRepository.findById(1)).thenReturn(Optional.of(parent));
+        when(callRoomRepository.findByIdAndChild_Parent_Id(15, 1)).thenReturn(Optional.of(callRoom));
+
+        assertThatThrownBy(() -> service.confirmDrawing(
+                1,
+                15,
+                new ConfirmDrawingRequest(
+                        "drawings/final/parents/1/children/3/call-rooms/15/"
+                                + "550e8400-e29b-41d4-a716-446655440000.png",
+                        "image/png"
+                )
+        ))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.INVALID_STATUS_TRANSITION);
+        verifyNoInteractions(drawingStorageService);
+    }
+
+    @Test
+    void rejectsFinalDrawingConfirmWhenObjectKeyValidationFails() {
+        Parent parent = saveParent(1, "Parent");
+        Child child = saveChild(3, parent, "Child");
+        CallRoom callRoom = saveCallRoom(15, child);
+        callRoom.activate(NOW.minusSeconds(60));
+        callRoom.end(NOW);
+        String objectKey = "drawings/final/parents/99/children/3/call-rooms/15/"
+                + "550e8400-e29b-41d4-a716-446655440000.png";
+        when(parentRepository.findById(1)).thenReturn(Optional.of(parent));
+        when(callRoomRepository.findByIdAndChild_Parent_Id(15, 1)).thenReturn(Optional.of(callRoom));
+        doThrow(new BusinessException(ErrorCode.INVALID_REQUEST))
+                .when(drawingStorageService).validateFinalDrawingObjectKey(1, 3, 15, objectKey, "image/png");
+
+        assertThatThrownBy(() -> service.confirmDrawing(
+                1,
+                15,
+                new ConfirmDrawingRequest(objectKey, "image/png")
+        ))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.INVALID_REQUEST);
+        verifyNoInteractions(diaryRepository);
     }
 
     @Test

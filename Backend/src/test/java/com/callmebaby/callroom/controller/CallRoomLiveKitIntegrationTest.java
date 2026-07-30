@@ -14,10 +14,12 @@ import com.callmebaby.callroom.entity.CallRoom;
 import com.callmebaby.callroom.entity.RoomStatus;
 import com.callmebaby.callroom.repository.CallRoomRepository;
 import com.callmebaby.callroom.service.CallRoomRedisService;
+import com.callmebaby.callroom.service.DrawingStorageService;
 import com.callmebaby.child.entity.Child;
 import com.callmebaby.child.repository.ChildRepository;
 import com.callmebaby.common.exception.BusinessException;
 import com.callmebaby.common.exception.ErrorCode;
+import com.callmebaby.diary.repository.DiaryRepository;
 import com.callmebaby.integration.livekit.config.LiveKitProperties;
 import com.callmebaby.parent.entity.Parent;
 import com.callmebaby.parent.repository.ParentRepository;
@@ -66,10 +68,16 @@ class CallRoomLiveKitIntegrationTest {
     private CallRoomRepository callRoomRepository;
 
     @Autowired
+    private DiaryRepository diaryRepository;
+
+    @Autowired
     private LiveKitProperties liveKitProperties;
 
     @MockitoBean
     private CallRoomRedisService redisService;
+
+    @MockitoBean
+    private DrawingStorageService drawingStorageService;
 
     @BeforeEach
     void setUp() {
@@ -333,6 +341,57 @@ class CallRoomLiveKitIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success").value(true))
                 .andExpect(jsonPath("$.data").doesNotExist());
+    }
+
+    @Test
+    void parentConfirmsFinalDrawingForEndedCallRoom() throws Exception {
+        Parent parent = parentRepository.save(Parent.create("Drawing Parent"));
+        Child child = childRepository.save(Child.create(
+                parent,
+                "Drawing Child",
+                LocalDate.of(2020, 1, 1),
+                null,
+                null
+        ));
+        CallRoom callRoom = callRoomRepository.save(CallRoom.create(child));
+        callRoom.end(java.time.Instant.parse("2026-07-29T00:00:00Z"));
+        callRoomRepository.saveAndFlush(callRoom);
+        String objectKey = "drawings/final/parents/%d/children/%d/call-rooms/%d/%s.png".formatted(
+                parent.getId(),
+                child.getId(),
+                callRoom.getId(),
+                "550e8400-e29b-41d4-a716-446655440000"
+        );
+        when(drawingStorageService.issueDownloadUrl(objectKey))
+                .thenReturn("https://s3.example.com/drawing.png");
+
+        mockMvc.perform(put("/api/call-rooms/{callRoomId}/drawing", callRoom.getId())
+                        .contentType(APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "objectKey": "%s",
+                                  "contentType": "image/png"
+                                }
+                                """.formatted(objectKey))
+                        .with(jwt().jwt(token -> token.subject(parent.getId().toString()))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data.callRoomId").value(callRoom.getId()))
+                .andExpect(jsonPath("$.data.drawingObjectKey").value(objectKey))
+                .andExpect(jsonPath("$.data.drawingUrl").value("https://s3.example.com/drawing.png"))
+                .andExpect(jsonPath("$.data.confirmedAt").exists());
+
+        assertThat(diaryRepository.findByCallRoom_Id(callRoom.getId()))
+                .get()
+                .extracting("drawingObjectKey")
+                .isEqualTo(objectKey);
+        verify(drawingStorageService).validateFinalDrawingObjectKey(
+                parent.getId(),
+                child.getId(),
+                callRoom.getId(),
+                objectKey,
+                "image/png"
+        );
     }
 
     private String responseValue(String responseBody, String fieldName) {

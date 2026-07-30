@@ -493,7 +493,7 @@ Flyway migration과 Entity를 만든다.
 - [x] 7단계. 통화방 REST API와 LiveKit Token
 - [ ] 8단계. 부모·아이 실제 영상통화 화면 연결
 - [x] 9단계. LiveKit Data Packet 공동 그림판 백엔드 지원과 Redis 캔버스 스냅샷
-- [ ] 10단계. S3 최종 그림 업로드·확정
+- [x] 10단계. S3 최종 그림 업로드·확정
 - [ ] 11단계. SSE 기반 AI 질문 추천 연결
 - [ ] 12단계. STT·그림·대화 내용을 이용한 그림일기 생성
 - [ ] 13단계. 프론트·백엔드·AI·LiveKit 통합 테스트와 배포 검증
@@ -516,6 +516,7 @@ Flyway migration과 Entity를 만든다.
 - [x] Bearer 통화방 API CSRF 예외, Cookie refresh/logout CSRF 보호, Postman 검증 문서
 - [x] 초대 URL 환경변수화 및 MVP 통화방 흐름 문서 정리
 - [x] LiveKit Data Packet 발행 권한, 캔버스 스냅샷 저장·조회 API, Redis version 충돌 방지와 장애 테스트
+- [x] S3 최종 그림 presigned PUT URL 발급, object key 확정, 조회용 presigned GET URL 연동
 
 </details>
 
@@ -523,7 +524,7 @@ Flyway migration과 Entity를 만든다.
 
 1. **영상통화 화면 연결**: 프론트가 통화방 생성 응답의 `livekitUrl`·`livekitToken`으로 부모 화면을 입장시키고, 초대 링크 참여 응답으로 아이 화면을 입장시킨다.
 2. **공동 그림판**: 백엔드는 LiveKit Data Packet 발행 권한과 Redis snapshot 저장·조회·version 충돌 방지를 제공한다. 프론트는 LiveKit Data Packet으로 실시간 선 데이터를 전달하고, Redis snapshot을 재접속 복구에 사용한다.
-3. **최종 그림 저장**: 통화 종료 전후에 프론트가 최종 이미지를 업로드할 presigned URL을 받고, S3 object key를 통화방과 연결한다.
+3. **최종 그림 저장**: 백엔드는 최종 이미지를 업로드할 presigned PUT URL 발급, S3 object key 확정, Diary 조회용 presigned GET URL 발급을 제공한다. 프론트는 통화 종료 전후에 최종 이미지를 S3에 직접 업로드하고 확정 API를 호출한다.
 4. **AI 질문 추천**: 우선 mock 이벤트와 SSE 연결을 완성한 뒤, 현재 AI topic pipeline/Redis session API를 실제 이벤트 생산자로 연결한다.
 5. **그림일기 생성**: 최종 그림과 STT/대화 데이터를 이용해 비동기 `PENDING → PROCESSING → COMPLETED/FAILED` 흐름을 완성한다.
 6. **통합 검증·배포**: OAuth, 부모·아이 권한, 통화방 재시도/중복, LiveKit 재접속·Webhook, S3·AI 장애를 테스트하고 운영 환경을 검증한다.
@@ -728,7 +729,7 @@ debounce 후 Redis snapshot 저장
 - [x] 1~2초 debounce snapshot 저장을 위한 백엔드 저장 API 제공
 - [ ] 통화 종료 전 최종 snapshot 저장
 - [x] 재접속 시 snapshot 우선 복구를 위한 백엔드 조회 API 제공
-- [ ] 최종 그림은 S3 업로드 후 확정
+- [x] 최종 그림은 S3 업로드 후 백엔드 확정 API로 연결
 
 <details>
 <summary>백엔드 완료 범위</summary>
@@ -770,26 +771,55 @@ debounce 후 Redis snapshot 저장
 
 MVP에서 그림 이벤트를 Spring WebSocket으로 중계하지 않는다. LiveKit Data Packet에서 해결하기 어려운 문제가 확인될 때만 Spring WebSocket을 추가한다.
 
-### 10단계. S3 최종 그림 저장
+### 10단계. S3 최종 그림 저장 — 완료
 
-구현 순서:
+MVP 구현 범위:
 
-1. 업로드 URL 발급
-2. 파일명·Content-Type·크기 검증
-3. 프론트에서 S3 직접 업로드
-4. 업로드 object key 검증
-5. 통화방의 최종 그림 확정
-6. 조회 시 presigned GET URL 발급
-7. 삭제 시 S3 object 삭제
+- [x] S3 최종 그림 object key 정책 정의
+- [x] Presigned PUT URL 발급 API 구현
+- [x] 업로드 요청 Content-Type·Content-Length 검증
+- [x] 최종 그림 object key 확정 API 구현
+- [x] 확정된 그림 조회용 presigned GET URL 발급 연동
+- [x] 통화방 소유권·상태 검증 및 object key 위조 방지
+- [x] 서비스·컨트롤러 테스트 작성
+- [x] OpenAPI 계약 확인 및 개발 계획 문서 반영
+
+구현된 API:
+
+```text
+POST /api/call-rooms/{callRoomId}/drawing/upload-url
+PUT  /api/call-rooms/{callRoomId}/drawing
+GET  /api/children/{childId}/diaries
+GET  /api/diaries/{diaryId}
+```
+
+최종 그림 object key 정책:
+
+```text
+drawings/final/parents/{parentId}/children/{childId}/call-rooms/{callRoomId}/{uuid}.png
+drawings/final/parents/{parentId}/children/{childId}/call-rooms/{callRoomId}/{uuid}.jpg
+```
 
 보안 규칙:
 
-- 사용자가 임의의 object key를 확정하지 못하게 함
-- object key에 통화방·부모 식별자를 포함
-- 허용 Content-Type은 PNG/JPEG로 제한
-- 파일 크기 제한
-- S3 Bucket은 private 유지
-- 조회 URL은 짧은 만료시간 사용
+- 사용자가 임의의 object key를 확정하지 못하게 부모·아이·통화방 ID를 key 경로에 포함한다.
+- 확정 API에서는 인증된 부모의 활성 계정, 통화방 소유권, `ENDED` 상태를 검증한다.
+- 확정 요청의 object key는 서버 정책 prefix, UUID 파일명, Content-Type별 확장자가 모두 일치해야 한다.
+- 허용 Content-Type은 `image/png`, `image/jpeg`로 제한한다.
+- 업로드 요청 크기는 1바이트 이상 10MiB 이하로 제한한다.
+- S3 Bucket은 private로 유지하고, 업로드와 조회 모두 짧은 만료시간의 presigned URL을 사용한다.
+- Diary 목록·상세 조회는 `drawing_object_key`가 있는 경우에만 조회용 presigned GET URL을 `drawingUrl`로 내려준다.
+
+완료된 Jira 작업:
+
+- [x] `S15P11B101-273` S3 최종 그림 업로드 정책 정의
+- [x] `S15P11B101-274` Presigned 업로드 URL 발급 API 구현
+- [x] `S15P11B101-275` 최종 그림 확정 및 조회 URL 연동
+- [x] `S15P11B101-276` 권한·검증·테스트·문서 반영
+
+후속 고려:
+
+- Diary 삭제 또는 그림 교체 정책이 확정되면 S3 object 삭제·정리 작업을 별도 단계로 구현한다.
 
 ### 11단계. SSE와 AI 질문 추천
 

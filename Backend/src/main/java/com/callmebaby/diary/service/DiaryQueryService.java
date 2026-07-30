@@ -1,10 +1,12 @@
 package com.callmebaby.diary.service;
 
+import com.callmebaby.callroom.service.DrawingStorageService;
 import com.callmebaby.child.repository.ChildRepository;
 import com.callmebaby.common.exception.BusinessException;
 import com.callmebaby.common.exception.ErrorCode;
 import com.callmebaby.diary.dto.DiaryListResponse;
 import com.callmebaby.diary.dto.DiaryResponse;
+import com.callmebaby.diary.entity.Diary;
 import com.callmebaby.diary.repository.DiaryRepository;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
@@ -15,13 +17,16 @@ import org.springframework.transaction.annotation.Transactional;
 public class DiaryQueryService {
     private final DiaryRepository diaryRepository;
     private final ChildRepository childRepository;
+    private final DrawingStorageService drawingStorageService;
 
     public DiaryQueryService(
             DiaryRepository diaryRepository,
-            ChildRepository childRepository
+            ChildRepository childRepository,
+            DrawingStorageService drawingStorageService
     ) {
         this.diaryRepository = diaryRepository;
         this.childRepository = childRepository;
+        this.drawingStorageService = drawingStorageService;
     }
 
     public DiaryListResponse getDiaries(Integer parentId, Integer childId, int page, int size) {
@@ -29,17 +34,27 @@ public class DiaryQueryService {
             throw new BusinessException(ErrorCode.RESOURCE_NOT_FOUND);
         }
 
-        return DiaryListResponse.from(diaryRepository
-                .findAllByCallRoom_Child_IdAndCallRoom_Child_Parent_IdOrderByDiaryDateDescIdDesc(
-                        childId,
-                        parentId,
-                        PageRequest.of(page, size)
-                ));
+        return DiaryListResponse.from(
+                diaryRepository.findAllByCallRoom_Child_IdAndCallRoom_Child_Parent_IdOrderByDiaryDateDescIdDesc(
+                                childId,
+                                parentId,
+                                PageRequest.of(page, size)
+                        ),
+                this::drawingUrl
+        );
     }
 
     public DiaryResponse getDiary(Integer parentId, Integer diaryId) {
         return diaryRepository.findByIdAndCallRoom_Child_Parent_Id(diaryId, parentId)
-                .map(DiaryResponse::from)
+                .map(diary -> DiaryResponse.from(diary, drawingUrl(diary)))
                 .orElseThrow(() -> new BusinessException(ErrorCode.RESOURCE_NOT_FOUND));
+    }
+
+    private String drawingUrl(Diary diary) {
+        String drawingObjectKey = diary.getDrawingObjectKey();
+        if (drawingObjectKey == null || drawingObjectKey.isBlank()) {
+            return null;
+        }
+        return drawingStorageService.issueDownloadUrl(drawingObjectKey);
     }
 }

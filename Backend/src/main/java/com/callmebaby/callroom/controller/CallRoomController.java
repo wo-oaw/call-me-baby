@@ -10,6 +10,10 @@ import com.callmebaby.callroom.dto.CanvasSnapshotRequest;
 import com.callmebaby.callroom.dto.CanvasSnapshotResponse;
 import com.callmebaby.callroom.dto.CanvasSnapshotSaveResponse;
 import com.callmebaby.callroom.dto.ChildJoinResponse;
+import com.callmebaby.callroom.dto.ConfirmDrawingRequest;
+import com.callmebaby.callroom.dto.DrawingResponse;
+import com.callmebaby.callroom.dto.DrawingUploadUrlRequest;
+import com.callmebaby.callroom.dto.DrawingUploadUrlResponse;
 import com.callmebaby.callroom.service.CallRoomService;
 import com.callmebaby.common.exception.BusinessException;
 import com.callmebaby.common.exception.ErrorCode;
@@ -98,6 +102,32 @@ public class CallRoomController {
                 currentParentId(authentication),
                 callRoomId
         ).orElse(null));
+    }
+
+    @PostMapping("/call-rooms/{callRoomId}/drawing/upload-url")
+    public ApiResponse<DrawingUploadUrlResponse> issueDrawingUploadUrl(
+            Authentication authentication,
+            @PathVariable @Positive Integer callRoomId,
+            @Valid @RequestBody DrawingUploadUrlRequest request
+    ) {
+        return ApiResponse.success(callRoomService.issueDrawingUploadUrl(
+                currentParentId(authentication),
+                callRoomId,
+                request
+        ));
+    }
+
+    @PutMapping("/call-rooms/{callRoomId}/drawing")
+    public ApiResponse<DrawingResponse> confirmDrawing(
+            Authentication authentication,
+            @PathVariable @Positive Integer callRoomId,
+            @Valid @RequestBody ConfirmDrawingRequest request
+    ) {
+        return ApiResponse.success(callRoomService.confirmDrawing(
+                currentParentId(authentication),
+                callRoomId,
+                request
+        ));
     }
 
     @PostMapping("/call-rooms/{callRoomId}/cancel")

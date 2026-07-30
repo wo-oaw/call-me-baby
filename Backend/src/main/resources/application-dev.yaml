@@ -64,5 +64,6 @@ app:
     bucket-name: ${AWS_S3_BUCKET:callmebaby-diary-images-dev-069129260587-ap-northeast-2-an}
     region: ${AWS_REGION:ap-northeast-2}
     presigned-get-expiration-seconds: ${S3_PRESIGNED_GET_EXPIRATION_SECONDS:300}
+    presigned-put-expiration-seconds: ${S3_PRESIGNED_PUT_EXPIRATION_SECONDS:300}
   h2-console:
     enabled: true

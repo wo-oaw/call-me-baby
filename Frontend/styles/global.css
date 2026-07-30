@@ -1642,7 +1642,6 @@ button:disabled { cursor: not-allowed; }
   --onboarding-yellow: #ffd85a;
   --onboarding-yellow-strong: #ffc83d;
   --onboarding-yellow-soft: #fff1b8;
-  --onboarding-ivory: #fffaf0;
   --onboarding-card: #ffffff;
   --onboarding-text: #5c4933;
   --onboarding-text-soft: #9a876f;
@@ -2680,7 +2679,6 @@ button:disabled { cursor: not-allowed; }
 
 @media (width: 1440px) and (pointer: fine) {
   body:has(.onboarding-developed) {
-    overflow-x: auto;
     background: var(--onboarding-ivory, #fffaf0);
   }
 
@@ -2690,9 +2688,9 @@ button:disabled { cursor: not-allowed; }
   }
 
   .app-shell:has(.onboarding-developed) .site-header-figma {
-    width: 1440px;
-    min-width: 1440px;
-    max-width: 1440px;
+    width: auto;
+    min-width: 0;
+    max-width: none;
     height: 141px;
     gap: 32px;
     margin-inline: auto;
@@ -2774,15 +2772,15 @@ button:disabled { cursor: not-allowed; }
 
   .app-shell:has(.onboarding-developed) .main-content {
     width: 100%;
-    min-width: 1440px;
+    min-width: 0;
     max-width: none;
     margin-inline: 0;
     padding: 48px 60px 80px;
   }
 
   .onboarding-developed {
-    width: calc(100% + 120px);
-    min-width: 1440px;
+    width: auto;
+    min-width: 0;
     max-width: none;
     margin: -48px -60px -80px;
   }

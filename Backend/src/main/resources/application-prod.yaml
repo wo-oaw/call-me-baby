@@ -41,6 +41,7 @@ app:
     bucket-name: ${AWS_S3_BUCKET}
     region: ${AWS_REGION:ap-northeast-2}
     presigned-get-expiration-seconds: ${S3_PRESIGNED_GET_EXPIRATION_SECONDS:300}
+    presigned-put-expiration-seconds: ${S3_PRESIGNED_PUT_EXPIRATION_SECONDS:300}
   auth:
     refresh-token:
       secure: ${REFRESH_TOKEN_COOKIE_SECURE:true}
