@@ -154,6 +154,61 @@ class CallRoomLiveKitIntegrationTest {
         CallRoom endedRoom = callRoomRepository.findById(callRoomId).orElseThrow();
         assertThat(endedRoom.getRoomStatus()).isEqualTo(RoomStatus.ENDED);
         assertThat(endedRoom.getEndedAt()).isNotNull();
+
+        String objectKey = "drawings/final/parents/%d/children/%d/call-rooms/%d/%s.png".formatted(
+                parent.getId(),
+                child.getId(),
+                callRoomId,
+                "550e8400-e29b-41d4-a716-446655440000"
+        );
+        when(drawingStorageService.issueDownloadUrl(objectKey))
+                .thenReturn("https://s3.example.com/integration-drawing.png");
+
+        MvcResult drawingResult = mockMvc.perform(put("/api/call-rooms/{callRoomId}/drawing", callRoomId)
+                        .contentType(APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "objectKey": "%s",
+                                  "contentType": "image/png"
+                                }
+                                """.formatted(objectKey))
+                        .with(jwt().jwt(token -> token.subject(parent.getId().toString()))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data.callRoomId").value(callRoomId))
+                .andExpect(jsonPath("$.data.childId").value(child.getId()))
+                .andExpect(jsonPath("$.data.drawingUrl")
+                        .value("https://s3.example.com/integration-drawing.png"))
+                .andReturn();
+
+        Integer diaryId = Integer.valueOf(responseValue(
+                drawingResult.getResponse().getContentAsString(),
+                "diaryId"
+        ));
+
+        mockMvc.perform(get("/api/diaries")
+                        .param("childId", child.getId().toString())
+                        .with(jwt().jwt(token -> token.subject(parent.getId().toString()))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.totalElements").value(1))
+                .andExpect(jsonPath("$.data.items[0].id").value(diaryId))
+                .andExpect(jsonPath("$.data.items[0].callRoomId").value(callRoomId))
+                .andExpect(jsonPath("$.data.items[0].childName").value("Integration Child"))
+                .andExpect(jsonPath("$.data.items[0].drawingUrl")
+                        .value("https://s3.example.com/integration-drawing.png"))
+                .andExpect(jsonPath("$.data.items[0].callStartedAt").isNotEmpty())
+                .andExpect(jsonPath("$.data.items[0].callEndedAt").isNotEmpty());
+
+        mockMvc.perform(get("/api/diaries/{diaryId}", diaryId)
+                        .with(jwt().jwt(token -> token.subject(parent.getId().toString()))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.id").value(diaryId))
+                .andExpect(jsonPath("$.data.callRoomId").value(callRoomId))
+                .andExpect(jsonPath("$.data.childId").value(child.getId()))
+                .andExpect(jsonPath("$.data.drawingUrl")
+                        .value("https://s3.example.com/integration-drawing.png"))
+                .andExpect(jsonPath("$.data.callStartedAt").isNotEmpty())
+                .andExpect(jsonPath("$.data.callEndedAt").isNotEmpty());
     }
 
     @Test
