@@ -2,8 +2,10 @@ import {
   useRoomContext,
 } from "@livekit/components-react";
 import {
+  forwardRef,
   useCallback,
   useEffect,
+  useImperativeHandle,
   useLayoutEffect,
   useRef,
   useState,
@@ -11,6 +13,10 @@ import {
   type ReactNode,
 } from "react";
 import { RoomEvent } from "livekit-client";
+import {
+  saveDrawingToDiary,
+  type DrawingSaveResult,
+} from "../../api/callRooms";
 import clearIcon from "../../assets/video-call/drawing/clear.svg";
 import eraserIcon from "../../assets/video-call/drawing/eraser.svg";
 import penIcon from "../../assets/video-call/drawing/pen.svg";
@@ -30,16 +36,24 @@ import {
 } from "./drawingPointerChannel";
 
 type DrawingBoardProps = {
+  callRoomId?: number;
   cameraOn: boolean;
   childName: string;
   childProfileImage?: string | null;
   conversationPet?: ReactNode;
   conversationPetOpen?: boolean;
+  hidden?: boolean;
   microphoneOn: boolean;
+  onSaved?: (result: DrawingSaveResult) => void;
   remoteMicrophoneOn?: boolean;
 };
 
+export type DrawingBoardHandle = {
+  saveIfNeeded: () => Promise<DrawingSaveResult | null>;
+};
+
 type DrawingTool = "pen" | "eraser";
+type SaveStatus = "idle" | "saving" | "saved" | "error";
 
 const DRAWING_COLORS = [
   "#1f2124",
@@ -54,19 +68,28 @@ const DRAWING_COLORS = [
 
 const STROKE_WIDTHS = [3, 7, 13] as const;
 
-export function DrawingBoard({
-  cameraOn,
-  childName,
-  childProfileImage = null,
-  conversationPet,
-  conversationPetOpen = true,
-  microphoneOn,
-  remoteMicrophoneOn = true,
-}: DrawingBoardProps) {
+export const DrawingBoard = forwardRef<DrawingBoardHandle, DrawingBoardProps>(
+  function DrawingBoard({
+    callRoomId,
+    cameraOn,
+    childName,
+    childProfileImage = null,
+    conversationPet,
+    conversationPetOpen = true,
+    hidden = false,
+    microphoneOn,
+    onSaved,
+    remoteMicrophoneOn = true,
+  }, ref) {
   const room = useRoomContext();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const canvasWrapRef = useRef<HTMLDivElement>(null);
   const drawingRef = useRef(false);
+  const hasDrawingRef = useRef(false);
+  const hasUnsavedChangesRef = useRef(false);
+  const drawingVersionRef = useRef(0);
+  const savePromiseRef = useRef<Promise<DrawingSaveResult> | null>(null);
+  const lastSavedDrawingRef = useRef<DrawingSaveResult | null>(null);
   const lastPointRef = useRef({ x: 0, y: 0 });
   const historyRef = useRef<string[]>([]);
   const historyIndexRef = useRef(-1);
@@ -75,7 +98,11 @@ export function DrawingBoard({
   const [tool, setTool] = useState<DrawingTool>("pen");
   const [color, setColor] = useState<string>(DRAWING_COLORS[1]);
   const [strokeWidth, setStrokeWidth] = useState<number>(STROKE_WIDTHS[1]);
-  const [saved, setSaved] = useState(false);
+  const [saveStatus, setSaveStatus] = useState<SaveStatus>("idle");
+  const [saveMessage, setSaveMessage] = useState("");
+  const [savedDrawing, setSavedDrawing] = useState<DrawingSaveResult | null>(
+    null,
+  );
   const [parentPointer, setParentPointer] = useState({
     x: 78,
     y: 35,
@@ -130,7 +157,13 @@ export function DrawingBoard({
     setHistoryLength(length);
   }, []);
 
-  const commitSnapshot = useCallback(() => {
+  const markDrawingChanged = useCallback(() => {
+    drawingVersionRef.current += 1;
+    hasUnsavedChangesRef.current = true;
+    setSaveStatus((current) => current === "saving" ? current : "idle");
+  }, []);
+
+  const commitSnapshot = useCallback((markDirty = true) => {
     const canvas = canvasRef.current;
     if (!canvas) return;
 
@@ -138,8 +171,8 @@ export function DrawingBoard({
     activeHistory.push(canvas.toDataURL("image/png"));
     historyRef.current = activeHistory.slice(-30);
     updateHistoryState(historyRef.current.length - 1, historyRef.current.length);
-    setSaved(false);
-  }, [updateHistoryState]);
+    if (markDirty) markDrawingChanged();
+  }, [markDrawingChanged, updateHistoryState]);
 
   useEffect(() => {
     const handleData = (
@@ -161,12 +194,14 @@ export function DrawingBoard({
 
         if (message.type === "clear") {
           context.clearRect(0, 0, canvas.width, canvas.height);
+          hasDrawingRef.current = false;
           commitSnapshot();
         } else if (message.type === "drawing" && message.image) {
           const image = new Image();
           image.onload = () => {
             context.clearRect(0, 0, canvas.width, canvas.height);
             context.drawImage(image, 0, 0, canvas.width, canvas.height);
+            hasDrawingRef.current = true;
             commitSnapshot();
           };
           image.src = message.image;
@@ -196,8 +231,10 @@ export function DrawingBoard({
       context.drawImage(image, 0, 0, canvas.width, canvas.height);
     };
     image.src = snapshot;
+    hasDrawingRef.current = index > 0;
     updateHistoryState(index, historyRef.current.length);
-  }, [updateHistoryState]);
+    markDrawingChanged();
+  }, [markDrawingChanged, updateHistoryState]);
 
   useLayoutEffect(() => {
     const canvas = canvasRef.current;
@@ -228,7 +265,7 @@ export function DrawingBoard({
       }
 
       if (historyRef.current.length === 0) {
-        commitSnapshot();
+        commitSnapshot(false);
       }
     };
 
@@ -239,10 +276,10 @@ export function DrawingBoard({
   }, [commitSnapshot]);
 
   useEffect(() => {
-    if (!saved) return;
-    const timeout = window.setTimeout(() => setSaved(false), 2400);
+    if (saveStatus !== "saved") return;
+    const timeout = window.setTimeout(() => setSaveStatus("idle"), 3000);
     return () => window.clearTimeout(timeout);
-  }, [saved]);
+  }, [saveStatus]);
 
   const getCanvasPoint = (event: ReactPointerEvent<HTMLCanvasElement>) => {
     const canvas = canvasRef.current;
@@ -315,6 +352,7 @@ export function DrawingBoard({
       event.currentTarget.releasePointerCapture(event.pointerId);
     }
     updateParentPointer(event, false);
+    hasDrawingRef.current = true;
     commitSnapshot();
     const canvas = canvasRef.current;
     if (canvas) {
@@ -350,37 +388,109 @@ export function DrawingBoard({
     const context = canvas?.getContext("2d");
     if (!canvas || !context) return;
     context.clearRect(0, 0, canvas.width, canvas.height);
+    hasDrawingRef.current = false;
     commitSnapshot();
     sendToolMessage({ type: "clear" });
   };
 
-  const saveDrawing = () => {
+  const createPngBlob = useCallback(() => {
     const canvas = canvasRef.current;
-    if (!canvas) return;
+    if (!canvas) {
+      return Promise.reject(new Error("그림판을 확인하지 못했습니다."));
+    }
 
     const exportCanvas = document.createElement("canvas");
     exportCanvas.width = canvas.width;
     exportCanvas.height = canvas.height;
     const context = exportCanvas.getContext("2d");
-    if (!context) return;
+    if (!context) {
+      return Promise.reject(new Error("그림 파일을 만들지 못했습니다."));
+    }
 
     context.fillStyle = "#ffffff";
     context.fillRect(0, 0, exportCanvas.width, exportCanvas.height);
     context.drawImage(canvas, 0, 0);
-    exportCanvas.toBlob((blob) => {
-      if (!blob) return;
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = `call-me-baby-drawing-${Date.now()}.png`;
-      link.click();
-      URL.revokeObjectURL(url);
-      setSaved(true);
-    }, "image/png");
-  };
+
+    return new Promise<Blob>((resolve, reject) => {
+      exportCanvas.toBlob((blob) => {
+        if (blob) resolve(blob);
+        else reject(new Error("그림 파일을 만들지 못했습니다."));
+      }, "image/png");
+    });
+  }, []);
+
+  const saveDrawing = useCallback(async () => {
+    if (savePromiseRef.current) return savePromiseRef.current;
+    if (!callRoomId) {
+      const error = new Error("통화방 정보를 확인하지 못했습니다.");
+      setSaveStatus("error");
+      setSaveMessage(error.message);
+      throw error;
+    }
+    if (!hasDrawingRef.current) {
+      setSaveStatus("error");
+      setSaveMessage("먼저 그림을 그려 주세요.");
+      return null;
+    }
+    if (
+      !hasUnsavedChangesRef.current &&
+      lastSavedDrawingRef.current
+    ) {
+      return lastSavedDrawingRef.current;
+    }
+
+    const savingVersion = drawingVersionRef.current;
+    setSaveStatus("saving");
+    setSaveMessage("그림일기에 저장하는 중이에요.");
+
+    const savePromise = (async () => {
+      const blob = await createPngBlob();
+      const result = await saveDrawingToDiary(callRoomId, blob);
+
+      lastSavedDrawingRef.current = result;
+      setSavedDrawing(result);
+      if (drawingVersionRef.current === savingVersion) {
+        hasUnsavedChangesRef.current = false;
+      }
+      setSaveStatus("saved");
+      setSaveMessage(`그림일기 #${result.diaryId}에 저장했어요.`);
+      onSaved?.(result);
+      return result;
+    })();
+
+    savePromiseRef.current = savePromise;
+    try {
+      return await savePromise;
+    } catch (error) {
+      setSaveStatus("error");
+      setSaveMessage(
+        error instanceof Error
+          ? error.message
+          : "그림을 저장하지 못했습니다. 다시 시도해 주세요.",
+      );
+      throw error;
+    } finally {
+      savePromiseRef.current = null;
+    }
+  }, [callRoomId, createPngBlob, onSaved]);
+
+  const saveIfNeeded = useCallback(async () => {
+    let result = lastSavedDrawingRef.current;
+
+    if (savePromiseRef.current) {
+      result = await savePromiseRef.current;
+    }
+    while (hasDrawingRef.current && hasUnsavedChangesRef.current) {
+      result = await saveDrawing();
+    }
+
+    return result;
+  }, [saveDrawing]);
+
+  useImperativeHandle(ref, () => ({ saveIfNeeded }), [saveIfNeeded]);
 
   return (
-    <div className="call-drawing-layout">
+    <div className="call-drawing-layout" hidden={hidden}>
       <aside aria-label="통화 참가자와 그림판 작업" className="call-drawing-sidebar">
         <div className="call-drawing-participants">
           <MiniVideoTile
@@ -395,12 +505,17 @@ export function DrawingBoard({
           <button
             aria-label="그림 저장"
             className="call-drawing-side-button"
-            onClick={saveDrawing}
+            disabled={saveStatus === "saving"}
+            onClick={() => {
+              void saveDrawing().catch(() => undefined);
+            }}
             title="그림 저장"
             type="button"
           >
             <img alt="" src={saveIcon} />
-            <span className="call-drawing-save-label">그림 저장</span>
+            <span className="call-drawing-save-label">
+              {saveStatus === "saving" ? "저장 중" : "그림 저장"}
+            </span>
           </button>
         </div>
       </aside>
@@ -501,14 +616,23 @@ export function DrawingBoard({
           >
             나
           </span>
-          <div aria-live="polite" className={`call-drawing-save-toast${saved ? " is-visible" : ""}`}>
-            <span aria-hidden="true">✓</span> 그림을 저장했어요
+          <div
+            aria-live="polite"
+            className={`call-drawing-save-toast${saveStatus !== "idle" ? " is-visible" : ""}${saveStatus === "error" ? " is-error" : ""}`}
+            data-diary-id={savedDrawing?.diaryId}
+            data-drawing-url={savedDrawing?.drawingUrl}
+          >
+            <span aria-hidden="true">
+              {saveStatus === "error" ? "!" : saveStatus === "saving" ? "…" : "✓"}
+            </span>
+            {saveMessage}
           </div>
         </div>
       </section>
     </div>
   );
-}
+  },
+);
 
 type MiniVideoTileProps = {
   cameraOn?: boolean;

@@ -867,6 +867,10 @@
   gap: clamp(10px, 1.1vw, 20px);
 }
 
+.call-drawing-layout[hidden] {
+  display: none;
+}
+
 .call-mode-pet-overlay {
   width: min(360px, calc(100% - 28px));
   max-height: min(230px, calc(100% - 28px));
@@ -1000,6 +1004,13 @@
 
 .call-drawing-side-button:active {
   transform: scale(0.96);
+}
+
+.call-drawing-side-button:disabled {
+  cursor: wait;
+  opacity: 0.68;
+  box-shadow: none;
+  transform: none;
 }
 
 .call-drawing-board {
@@ -1257,6 +1268,15 @@
 .call-drawing-save-toast.is-visible {
   opacity: 1;
   transform: translateY(0);
+}
+
+.call-drawing-save-toast.is-error {
+  border-color: #f1c7c3;
+  color: #a63d35;
+}
+
+.call-drawing-save-toast.is-error span {
+  background: #fde3df;
 }
 
 .call-drawing-save-toast span {
