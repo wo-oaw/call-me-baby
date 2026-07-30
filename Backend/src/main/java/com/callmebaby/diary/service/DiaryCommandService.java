@@ -58,13 +58,13 @@ public class DiaryCommandService {
         validateOwner(callRoom, parentId);
         validateEnded(callRoom);
 
-        if (diaryRepository.existsByCallRoom_Id(callRoomId)) {
+        Instant requestedAt = clock.instant();
+        Diary diary = diaryRepository.findByCallRoom_Id(callRoomId)
+                .orElseGet(() -> Diary.create(callRoom, diaryDate(requestedAt)));
+        if (diary.getDiaryStatus() != DiaryStatus.PENDING) {
             throw new BusinessException(ErrorCode.DUPLICATE_RESOURCE);
         }
 
-        Instant requestedAt = clock.instant();
-        LocalDate diaryDate = requestedAt.atZone(ZoneOffset.UTC).toLocalDate();
-        Diary diary = Diary.create(callRoom, diaryDate);
         if (memoContent != null) {
             diary.saveMemo(memoContent);
         }
@@ -121,6 +121,10 @@ public class DiaryCommandService {
         if (callRoom.getRoomStatus() != RoomStatus.ENDED) {
             throw new BusinessException(ErrorCode.INVALID_STATUS_TRANSITION);
         }
+    }
+
+    private LocalDate diaryDate(Instant instant) {
+        return instant.atZone(ZoneOffset.UTC).toLocalDate();
     }
 
     private void runGeneration(Diary diary) {
