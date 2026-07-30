@@ -867,6 +867,10 @@
   gap: clamp(10px, 1.1vw, 20px);
 }
 
+.call-drawing-layout[hidden] {
+  display: none;
+}
+
 .call-mode-pet-overlay {
   width: min(360px, calc(100% - 28px));
   max-height: min(230px, calc(100% - 28px));
@@ -1002,6 +1006,13 @@
   transform: scale(0.96);
 }
 
+.call-drawing-side-button:disabled {
+  cursor: wait;
+  opacity: 0.68;
+  box-shadow: none;
+  transform: none;
+}
+
 .call-drawing-board {
   min-width: 0;
   min-height: 0;
@@ -1032,16 +1043,16 @@
 }
 
 .call-drawing-toolbar {
-  min-height: 66px;
+  min-height: 78px;
   position: absolute;
   z-index: 5;
   top: 14px;
   left: 50%;
   display: flex;
   align-items: center;
-  gap: 5px;
+  gap: 7px;
   max-width: calc(100% - 28px);
-  padding: 6px 8px;
+  padding: 8px 10px;
   overflow-x: auto;
   border: 1px solid #e7e3dc;
   border-radius: 17px;
@@ -1058,8 +1069,8 @@
 }
 
 .call-drawing-tool {
-  min-width: 48px;
-  min-height: 48px;
+  min-width: 58px;
+  min-height: 58px;
   display: grid;
   place-items: center;
   align-content: center;
@@ -1089,8 +1100,8 @@
 }
 
 .call-drawing-tool img {
-  width: 20px;
-  height: 20px;
+  width: 30px;
+  height: 30px;
   object-fit: contain;
 }
 
@@ -1102,8 +1113,8 @@
 }
 
 .call-drawing-widths button {
-  width: 28px;
-  height: 38px;
+  width: 34px;
+  height: 48px;
   display: grid;
   place-items: center;
   border-radius: 9px;
@@ -1122,8 +1133,8 @@
 
 .call-drawing-colors button {
   --drawing-color: #242629;
-  width: 27px;
-  height: 27px;
+  width: 32px;
+  height: 32px;
   position: relative;
   flex: 0 0 auto;
   border: 3px solid #fff;
@@ -1257,6 +1268,15 @@
 .call-drawing-save-toast.is-visible {
   opacity: 1;
   transform: translateY(0);
+}
+
+.call-drawing-save-toast.is-error {
+  border-color: #f1c7c3;
+  color: #a63d35;
+}
+
+.call-drawing-save-toast.is-error span {
+  background: #fde3df;
 }
 
 .call-drawing-save-toast span {
@@ -1426,7 +1446,16 @@
   line-height: 1;
 }
 
+.call-sticker-layer {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  pointer-events: none;
+}
+
 .call-placed-sticker {
+  --sticker-rotation: 0deg;
+  --sticker-scale: 1;
   width: clamp(62px, 9vw, 120px);
   aspect-ratio: 1;
   position: absolute;
@@ -1436,6 +1465,14 @@
   touch-action: none;
   cursor: grab;
   user-select: none;
+  transform:
+    translate(-50%, -50%)
+    rotate(var(--sticker-rotation))
+    scale(var(--sticker-scale));
+  transform-origin: center;
+  transition-property: left, top, filter;
+  transition-duration: 90ms;
+  transition-timing-function: linear;
 }
 
 .call-placed-sticker:active {
@@ -1445,6 +1482,12 @@
 .call-placed-sticker.is-selected {
   border: 1px dashed rgba(255, 255, 255, 0.92);
   filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.16));
+}
+
+.call-placed-sticker:focus-visible {
+  border-radius: 12px;
+  outline: 3px solid rgba(255, 197, 5, 0.9);
+  outline-offset: 3px;
 }
 
 .call-placed-sticker-emoji {
@@ -1474,6 +1517,20 @@
 .call-sticker-handle.is-delete {
   top: -20px;
   right: -20px;
+}
+
+.call-sticker-handle.is-resize {
+  right: -20px;
+  bottom: -20px;
+  background: #fff;
+  color: #242629;
+  cursor: nwse-resize;
+}
+
+.call-sticker-handle.is-resize > span {
+  font-size: 17px;
+  line-height: 1;
+  transform: translate(1px, 1px);
 }
 
 /* Post-call memo and interest flow */
@@ -1523,6 +1580,7 @@
 .post-call-paper h1 {
   position: relative;
   z-index: 2;
+  color: #000;
   font-size: 24px;
   line-height: 1.35;
   letter-spacing: -0.04em;

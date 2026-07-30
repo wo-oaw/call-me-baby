@@ -108,6 +108,31 @@ Authorization: Bearer {{accessToken}}
 
 정상 종료 후 상태는 `ENDED`입니다. 두 클라이언트가 연결을 끊은 뒤 LiveKit의 `room_finished` Webhook이 전달되어도 `ENDED`로 동기화되어야 합니다.
 
+## 8. 최종 그림과 그림일기 조회 연동 확인
+
+최종 그림 확정 응답의 `diaryId`를 저장한 뒤 보호자 그림일기 목록·상세 조회를 확인합니다.
+
+```http
+GET {{baseUrl}}/api/diaries?childId={{childId}}&page=0&size=20
+Authorization: Bearer {{accessToken}}
+```
+
+목록의 해당 항목에서 다음 값을 확인합니다.
+
+- `callRoomId`가 방금 종료한 통화방 ID와 같은지
+- `childId`와 `childName`이 선택한 아이와 같은지
+- `drawingUrl`이 비어 있지 않은지
+- `callStartedAt`, `callEndedAt`, `callDurationSeconds`가 포함되는지
+
+상세 조회:
+
+```http
+GET {{baseUrl}}/api/diaries/{{diaryId}}
+Authorization: Bearer {{accessToken}}
+```
+
+상세 응답에는 목록 필드와 함께 부모 메모 `memoContent`가 포함됩니다. 다른 부모의 `childId` 또는 `diaryId`를 사용하면 `404 RESOURCE_NOT_FOUND`가 반환되어야 합니다.
+
 ## 실패 시 확인
 
 - `401`: access token 만료·오류 또는 LiveKit Webhook 서명 불일치

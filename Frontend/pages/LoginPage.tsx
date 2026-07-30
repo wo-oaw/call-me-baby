@@ -1,10 +1,15 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useCallback, useState } from "react";
 import { Link } from "react-router-dom";
 import { setAuthProvider } from "../auth/authStorage";
 import type { AuthProvider } from "../auth/types";
 import { Button } from "../components/common/Button";
 import { DevBypassLoginButton } from "../components/common/DevBypassLoginButton";
+import { LegalModal } from "../components/legal/LegalModal";
 import { ROUTES } from "../constants/routes";
+import {
+  LEGAL_DOCUMENTS,
+  type LegalDocumentKey,
+} from "../data/legalDocuments";
 import {
   SOCIAL_LOGIN_PROVIDERS,
   type SocialProviderKey,
@@ -20,67 +25,18 @@ const AUTH_PROVIDER_BY_KEY: Record<SocialProviderKey, AuthProvider> = {
   google: "GOOGLE",
 };
 
-const LOGIN_LEGAL_NOTICES = {
-  terms: {
-    title: "서비스 이용약관",
-    description: "서비스 이용약관 내용이 준비 중입니다.",
-    tooltip: "서비스 이용 조건을 확인합니다.",
-  },
-  privacy: {
-    title: "개인정보처리방침",
-    description: "개인정보처리방침 내용이 준비 중입니다.",
-    tooltip: "개인정보 수집 및 처리 내용을 확인합니다.",
-  },
-} as const;
-
-type LegalNoticeKey = keyof typeof LOGIN_LEGAL_NOTICES;
-
 export function LoginPage() {
-  const [activeLegalNotice, setActiveLegalNotice] =
-    useState<LegalNoticeKey | null>(null);
-  const legalTitleId = useId();
-  const legalCloseButtonRef = useRef<HTMLButtonElement>(null);
-  const legalTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const [activeLegalDocument, setActiveLegalDocument] =
+    useState<LegalDocumentKey | null>(null);
+  const closeLegalDocument = useCallback(
+    () => setActiveLegalDocument(null),
+    [],
+  );
 
   const startSocialLogin = (provider: SocialProviderKey) => {
     window.location.href =
       `${API_BASE_URL}/api/auth/oauth/${provider}/authorize`;
   };
-
-  const openLegalNotice = (
-    notice: LegalNoticeKey,
-    trigger: HTMLButtonElement,
-  ) => {
-    legalTriggerRef.current = trigger;
-    setActiveLegalNotice(notice);
-  };
-
-  const closeLegalNotice = () => {
-    setActiveLegalNotice(null);
-  };
-
-  useEffect(() => {
-    if (!activeLegalNotice) return;
-
-    const previousOverflow = document.body.style.overflow;
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") closeLegalNotice();
-    };
-
-    document.body.style.overflow = "hidden";
-    window.addEventListener("keydown", handleKeyDown);
-    legalCloseButtonRef.current?.focus();
-
-    return () => {
-      document.body.style.overflow = previousOverflow;
-      window.removeEventListener("keydown", handleKeyDown);
-      legalTriggerRef.current?.focus();
-    };
-  }, [activeLegalNotice]);
-
-  const legalNotice = activeLegalNotice
-    ? LOGIN_LEGAL_NOTICES[activeLegalNotice]
-    : null;
 
   return (
     <main className="login-page">
@@ -159,20 +115,16 @@ export function LoginPage() {
           로그인하면{" "}
           <button
             type="button"
-            title={LOGIN_LEGAL_NOTICES.terms.tooltip}
-            onClick={(event) =>
-              openLegalNotice("terms", event.currentTarget)
-            }
+            title="서비스 이용 조건을 확인합니다."
+            onClick={() => setActiveLegalDocument("terms")}
           >
             서비스 이용약관
           </button>
           과{" "}
           <button
             type="button"
-            title={LOGIN_LEGAL_NOTICES.privacy.tooltip}
-            onClick={(event) =>
-              openLegalNotice("privacy", event.currentTarget)
-            }
+            title="개인정보 수집 및 처리 내용을 확인합니다."
+            onClick={() => setActiveLegalDocument("privacy")}
           >
             개인정보처리방침
           </button>
@@ -180,39 +132,11 @@ export function LoginPage() {
         </p>
       </section>
 
-      {legalNotice && (
-        <div
-          className="login-legal-backdrop"
-          role="presentation"
-          onMouseDown={(event) => {
-            if (event.target === event.currentTarget) closeLegalNotice();
-          }}
-        >
-          <section
-            className="login-legal-modal"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby={legalTitleId}
-            onMouseDown={(event) => event.stopPropagation()}
-          >
-            <header className="login-legal-modal-header">
-              <h2 id={legalTitleId}>{legalNotice.title}</h2>
-              <button
-                ref={legalCloseButtonRef}
-                type="button"
-                className="login-legal-modal-close"
-                aria-label={`${legalNotice.title} 닫기`}
-                onClick={closeLegalNotice}
-              >
-                ×
-              </button>
-            </header>
-
-            <div className="login-legal-modal-body" tabIndex={0}>
-              <p>{legalNotice.description}</p>
-            </div>
-          </section>
-        </div>
+      {activeLegalDocument && (
+        <LegalModal
+          document={LEGAL_DOCUMENTS[activeLegalDocument]}
+          onClose={closeLegalDocument}
+        />
       )}
     </main>
   );

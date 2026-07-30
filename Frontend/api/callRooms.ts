@@ -37,6 +37,15 @@ export type GuestCallSession = {
   expiresAt: string;
 };
 
+export type DrawingSaveResult = {
+  diaryId: number;
+  callRoomId: number;
+  childId: number;
+  diaryDate: string;
+  drawingUrl: string;
+  confirmedAt: string;
+};
+
 export class CallRoomApiError extends Error {
   readonly status: number;
   readonly code?: string;
@@ -229,8 +238,105 @@ function parseGuestCallSession(value: unknown): GuestCallSession {
   };
 }
 
+function parseDrawingUpload(value: unknown) {
+  if (
+    !isRecord(value) ||
+    typeof value.uploadUrl !== "string" ||
+    typeof value.objectKey !== "string" ||
+    !isRecord(value.headers)
+  ) {
+    throw new CallRoomApiError(
+      "그림 업로드 정보를 확인하지 못했습니다.",
+      200,
+    );
+  }
+
+  return {
+    uploadUrl: value.uploadUrl,
+    objectKey: value.objectKey,
+    headers: Object.fromEntries(
+      Object.entries(value.headers).filter(
+        (entry): entry is [string, string] => typeof entry[1] === "string",
+      ),
+    ),
+  };
+}
+
+function parseDrawingSaveResult(value: unknown): DrawingSaveResult {
+  if (
+    !isRecord(value) ||
+    typeof value.diaryId !== "number" ||
+    typeof value.callRoomId !== "number" ||
+    typeof value.childId !== "number" ||
+    typeof value.diaryDate !== "string" ||
+    typeof value.drawingUrl !== "string" ||
+    typeof value.confirmedAt !== "string"
+  ) {
+    throw new CallRoomApiError(
+      "저장된 그림일기 정보를 확인하지 못했습니다.",
+      200,
+    );
+  }
+
+  return {
+    diaryId: value.diaryId,
+    callRoomId: value.callRoomId,
+    childId: value.childId,
+    diaryDate: value.diaryDate,
+    drawingUrl: value.drawingUrl,
+    confirmedAt: value.confirmedAt,
+  };
+}
+
 export const GUEST_SESSION_TOKEN_STORAGE_KEY = "callmebaby.guest-session-token";
 export const PARENT_CALL_SESSION_STORAGE_KEY = "callmebaby.parent-call-session";
+const ACTIVE_PARENT_CALL_STORAGE_KEY = "callmebaby.active-parent-call";
+
+type ActiveParentCall = {
+  callRoomId: number;
+  childId: number;
+};
+
+function readActiveParentCall(): ActiveParentCall | null {
+  const session = readParentCallSession()?.session;
+  if (session) {
+    return {
+      callRoomId: session.callRoomId,
+      childId: session.childId,
+    };
+  }
+
+  try {
+    const stored = localStorage.getItem(ACTIVE_PARENT_CALL_STORAGE_KEY);
+    if (!stored) return null;
+
+    const parsed = JSON.parse(stored) as unknown;
+    if (
+      !isRecord(parsed) ||
+      typeof parsed.callRoomId !== "number" ||
+      typeof parsed.childId !== "number"
+    ) {
+      return null;
+    }
+
+    return {
+      callRoomId: parsed.callRoomId,
+      childId: parsed.childId,
+    };
+  } catch {
+    return null;
+  }
+}
+
+function clearParentCallSessionStorage() {
+  sessionStorage.removeItem(PARENT_CALL_SESSION_STORAGE_KEY);
+  try {
+    localStorage.removeItem(ACTIVE_PARENT_CALL_STORAGE_KEY);
+  } catch {
+    // Session storage still covers the current tab when persistent storage is
+    // unavailable (for example, due to a browser privacy setting).
+  }
+}
 
 export async function createCallRoom(childId: number) {
   const data = await requestData(
@@ -245,11 +351,81 @@ export async function createCallRoom(childId: number) {
   return parseCallRoomSession(data);
 }
 
+export async function replaceActiveCallRoom(childId: number) {
+  const activeCall = readActiveParentCall();
+
+  if (activeCall) {
+    try {
+      await endCallRoom(activeCall.callRoomId);
+    } catch {
+      // The previous room may already be expired or ended. Creating the new
+      // room below is the source of truth for whether the child can join.
+    } finally {
+      clearParentCallSessionStorage();
+    }
+  }
+
+  return createCallRoom(childId);
+}
+
 export async function endCallRoom(callRoomId: number) {
   await requestData(
     `/api/call-rooms/${callRoomId}/end`,
     { method: "POST" },
     { requiresAuth: true },
+  );
+}
+
+export async function saveDrawingToDiary(
+  callRoomId: number,
+  drawing: Blob,
+): Promise<DrawingSaveResult> {
+  const contentType = "image/png";
+  const upload = parseDrawingUpload(
+    await requestData(
+      `/api/call-rooms/${callRoomId}/drawing/upload-url`,
+      {
+        method: "POST",
+        body: JSON.stringify({
+          fileName: "drawing.png",
+          contentType,
+          contentLength: drawing.size,
+        }),
+      },
+      { requiresAuth: true },
+    ),
+  );
+
+  const uploadHeaders = new Headers(upload.headers);
+  if (!uploadHeaders.has("Content-Type")) {
+    uploadHeaders.set("Content-Type", contentType);
+  }
+
+  const uploadResponse = await fetch(upload.uploadUrl, {
+    method: "PUT",
+    headers: uploadHeaders,
+    body: drawing,
+  });
+  if (!uploadResponse.ok) {
+    throw new CallRoomApiError(
+      "그림을 업로드하지 못했습니다. 다시 시도해 주세요.",
+      uploadResponse.status,
+      "DRAWING_UPLOAD_FAILED",
+    );
+  }
+
+  return parseDrawingSaveResult(
+    await requestData(
+      `/api/call-rooms/${callRoomId}/drawing`,
+      {
+        method: "PUT",
+        body: JSON.stringify({
+          objectKey: upload.objectKey,
+          contentType,
+        }),
+      },
+      { requiresAuth: true },
+    ),
   );
 }
 
@@ -281,6 +457,18 @@ export function saveParentCallSession(value: {
   childProfileImage: string | null;
 }) {
   sessionStorage.setItem(PARENT_CALL_SESSION_STORAGE_KEY, JSON.stringify(value));
+  try {
+    localStorage.setItem(
+      ACTIVE_PARENT_CALL_STORAGE_KEY,
+      JSON.stringify({
+        callRoomId: value.session.callRoomId,
+        childId: value.session.childId,
+      } satisfies ActiveParentCall),
+    );
+  } catch {
+    // Do not block a successfully created call when persistent storage is
+    // unavailable. The session-scoped call data remains usable.
+  }
 }
 
 export function readParentCallSession() {
@@ -299,6 +487,6 @@ export function readParentCallSession() {
 }
 
 export function clearCallSessionStorage() {
-  sessionStorage.removeItem(PARENT_CALL_SESSION_STORAGE_KEY);
+  clearParentCallSessionStorage();
   sessionStorage.removeItem(GUEST_SESSION_TOKEN_STORAGE_KEY);
 }

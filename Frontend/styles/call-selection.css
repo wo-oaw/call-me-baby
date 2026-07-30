@@ -278,3 +278,62 @@
     font-size: 20px;
   }
 }
+
+/* 200% Windows scaling typically exposes a 960×540 CSS viewport on a
+   1920×1080 display. Keep the full selection path visible at that height. */
+@media (max-height: 700px) and (min-width: 601px) {
+  .call-target-page {
+    min-height: calc(100svh - var(--cmb-gnb-height));
+    padding-top: 18px;
+    padding-bottom: 24px;
+  }
+
+  .call-target-heading h1 {
+    font-size: clamp(26px, 4.2vh, 34px);
+    line-height: 1.25;
+  }
+
+  .call-target-list {
+    gap: clamp(14px, 2vw, 24px);
+    margin-top: 16px;
+  }
+
+  .call-target-card {
+    width: min(27vw, 230px);
+    height: min(43vh, 270px);
+    min-height: 220px;
+    flex-basis: min(27vw, 230px);
+    padding: 18px 20px 16px;
+    border-width: 5px;
+    border-radius: 17px;
+  }
+
+  .call-target-avatar {
+    width: min(25vh, 156px);
+    height: min(25vh, 156px);
+    flex-basis: min(25vh, 156px);
+  }
+
+  .call-target-card strong {
+    margin-top: 14px;
+    font-size: clamp(24px, 4.5vh, 31px);
+    line-height: 1.2;
+  }
+
+  .call-target-action {
+    min-height: 58px;
+    gap: 6px;
+    padding-top: 14px;
+  }
+
+  .call-target-action > button {
+    min-height: 44px;
+    padding: 8px 28px;
+    border-radius: 14px;
+    font-size: 18px;
+  }
+
+  .call-target-error {
+    font-size: 12px;
+  }
+}

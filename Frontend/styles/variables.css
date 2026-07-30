@@ -1,6 +1,13 @@
 :root {
+  --color-bg-main: #fffcf6;
+  --color-vanilla-cream: #fff6cf;
+  --color-creamy-yellow: #ffe7a3;
+  --color-soft-lemon: #ffeeb0;
+  --color-oat-beige: #f7eedf;
+  --color-soft-cocoa: #6b5b4a;
+
   --cmb-brand-primary: #ffc505;
-  --cmb-brand-secondary: #fff9ee;
+  --cmb-brand-secondary: var(--color-bg-main);
   --cmb-brand-primary-dim-1: rgb(255 197 5 / 7%);
   --cmb-brand-primary-dim-2: rgb(255 197 5 / 15%);
 
@@ -9,11 +16,11 @@
   --color-secondary-purple: #d9ccff;
   --color-secondary-green: #dff3c4;
   --color-secondary-pink: #ffe1e7;
-  --color-background: #fffdf6;
+  --color-background: var(--color-bg-main);
   --onboarding-ivory: var(--cmb-brand-secondary);
   --color-surface: #ffffff;
   --color-surface-muted: #f8f5ed;
-  --color-text-primary: #252525;
+  --color-text-primary: var(--color-soft-cocoa);
   --color-text-secondary: #6b6b6b;
   --color-text-soft: #96918a;
   --color-border: #e8e4dc;
