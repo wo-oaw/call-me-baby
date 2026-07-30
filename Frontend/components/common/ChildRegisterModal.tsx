@@ -140,29 +140,32 @@ export function ChildRegisterModal({
         aria-labelledby="child-register-title"
         onMouseDown={(event) => event.stopPropagation()}
       >
-        <div className="child-register-header">
-          <h2 id="child-register-title">아이 등록하기</h2>
-          <button className="child-register-close" type="button" onClick={onClose} aria-label="아이 등록 창 닫기">
-            <img src={FIGMA_ASSETS.close} alt="" />
-          </button>
-        </div>
+        <div className="child-register-modal-card">
+          <div className="child-register-modal-intro">
+            <div className="child-register-header">
+              <h2 id="child-register-title">아이 등록하기</h2>
+              <button className="child-register-close" type="button" onClick={onClose} aria-label="아이 등록 창 닫기">
+                <img src={FIGMA_ASSETS.close} alt="" />
+              </button>
+            </div>
 
-        <div className="child-register-profile" aria-label="프로필 캐릭터 등록">
-          <button className="child-register-profile-button" type="button" onClick={() => setIsCharacterPickerOpen(true)}>
-            <span className="child-register-avatar">
-              <img
-                src={selectedCharacter || FIGMA_ASSETS.registerAvatar}
-                className={selectedCharacter ? "child-register-character-image" : "child-register-placeholder-image"}
-                alt=""
-              />
-            </span>
-            <span className="child-register-avatar-edit">
-              <img src={FIGMA_ASSETS.registerAvatarEdit} alt="" />
-            </span>
-          </button>
-        </div>
+            <div className="child-register-profile" aria-label="프로필 캐릭터 등록">
+              <button className="child-register-profile-button" type="button" onClick={() => setIsCharacterPickerOpen(true)}>
+                <span className="child-register-avatar">
+                  <img
+                    src={selectedCharacter || FIGMA_ASSETS.registerAvatar}
+                    className={selectedCharacter ? "child-register-character-image" : "child-register-placeholder-image"}
+                    alt=""
+                  />
+                </span>
+                <span className="child-register-avatar-edit">
+                  <img src={FIGMA_ASSETS.registerAvatarEdit} alt="" />
+                </span>
+              </button>
+            </div>
+          </div>
 
-        <form className="child-register-form" onSubmit={handleSubmit}>
+          <form className="child-register-form" onSubmit={handleSubmit}>
           <label className="child-register-field">
             <span>아이 이름</span>
             <input
@@ -224,7 +227,8 @@ export function ChildRegisterModal({
           <button className="button button-primary child-register-submit" type="submit" disabled={!isComplete || submitting}>
             {submitting ? "등록 중..." : "등록 완료"}
           </button>
-        </form>
+          </form>
+        </div>
 
         <CharacterPickerModal
           open={isCharacterPickerOpen}
