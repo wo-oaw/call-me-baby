@@ -12,9 +12,12 @@ export function DevBypassLoginButton() {
     return null;
   }
 
-  const bypassLogin = () => {
-    completeLogin(DEV_BYPASS_TOKEN);
-    navigate(ROUTES.home, { replace: true });
+  const bypassLogin = async () => {
+    const isAuthenticated = await completeLogin(DEV_BYPASS_TOKEN);
+
+    if (isAuthenticated) {
+      navigate(ROUTES.home, { replace: true });
+    }
   };
 
   return (

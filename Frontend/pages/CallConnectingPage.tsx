@@ -13,8 +13,10 @@ import {
 } from "../api/callRooms";
 import cameraIcon from "../assets/parent-video-call/camera.svg";
 import microphoneIcon from "../assets/parent-video-call/microphone.svg";
+import copyIcon from "../src/assets/call/copy.svg";
 import { Button } from "../components/common/Button";
 import { CallControlButton } from "../components/common/CallControlButton";
+import { LoadingDots } from "../components/common/LoadingDots";
 import { LiveKitRoomProvider } from "../components/video-call/LiveKitRoomProvider";
 import { FIGMA_ASSETS } from "../constants/figmaAssets";
 import { ROUTES } from "../constants/routes";
@@ -52,13 +54,7 @@ export function CallConnectingPage() {
     if (!callData) navigate(ROUTES.call, { replace: true });
   }, [callData, navigate]);
 
-  if (!callData) {
-    return (
-      <div className="call-selection-state">
-        통화방 정보를 불러오는 중이에요.
-      </div>
-    );
-  }
+  if (!callData) return null;
 
   const leaveCall = async () => {
     try {
@@ -140,8 +136,15 @@ function CallConnectingExperience({
           <img src={profileImage} alt="" />
           <h1>{callData.childName}와 연결 중</h1>
         </div>
-        <span className="call-loading-status" role="status">
-          아이가 들어오면 통화 화면으로 이동해요
+        <span
+          className="call-loading-status"
+          role="status"
+          aria-live="polite"
+        >
+          <LoadingDots className="call-loading-dots" />
+          <span className="sr-only">
+            아이가 들어오기를 기다리고 있어요.
+          </span>
         </span>
       </header>
 
@@ -193,8 +196,18 @@ function CallConnectingExperience({
 
         <div className="call-waiting-link-card">
           <strong>영상통화 방 링크</strong>
-          <button type="button" onClick={() => void copyInviteLink()}>
-            <span aria-hidden="true">🔗</span>
+          <button
+            type="button"
+            aria-label={
+              copyStatus === "copied"
+                ? "영상통화 방 링크 복사됨"
+                : "영상통화 방 링크 복사"
+            }
+            onClick={() => void copyInviteLink()}
+          >
+            <span className="call-waiting-copy-icon" aria-hidden="true">
+              <img src={copyIcon} alt="" />
+            </span>
             <u>{callData.session.inviteUrl}</u>
           </button>
           <span className="sr-only" aria-live="polite">

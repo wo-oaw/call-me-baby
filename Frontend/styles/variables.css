@@ -1,11 +1,16 @@
 :root {
+  --cmb-brand-primary: #ffc505;
+  --cmb-brand-secondary: #fff9ee;
+  --cmb-brand-primary-dim-1: rgb(255 197 5 / 7%);
+  --cmb-brand-primary-dim-2: rgb(255 197 5 / 15%);
+
   --color-primary: #ffd84d;
   --color-primary-dark: #e3b800;
   --color-secondary-purple: #d9ccff;
   --color-secondary-green: #dff3c4;
   --color-secondary-pink: #ffe1e7;
   --color-background: #fffdf6;
-  --onboarding-ivory: #fffaf0;
+  --onboarding-ivory: var(--cmb-brand-secondary);
   --color-surface: #ffffff;
   --color-surface-muted: #f8f5ed;
   --color-text-primary: #252525;
@@ -33,9 +38,9 @@
   --cmb-page-gutter: 60px;
   --cmb-gnb-icon-muted: #dcdcdc;
   --cmb-gnb-label-muted: #888888;
-  --cmb-gnb-icon-active: #ffc505;
+  --cmb-gnb-icon-active: var(--cmb-brand-primary);
   --cmb-gnb-label-active: #222222;
-  --cmb-gnb-active-surface: rgb(255 197 5 / 15%);
+  --cmb-gnb-active-surface: var(--cmb-brand-primary-dim-2);
   --cmb-font-family: Pretendard, "Noto Sans KR", Inter, sans-serif;
   --cmb-call-surface: #fef8ef;
   --cmb-call-button: #fff0cb;
@@ -43,10 +48,10 @@
 
   /* Public child experience tokens. See CALLMEBABY_CHILD_UI_SPEC.md. */
   --cmb-child-page: #fef8ef;
-  --cmb-child-entry-page: #fff9ee;
+  --cmb-child-entry-page: var(--cmb-brand-secondary);
   --cmb-child-surface: #ffffff;
   --cmb-child-character: #ffd95a;
-  --cmb-child-brand: #ffc505;
+  --cmb-child-brand: var(--cmb-brand-primary);
   --cmb-child-action-soft: #ffe89e;
   --cmb-child-danger: #f04033;
   --cmb-child-danger-hover: #d93429;

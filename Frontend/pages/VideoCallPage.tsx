@@ -61,18 +61,14 @@ export function VideoCallPage() {
 
     try {
       const session = await createCallRoom(selectedChild.id);
-      saveParentCallSession({
+      const callData = {
         childName: selectedChild.name,
         childProfileImage: selectedChild.profileImage,
         session,
-      });
-      navigate(ROUTES.callConnecting, {
-        state: {
-          childName: selectedChild.name,
-          childProfileImage: selectedChild.profileImage,
-          session,
-        },
-      });
+      };
+
+      saveParentCallSession(callData);
+      navigate(ROUTES.callConnecting, { state: callData });
     } catch (error: unknown) {
       setStatus("error");
       setErrorMessage(
