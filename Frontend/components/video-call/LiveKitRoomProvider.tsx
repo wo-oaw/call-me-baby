@@ -7,6 +7,7 @@ import type { CallRole } from "../../api/callRooms";
 import "../../styles/livekit-call.css";
 
 type LiveKitRoomProviderProps = {
+  className?: string;
   role: CallRole;
   livekitUrl: string;
   livekitToken: string;
@@ -15,6 +16,7 @@ type LiveKitRoomProviderProps = {
 };
 
 export function LiveKitRoomProvider({
+  className = "",
   role,
   livekitUrl,
   livekitToken,
@@ -22,7 +24,10 @@ export function LiveKitRoomProvider({
   onError,
 }: LiveKitRoomProviderProps) {
   return (
-    <div className="livekit-call-root" data-participant-role={role}>
+    <div
+      className={`livekit-call-root${className ? ` ${className}` : ""}`}
+      data-participant-role={role}
+    >
       <LiveKitRoom
         audio
         connect
