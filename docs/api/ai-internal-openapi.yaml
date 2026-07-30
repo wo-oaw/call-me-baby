@@ -158,6 +158,33 @@ paths:
         '409': { $ref: '#/components/responses/QuestionPoolExhaustedError' }
         '422': { $ref: '#/components/responses/ValidationError' }
         '503': { $ref: '#/components/responses/StoreUnavailableError' }
+  /internal/ai/topic-sessions/{callRoomId}/interest-candidates:
+    parameters:
+      - { $ref: '#/components/parameters/CallRoomId' }
+    post:
+      tags: [Topic Sessions]
+      operationId: summarizePostCallInterestCandidates
+      summary: 통화 후 부모 확인용 관심사 후보 종합
+      description: |
+        Redis 토픽 세션에 누적된 반복 발화, 명시적 선호, `CONTINUE/SKIP`, 기존 ACTIVE
+        관심사 관계를 종합합니다. 결과는 관심사를 자동 등록하지 않으며 Spring이 `PENDING`
+        후보로 저장한 뒤 부모가 최종 승인하거나 거절합니다.
+
+        같은 세션 상태에는 같은 후보와 점수를 반환하는 읽기 전용 연산입니다. 원문 발화는
+        부모에게 근거를 제시하기 위한 내부 응답에만 포함하며 운영 로그에는 남기지 않습니다.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PostCallInterestCandidatesRequest' }
+            example:
+              childId: 7
+      responses:
+        '200': { $ref: '#/components/responses/PostCallInterestCandidatesSuccess' }
+        '400': { $ref: '#/components/responses/DomainError' }
+        '401': { $ref: '#/components/responses/UnauthorizedError' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+        '503': { $ref: '#/components/responses/StoreUnavailableError' }
   /internal/ai/topic-sessions/{callRoomId}:
     parameters:
       - { $ref: '#/components/parameters/CallRoomId' }
@@ -266,6 +293,11 @@ components:
       content:
         application/json:
           schema: { $ref: '#/components/schemas/QuestionGenerationResponse' }
+    PostCallInterestCandidatesSuccess:
+      description: 부모 확인 대상으로 선정된 통화 후 관심사 후보와 제외 근거
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/PostCallInterestCandidatesResponse' }
     SessionSuccess:
       description: 현재 토픽 세션
       content:
@@ -437,6 +469,12 @@ components:
           maxLength: 128
           description: 질문 생성 요청 멱등 키
         count: { type: integer, minimum: 2, maximum: 3, default: 3 }
+    PostCallInterestCandidatesRequest:
+      type: object
+      additionalProperties: false
+      required: [childId]
+      properties:
+        childId: { type: integer, minimum: 1 }
     ProcessEventResponse:
       type: object
       additionalProperties: false
@@ -468,6 +506,14 @@ components:
       properties:
         success: { type: boolean, const: true }
         data: { $ref: '#/components/schemas/QuestionGenerationData' }
+        error: { type: 'null' }
+    PostCallInterestCandidatesResponse:
+      type: object
+      additionalProperties: false
+      required: [success, data, error]
+      properties:
+        success: { type: boolean, const: true }
+        data: { $ref: '#/components/schemas/PostCallInterestCandidatesData' }
         error: { type: 'null' }
     SessionResponse:
       type: object
@@ -589,6 +635,170 @@ components:
           items: { $ref: '#/components/schemas/GeneratedQuestion' }
         evidence: { $ref: '#/components/schemas/QuestionGenerationEvidence' }
         safety: { $ref: '#/components/schemas/QuestionSafetyResult' }
+    PostCallInterestCandidatesData:
+      type: object
+      additionalProperties: false
+      required:
+        - schemaVersion
+        - policyVersion
+        - scoreVersion
+        - callRoomId
+        - childId
+        - evaluatedTopicCount
+        - candidateCount
+        - excludedTopicCount
+        - exclusionReasonCounts
+        - candidates
+        - excludedTopics
+      properties:
+        schemaVersion: { type: string, const: '1.0' }
+        policyVersion: { type: string, const: post-call-interest-v1 }
+        scoreVersion: { type: string, const: post-call-interest-score-v1 }
+        callRoomId: { type: integer, minimum: 1 }
+        childId: { type: integer, minimum: 1 }
+        evaluatedTopicCount: { type: integer, minimum: 0 }
+        candidateCount: { type: integer, minimum: 0 }
+        excludedTopicCount: { type: integer, minimum: 0 }
+        exclusionReasonCounts:
+          type: object
+          additionalProperties: { type: integer, minimum: 0 }
+        candidates:
+          type: array
+          items: { $ref: '#/components/schemas/PostCallInterestCandidate' }
+        excludedTopics:
+          type: array
+          items: { $ref: '#/components/schemas/PostCallExcludedTopic' }
+    PostCallInterestCandidate:
+      type: object
+      additionalProperties: false
+      required:
+        - topicKey
+        - topicName
+        - catalogInterestName
+        - categoryCode
+        - categoryName
+        - relationToActive
+        - relatedActiveInterest
+        - utteranceCount
+        - preferenceCounts
+        - realtimeDecisionCounts
+        - matchTypes
+        - matchedAliases
+        - maxSemanticSimilarity
+        - evidenceEventIds
+        - evidenceUtteranceIndexes
+        - evidence
+        - eligibleReasons
+        - score
+        - scoreVersion
+        - rank
+      properties:
+        topicKey: { type: string }
+        topicName: { type: string }
+        catalogInterestName: { type: string }
+        categoryCode: { type: [string, 'null'] }
+        categoryName: { type: [string, 'null'] }
+        relationToActive: { $ref: '#/components/schemas/RelationToActive' }
+        relatedActiveInterest:
+          oneOf:
+            - { $ref: '#/components/schemas/RelatedActiveInterest' }
+            - { type: 'null' }
+        utteranceCount: { type: integer, minimum: 1 }
+        preferenceCounts: { $ref: '#/components/schemas/PostCallPreferenceCounts' }
+        realtimeDecisionCounts: { $ref: '#/components/schemas/PostCallDecisionCounts' }
+        matchTypes:
+          type: array
+          uniqueItems: true
+          items: { type: string }
+        matchedAliases:
+          type: array
+          uniqueItems: true
+          items: { type: string }
+        maxSemanticSimilarity: { type: [number, 'null'], minimum: 0, maximum: 1 }
+        evidenceEventIds:
+          type: array
+          uniqueItems: true
+          items: { type: string }
+        evidenceUtteranceIndexes:
+          type: array
+          uniqueItems: true
+          items: { type: integer, minimum: 0 }
+        evidence:
+          type: array
+          items: { $ref: '#/components/schemas/PostCallInterestEvidence' }
+        eligibleReasons:
+          type: array
+          uniqueItems: true
+          items:
+            type: string
+            enum:
+              - PARENT_CONTINUE
+              - EXPLICIT_POSITIVE
+              - REPEATED_UTTERANCES
+              - RELATED_TO_ACTIVE
+              - PARENT_SKIP_PENALTY
+        score: { type: number, minimum: 0, maximum: 1 }
+        scoreVersion: { type: string, const: post-call-interest-score-v1 }
+        rank: { type: integer, minimum: 1 }
+    PostCallPreferenceCounts:
+      type: object
+      additionalProperties: false
+      required: [POSITIVE, NEGATIVE, UNKNOWN, CONFLICT]
+      properties:
+        POSITIVE: { type: integer, minimum: 0 }
+        NEGATIVE: { type: integer, minimum: 0 }
+        UNKNOWN: { type: integer, minimum: 0 }
+        CONFLICT: { type: integer, minimum: 0 }
+    PostCallDecisionCounts:
+      type: object
+      additionalProperties: false
+      required: [CONTINUE, SKIP, NONE]
+      properties:
+        CONTINUE: { type: integer, minimum: 0 }
+        SKIP: { type: integer, minimum: 0 }
+        NONE: { type: integer, minimum: 0 }
+    PostCallInterestEvidence:
+      type: object
+      additionalProperties: false
+      required:
+        - eventId
+        - utteranceIndex
+        - text
+        - preference
+        - matchTypes
+        - matchedAliases
+        - semanticSimilarity
+        - categoryCode
+        - categoryName
+      properties:
+        eventId: { type: string }
+        utteranceIndex: { type: integer, minimum: 0 }
+        text: { type: string, maxLength: 2000 }
+        preference: { type: string, enum: [POSITIVE, NEGATIVE, UNKNOWN, CONFLICT] }
+        matchTypes:
+          type: array
+          items: { type: string }
+        matchedAliases:
+          type: array
+          items: { type: string }
+        semanticSimilarity: { type: [number, 'null'], minimum: 0, maximum: 1 }
+        categoryCode: { type: [string, 'null'] }
+        categoryName: { type: [string, 'null'] }
+    PostCallExcludedTopic:
+      type: object
+      additionalProperties: false
+      required: [topicKey, catalogInterestName, reason]
+      properties:
+        topicKey: { type: string }
+        catalogInterestName: { type: string }
+        reason:
+          type: string
+          enum:
+            - SAME_AS_ACTIVE
+            - PREFERENCE_CONFLICT
+            - EXPLICIT_NEGATIVE_ONLY
+            - SKIP_ONLY
+            - INSUFFICIENT_EVIDENCE
     GeneratedQuestion:
       type: object
       additionalProperties: false

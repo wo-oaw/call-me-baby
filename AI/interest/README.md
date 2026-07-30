@@ -303,6 +303,7 @@ python -m uvicorn topic_api:create_default_app --factory --host 127.0.0.1 --port
 - `POST /internal/ai/topic-sessions/{callRoomId}/prompts`: 실제 질문 노출 기록
 - `POST /internal/ai/topic-sessions/{callRoomId}/decisions`: 부모 응답 기록
 - `POST /internal/ai/topic-sessions/{callRoomId}/questions`: `CONTINUE` 토픽 후속 질문 생성
+- `POST /internal/ai/topic-sessions/{callRoomId}/interest-candidates`: 통화 후 관심사 후보 종합
 - `GET /internal/ai/topic-sessions/{callRoomId}`: 현재 세션 조회
 - `DELETE /internal/ai/topic-sessions/{callRoomId}`: 통화 종료 상태 삭제
 - `GET /health/live`, `GET /health/ready`: 프로세스·Redis 준비 상태 확인
@@ -333,3 +334,38 @@ Redis 키는 `ai:call:{callRoomId}:topic-session:v1` 형식을 사용한다. 운
 Spring이 AI 내부 문맥을 다시 조립하지 않는다. `questionSetId`를 멱등 키로 사용해
 재시도에는 저장된 결과를 반환한다. 생성 질문은 토픽별로 누적하고 다음 질문 생성 시
 최근 질문에서 제외한다.
+
+## 통화 후 관심사 후보 종합 MVP
+
+통화 종료 시 Redis 토픽 세션을 읽어 부모가 최종 확인할 후보만 종합한다. 이
+연산은 세션을 변경하지 않으므로 같은 상태로 재호출하면 같은 후보와 점수를 반환한다.
+
+후보 포함 기준은 다음 중 하나다.
+
+- 부모의 `CONTINUE`가 한 번 이상 있음
+- 아이의 명시적 긍정 표현이 한 번 이상 있음
+- 서로 다른 아이 발화에서 같은 토픽이 두 번 이상 반복됨
+
+`SAME_AS_ACTIVE`, 긍정·부정 충돌, 명시적 부정만 있는 토픽, 다른 근거 없는
+`SKIP` 토픽은 제외한다. `RELATED_TO_ACTIVE`는 점수만 보강하며 단독 후보 근거로
+사용하지 않는다. `SKIP`이 있어도 긍정 또는 반복 근거가 있으면 감점한 후보로 남긴다.
+
+초기 점수는 `post-call-interest-score-v1`로 고정한다. 정확도 보증값이 아니라 부모
+검토 후보의 정렬값이며 최종 승인 기준으로 사용하지 않는다.
+
+| 신호 | 점수 |
+| --- | ---: |
+| `CONTINUE` 한 번 이상 | +0.30 |
+| 명시적 긍정 한 번 이상 | +0.35 |
+| 서로 다른 발화 2회 이상 | +0.25 |
+| 3회째부터 추가 반복 | 회당 +0.05, 최대 +0.10 |
+| `RELATED_TO_ACTIVE` | +0.05 |
+| E5 최대 유사도 | 유사도 × 0.05 |
+| `SKIP` 한 번 이상 | -0.15 |
+
+최종 값은 0~1로 제한하고 소수 넷째 자리까지 반환한다. 부모 승인·거절 데이터가
+쌓이면 버전을 올려 가중치를 재조정하고 기존 결과의 재현성을 유지한다.
+
+응답에는 점수뿐 아니라 발화·부모 응답·기존 관심사 관계와 제외 사유를 함께 담는다.
+AI는 관심사를 자동으로 `ACTIVE`로 만들지 않으며 Spring이 `PENDING`으로 저장한 뒤
+부모의 승인 또는 거절을 받는다.

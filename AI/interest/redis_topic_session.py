@@ -202,6 +202,15 @@ class RedisTopicSessionManager:
         snapshot["storage"] = "REDIS"
         return snapshot
 
+    def summarize_interest_candidates(
+        self,
+        call_room_id: int,
+        child_id: int,
+    ) -> dict[str, Any]:
+        """Redis 세션을 변경하지 않고 통화 후 관심사 후보를 종합"""
+        manager = self._read_manager(call_room_id)
+        return manager.summarize_interest_candidates(call_room_id, child_id)
+
     def generate_questions(
         self,
         *,

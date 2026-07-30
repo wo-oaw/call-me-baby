@@ -11,6 +11,7 @@ from math import isfinite
 from threading import RLock
 from typing import Any
 
+from post_call_interest import PostCallInterestAnalyzer
 from question_service import QuestionRequest, QuestionService, TemplateQuestionService
 from topic_pipeline import TopicPipeline
 
@@ -609,6 +610,17 @@ class InMemoryTopicSessionManager:
         session = self._existing_session(call_room_id, child_id)
         with session.lock:
             return self._snapshot(session)
+
+    def summarize_interest_candidates(
+        self,
+        call_room_id: int,
+        child_id: int,
+    ) -> dict[str, Any]:
+        """누적 세션을 부모 확인용 통화 후 관심사 후보로 종합"""
+        session = self._existing_session(call_room_id, child_id)
+        with session.lock:
+            state = self._persisted_state(session)
+        return PostCallInterestAnalyzer().analyze(state)
 
     def _persisted_state(self, session: _SessionState) -> dict[str, Any]:
         """Redis에서도 복원할 수 있는 JSON 호환 상태를 생성"""
