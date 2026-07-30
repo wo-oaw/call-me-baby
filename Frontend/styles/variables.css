@@ -39,10 +39,16 @@
   --radius-sm: 8px;
   --radius-md: 12px;
   --radius-lg: 20px;
-  --header-height: 64px;
+  --header-height: 96px;
 
-  --cmb-gnb-height: 160px;
-  --cmb-page-gutter: 48px;
+  --cmb-gnb-height: 96px;
+  --cmb-page-gutter: 40px;
+  --cmb-page-max-width: 960px;
+  --cmb-content-max-width: 880px;
+  --cmb-gnb-logo-width: 180px;
+  --cmb-gnb-slot-size: 44px;
+  --cmb-gnb-icon-size: 29px;
+  --cmb-gnb-gap: 36px;
   --cmb-gnb-icon-muted: #dcdcdc;
   --cmb-gnb-label-muted: #888888;
   --cmb-gnb-icon-active: var(--cmb-brand-primary);
