@@ -5,6 +5,7 @@ import memoSavedImage from "../../assets/video-call/post-call/memo-saved.webp";
 import searchIcon from "../../assets/video-call/post-call/search.svg";
 
 type PostCallFlowProps = {
+  childName: string;
   onComplete: () => void;
 };
 
@@ -62,15 +63,8 @@ const INTEREST_CATEGORIES: InterestCategory[] = [
   },
 ];
 
-const INITIAL_MEMO = [
-  "우와! 정말 멋지게 그렸네. 색깔도 예쁘게 골랐고",
-  "서윤이가 그리고 싶은 걸 자유롭게 표현한 모습이 참 보기 좋아.",
-  "이렇게 끝까지 집중해서 완성한 것도 정말 대단해. 앞으로도 마음껏 상상하고 즐겁게 그려보자!",
-  "서윤이 그림은 세상에 하나뿐인 특별한 작품이야.",
-].join("\n");
-
-export function PostCallFlow({ onComplete }: PostCallFlowProps) {
-  const [memo, setMemo] = useState(INITIAL_MEMO);
+export function PostCallFlow({ childName, onComplete }: PostCallFlowProps) {
+  const [memo, setMemo] = useState("");
   const [interestModalOpen, setInterestModalOpen] = useState(false);
   const [selectedInterests, setSelectedInterests] = useState<string[]>([]);
   const [saved, setSaved] = useState(false);
@@ -103,7 +97,7 @@ export function PostCallFlow({ onComplete }: PostCallFlowProps) {
       <section aria-labelledby="post-call-title" aria-modal="true" className="post-call-dialog" role="dialog">
         <div aria-hidden="true" className="post-call-tape" />
         <div className="post-call-paper">
-          <h1 id="post-call-title">서윤이와의 통화는 어땠나요?</h1>
+          <h1 id="post-call-title">{childName}와의 통화는 어땠나요?</h1>
           <label className="post-call-memo-field">
             <span className="sr-only">통화 메모</span>
             <textarea
