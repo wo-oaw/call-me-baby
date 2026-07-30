@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { exchangeOAuthLoginCode } from "../api/auth";
 import { useAuth } from "../auth/AuthContext";
+import { ErrorState } from "../components/common/ErrorState";
 import { ROUTES } from "../constants/routes";
 
 export function OAuthCallbackPage() {
@@ -9,8 +10,7 @@ export function OAuthCallbackPage() {
   const navigate = useNavigate();
   const { completeLogin } = useAuth();
 
-  const [message, setMessage] =
-    useState("로그인 처리 중입니다.");
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   // React 개발 모드에서 요청이 두 번 실행되는 현상 방지
   const exchangeStartedRef = useRef(false);
@@ -25,24 +25,30 @@ export function OAuthCallbackPage() {
     const loginCode = searchParams.get("loginCode");
 
     if (!loginCode) {
-      setMessage("로그인 코드가 없습니다.");
+      setErrorMessage("로그인 코드가 없습니다.");
       return;
     }
 
     const exchangeLoginCode = async () => {
       try {
         const accessToken = await exchangeOAuthLoginCode(loginCode);
-        completeLogin(accessToken);
+        const isAuthenticated = await completeLogin(accessToken);
+
+        if (!isAuthenticated) {
+          setErrorMessage("로그인 정보를 확인하지 못했습니다.");
+          return;
+        }
+
         navigate(ROUTES.home, {
           replace: true,
         });
       } catch (error) {
         if (error instanceof Error) {
-          setMessage(error.message);
+          setErrorMessage(error.message);
           return;
         }
 
-        setMessage(
+        setErrorMessage(
           "로그인 처리 중 오류가 발생했습니다."
         );
       }
@@ -51,9 +57,17 @@ export function OAuthCallbackPage() {
     exchangeLoginCode();
   }, [completeLogin, navigate, searchParams]);
 
+  if (!errorMessage) {
+    return null;
+  }
+
   return (
-    <main>
-      <p>{message}</p>
+    <main className="main-content narrow-page">
+      <ErrorState
+        title="로그인하지 못했어요."
+        description={errorMessage}
+        onRetry={() => navigate(ROUTES.login, { replace: true })}
+      />
     </main>
   );
 }

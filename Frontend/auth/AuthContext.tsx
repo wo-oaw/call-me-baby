@@ -29,7 +29,7 @@ type AuthContextValue = {
   status: AuthStatus;
   errorMessage: string | null;
   hasAccessToken: boolean;
-  completeLogin: (accessToken: string) => void;
+  completeLogin: (accessToken: string) => Promise<boolean>;
   reloadUser: () => Promise<void>;
   logout: () => Promise<void>;
 };
@@ -74,7 +74,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
     if (isDevBypassToken(initialToken)) {
       setUser(DEV_BYPASS_USER);
       setStatus("authenticated");
-      return;
+      return true;
     }
 
     try {
@@ -94,7 +94,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
           if (requestSequence === requestSequenceRef.current) {
             clearAuthState();
           }
-          return;
+          return false;
         }
 
         setAccessToken(activeToken);
@@ -103,7 +103,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
       }
 
       if (requestSequence !== requestSequenceRef.current) {
-        return;
+        return false;
       }
 
       if (currentUser.provider) {
@@ -114,14 +114,16 @@ export function AuthProvider({ children }: AuthProviderProps) {
 
       setUser(currentUser);
       setStatus("authenticated");
+      return true;
     } catch {
       if (requestSequence !== requestSequenceRef.current) {
-        return;
+        return false;
       }
 
       // A token that cannot be verified must never grant access to protected
       // routes. Clear it for network errors and malformed API responses too.
       clearAuthState();
+      return false;
     }
   }, [clearAuthState]);
 
@@ -141,11 +143,11 @@ export function AuthProvider({ children }: AuthProviderProps) {
     void loadUser(accessToken);
   }, [clearAuthState, loadUser]);
 
-  const completeLogin = useCallback((accessToken: string) => {
+  const completeLogin = useCallback(async (accessToken: string) => {
     setAccessToken(accessToken);
     setHasAccessToken(true);
     hydratedTokenRef.current = accessToken;
-    void loadUser(accessToken);
+    return loadUser(accessToken);
   }, [loadUser]);
 
   const reloadUser = useCallback(async () => {
