@@ -11,6 +11,11 @@
   min-height: calc(100svh - var(--figma-header-height));
 }
 
+.app-shell:has(.diary-flow-page) .main-content,
+.app-shell:has(.diary-detail-page) .main-content {
+  width: min(100%, 1920px);
+}
+
 .app-shell:has(.diary-detail-page) .main-content {
   padding-bottom: 0;
 }
@@ -18,7 +23,7 @@
 .diary-flow-page {
   min-height: calc(100svh - var(--figma-header-height));
   position: relative;
-  margin: -48px calc(var(--cmb-page-gutter) * -1) -80px;
+  margin: -32px calc(var(--cmb-page-gutter) * -1) -56px;
   overflow: clip;
   isolation: isolate;
   background: var(--color-bg-main);
@@ -97,7 +102,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 30px;
+  gap: 20px;
   position: relative;
   z-index: 8;
   margin-top: 28px;
@@ -133,7 +138,7 @@
   border: 3px solid transparent;
   border-radius: 50%;
   background: #f5f1e8;
-  font-size: 24px;
+  font-size: 21px;
 }
 
 .diary-child-filter button > span img,
