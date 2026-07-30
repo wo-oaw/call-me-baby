@@ -2,10 +2,7 @@ import { Link } from "react-router-dom";
 import type { Child } from "../../api/children";
 import type { DiarySummary } from "../../api/diaries";
 import { ROUTES } from "../../constants/routes";
-import {
-  diaryTitle,
-  formatDiaryDate,
-} from "../../utils/diaryFormat";
+import { formatDiaryDate } from "../../utils/diaryFormat";
 import { DiaryImage } from "../diary/DiaryImage";
 
 type DiaryCardProps = {
@@ -14,13 +11,13 @@ type DiaryCardProps = {
 };
 
 export function DiaryCard({ diary, child }: DiaryCardProps) {
-  const title = diaryTitle(diary.title);
+  const childName = child?.name ?? diary.childName;
 
   return (
     <Link
       className={`diary-polaroid diary-polaroid-${diary.id % 3}`}
       to={ROUTES.diaryDetail(diary.id)}
-      aria-label={`${title} 상세보기`}
+      aria-label={`${childName}의 ${formatDiaryDate(diary.diaryDate, diary.callStartedAt)} 그림일기 상세보기`}
     >
       <span className="diary-tape" aria-hidden="true" />
       <DiaryImage
@@ -32,11 +29,11 @@ export function DiaryCard({ diary, child }: DiaryCardProps) {
           {child?.profileImage ? (
             <img src={child.profileImage} alt="" />
           ) : (
-            child?.name.slice(0, 1) ?? diary.childName.slice(0, 1)
+            childName.slice(0, 1)
           )}
         </span>
         <span className="diary-polaroid-copy">
-          <strong>{title}</strong>
+          <strong>{childName}</strong>
           <time dateTime={diary.diaryDate}>
             {formatDiaryDate(diary.diaryDate, diary.callStartedAt)}
           </time>
