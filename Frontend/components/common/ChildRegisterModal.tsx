@@ -169,6 +169,7 @@ export function ChildRegisterModal({
               value={form.name}
               onChange={(event) => updateField("name", event.target.value)}
               placeholder="닉네임"
+              maxLength={10}
               autoFocus
               required
             />
