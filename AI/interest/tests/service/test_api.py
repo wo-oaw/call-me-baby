@@ -159,7 +159,12 @@ class TopicApiTest(unittest.TestCase):
         response = self.client.post(
             "/internal/ai/topic-sessions/101/questions",
             headers=AUTH_HEADERS,
-            json={"childId": 7, "promptId": "prompt-001", "count": 2},
+            json={
+                "childId": 7,
+                "promptId": "prompt-001",
+                "questionSetId": "questions-001",
+                "count": 2,
+            },
         )
 
         self.assertEqual(200, response.status_code)
@@ -172,7 +177,12 @@ class TopicApiTest(unittest.TestCase):
         response = self.client.post(
             "/internal/ai/topic-sessions/101/questions",
             headers=AUTH_HEADERS,
-            json={"childId": 7, "promptId": "prompt-001", "count": 1},
+            json={
+                "childId": 7,
+                "promptId": "prompt-001",
+                "questionSetId": "questions-001",
+                "count": 1,
+            },
         )
 
         self.assertEqual(422, response.status_code)

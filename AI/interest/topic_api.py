@@ -114,6 +114,11 @@ class ParentDecisionRequest(ApiModel):
 class QuestionGenerationRequest(ApiModel):
     child_id: int = Field(alias="childId", gt=0)
     prompt_id: str = Field(alias="promptId", min_length=1, max_length=128)
+    question_set_id: str = Field(
+        alias="questionSetId",
+        min_length=1,
+        max_length=128,
+    )
     count: int = Field(default=3, ge=2, le=3)
 
 
@@ -299,6 +304,7 @@ def create_app(
                 call_room_id=call_room_id,
                 child_id=request.child_id,
                 prompt_id=request.prompt_id,
+                question_set_id=request.question_set_id,
                 count=request.count,
             )
         )

@@ -135,11 +135,12 @@ paths:
       summary: 선택한 토픽의 후속 질문 생성
       description: |
         부모가 `CONTINUE`로 선택한 토픽에 대해 2~3개의 후속 질문을 생성합니다.
-        Spring은 `childId`, 노출된 토픽 확인 문구의 `promptId`, 질문 개수만 전달합니다.
+        Spring은 `childId`, 노출된 토픽 확인 문구의 `promptId`, `questionSetId`, 질문 개수만 전달합니다.
         AI는 Redis 세션에서 토픽, 근거 발화, 기존 관심사 관계를 직접 복원합니다.
 
-        현재는 버전이 고정된 `TEMPLATE_ONLY` 방식이며 같은 세션 상태와 요청에는
-        같은 질문을 반환합니다. 생성 질문 이력 저장과 호출 간 중복 제거는 아직 적용하지 않습니다.
+        `questionSetId`는 생성 요청 멱등 키입니다. 같은 ID와 같은 요청의 재전송은 저장된
+        결과를 반환하며, 다른 payload에 같은 ID를 사용하면 `400`으로 거절합니다.
+        생성된 질문은 Redis 세션에 저장하고 같은 토픽의 다음 생성에서 제외합니다.
       requestBody:
         required: true
         content:
@@ -148,6 +149,7 @@ paths:
             example:
               childId: 7
               promptId: prompt-001
+              questionSetId: questions-001
               count: 3
       responses:
         '200': { $ref: '#/components/responses/QuestionGenerationSuccess' }
@@ -425,10 +427,15 @@ components:
     QuestionGenerationRequest:
       type: object
       additionalProperties: false
-      required: [childId, promptId]
+      required: [childId, promptId, questionSetId]
       properties:
         childId: { type: integer, minimum: 1 }
         promptId: { type: string, minLength: 1, maxLength: 128 }
+        questionSetId:
+          type: string
+          minLength: 1
+          maxLength: 128
+          description: 질문 생성 요청 멱등 키
         count: { type: integer, minimum: 2, maximum: 3, default: 3 }
     ProcessEventResponse:
       type: object
@@ -543,10 +550,14 @@ components:
       additionalProperties: false
       required:
         - schemaVersion
+        - duplicateQuestionSet
         - callRoomId
         - childId
+        - questionSetId
         - promptId
         - topicKey
+        - requestedCount
+        - generatedAt
         - mode
         - generator
         - version
@@ -555,10 +566,14 @@ components:
         - safety
       properties:
         schemaVersion: { type: string, const: '1.0' }
+        duplicateQuestionSet: { type: boolean }
         callRoomId: { type: integer, minimum: 1 }
         childId: { type: integer, minimum: 1 }
+        questionSetId: { type: string }
         promptId: { type: string }
         topicKey: { type: string }
+        requestedCount: { type: integer, minimum: 2, maximum: 3 }
+        generatedAt: { type: string, format: date-time }
         mode:
           type: string
           enum:
@@ -577,8 +592,9 @@ components:
     GeneratedQuestion:
       type: object
       additionalProperties: false
-      required: [templateId, purpose, text]
+      required: [questionId, templateId, purpose, text]
       properties:
+        questionId: { type: string, minLength: 1, maxLength: 160 }
         templateId: { type: string }
         purpose: { type: string }
         text: { type: string, minLength: 1, maxLength: 100 }
@@ -742,7 +758,7 @@ components:
     TopicSession:
       type: object
       additionalProperties: false
-      required: [schemaVersion, storage, callRoomId, childId, processedEventCount, processedEventIds, topics, prompts]
+      required: [schemaVersion, storage, callRoomId, childId, processedEventCount, processedEventIds, topics, prompts, questionSets]
       properties:
         schemaVersion: { type: string, const: '1.0' }
         storage: { type: string, const: REDIS }
@@ -759,6 +775,45 @@ components:
         prompts:
           type: array
           items: { $ref: '#/components/schemas/PromptRecord' }
+        questionSets:
+          type: array
+          items: { $ref: '#/components/schemas/StoredQuestionSet' }
+    StoredQuestionSet:
+      type: object
+      additionalProperties: false
+      required:
+        - questionSetId
+        - promptId
+        - topicKey
+        - requestedCount
+        - generatedAt
+        - mode
+        - generator
+        - version
+        - questions
+        - evidence
+        - safety
+      properties:
+        questionSetId: { type: string }
+        promptId: { type: string }
+        topicKey: { type: string }
+        requestedCount: { type: integer, minimum: 2, maximum: 3 }
+        generatedAt: { type: string, format: date-time }
+        mode:
+          type: string
+          enum:
+            - TEMPLATE_ONLY
+            - TEMPLATE_PRIMARY_LLM_SHADOW
+            - LLM_PRIMARY_TEMPLATE_FALLBACK
+        generator: { type: string, enum: [TEMPLATE, LLM] }
+        version: { type: string }
+        questions:
+          type: array
+          minItems: 2
+          maxItems: 3
+          items: { $ref: '#/components/schemas/GeneratedQuestion' }
+        evidence: { $ref: '#/components/schemas/QuestionGenerationEvidence' }
+        safety: { $ref: '#/components/schemas/QuestionSafetyResult' }
     SessionTopic:
       type: object
       additionalProperties: false

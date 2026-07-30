@@ -208,15 +208,20 @@ class RedisTopicSessionManager:
         call_room_id: int,
         child_id: int,
         prompt_id: str,
+        question_set_id: str,
         count: int = 3,
     ) -> dict[str, Any]:
-        """Redis 세션 문맥으로 선택된 토픽의 질문을 생성한다."""
-        manager = self._read_manager(call_room_id)
-        return manager.generate_questions(
-            call_room_id=call_room_id,
-            child_id=child_id,
-            prompt_id=prompt_id,
-            count=count,
+        """생성 질문과 멱등 결과를 Redis 세션에 저장한다."""
+        return self._update(
+            call_room_id,
+            child_id,
+            lambda manager: manager.generate_questions(
+                call_room_id=call_room_id,
+                child_id=child_id,
+                prompt_id=prompt_id,
+                question_set_id=question_set_id,
+                count=count,
+            ),
         )
 
     def delete_session(self, call_room_id: int, child_id: int) -> bool:

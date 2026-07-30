@@ -130,10 +130,15 @@ class RedisTopicSessionTest(unittest.TestCase):
             call_room_id=101,
             child_id=7,
             prompt_id="prompt-001",
+            question_set_id="questions-001",
             count=2,
         )
         self.assertEqual("TEMPLATE_ONLY", generated["mode"])
         self.assertEqual(2, len(generated["questions"]))
+
+        restored = self.manager().get_snapshot(101, 7)
+        self.assertEqual(1, len(restored["questionSets"]))
+        self.assertEqual("questions-001", restored["questionSets"][0]["questionSetId"])
 
     def test_delete_checks_child_and_removes_key(self) -> None:
         manager = self.manager()
