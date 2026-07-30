@@ -1,22 +1,31 @@
 package com.callmebaby.conversation;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
+import java.util.UUID;
 
 import com.callmebaby.common.exception.BusinessException;
 import com.callmebaby.common.exception.ErrorCode;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.MediaType;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 
 /** 확정 아이 STT를 AI 토픽 세션 API로 전달 */
 public class AiTopicClient {
+    private static final Logger log = LoggerFactory.getLogger(AiTopicClient.class);
     public static final String INTERNAL_API_KEY_HEADER = "X-Internal-Api-Key";
+    public static final String REQUEST_ID_HEADER = "X-Request-Id";
     private static final String EVENT_PATH = "/internal/ai/topic-sessions/events";
     private static final String PROMPT_PATH = "/internal/ai/topic-sessions/{callRoomId}/prompts";
     private static final String DECISION_PATH = "/internal/ai/topic-sessions/{callRoomId}/decisions";
     private static final String QUESTION_PATH = "/internal/ai/topic-sessions/{callRoomId}/questions";
+    private static final String INTEREST_CANDIDATES_PATH =
+            "/internal/ai/topic-sessions/{callRoomId}/interest-candidates";
 
     private final RestClient restClient;
 
@@ -95,6 +104,121 @@ public class AiTopicClient {
         } catch (RestClientException exception) {
             throw unavailable();
         }
+    }
+
+    /** 통화에 누적된 신호를 부모 확인용 관심사 후보로 종합 */
+    public PostCallInterestCandidatesResult summarizeInterestCandidates(
+            Integer callRoomId,
+            PostCallInterestCandidatesRequest request
+    ) {
+        String requestId = "be-" + UUID.randomUUID();
+        long startedAt = System.nanoTime();
+        try {
+            PostCallInterestCandidatesResponse response = restClient.post()
+                    .uri(INTEREST_CANDIDATES_PATH, callRoomId)
+                    .header(REQUEST_ID_HEADER, requestId)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(request)
+                    .retrieve()
+                    .body(PostCallInterestCandidatesResponse.class);
+
+            if (!isValidPostCallInterestResponse(response, callRoomId, request)) {
+                log.warn(
+                        "event=ai_internal_response_rejected requestId={} path={} callRoomId={} childId={} "
+                                + "durationMs={} reason=INVALID_CONTRACT",
+                        requestId,
+                        INTEREST_CANDIDATES_PATH,
+                        callRoomId,
+                        request.childId(),
+                        elapsedMillis(startedAt)
+                );
+                throw unavailable();
+            }
+
+            PostCallInterestCandidatesData data = response.data();
+            PostCallInterestCandidatesResult result = new PostCallInterestCandidatesResult(
+                    requestId,
+                    data.policyVersion(),
+                    data.scoreVersion(),
+                    data.evaluatedTopicCount(),
+                    data.candidateCount(),
+                    data.excludedTopicCount(),
+                    Map.copyOf(data.exclusionReasonCounts()),
+                    List.copyOf(data.candidates())
+            );
+            log.info(
+                    "event=ai_internal_request_completed requestId={} path={} callRoomId={} childId={} "
+                            + "durationMs={} candidateCount={} excludedTopicCount={}",
+                    requestId,
+                    INTEREST_CANDIDATES_PATH,
+                    callRoomId,
+                    request.childId(),
+                    elapsedMillis(startedAt),
+                    result.candidateCount(),
+                    result.excludedTopicCount()
+            );
+            return result;
+        } catch (RestClientException exception) {
+            log.warn(
+                    "event=ai_internal_request_failed requestId={} path={} callRoomId={} childId={} "
+                            + "durationMs={} errorType={}",
+                    requestId,
+                    INTEREST_CANDIDATES_PATH,
+                    callRoomId,
+                    request.childId(),
+                    elapsedMillis(startedAt),
+                    exception.getClass().getSimpleName()
+            );
+            throw unavailable();
+        }
+    }
+
+    private boolean isValidPostCallInterestResponse(
+            PostCallInterestCandidatesResponse response,
+            Integer callRoomId,
+            PostCallInterestCandidatesRequest request
+    ) {
+        if (response == null || !response.success() || response.data() == null) {
+            return false;
+        }
+        PostCallInterestCandidatesData data = response.data();
+        if (!"1.0".equals(data.schemaVersion())
+                || !callRoomId.equals(data.callRoomId())
+                || !request.childId().equals(data.childId())
+                || isBlank(data.policyVersion())
+                || isBlank(data.scoreVersion())
+                || data.evaluatedTopicCount() < 0
+                || data.candidateCount() < 0
+                || data.excludedTopicCount() < 0
+                || data.exclusionReasonCounts() == null
+                || data.candidates() == null
+                || data.excludedTopics() == null
+                || data.candidateCount() != data.candidates().size()
+                || data.excludedTopicCount() != data.excludedTopics().size()
+                || data.evaluatedTopicCount() != data.candidateCount() + data.excludedTopicCount()) {
+            return false;
+        }
+        return data.candidates().stream().allMatch(this::isValidPostCallInterestCandidate);
+    }
+
+    private boolean isValidPostCallInterestCandidate(PostCallInterestCandidate candidate) {
+        return candidate != null
+                && !isBlank(candidate.topicKey())
+                && !isBlank(candidate.catalogInterestName())
+                && candidate.score() != null
+                && candidate.score().compareTo(BigDecimal.ZERO) >= 0
+                && candidate.score().compareTo(BigDecimal.ONE) <= 0
+                && !isBlank(candidate.scoreVersion())
+                && candidate.rank() != null
+                && candidate.rank() > 0;
+    }
+
+    private boolean isBlank(String value) {
+        return value == null || value.isBlank();
+    }
+
+    private long elapsedMillis(long startedAt) {
+        return (System.nanoTime() - startedAt) / 1_000_000;
     }
 
     private boolean isValidQuestionResponse(
@@ -212,6 +336,9 @@ public class AiTopicClient {
     ) {
     }
 
+    public record PostCallInterestCandidatesRequest(Integer childId) {
+    }
+
     public enum RealtimeDecision {
         CONTINUE,
         SKIP
@@ -236,6 +363,30 @@ public class AiTopicClient {
             String version,
             List<GeneratedQuestion> questions,
             QuestionSafetyResult safety
+    ) {
+    }
+
+    public record PostCallInterestCandidatesResult(
+            String requestId,
+            String policyVersion,
+            String scoreVersion,
+            int evaluatedTopicCount,
+            int candidateCount,
+            int excludedTopicCount,
+            Map<String, Integer> exclusionReasonCounts,
+            List<PostCallInterestCandidate> candidates
+    ) {
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record PostCallInterestCandidate(
+            String topicKey,
+            String catalogInterestName,
+            String categoryName,
+            BigDecimal score,
+            String scoreVersion,
+            Integer rank,
+            List<String> eligibleReasons
     ) {
     }
 
@@ -315,6 +466,30 @@ public class AiTopicClient {
             String version,
             List<GeneratedQuestion> questions,
             QuestionSafetyResult safety
+    ) {
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    private record PostCallInterestCandidatesResponse(
+            boolean success,
+            PostCallInterestCandidatesData data,
+            AiError error
+    ) {
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    private record PostCallInterestCandidatesData(
+            String schemaVersion,
+            String policyVersion,
+            String scoreVersion,
+            Integer callRoomId,
+            Integer childId,
+            int evaluatedTopicCount,
+            int candidateCount,
+            int excludedTopicCount,
+            Map<String, Integer> exclusionReasonCounts,
+            List<PostCallInterestCandidate> candidates,
+            List<Object> excludedTopics
     ) {
     }
 }

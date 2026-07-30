@@ -369,3 +369,22 @@ Spring이 AI 내부 문맥을 다시 조립하지 않는다. `questionSetId`를 
 응답에는 점수뿐 아니라 발화·부모 응답·기존 관심사 관계와 제외 사유를 함께 담는다.
 AI는 관심사를 자동으로 `ACTIVE`로 만들지 않으며 Spring이 `PENDING`으로 저장한 뒤
 부모의 승인 또는 거절을 받는다.
+
+### Spring 저장 연결 최소 구현
+
+부모 종료 요청 또는 LiveKit `room_finished`로 통화가 처음 `ENDED`가 되면 Spring이
+종료 이벤트를 발행한다. 통화 트랜잭션 커밋 뒤 다음 순서로 처리한다.
+
+1. `POST /internal/ai/topic-sessions/{callRoomId}/interest-candidates` 호출
+2. `catalogInterestName`으로 Backend의 활성 관심사 마스터 조회
+3. 기존 아이-관심사 관계가 없는 항목만 `source=AI`, `status=PENDING`으로 저장
+4. AI의 `score`를 `child_interests.confidence`에 저장
+5. 부모가 기존 공개 API에서 승인하거나 거절
+
+이미 관계가 있으면 상태가 `ACTIVE`, `PENDING`, `REJECTED` 중 무엇이든 덮어쓰지 않는다.
+Backend 활성 관심사 마스터에서 이름을 찾지 못한 후보도 임의 생성하지 않고 제외하며
+운영 로그의 `missingCatalogCount`로 남긴다.
+
+현재 DB에는 점수만 저장하고 AI 응답의 상세 근거 발화와 점수 버전은 저장하지 않는다.
+근거를 부모 화면에 제공하고 학습 데이터로 보존하는 작업은 별도 후보·근거 테이블과
+보관·삭제 정책을 정한 뒤 추가한다. AI Redis 세션 삭제도 근거 영속화 이후에 수행한다.

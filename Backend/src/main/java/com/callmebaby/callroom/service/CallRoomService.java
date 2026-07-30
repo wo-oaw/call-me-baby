@@ -39,6 +39,7 @@ import com.callmebaby.integration.livekit.service.LiveKitTokenService;
 import com.callmebaby.parent.entity.Parent;
 import com.callmebaby.parent.repository.ParentRepository;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.ObjectMapper;
@@ -58,6 +59,7 @@ public class CallRoomService {
     private final LiveKitTokenService liveKitTokenService;
     private final DrawingStorageService drawingStorageService;
     private final ObjectMapper objectMapper;
+    private final ApplicationEventPublisher eventPublisher;
     private final SecureRandom secureRandom;
     private final Clock clock;
 
@@ -73,7 +75,8 @@ public class CallRoomService {
             LiveKitProperties liveKitProperties,
             LiveKitTokenService liveKitTokenService,
             DrawingStorageService drawingStorageService,
-            ObjectMapper objectMapper
+            ObjectMapper objectMapper,
+            ApplicationEventPublisher eventPublisher
     ) {
         this(
                 callRoomRepository,
@@ -87,6 +90,7 @@ public class CallRoomService {
                 liveKitTokenService,
                 drawingStorageService,
                 objectMapper,
+                eventPublisher,
                 new SecureRandom(),
                 Clock.systemUTC()
         );
@@ -104,6 +108,7 @@ public class CallRoomService {
             LiveKitTokenService liveKitTokenService,
             DrawingStorageService drawingStorageService,
             ObjectMapper objectMapper,
+            ApplicationEventPublisher eventPublisher,
             SecureRandom secureRandom,
             Clock clock
     ) {
@@ -118,6 +123,7 @@ public class CallRoomService {
         this.liveKitTokenService = liveKitTokenService;
         this.drawingStorageService = drawingStorageService;
         this.objectMapper = objectMapper;
+        this.eventPublisher = eventPublisher;
         this.secureRandom = secureRandom;
         this.clock = clock;
     }
@@ -365,9 +371,13 @@ public class CallRoomService {
     public CallRoomStatusResponse endCallRoom(Integer parentId, Integer callRoomId) {
         findActiveParent(parentId);
         CallRoom callRoom = findOwnedCallRoom(parentId, callRoomId);
+        boolean analyzeAfterEnd = callRoom.getRoomStatus() == RoomStatus.ACTIVE;
         callRoom.end(now());
         releaseChildLock(callRoom);
         redisService.clearParticipants(callRoom.getId());
+        if (analyzeAfterEnd) {
+            publishCallRoomEnded(callRoom, CallRoomEndedEvent.EndSource.PARENT_REQUEST);
+        }
         return toStatusResponse(callRoom);
     }
 
@@ -431,13 +441,25 @@ public class CallRoomService {
     }
 
     private void finishFromWebhook(CallRoom callRoom) {
+        boolean analyzeAfterEnd = callRoom.getRoomStatus() == RoomStatus.ACTIVE;
         if (callRoom.getRoomStatus() == RoomStatus.WAITING
                 || callRoom.getRoomStatus() == RoomStatus.ACTIVE) {
             callRoom.end(now());
             callRoomRepository.save(callRoom);
+            if (analyzeAfterEnd) {
+                publishCallRoomEnded(callRoom, CallRoomEndedEvent.EndSource.LIVEKIT_WEBHOOK);
+            }
         }
         releaseChildLock(callRoom);
         redisService.clearParticipants(callRoom.getId());
+    }
+
+    private void publishCallRoomEnded(CallRoom callRoom, CallRoomEndedEvent.EndSource source) {
+        eventPublisher.publishEvent(new CallRoomEndedEvent(
+                callRoom.getId(),
+                callRoom.getChild().getId(),
+                source
+        ));
     }
 
     private boolean isTerminal(RoomStatus status) {

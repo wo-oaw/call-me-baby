@@ -11,4 +11,6 @@ public interface InterestRepository extends JpaRepository<Interest, Integer> {
     List<Interest> findAllByDefaultInterestAndActiveOrderByIdAsc(boolean defaultInterest, boolean active);
 
     List<Interest> findAllByIdInAndActiveTrue(Collection<Integer> ids);
+
+    List<Interest> findAllByNameInAndActiveTrue(Collection<String> names);
 }
