@@ -1,0 +1,132 @@
+import { getAccessToken, setAccessToken } from "../auth/authStorage";
+import { refreshAccessToken } from "./auth";
+
+const API_BASE_URL =
+  import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8080";
+
+type ApiErrorBody = {
+  code?: string;
+  message?: string;
+};
+
+export class ApiClientError extends Error {
+  readonly status: number;
+  readonly code?: string;
+
+  constructor(message: string, status: number, code?: string) {
+    super(message);
+    this.name = "ApiClientError";
+    this.status = status;
+    this.code = code;
+  }
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
+}
+
+function getCsrfToken() {
+  if (typeof document === "undefined") return null;
+
+  const cookie = document.cookie
+    .split("; ")
+    .find((item) => item.startsWith("XSRF-TOKEN="));
+
+  return cookie
+    ? decodeURIComponent(cookie.slice("XSRF-TOKEN=".length))
+    : null;
+}
+
+function createHeaders(
+  accessToken: string | undefined,
+  initialHeaders: HeadersInit | undefined,
+  hasBody: boolean,
+) {
+  const headers = new Headers(initialHeaders);
+  if (accessToken) headers.set("Authorization", `Bearer ${accessToken}`);
+  if (hasBody && !headers.has("Content-Type")) {
+    headers.set("Content-Type", "application/json");
+  }
+
+  const csrfToken = getCsrfToken();
+  if (csrfToken) headers.set("X-XSRF-TOKEN", csrfToken);
+  return headers;
+}
+
+async function readBody(response: Response): Promise<unknown> {
+  const text = await response.text();
+  if (!text) return null;
+
+  try {
+    return JSON.parse(text) as unknown;
+  } catch {
+    return null;
+  }
+}
+
+function getApiError(body: unknown): ApiErrorBody {
+  if (!isRecord(body) || !isRecord(body.error)) return {};
+  return {
+    code: typeof body.error.code === "string" ? body.error.code : undefined,
+    message:
+      typeof body.error.message === "string"
+        ? body.error.message
+        : undefined,
+  };
+}
+
+export async function requestApiData(
+  path: string,
+  init: RequestInit = {},
+  options: { requiresAuth?: boolean } = {},
+): Promise<unknown> {
+  const requiresAuth = options.requiresAuth ?? true;
+  let accessToken = requiresAuth
+    ? getAccessToken() ?? undefined
+    : undefined;
+
+  if (requiresAuth && !accessToken) {
+    throw new ApiClientError("로그인이 필요합니다.", 401, "UNAUTHORIZED");
+  }
+
+  const send = () =>
+    fetch(`${API_BASE_URL}${path}`, {
+      ...init,
+      credentials: "include",
+      headers: createHeaders(
+        accessToken,
+        init.headers,
+        init.body !== undefined,
+      ),
+    });
+
+  let response = await send();
+  if (requiresAuth && response.status === 401) {
+    try {
+      accessToken = await refreshAccessToken();
+      setAccessToken(accessToken);
+      response = await send();
+    } catch {
+      // 최초 API의 인증 오류 응답을 호출자에게 전달합니다.
+    }
+  }
+
+  const body = await readBody(response);
+  const apiError = getApiError(body);
+  if (!response.ok) {
+    throw new ApiClientError(
+      apiError.message ?? "요청을 처리하지 못했습니다.",
+      response.status,
+      apiError.code,
+    );
+  }
+
+  if (response.status === 204) return null;
+  if (!isRecord(body) || body.success !== true || body.data === undefined) {
+    throw new ApiClientError(
+      "API 응답 형식을 확인해 주세요.",
+      response.status,
+    );
+  }
+  return body.data;
+}

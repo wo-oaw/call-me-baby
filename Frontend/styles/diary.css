@@ -343,6 +343,26 @@
 
 .diary-polaroid-footer strong {
   font-size: 14px;
+}
+
+.diary-polaroid-copy {
+  min-width: 0;
+  display: grid;
+  justify-items: end;
+  gap: 4px;
+  text-align: right;
+}
+
+.diary-polaroid-copy strong {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.diary-polaroid-copy time {
+  color: #786f64;
+  font-size: 11px;
   white-space: nowrap;
 }
 
@@ -358,6 +378,38 @@
   background: #fff3c4;
   box-shadow: 0 2px 7px rgba(0, 0, 0, .15);
   font-size: 17px;
+}
+
+.diary-saved-image,
+.diary-image-fallback {
+  width: 100%;
+  height: 220px;
+  display: block;
+  border: 1px solid #eee4d4;
+  background: #fffdf8;
+}
+
+.diary-saved-image {
+  object-fit: contain;
+}
+
+.diary-image-fallback {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 9px;
+  color: #a08f78;
+  text-align: center;
+}
+
+.diary-image-fallback span {
+  color: #e4bf4d;
+  font-size: 42px;
+  transform: rotate(-18deg);
+}
+
+.diary-image-fallback strong {
+  font-size: 13px;
 }
 
 .diary-artwork {
@@ -489,6 +541,26 @@
   letter-spacing: -.06em;
 }
 
+.diary-detail-heading-copy {
+  min-width: 0;
+  display: grid;
+  gap: 6px;
+}
+
+.diary-detail-title {
+  color: #4c443b;
+  font-size: clamp(16px, 1.6vw, 22px);
+  font-weight: 800;
+}
+
+.diary-detail-call-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px 14px;
+  color: #81766a;
+  font-size: 12px;
+}
+
 .diary-detail-book-new {
   min-height: 680px;
   display: grid;
@@ -515,7 +587,10 @@
   box-shadow: 0 12px 24px rgba(70, 60, 48, .2);
 }
 
-.diary-detail-polaroid .diary-artwork {
+.diary-detail-polaroid .diary-artwork,
+.diary-detail-polaroid .diary-saved-image,
+.diary-detail-polaroid .diary-image-fallback {
+  height: 410px;
   min-height: 410px;
 }
 
@@ -701,7 +776,10 @@
     padding-left: 34px;
   }
 
-  .diary-detail-polaroid .diary-artwork {
+  .diary-detail-polaroid .diary-artwork,
+  .diary-detail-polaroid .diary-saved-image,
+  .diary-detail-polaroid .diary-image-fallback {
+    height: 330px;
     min-height: 330px;
   }
 
@@ -811,7 +889,10 @@
     padding: 14px;
   }
 
-  .diary-detail-polaroid .diary-artwork {
+  .diary-detail-polaroid .diary-artwork,
+  .diary-detail-polaroid .diary-saved-image,
+  .diary-detail-polaroid .diary-image-fallback {
+    height: 240px;
     min-height: 240px;
   }
 
