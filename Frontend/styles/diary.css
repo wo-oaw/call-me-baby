@@ -20,11 +20,11 @@
 }
 
 .diary-collection {
-  width: min(100%, 1120px);
+  width: min(100%, 920px);
   min-height: 0;
   position: relative;
   margin: 0 auto;
-  padding: 80px 36px;
+  padding: 70px 20px 48px;
 }
 
 .diary-collection::before,
@@ -59,39 +59,39 @@
 }
 
 .diary-collection-heading h1 {
-  font-size: clamp(32px, 3vw, 44px);
+  font-size: 30px;
   letter-spacing: -.07em;
 }
 
 .diary-collection-heading p {
   margin-top: 12px;
   color: #9d886f;
-  font-size: clamp(14px, 1.1vw, 17px);
+  font-size: 12px;
 }
 
 .diary-filter-row {
-  min-height: 72px;
+  min-height: 52px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 20px;
   position: relative;
   z-index: 8;
-  margin-top: 28px;
+  margin-top: 20px;
 }
 
 .diary-child-filter {
   display: flex;
   align-items: center;
-  gap: 7px;
-  padding: 6px 10px;
+  gap: 5px;
+  padding: 4px 7px;
   border-radius: 999px;
   background: #fff;
   box-shadow: var(--shadow-soft);
 }
 
 .diary-child-filter button {
-  min-width: 52px;
+  min-width: 38px;
   display: grid;
   justify-items: center;
   gap: 3px;
@@ -102,14 +102,14 @@
 }
 
 .diary-child-filter button > span {
-  width: 38px;
-  height: 38px;
+  width: 30px;
+  height: 30px;
   display: grid;
   place-items: center;
   border: 3px solid transparent;
   border-radius: 50%;
   background: #f5f1e8;
-  font-size: 21px;
+  font-size: 16px;
 }
 
 .diary-child-filter button > span img,
@@ -150,24 +150,24 @@
 }
 
 .diary-month-button {
-  min-width: 176px;
-  min-height: 50px;
+  min-width: 142px;
+  min-height: 38px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  padding: 0 20px;
+  padding: 0 15px;
   border-radius: 999px;
   background: #fff;
   color: #6c645d;
-  font-size: 17px;
+  font-size: 13px;
   font-weight: 800;
   box-shadow: var(--shadow-soft);
 }
 
 .diary-month-button span:last-child {
   color: #aaa;
-  font-size: 21px;
+  font-size: 16px;
 }
 
 .diary-filter-reset {
@@ -181,12 +181,12 @@
 }
 
 .diary-calendar {
-  width: 320px;
+  width: 240px;
   position: absolute;
-  top: 70px;
+  top: 52px;
   right: 0;
   z-index: 20;
-  padding: 18px;
+  padding: 13px;
   border: 1px solid #e5ded3;
   border-radius: 22px;
   background: #fff;
@@ -194,9 +194,9 @@
 }
 
 .diary-calendar-heading {
-  min-height: 52px;
+  min-height: 38px;
   display: grid;
-  grid-template-columns: 42px 1fr 42px;
+  grid-template-columns: 32px 1fr 32px;
   align-items: center;
   border-radius: 15px;
   background: #fff9e7;
@@ -204,10 +204,10 @@
 }
 
 .diary-calendar-heading button {
-  height: 42px;
+  height: 32px;
   border-radius: 12px;
   background: transparent;
-  font-size: 27px;
+  font-size: 20px;
 }
 
 .diary-calendar-heading button:hover {
@@ -215,7 +215,7 @@
 }
 
 .diary-calendar-heading strong {
-  font-size: 20px;
+  font-size: 14px;
 }
 
 .diary-calendar-grid {
@@ -248,7 +248,7 @@
   border-radius: 50%;
   background: transparent;
   color: #5d4d3e;
-  font-size: 14px;
+  font-size: 10px;
 }
 
 .diary-calendar-grid button:hover {
@@ -284,10 +284,10 @@
 .diary-collection-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 56px 36px;
+  gap: 44px 30px;
   position: relative;
   z-index: 1;
-  margin-top: 36px;
+  margin-top: 28px;
   padding: 0 4px;
 }
 
@@ -295,7 +295,7 @@
   min-width: 0;
   display: block;
   position: relative;
-  padding: 16px 16px 13px;
+  padding: 12px 12px 10px;
   background: #fff;
   box-shadow: 0 12px 18px rgba(69, 55, 39, .2);
   transition: transform .25s ease, box-shadow .25s ease;
@@ -321,9 +321,9 @@
 
 .diary-tape {
   width: 44%;
-  height: 38px;
+  height: 28px;
   position: absolute;
-  top: -22px;
+  top: -16px;
   left: 28%;
   z-index: 3;
   background: rgba(246, 242, 224, .82);
@@ -332,17 +332,17 @@
 }
 
 .diary-polaroid-footer {
-  min-height: 54px;
+  min-height: 42px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 12px 2px 0;
+  padding: 9px 2px 0;
   color: #2d2d2d;
 }
 
 .diary-polaroid-footer strong {
-  font-size: 14px;
+  font-size: 11px;
 }
 
 .diary-polaroid-copy {
@@ -367,8 +367,8 @@
 }
 
 .diary-child-avatar {
-  width: 31px;
-  height: 31px;
+  width: 25px;
+  height: 25px;
   display: grid;
   place-items: center;
   overflow: hidden;
@@ -383,7 +383,7 @@
 .diary-saved-image,
 .diary-image-fallback {
   width: 100%;
-  height: 220px;
+  height: 172px;
   display: block;
   border: 1px solid #eee4d4;
   background: #fffdf8;
@@ -413,7 +413,7 @@
 }
 
 .diary-artwork {
-  min-height: 220px;
+  min-height: 172px;
   display: grid;
   grid-template-columns: 1fr 1fr;
   place-items: center;
@@ -763,7 +763,7 @@
   }
 
   .diary-collection-grid {
-    gap: 80px 34px;
+    gap: 44px 30px;
   }
 
   .diary-polaroid-footer {
