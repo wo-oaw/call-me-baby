@@ -1,11 +1,5 @@
-export const DIARY_TITLE_FALLBACK =
-  "AI가 그림일기 제목을 만들고 있어요";
 export const DIARY_BODY_FALLBACK =
   "그림일기 내용이 아직 생성되지 않았어요.";
-
-export function diaryTitle(title: string | null) {
-  return title?.trim() || DIARY_TITLE_FALLBACK;
-}
 
 export function diaryBody(body: string | null) {
   return body?.trim() || DIARY_BODY_FALLBACK;
