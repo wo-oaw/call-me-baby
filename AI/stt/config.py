@@ -18,6 +18,12 @@ class SttAgentSettings:
     audio_sample_rate: int = 16_000
     audio_channels: int = 1
     audio_frame_size_ms: int = 20
+    vad_aggressiveness: int = 2
+    vad_speech_start_ms: int = 60
+    vad_silence_end_ms: int = 600
+    vad_min_speech_ms: int = 200
+    vad_pre_roll_ms: int = 200
+    vad_max_utterance_ms: int = 15_000
 
     def __post_init__(self) -> None:
         parsed_url = urlparse(self.livekit_url)
@@ -28,9 +34,20 @@ class SttAgentSettings:
         self._require_positive(self.call_room_id, "STT_CALL_ROOM_ID")
         self._require_positive(self.child_id, "STT_CHILD_ID")
         self._require_positive(self.token_ttl_seconds, "STT_AGENT_TOKEN_TTL_SECONDS")
-        self._require_positive(self.audio_sample_rate, "STT_AUDIO_SAMPLE_RATE")
-        self._require_positive(self.audio_channels, "STT_AUDIO_CHANNELS")
+        if self.audio_sample_rate not in {8_000, 16_000, 32_000, 48_000}:
+            raise ValueError("STT_AUDIO_SAMPLE_RATE is not supported by WebRTC VAD")
+        if self.audio_channels != 1:
+            raise ValueError("STT_AUDIO_CHANNELS must be 1 for WebRTC VAD")
         self._require_positive(self.audio_frame_size_ms, "STT_AUDIO_FRAME_SIZE_MS")
+        if self.audio_frame_size_ms not in {10, 20, 30}:
+            raise ValueError("STT_AUDIO_FRAME_SIZE_MS must be 10, 20, or 30")
+        if self.vad_aggressiveness not in range(4):
+            raise ValueError("STT_VAD_AGGRESSIVENESS must be between 0 and 3")
+        self._require_frame_multiple(self.vad_speech_start_ms, "STT_VAD_SPEECH_START_MS")
+        self._require_frame_multiple(self.vad_silence_end_ms, "STT_VAD_SILENCE_END_MS")
+        self._require_frame_multiple(self.vad_min_speech_ms, "STT_VAD_MIN_SPEECH_MS")
+        self._require_frame_multiple(self.vad_pre_roll_ms, "STT_VAD_PRE_ROLL_MS")
+        self._require_frame_multiple(self.vad_max_utterance_ms, "STT_VAD_MAX_UTTERANCE_MS")
 
     @property
     def room_name(self) -> str:
@@ -56,6 +73,12 @@ class SttAgentSettings:
             audio_sample_rate=cls._int_env("STT_AUDIO_SAMPLE_RATE", 16_000),
             audio_channels=cls._int_env("STT_AUDIO_CHANNELS", 1),
             audio_frame_size_ms=cls._int_env("STT_AUDIO_FRAME_SIZE_MS", 20),
+            vad_aggressiveness=cls._int_env("STT_VAD_AGGRESSIVENESS", 2),
+            vad_speech_start_ms=cls._int_env("STT_VAD_SPEECH_START_MS", 60),
+            vad_silence_end_ms=cls._int_env("STT_VAD_SILENCE_END_MS", 600),
+            vad_min_speech_ms=cls._int_env("STT_VAD_MIN_SPEECH_MS", 200),
+            vad_pre_roll_ms=cls._int_env("STT_VAD_PRE_ROLL_MS", 200),
+            vad_max_utterance_ms=cls._int_env("STT_VAD_MAX_UTTERANCE_MS", 15_000),
         )
 
     @staticmethod
@@ -87,3 +110,7 @@ class SttAgentSettings:
         if value <= 0:
             raise ValueError(f"{name} must be positive")
 
+    def _require_frame_multiple(self, value: int, name: str) -> None:
+        self._require_positive(value, name)
+        if value % self.audio_frame_size_ms != 0:
+            raise ValueError(f"{name} must be a multiple of STT_AUDIO_FRAME_SIZE_MS")

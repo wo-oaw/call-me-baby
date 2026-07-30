@@ -12,6 +12,7 @@ from .token import issue_agent_token
 logger = logging.getLogger(__name__)
 
 AudioFrameHandler = Callable[[rtc.AudioFrame], Awaitable[None]]
+AudioStreamEndHandler = Callable[[], Awaitable[None]]
 
 
 class ChildAudioAgent:
@@ -21,10 +22,12 @@ class ChildAudioAgent:
         self,
         settings: SttAgentSettings,
         frame_handler: AudioFrameHandler,
+        stream_end_handler: AudioStreamEndHandler | None = None,
         room: rtc.Room | None = None,
     ) -> None:
         self._settings = settings
         self._frame_handler = frame_handler
+        self._stream_end_handler = stream_end_handler
         self._room = room or rtc.Room()
         self._stopped = asyncio.Event()
         self._audio_tasks: set[asyncio.Task[None]] = set()
@@ -121,6 +124,8 @@ class ChildAudioAgent:
             logger.exception("Child audio stream failed without raw audio logging")
         finally:
             await stream.aclose()
+            if self._stream_end_handler is not None:
+                await self._stream_end_handler()
 
     async def _close_audio_tasks(self) -> None:
         tasks = list(self._audio_tasks)
