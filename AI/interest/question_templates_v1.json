@@ -1,0 +1,127 @@
+{
+  "version": "1.0.0",
+  "targetAge": {
+    "min": 3,
+    "max": 7
+  },
+  "common": [
+    {
+      "id": "common_curiosity",
+      "purpose": "CURIOSITY",
+      "text": "{topic}에 대해 가장 궁금한 건 뭐야?"
+    },
+    {
+      "id": "common_preference",
+      "purpose": "PREFERENCE",
+      "text": "{topic} 이야기에서 어떤 점이 제일 좋아?"
+    },
+    {
+      "id": "common_experience",
+      "purpose": "EXPERIENCE",
+      "text": "{topic}에 관해 기억나는 일이 있어?"
+    },
+    {
+      "id": "common_imagination",
+      "purpose": "IMAGINATION",
+      "text": "{topic}으로 이야기를 만든다면 어떻게 시작하고 싶어?"
+    },
+    {
+      "id": "common_choice",
+      "purpose": "CHOICE",
+      "text": "{topic}에서 하나를 고를 수 있다면 뭘 고르고 싶어?"
+    }
+  ],
+  "relations": {
+    "SAME_AS_ACTIVE": [
+      {
+        "id": "same_new_curiosity",
+        "purpose": "DEEPEN",
+        "text": "{topic}에서 요즘 새롭게 궁금해진 건 뭐야?"
+      }
+    ],
+    "RELATED_TO_ACTIVE": [
+      {
+        "id": "related_compare",
+        "purpose": "COMPARE",
+        "text": "{relatedWith} {topicSubject} 어떤 점이 닮았다고 생각해?"
+      },
+      {
+        "id": "related_choice",
+        "purpose": "COMPARE",
+        "text": "{relatedWith} {topic} 중 오늘은 어떤 이야기를 더 하고 싶어?"
+      }
+    ]
+  },
+  "categories": {
+    "SELF_SOCIAL": [
+      {
+        "id": "self_social_feeling",
+        "purpose": "FEELING",
+        "text": "{topic} 때문에 기분이 달라진 적이 있어?"
+      }
+    ],
+    "STORY_CHARACTER": [
+      {
+        "id": "story_next_scene",
+        "purpose": "IMAGINATION",
+        "text": "{topic} 이야기의 다음 장면에는 무슨 일이 생기면 좋을까?"
+      }
+    ],
+    "PLAY_BUILD": [
+      {
+        "id": "play_new_rule",
+        "purpose": "PLAY",
+        "text": "{topic} 놀이를 새로 만든다면 어떤 규칙을 넣고 싶어?"
+      }
+    ],
+    "NATURE_SCIENCE": [
+      {
+        "id": "nature_observe",
+        "purpose": "OBSERVE",
+        "text": "{topicObject} 가까이에서 볼 수 있다면 무엇부터 살펴보고 싶어?"
+      }
+    ],
+    "LANGUAGE_LEARNING": [
+      {
+        "id": "learning_explain",
+        "purpose": "EXPLAIN",
+        "text": "{topic}에 대해 친구에게 알려 준다면 뭐라고 말하고 싶어?"
+      }
+    ],
+    "ART_EXPRESSION": [
+      {
+        "id": "art_create",
+        "purpose": "CREATE",
+        "text": "{topicObject} 나만의 작품으로 만든다면 어떻게 표현하고 싶어?"
+      }
+    ],
+    "PHYSICAL_OUTDOOR": [
+      {
+        "id": "physical_try",
+        "purpose": "EXPERIENCE",
+        "text": "{topicObject} 할 때 어떤 순간이 가장 신나?"
+      }
+    ],
+    "FOOD_DAILY": [
+      {
+        "id": "daily_sense",
+        "purpose": "SENSE",
+        "text": "{topicObject} 떠올리면 어떤 냄새나 맛이 생각나?"
+      }
+    ],
+    "DIGITAL_TECH": [
+      {
+        "id": "tech_change",
+        "purpose": "CREATE",
+        "text": "{topic}에 새로운 기능을 하나 넣는다면 뭘 넣고 싶어?"
+      }
+    ],
+    "PLACE_EXPERIENCE": [
+      {
+        "id": "place_plan",
+        "purpose": "PLAN",
+        "text": "{topic}에 가게 된다면 가장 먼저 뭘 해 보고 싶어?"
+      }
+    ]
+  }
+}
