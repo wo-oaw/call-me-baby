@@ -376,7 +376,11 @@ class CallRoomLiveKitIntegrationTest {
                         .with(jwt().jwt(token -> token.subject(parent.getId().toString()))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data.diaryId").isNumber())
                 .andExpect(jsonPath("$.data.callRoomId").value(callRoom.getId()))
+                .andExpect(jsonPath("$.data.childId").value(child.getId()))
+                .andExpect(jsonPath("$.data.diaryDate")
+                        .value(java.time.LocalDate.now(java.time.ZoneOffset.UTC).toString()))
                 .andExpect(jsonPath("$.data.drawingObjectKey").value(objectKey))
                 .andExpect(jsonPath("$.data.drawingUrl").value("https://s3.example.com/drawing.png"))
                 .andExpect(jsonPath("$.data.confirmedAt").exists());

@@ -321,7 +321,7 @@ public class CallRoomService {
     ) {
         findActiveParent(parentId);
         CallRoom callRoom = findOwnedCallRoom(parentId, callRoomId);
-        if (callRoom.getRoomStatus() != RoomStatus.ENDED) {
+        if (!isDrawingUploadAllowed(callRoom.getRoomStatus())) {
             throw new BusinessException(ErrorCode.INVALID_STATUS_TRANSITION);
         }
 
@@ -341,7 +341,10 @@ public class CallRoomService {
         diaryRepository.save(diary);
 
         return new DrawingResponse(
+                diary.getId(),
                 callRoom.getId(),
+                childId,
+                diary.getDiaryDate(),
                 request.objectKey(),
                 drawingStorageService.issueDownloadUrl(request.objectKey()),
                 confirmedAt
