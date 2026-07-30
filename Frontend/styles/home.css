@@ -1,7 +1,8 @@
 .app-shell.app-shell-home {
+  --app-background: var(--onboarding-ivory);
   min-height: 100dvh;
   overflow-x: clip;
-  background: var(--onboarding-ivory);
+  background: var(--app-background);
 }
 
 .app-shell-home .main-content {
@@ -10,12 +11,12 @@
   width: 100%;
   min-height: calc(100dvh - var(--figma-header-height));
   padding: 20px var(--cmb-page-gutter) 32px;
-  background: var(--onboarding-ivory);
+  background: var(--app-background);
 }
 
 .app-shell-home .app-body {
   min-height: calc(100dvh - var(--figma-header-height));
-  background: var(--onboarding-ivory);
+  background: var(--app-background);
 }
 
 .home-dashboard {

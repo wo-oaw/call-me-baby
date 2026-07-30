@@ -20,8 +20,14 @@
   padding-bottom: 0;
 }
 
-.app-shell:has(.diary-flow-page) .site-header-figma {
-  background-color: #f7f8fa !important;
+.app-shell:has(.diary-flow-page),
+.app-shell:has(.diary-detail-page) {
+  --app-background: #f7f8fa;
+}
+
+.app-shell:has(.diary-flow-page) .site-header-figma,
+.app-shell:has(.diary-detail-page) .site-header-figma {
+  background-color: var(--header-background) !important;
 }
 
 .diary-flow-page {
@@ -31,7 +37,7 @@
   margin: -32px calc(var(--cmb-page-gutter) * -1) -56px;
   overflow: clip;
   isolation: isolate;
-  background: #f7f8fa;
+  background: var(--app-background);
   color: #503e2d;
 }
 

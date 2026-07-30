@@ -4,7 +4,8 @@
 }
 
 .app-shell-call-selected {
-  background: #fff5d9;
+  --app-background: #fff5d9;
+  background: var(--app-background);
 }
 
 .call-page {

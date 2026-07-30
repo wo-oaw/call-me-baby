@@ -13,6 +13,7 @@ import headerChildrenIcon from "../src/assets/header/nav-children.svg";
 import headerDiaryIcon from "../src/assets/header/nav-diary.svg";
 import headerMyPageIcon from "../src/assets/header/nav-mypage.svg";
 import headerVideoCallIcon from "../src/assets/header/nav-video-call.svg";
+import headerLoginIcon from "../assets/landing/nav-login.svg";
 
 export const CHILD_CHARACTERS = [
   character01,
@@ -36,6 +37,7 @@ export const FIGMA_ASSETS = {
   drawingDiary: headerDiaryIcon,
   children: headerChildrenIcon,
   myPage: headerMyPageIcon,
+  login: headerLoginIcon,
   hover: {
     videoCall: headerVideoCallIcon,
     drawingDiary: headerDiaryIcon,
