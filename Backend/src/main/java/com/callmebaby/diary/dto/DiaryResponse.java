@@ -17,6 +17,10 @@ public record DiaryResponse(
         boolean hasMemo
 ) {
     public static DiaryResponse from(Diary diary) {
+        return from(diary, null);
+    }
+
+    public static DiaryResponse from(Diary diary, String drawingUrl) {
         return new DiaryResponse(
                 diary.getId(),
                 diary.getCallRoom().getId(),
@@ -25,7 +29,7 @@ public record DiaryResponse(
                 diary.getTitle(),
                 diary.getBody(),
                 diary.getDiaryStatus(),
-                null,
+                drawingUrl,
                 diary.hasMemo()
         );
     }

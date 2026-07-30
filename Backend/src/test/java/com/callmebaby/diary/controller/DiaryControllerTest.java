@@ -5,6 +5,7 @@ import java.time.LocalDate;
 
 import com.callmebaby.callroom.entity.CallRoom;
 import com.callmebaby.callroom.repository.CallRoomRepository;
+import com.callmebaby.callroom.service.DrawingStorageService;
 import com.callmebaby.child.entity.Child;
 import com.callmebaby.child.repository.ChildRepository;
 import com.callmebaby.diary.entity.Diary;
@@ -16,11 +17,13 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 import static org.hamcrest.Matchers.nullValue;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.when;
 import static org.springframework.http.MediaType.APPLICATION_JSON;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
@@ -49,6 +52,9 @@ class DiaryControllerTest {
 
     @Autowired
     private DiaryRepository diaryRepository;
+
+    @MockitoBean
+    private DrawingStorageService drawingStorageService;
 
     @Test
     void requestDiaryGenerationCreatesDiaryWithMemo() throws Exception {
@@ -329,6 +335,16 @@ class DiaryControllerTest {
         ));
         Diary olderDiary = saveDiary(child, LocalDate.of(2026, 7, 20), "Older Diary");
         Diary newerDiary = saveDiary(child, LocalDate.of(2026, 7, 21), "Newer Diary");
+        String drawingObjectKey = "drawings/final/parents/%d/children/%d/call-rooms/%d/%s.png".formatted(
+                parent.getId(),
+                child.getId(),
+                newerDiary.getCallRoom().getId(),
+                "550e8400-e29b-41d4-a716-446655440000"
+        );
+        newerDiary.updateDrawingObjectKey(drawingObjectKey);
+        diaryRepository.saveAndFlush(newerDiary);
+        when(drawingStorageService.issueDownloadUrl(drawingObjectKey))
+                .thenReturn("https://s3.example.com/newer-drawing.png");
 
         Parent otherParent = parentRepository.save(Parent.create("Other Diary List Parent"));
         Child otherChild = childRepository.save(Child.create(
@@ -349,6 +365,8 @@ class DiaryControllerTest {
                 .andExpect(jsonPath("$.data.totalElements").value(2))
                 .andExpect(jsonPath("$.data.items[0].id").value(newerDiary.getId()))
                 .andExpect(jsonPath("$.data.items[0].title").value("Newer Diary"))
+                .andExpect(jsonPath("$.data.items[0].drawingUrl").value("https://s3.example.com/newer-drawing.png"))
+                .andExpect(jsonPath("$.data.items[1].drawingUrl").value(nullValue()))
                 .andExpect(jsonPath("$.data.items[1].id").value(olderDiary.getId()));
     }
 
@@ -382,6 +400,16 @@ class DiaryControllerTest {
                 null
         ));
         Diary diary = saveDiary(child, LocalDate.of(2026, 7, 21), "Detail Diary");
+        String drawingObjectKey = "drawings/final/parents/%d/children/%d/call-rooms/%d/%s.png".formatted(
+                parent.getId(),
+                child.getId(),
+                diary.getCallRoom().getId(),
+                "550e8400-e29b-41d4-a716-446655440000"
+        );
+        diary.updateDrawingObjectKey(drawingObjectKey);
+        diaryRepository.saveAndFlush(diary);
+        when(drawingStorageService.issueDownloadUrl(drawingObjectKey))
+                .thenReturn("https://s3.example.com/detail-drawing.png");
 
         mockMvc.perform(get("/api/diaries/{diaryId}", diary.getId())
                         .with(jwt().jwt(token -> token.subject(parent.getId().toString()))))
@@ -391,6 +419,7 @@ class DiaryControllerTest {
                 .andExpect(jsonPath("$.data.callRoomId").value(diary.getCallRoom().getId()))
                 .andExpect(jsonPath("$.data.childId").value(child.getId()))
                 .andExpect(jsonPath("$.data.title").value("Detail Diary"))
+                .andExpect(jsonPath("$.data.drawingUrl").value("https://s3.example.com/detail-drawing.png"))
                 .andExpect(jsonPath("$.data.diaryStatus").value("COMPLETED"));
     }
 
