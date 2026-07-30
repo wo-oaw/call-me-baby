@@ -1,16 +1,18 @@
-.app-shell-home {
+.app-shell.app-shell-home {
   min-height: 100dvh;
   overflow-x: clip;
+  background: var(--onboarding-ivory);
 }
 
 .app-shell-home .main-content {
   padding-top: clamp(20px, 3vh, 36px);
   padding-bottom: clamp(24px, 4vh, 48px);
-  background: transparent;
+  background: var(--onboarding-ivory);
 }
 
 .app-shell-home .app-body {
   min-height: calc(100dvh - var(--figma-header-height));
+  background: var(--onboarding-ivory);
 }
 
 .home-dashboard {
@@ -33,7 +35,7 @@
 
 .home-dashboard-decorations {
   position: absolute;
-  inset: 0;
+  inset: -46px -52px;
   z-index: 0;
   overflow: hidden;
   pointer-events: none;
@@ -130,6 +132,68 @@
   box-shadow: 13px 7px 0 #9fcbe7, 5px 20px 0 #c2afe8;
 }
 
+.home-dashboard-decoration-pencil {
+  width: 58px;
+  height: 9px;
+  border: 1px solid rgb(99 82 57 / 12%);
+  border-radius: 3px 1px 1px 3px;
+  background: var(--pencil-color);
+  box-shadow: inset 0 -2px 0 rgb(255 255 255 / 24%);
+  opacity: .24;
+  transform: rotate(var(--pencil-rotation));
+  transform-origin: center;
+}
+
+.home-dashboard-decoration-pencil::before {
+  content: "";
+  position: absolute;
+  top: -1px;
+  right: -12px;
+  width: 12px;
+  height: 9px;
+  background: #dfc39a;
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
+}
+
+.home-dashboard-decoration-pencil::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  right: -12px;
+  width: 4px;
+  height: 3px;
+  background: #76624d;
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
+}
+
+.home-dashboard-decoration-pencil-yellow {
+  --pencil-color: #f0c849;
+  --pencil-rotation: -14deg;
+  top: 12px;
+  left: 8%;
+}
+
+.home-dashboard-decoration-pencil-orange {
+  --pencil-color: #eda66e;
+  --pencil-rotation: 19deg;
+  bottom: 12px;
+  left: 27%;
+}
+
+.home-dashboard-decoration-pencil-pink {
+  --pencil-color: #eaa5b6;
+  --pencil-rotation: 11deg;
+  top: 10px;
+  left: 61%;
+}
+
+.home-dashboard-decoration-pencil-sky {
+  --pencil-color: #8fc8dc;
+  --pencil-rotation: -21deg;
+  right: 7%;
+  bottom: 12px;
+}
+
 .home-dashboard-intro,
 .home-dashboard-card {
   position: relative;
@@ -173,9 +237,9 @@
 .home-dashboard-card {
   display: block;
   overflow: hidden;
-  border: 1px solid #e3dfd5;
+  border: 1px solid var(--home-card-border);
   border-radius: 20px;
-  background: #fff;
+  background: var(--home-card-background);
   color: #2b2b2b;
   box-shadow: 0 10px 30px rgba(73, 61, 35, .045);
   transition:
@@ -185,14 +249,36 @@
     transform .28s ease;
 }
 
+.home-dashboard-card--call {
+  --home-card-background: linear-gradient(155deg, #fffdf7 0%, #fff6dc 100%);
+  --home-card-border: #efdfb5;
+  --home-card-arrow: #fff1c8;
+  --home-card-arrow-hover: #ffe9ad;
+  --home-card-arrow-border: rgba(224, 170, 54, .32);
+  --home-card-point: #e8b948;
+}
+
+.home-dashboard-card--diary {
+  --home-card-background: linear-gradient(155deg, #fffdfb 0%, #f8effb 100%);
+  --home-card-border: #e5d3e8;
+  --home-card-arrow: #f4e3f4;
+  --home-card-arrow-hover: #eed8f0;
+  --home-card-arrow-border: rgba(184, 135, 193, .3);
+  --home-card-point: #d59bbb;
+}
+
 .home-dashboard-card:hover,
 .home-dashboard-card:focus-visible {
   z-index: 2;
-  border-color: rgba(245, 190, 36, .72);
+  border-color: var(--home-card-point);
   outline: none;
-  background: linear-gradient(180deg, #fffdf6 0%, #fff 44%);
   box-shadow: 0 18px 46px rgba(214, 166, 38, .2);
   transform: translateY(-6px);
+}
+
+.home-dashboard-card--diary:hover,
+.home-dashboard-card--diary:focus-visible {
+  box-shadow: 0 18px 46px rgba(166, 121, 179, .18);
 }
 
 .home-dashboard-card:focus-visible {
@@ -213,11 +299,24 @@
 }
 
 .home-dashboard-card-heading strong {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
   font-size: clamp(27px, 1.7vw, 32px);
   font-weight: 700;
   line-height: 1.2;
   letter-spacing: -.035em;
   white-space: nowrap;
+}
+
+.home-dashboard-card-heading strong::before {
+  content: "";
+  width: 9px;
+  height: 9px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  background: var(--home-card-point);
+  box-shadow: 0 0 0 5px color-mix(in srgb, var(--home-card-point) 16%, transparent);
 }
 
 .home-dashboard-arrow {
@@ -228,7 +327,7 @@
   flex: 0 0 auto;
   border: 1px solid transparent;
   border-radius: 50%;
-  background: #fff;
+  background: var(--home-card-arrow);
   box-shadow: 0 4px 12px rgba(0, 0, 0, .09);
   transition:
     border-color .22s ease,
@@ -245,40 +344,46 @@
 
 .home-dashboard-card:hover .home-dashboard-arrow,
 .home-dashboard-card:focus-visible .home-dashboard-arrow {
-  border-color: rgba(245, 190, 36, .4);
-  background: #fff8df;
+  border-color: var(--home-card-arrow-border);
+  background: var(--home-card-arrow-hover);
   box-shadow: 0 7px 18px rgba(214, 166, 38, .2);
   transform: translateX(5px);
+}
+
+.home-dashboard-card-image-frame {
+  position: absolute;
+  inset: 106px 24px 16px;
+  overflow: hidden;
+  pointer-events: none;
 }
 
 .home-dashboard-card-image {
   position: absolute;
   left: 50%;
+  bottom: 0;
+  width: var(--home-card-image-size, 100%);
+  height: var(--home-card-image-size, 100%);
   display: block;
   max-width: none;
   object-fit: contain;
   object-position: center bottom;
-  pointer-events: none;
-  transform: translateX(-50%) scale(1);
+  transform: translate(-50%, var(--home-card-image-offset, 0)) scale(1);
   transform-origin: center bottom;
   transition: transform .32s ease;
 }
 
 .home-dashboard-card:hover .home-dashboard-card-image,
 .home-dashboard-card:focus-visible .home-dashboard-card-image {
-  transform: translateX(-50%) scale(1.025);
+  transform: translate(-50%, var(--home-card-image-offset, 0)) scale(1.025);
 }
 
 .home-dashboard-call-image {
-  bottom: 10px;
-  width: min(94%, 400px);
-  height: 74%;
+  --home-card-image-size: 94%;
+  --home-card-image-offset: 6%;
 }
 
 .home-dashboard-diary-image {
-  bottom: 0;
-  width: min(84%, 356px);
-  height: 73%;
+  --home-card-image-offset: 18.3%;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -295,7 +400,7 @@
 
   .home-dashboard-card:hover .home-dashboard-card-image,
   .home-dashboard-card:focus-visible .home-dashboard-card-image {
-    transform: translateX(-50%);
+    transform: translate(-50%, var(--home-card-image-offset, 0));
   }
 
   .home-dashboard-card:hover .home-dashboard-arrow,
@@ -334,7 +439,9 @@
 
   .home-dashboard-decoration-star,
   .home-dashboard-decoration-wave,
-  .home-dashboard-decoration-stroke {
+  .home-dashboard-decoration-stroke,
+  .home-dashboard-decoration-pencil-pink,
+  .home-dashboard-decoration-pencil-sky {
     display: none;
   }
 }
