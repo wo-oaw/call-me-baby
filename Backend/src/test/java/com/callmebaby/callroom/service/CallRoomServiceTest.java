@@ -371,11 +371,19 @@ class CallRoomServiceTest {
         when(parentRepository.findById(1)).thenReturn(Optional.of(parent));
         when(callRoomRepository.findByIdAndChild_Parent_Id(15, 1)).thenReturn(Optional.of(callRoom));
         when(diaryRepository.findByCallRoom_Id(15)).thenReturn(Optional.empty());
+        when(diaryRepository.save(any(Diary.class))).thenAnswer(invocation -> {
+            Diary savedDiary = invocation.getArgument(0);
+            ReflectionTestUtils.setField(savedDiary, "id", 25);
+            return savedDiary;
+        });
         when(drawingStorageService.issueDownloadUrl(objectKey)).thenReturn("https://s3.example.com/drawing.png");
 
         DrawingResponse response = service.confirmDrawing(1, 15, request);
 
+        assertThat(response.diaryId()).isEqualTo(25);
         assertThat(response.callRoomId()).isEqualTo(15);
+        assertThat(response.childId()).isEqualTo(3);
+        assertThat(response.diaryDate()).isEqualTo(java.time.LocalDate.of(2026, 7, 29));
         assertThat(response.drawingObjectKey()).isEqualTo(objectKey);
         assertThat(response.drawingUrl()).isEqualTo("https://s3.example.com/drawing.png");
         assertThat(response.confirmedAt()).isEqualTo(NOW);
@@ -384,10 +392,31 @@ class CallRoomServiceTest {
     }
 
     @Test
-    void rejectsFinalDrawingConfirmBeforeCallRoomEnded() {
+    void confirmsFinalDrawingForActiveOwnedRoom() {
         Parent parent = saveParent(1, "Parent");
         Child child = saveChild(3, parent, "Child");
         CallRoom callRoom = saveCallRoom(15, child);
+        callRoom.activate(NOW.minusSeconds(60));
+        String objectKey = "drawings/final/parents/1/children/3/call-rooms/15/"
+                + "550e8400-e29b-41d4-a716-446655440000.png";
+        ConfirmDrawingRequest request = new ConfirmDrawingRequest(objectKey, "image/png");
+        when(parentRepository.findById(1)).thenReturn(Optional.of(parent));
+        when(callRoomRepository.findByIdAndChild_Parent_Id(15, 1)).thenReturn(Optional.of(callRoom));
+        when(diaryRepository.findByCallRoom_Id(15)).thenReturn(Optional.empty());
+        when(drawingStorageService.issueDownloadUrl(objectKey)).thenReturn("https://s3.example.com/drawing.png");
+
+        DrawingResponse response = service.confirmDrawing(1, 15, request);
+
+        assertThat(response.callRoomId()).isEqualTo(15);
+        verify(diaryRepository).save(any(Diary.class));
+    }
+
+    @Test
+    void rejectsFinalDrawingConfirmForCancelledRoom() {
+        Parent parent = saveParent(1, "Parent");
+        Child child = saveChild(3, parent, "Child");
+        CallRoom callRoom = saveCallRoom(15, child);
+        callRoom.cancel(NOW);
         when(parentRepository.findById(1)).thenReturn(Optional.of(parent));
         when(callRoomRepository.findByIdAndChild_Parent_Id(15, 1)).thenReturn(Optional.of(callRoom));
 
