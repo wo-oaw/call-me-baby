@@ -172,8 +172,12 @@ MVP 재연결 정책:
 질문을 선택하거나 숨기는 동작은 SSE가 아니라 다음 REST API를 사용한다.
 
 ```text
+POST /api/call-rooms/{callRoomId}/conversation-suggestions/{suggestionId}/exposure
 PATCH /api/call-rooms/{callRoomId}/conversation-suggestions/{suggestionId}
 ```
+
+프론트는 SSE 수신 또는 제안 목록 조회 후 제안을 실제 화면에 렌더링한 시점에 `exposure` API를 호출한다.
+Spring은 노출 기록에 성공한 제안의 `SELECTED`를 AI `CONTINUE`, `HIDDEN`을 AI `SKIP`으로 전달한다.
 
 ## 6. 실시간 통신과 저장의 책임 분리
 

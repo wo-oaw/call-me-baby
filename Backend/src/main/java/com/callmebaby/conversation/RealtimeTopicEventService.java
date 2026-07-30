@@ -26,6 +26,7 @@ public class RealtimeTopicEventService {
     private final ChildInterestRepository childInterestRepository;
     private final AiTopicClient aiTopicClient;
     private final ConversationSuggestionService suggestionService;
+    private final ConversationSuggestionEventBroker eventBroker;
     private final TopicIntegrationProperties properties;
 
     public RealtimeTopicEventService(
@@ -33,12 +34,14 @@ public class RealtimeTopicEventService {
             ChildInterestRepository childInterestRepository,
             AiTopicClient aiTopicClient,
             ConversationSuggestionService suggestionService,
+            ConversationSuggestionEventBroker eventBroker,
             TopicIntegrationProperties properties
     ) {
         this.callRoomRepository = callRoomRepository;
         this.childInterestRepository = childInterestRepository;
         this.aiTopicClient = aiTopicClient;
         this.suggestionService = suggestionService;
+        this.eventBroker = eventBroker;
         this.properties = properties;
     }
 
@@ -81,7 +84,8 @@ public class RealtimeTopicEventService {
                 ),
                 activeInterests
         ));
-        suggestionService.saveTopicConfirmations(callRoomId, event.childId(), analysis);
+        suggestionService.saveTopicConfirmations(callRoomId, event.childId(), analysis)
+                .forEach(suggestion -> eventBroker.publish(callRoomId, suggestion));
         return analysis;
     }
 

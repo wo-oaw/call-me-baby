@@ -28,36 +28,41 @@ public class ConversationSuggestionService {
     private final CallRoomRepository callRoomRepository;
     private final CallRoomRedisService redisService;
     private final ObjectMapper objectMapper;
+    private final AiTopicClient aiTopicClient;
     private final Clock clock;
 
     @Autowired
     public ConversationSuggestionService(
             CallRoomRepository callRoomRepository,
             CallRoomRedisService redisService,
-            ObjectMapper objectMapper
+            ObjectMapper objectMapper,
+            AiTopicClient aiTopicClient
     ) {
-        this(callRoomRepository, redisService, objectMapper, Clock.systemUTC());
+        this(callRoomRepository, redisService, objectMapper, aiTopicClient, Clock.systemUTC());
     }
 
     ConversationSuggestionService(
             CallRoomRepository callRoomRepository,
             CallRoomRedisService redisService,
             ObjectMapper objectMapper,
+            AiTopicClient aiTopicClient,
             Clock clock
     ) {
         this.callRoomRepository = callRoomRepository;
         this.redisService = redisService;
         this.objectMapper = objectMapper;
+        this.aiTopicClient = aiTopicClient;
         this.clock = clock;
     }
 
     /** 동일 STT 이벤트 재처리 시 같은 제안 유지 */
-    public synchronized void saveTopicConfirmations(
+    public synchronized List<SuggestionResponse> saveTopicConfirmations(
             Integer callRoomId,
             Integer childId,
             AiTopicClient.AnalyzeEventResult analysis
     ) {
         Map<String, StoredSuggestion> suggestions = indexed(load(callRoomId));
+        List<StoredSuggestion> created = new ArrayList<>();
         boolean changed = false;
 
         for (AiTopicClient.TopicCandidate topic : analysis.topics()) {
@@ -70,7 +75,7 @@ public class ConversationSuggestionService {
                 continue;
             }
 
-            suggestions.put(suggestionId, new StoredSuggestion(
+            StoredSuggestion suggestion = new StoredSuggestion(
                     suggestionId,
                     SuggestionType.TOPIC_CONFIRMATION,
                     topic.promptText().trim(),
@@ -79,14 +84,48 @@ public class ConversationSuggestionService {
                     analysis.eventId(),
                     SuggestionStatus.AVAILABLE,
                     clock.instant(),
+                    null,
                     null
-            ));
+            );
+            suggestions.put(suggestionId, suggestion);
+            created.add(suggestion);
             changed = true;
         }
 
         if (changed) {
             save(callRoomId, suggestions.values().stream().toList());
         }
+        return created.stream().map(StoredSuggestion::toResponse).toList();
+    }
+
+    public synchronized SuggestionResponse markExposed(
+            Integer parentId,
+            Integer callRoomId,
+            String suggestionId
+    ) {
+        verifyOwnership(parentId, callRoomId);
+        List<StoredSuggestion> suggestions = new ArrayList<>(load(callRoomId));
+        for (int index = 0; index < suggestions.size(); index++) {
+            StoredSuggestion current = suggestions.get(index);
+            if (!current.suggestionId().equals(suggestionId)) {
+                continue;
+            }
+            if (current.exposedAt() != null) {
+                return current.toResponse();
+            }
+
+            aiTopicClient.markPromptExposed(callRoomId, new AiTopicClient.PromptExposedRequest(
+                    current.childId(),
+                    current.suggestionId(),
+                    current.topicKey(),
+                    current.sourceEventId()
+            ));
+            StoredSuggestion exposed = current.withExposedAt(clock.instant());
+            suggestions.set(index, exposed);
+            save(callRoomId, suggestions);
+            return exposed.toResponse();
+        }
+        throw new BusinessException(ErrorCode.RESOURCE_NOT_FOUND);
     }
 
     public SuggestionListResponse getAvailable(Integer parentId, Integer callRoomId) {
@@ -131,6 +170,19 @@ public class ConversationSuggestionService {
             if (current.status() != SuggestionStatus.AVAILABLE) {
                 throw new BusinessException(ErrorCode.INVALID_STATUS_TRANSITION);
             }
+            if (current.exposedAt() == null) {
+                throw new BusinessException(ErrorCode.INVALID_STATUS_TRANSITION);
+            }
+
+            AiTopicClient.RealtimeDecision decision = requestedStatus == SuggestionStatus.SELECTED
+                    ? AiTopicClient.RealtimeDecision.CONTINUE
+                    : AiTopicClient.RealtimeDecision.SKIP;
+            aiTopicClient.recordDecision(callRoomId, new AiTopicClient.ParentDecisionRequest(
+                    current.childId(),
+                    current.suggestionId(),
+                    decisionId(current.suggestionId()),
+                    decision
+            ));
 
             StoredSuggestion updated = current.withStatus(requestedStatus, clock.instant());
             suggestions.set(index, updated);
@@ -213,6 +265,10 @@ public class ConversationSuggestionService {
         }
     }
 
+    private String decisionId(String suggestionId) {
+        return "dec_" + suggestionId.substring(SUGGESTION_ID_PREFIX.length());
+    }
+
     public enum SuggestionType {
         TOPIC_CONFIRMATION,
         QUESTION
@@ -250,6 +306,7 @@ public class ConversationSuggestionService {
             String sourceEventId,
             SuggestionStatus status,
             Instant createdAt,
+            Instant exposedAt,
             Instant selectedAt
     ) {
         private StoredSuggestion withStatus(SuggestionStatus nextStatus, Instant changedAt) {
@@ -262,7 +319,23 @@ public class ConversationSuggestionService {
                     sourceEventId,
                     nextStatus,
                     createdAt,
+                    exposedAt,
                     nextStatus == SuggestionStatus.SELECTED ? changedAt : null
+            );
+        }
+
+        private StoredSuggestion withExposedAt(Instant exposedAt) {
+            return new StoredSuggestion(
+                    suggestionId,
+                    suggestionType,
+                    question,
+                    topicKey,
+                    childId,
+                    sourceEventId,
+                    status,
+                    createdAt,
+                    exposedAt,
+                    selectedAt
             );
         }
 

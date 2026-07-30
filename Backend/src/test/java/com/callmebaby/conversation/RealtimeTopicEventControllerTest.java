@@ -67,6 +67,9 @@ class RealtimeTopicEventControllerTest {
     @MockitoBean
     private ConversationSuggestionService suggestionService;
 
+    @MockitoBean
+    private ConversationSuggestionEventBroker eventBroker;
+
     @Test
     void forwardsFinalChildSttWithOnlyActiveInterests() throws Exception {
         Child child = saveChild("Topic Bridge Child");
@@ -106,6 +109,19 @@ class RealtimeTopicEventControllerTest {
                         )
                 )
         ));
+        when(suggestionService.saveTopicConfirmations(
+                org.mockito.ArgumentMatchers.eq(callRoom.getId()),
+                org.mockito.ArgumentMatchers.eq(child.getId()),
+                any()
+        )).thenReturn(List.of(new ConversationSuggestionService.SuggestionResponse(
+                "sug_001",
+                ConversationSuggestionService.SuggestionType.TOPIC_CONFIRMATION,
+                "공룡 이야기를 더 이어가 볼까요?",
+                "DINOSAURS",
+                ConversationSuggestionService.SuggestionStatus.AVAILABLE,
+                Instant.parse("2026-07-30T00:00:00Z"),
+                null
+        )));
 
         mockMvc.perform(post("/internal/call-rooms/{callRoomId}/stt-events", callRoom.getId())
                         .header(AiTopicClient.INTERNAL_API_KEY_HEADER, API_KEY)
@@ -125,6 +141,10 @@ class RealtimeTopicEventControllerTest {
                 org.mockito.ArgumentMatchers.eq(callRoom.getId()),
                 org.mockito.ArgumentMatchers.eq(child.getId()),
                 any()
+        );
+        verify(eventBroker).publish(
+                org.mockito.ArgumentMatchers.eq(callRoom.getId()),
+                org.mockito.ArgumentMatchers.argThat(suggestion -> suggestion.suggestionId().equals("sug_001"))
         );
         AiTopicClient.AnalyzeEventRequest forwarded = captor.getValue();
         assertThat(forwarded.event().callRoomId()).isEqualTo(callRoom.getId());

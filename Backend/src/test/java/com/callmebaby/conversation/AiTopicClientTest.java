@@ -91,6 +91,52 @@ class AiTopicClientTest {
         server.verify();
     }
 
+    @Test
+    void recordsPromptExposure() {
+        server.expect(once(), requestTo("http://ai.test/internal/ai/topic-sessions/15/prompts"))
+                .andExpect(method(HttpMethod.POST))
+                .andExpect(content().string(containsString("\"promptId\":\"sug_001\"")))
+                .andExpect(content().string(containsString("\"sourceEventId\":\"stt-001\"")))
+                .andRespond(withSuccess(successActionResponse(), MediaType.APPLICATION_JSON));
+
+        client.markPromptExposed(15, new AiTopicClient.PromptExposedRequest(
+                7,
+                "sug_001",
+                "DINOSAURS",
+                "stt-001"
+        ));
+
+        server.verify();
+    }
+
+    @Test
+    void recordsParentDecision() {
+        server.expect(once(), requestTo("http://ai.test/internal/ai/topic-sessions/15/decisions"))
+                .andExpect(method(HttpMethod.POST))
+                .andExpect(content().string(containsString("\"decisionId\":\"dec_001\"")))
+                .andExpect(content().string(containsString("\"decision\":\"CONTINUE\"")))
+                .andRespond(withSuccess(successActionResponse(), MediaType.APPLICATION_JSON));
+
+        client.recordDecision(15, new AiTopicClient.ParentDecisionRequest(
+                7,
+                "sug_001",
+                "dec_001",
+                AiTopicClient.RealtimeDecision.CONTINUE
+        ));
+
+        server.verify();
+    }
+
+    private String successActionResponse() {
+        return """
+                {
+                  "success": true,
+                  "data": {"schemaVersion": "1.0"},
+                  "error": null
+                }
+                """;
+    }
+
     private AiTopicClient.AnalyzeEventRequest request() {
         return new AiTopicClient.AnalyzeEventRequest(
                 new AiTopicClient.FinalChildSttEvent(

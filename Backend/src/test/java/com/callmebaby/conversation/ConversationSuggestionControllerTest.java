@@ -21,14 +21,19 @@ import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
 
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.request;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -51,8 +56,14 @@ class ConversationSuggestionControllerTest {
     @Autowired
     private ConversationSuggestionService suggestionService;
 
+    @Autowired
+    private ConversationSuggestionEventBroker eventBroker;
+
     @MockitoBean
     private CallRoomRedisService redisService;
+
+    @MockitoBean
+    private AiTopicClient aiTopicClient;
 
     private final AtomicReference<String> storedPayload = new AtomicReference<>();
 
@@ -97,6 +108,21 @@ class ConversationSuggestionControllerTest {
                 .get("suggestionId")
                 .asText();
 
+        mockMvc.perform(post(
+                                "/api/call-rooms/{callRoomId}/conversation-suggestions/{suggestionId}/exposure",
+                                testCall.callRoom().getId(),
+                                suggestionId
+                        )
+                        .with(jwt().jwt(token -> token.subject(testCall.parent().getId().toString())))
+                        .with(csrf()))
+                .andExpect(status().isOk());
+        verify(aiTopicClient).markPromptExposed(
+                eq(testCall.callRoom().getId()),
+                org.mockito.ArgumentMatchers.argThat(prompt ->
+                        prompt.promptId().equals(suggestionId)
+                                && prompt.sourceEventId().equals("stt-001"))
+        );
+
         mockMvc.perform(patch(
                                 "/api/call-rooms/{callRoomId}/conversation-suggestions/{suggestionId}",
                                 testCall.callRoom().getId(),
@@ -109,6 +135,12 @@ class ConversationSuggestionControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.status").value("SELECTED"))
                 .andExpect(jsonPath("$.data.selectedAt").isNotEmpty());
+        verify(aiTopicClient).recordDecision(
+                eq(testCall.callRoom().getId()),
+                org.mockito.ArgumentMatchers.argThat(decision ->
+                        decision.promptId().equals(suggestionId)
+                                && decision.decision() == AiTopicClient.RealtimeDecision.CONTINUE)
+        );
 
         mockMvc.perform(get(
                                 "/api/call-rooms/{callRoomId}/conversation-suggestions",
@@ -161,6 +193,61 @@ class ConversationSuggestionControllerTest {
                         .content("{\"status\":\"AVAILABLE\"}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error.code").value("INVALID_REQUEST"));
+    }
+
+    @Test
+    void startsSseOnlyForCallRoomOwner() throws Exception {
+        TestCall testCall = saveCall("Suggestion SSE");
+
+        MvcResult result = mockMvc.perform(get(
+                                "/api/call-rooms/{callRoomId}/events",
+                                testCall.callRoom().getId()
+                        )
+                        .accept(MediaType.TEXT_EVENT_STREAM)
+                        .with(jwt().jwt(token -> token.subject(testCall.parent().getId().toString()))))
+                .andExpect(status().isOk())
+                .andExpect(request().asyncStarted())
+                .andReturn();
+
+        eventBroker.publish(testCall.callRoom().getId(), new ConversationSuggestionService.SuggestionResponse(
+                "sug_sse001",
+                ConversationSuggestionService.SuggestionType.TOPIC_CONFIRMATION,
+                "공룡 이야기를 더 이어가 볼까요?",
+                "DINOSAURS",
+                ConversationSuggestionService.SuggestionStatus.AVAILABLE,
+                java.time.Instant.parse("2026-07-30T00:00:00Z"),
+                null
+        ));
+
+        org.assertj.core.api.Assertions.assertThat(result.getResponse().getContentAsString())
+                .contains("event:CONVERSATION_SUGGESTION_CREATED")
+                .contains("\"suggestionId\":\"sug_sse001\"");
+
+        result.getRequest().getAsyncContext().complete();
+    }
+
+    @Test
+    void rejectsDecisionBeforeSuggestionExposure() throws Exception {
+        TestCall testCall = saveCall("Suggestion Not Exposed");
+        ConversationSuggestionService.SuggestionResponse suggestion = suggestionService
+                .saveTopicConfirmations(
+                        testCall.callRoom().getId(),
+                        testCall.child().getId(),
+                        analysis("stt-not-exposed")
+                )
+                .getFirst();
+
+        mockMvc.perform(patch(
+                                "/api/call-rooms/{callRoomId}/conversation-suggestions/{suggestionId}",
+                                testCall.callRoom().getId(),
+                                suggestion.suggestionId()
+                        )
+                        .with(jwt().jwt(token -> token.subject(testCall.parent().getId().toString())))
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\":\"HIDDEN\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("INVALID_STATUS_TRANSITION"));
     }
 
     private AiTopicClient.AnalyzeEventResult analysis(String eventId) {
