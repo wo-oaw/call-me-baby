@@ -18,6 +18,7 @@ import { Button } from "../components/common/Button";
 import { CallControlButton } from "../components/common/CallControlButton";
 import { LoadingDots } from "../components/common/LoadingDots";
 import { LiveKitRoomProvider } from "../components/video-call/LiveKitRoomProvider";
+import { LocalVideo } from "../components/video-call/LocalVideo";
 import { FIGMA_ASSETS } from "../constants/figmaAssets";
 import { ROUTES } from "../constants/routes";
 
@@ -153,11 +154,11 @@ function CallConnectingExperience({
         aria-label="영상통화 연결 대기 화면"
       >
         <div className="call-waiting-video">
-          <div className="call-waiting-video-art">
-            <img
-              src={profileImage}
-              alt={`${callData.childName} 프로필`}
-            />
+          <div
+            className="call-waiting-local-video"
+            aria-label="내 카메라 미리보기"
+          >
+            <LocalVideo label="나" />
           </div>
           <div
             className="call-waiting-video-controls"
