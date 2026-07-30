@@ -20,48 +20,49 @@
   padding-bottom: 0;
 }
 
+.app-shell:has(.diary-flow-page) .site-header-figma {
+  background-color: #f7f8fa !important;
+}
+
 .diary-flow-page {
+  --diary-cloud-surface: var(--color-vanilla-cream);
   min-height: calc(100svh - var(--figma-header-height));
   position: relative;
   margin: -32px calc(var(--cmb-page-gutter) * -1) -56px;
   overflow: clip;
   isolation: isolate;
-  background: var(--color-bg-main);
+  background: #f7f8fa;
   color: #503e2d;
 }
 
 .diary-flow-page::before {
   content: "";
   position: absolute;
-  inset: -90px -8% auto;
+  inset: 0;
   z-index: -2;
-  height: clamp(320px, 33vw, 500px);
   background:
-    radial-gradient(ellipse 24% 39% at 2% 58%, rgba(255, 255, 255, .9) 98%, transparent 100%),
-    radial-gradient(ellipse 26% 44% at 19% 40%, rgba(255, 248, 220, .8) 98%, transparent 100%),
-    radial-gradient(ellipse 31% 48% at 42% 30%, rgba(255, 255, 255, .72) 98%, transparent 100%),
-    radial-gradient(ellipse 29% 43% at 66% 35%, rgba(255, 246, 207, .72) 98%, transparent 100%),
-    radial-gradient(ellipse 28% 40% at 88% 48%, rgba(255, 255, 255, .82) 98%, transparent 100%),
-    radial-gradient(ellipse 20% 36% at 103% 64%, rgba(255, 240, 184, .62) 98%, transparent 100%);
-  filter: blur(4px);
-  opacity: .9;
+    radial-gradient(ellipse 8% 82px at 0 66px, var(--diary-cloud-surface) 98%, transparent 100%),
+    radial-gradient(ellipse 7% 58px at 7% 112px, var(--diary-cloud-surface) 98%, transparent 100%),
+    radial-gradient(ellipse 9% 78px at 16% 88px, var(--diary-cloud-surface) 98%, transparent 100%),
+    radial-gradient(ellipse 10% 88px at 27% 72px, var(--diary-cloud-surface) 98%, transparent 100%),
+    radial-gradient(ellipse 7% 56px at 37% 120px, var(--diary-cloud-surface) 98%, transparent 100%),
+    radial-gradient(ellipse 7% 73px at 46% 96px, var(--diary-cloud-surface) 98%, transparent 100%),
+    radial-gradient(ellipse 7% 56px at 54% 122px, var(--diary-cloud-surface) 98%, transparent 100%),
+    radial-gradient(ellipse 10% 86px at 63% 76px, var(--diary-cloud-surface) 98%, transparent 100%),
+    radial-gradient(ellipse 9% 75px at 73% 90px, var(--diary-cloud-surface) 98%, transparent 100%),
+    radial-gradient(ellipse 7% 56px at 82% 120px, var(--diary-cloud-surface) 98%, transparent 100%),
+    radial-gradient(ellipse 8% 76px at 91% 94px, var(--diary-cloud-surface) 98%, transparent 100%),
+    radial-gradient(ellipse 9% 88px at 100% 76px, var(--diary-cloud-surface) 98%, transparent 100%),
+    linear-gradient(
+      to bottom,
+      transparent 0 145px,
+      var(--diary-cloud-surface) 145px 100%
+    );
   pointer-events: none;
 }
 
 .diary-flow-page::after {
-  content: "";
-  position: absolute;
-  inset: 135px -10% auto;
-  z-index: -3;
-  height: clamp(250px, 24vw, 390px);
-  background:
-    radial-gradient(ellipse 24% 32% at 4% 44%, rgba(255, 238, 176, .35) 98%, transparent 100%),
-    radial-gradient(ellipse 28% 36% at 26% 58%, rgba(255, 255, 255, .58) 98%, transparent 100%),
-    radial-gradient(ellipse 34% 42% at 52% 50%, rgba(255, 239, 187, .28) 98%, transparent 100%),
-    radial-gradient(ellipse 29% 36% at 77% 56%, rgba(255, 255, 255, .54) 98%, transparent 100%),
-    radial-gradient(ellipse 23% 32% at 98% 43%, rgba(255, 235, 157, .28) 98%, transparent 100%);
-  filter: blur(7px);
-  pointer-events: none;
+  content: none;
 }
 
 .diary-collection {
@@ -69,42 +70,12 @@
   min-height: calc(100svh - var(--figma-header-height));
   position: relative;
   margin: 0 auto;
-  padding: 70px 20px 48px;
+  padding: clamp(190px, 11vw, 220px) 20px 48px;
 }
 
 .diary-collection::before,
 .diary-collection::after {
-  content: "";
-  position: absolute;
-  z-index: -1;
-  border-radius: 50%;
-  background: rgba(255, 238, 176, .2);
-  filter: blur(5px);
-  pointer-events: none;
-}
-
-.diary-collection::before {
-  width: 120px;
-  height: 72px;
-  left: -90px;
-  top: 430px;
-  box-shadow:
-    72px -20px 0 rgba(255, 248, 220, .48),
-    142px 8px 0 rgba(255, 238, 176, .26),
-    218px -8px 0 rgba(255, 255, 255, .54);
-  transform: rotate(-7deg);
-}
-
-.diary-collection::after {
-  width: 126px;
-  height: 76px;
-  right: -74px;
-  top: 590px;
-  box-shadow:
-    -74px -18px 0 rgba(255, 246, 207, .45),
-    -148px 12px 0 rgba(255, 255, 255, .52),
-    -222px -5px 0 rgba(255, 238, 176, .24);
-  transform: rotate(6deg);
+  content: none;
 }
 
 .diary-collection-heading {
@@ -1085,7 +1056,7 @@
   }
 
   .diary-collection {
-    padding: 72px 28px 110px;
+    padding: 150px 28px 110px;
   }
 
   .diary-filter-row {
