@@ -37,6 +37,15 @@ export type GuestCallSession = {
   expiresAt: string;
 };
 
+export type DrawingSaveResult = {
+  diaryId: number;
+  callRoomId: number;
+  childId: number;
+  diaryDate: string;
+  drawingUrl: string;
+  confirmedAt: string;
+};
+
 export class CallRoomApiError extends Error {
   readonly status: number;
   readonly code?: string;
@@ -229,6 +238,56 @@ function parseGuestCallSession(value: unknown): GuestCallSession {
   };
 }
 
+function parseDrawingUpload(value: unknown) {
+  if (
+    !isRecord(value) ||
+    typeof value.uploadUrl !== "string" ||
+    typeof value.objectKey !== "string" ||
+    !isRecord(value.headers)
+  ) {
+    throw new CallRoomApiError(
+      "그림 업로드 정보를 확인하지 못했습니다.",
+      200,
+    );
+  }
+
+  return {
+    uploadUrl: value.uploadUrl,
+    objectKey: value.objectKey,
+    headers: Object.fromEntries(
+      Object.entries(value.headers).filter(
+        (entry): entry is [string, string] => typeof entry[1] === "string",
+      ),
+    ),
+  };
+}
+
+function parseDrawingSaveResult(value: unknown): DrawingSaveResult {
+  if (
+    !isRecord(value) ||
+    typeof value.diaryId !== "number" ||
+    typeof value.callRoomId !== "number" ||
+    typeof value.childId !== "number" ||
+    typeof value.diaryDate !== "string" ||
+    typeof value.drawingUrl !== "string" ||
+    typeof value.confirmedAt !== "string"
+  ) {
+    throw new CallRoomApiError(
+      "저장된 그림일기 정보를 확인하지 못했습니다.",
+      200,
+    );
+  }
+
+  return {
+    diaryId: value.diaryId,
+    callRoomId: value.callRoomId,
+    childId: value.childId,
+    diaryDate: value.diaryDate,
+    drawingUrl: value.drawingUrl,
+    confirmedAt: value.confirmedAt,
+  };
+}
+
 export const GUEST_SESSION_TOKEN_STORAGE_KEY = "callmebaby.guest-session-token";
 export const PARENT_CALL_SESSION_STORAGE_KEY = "callmebaby.parent-call-session";
 const ACTIVE_PARENT_CALL_STORAGE_KEY = "callmebaby.active-parent-call";
@@ -314,6 +373,59 @@ export async function endCallRoom(callRoomId: number) {
     `/api/call-rooms/${callRoomId}/end`,
     { method: "POST" },
     { requiresAuth: true },
+  );
+}
+
+export async function saveDrawingToDiary(
+  callRoomId: number,
+  drawing: Blob,
+): Promise<DrawingSaveResult> {
+  const contentType = "image/png";
+  const upload = parseDrawingUpload(
+    await requestData(
+      `/api/call-rooms/${callRoomId}/drawing/upload-url`,
+      {
+        method: "POST",
+        body: JSON.stringify({
+          fileName: "drawing.png",
+          contentType,
+          contentLength: drawing.size,
+        }),
+      },
+      { requiresAuth: true },
+    ),
+  );
+
+  const uploadHeaders = new Headers(upload.headers);
+  if (!uploadHeaders.has("Content-Type")) {
+    uploadHeaders.set("Content-Type", contentType);
+  }
+
+  const uploadResponse = await fetch(upload.uploadUrl, {
+    method: "PUT",
+    headers: uploadHeaders,
+    body: drawing,
+  });
+  if (!uploadResponse.ok) {
+    throw new CallRoomApiError(
+      "그림을 업로드하지 못했습니다. 다시 시도해 주세요.",
+      uploadResponse.status,
+      "DRAWING_UPLOAD_FAILED",
+    );
+  }
+
+  return parseDrawingSaveResult(
+    await requestData(
+      `/api/call-rooms/${callRoomId}/drawing`,
+      {
+        method: "PUT",
+        body: JSON.stringify({
+          objectKey: upload.objectKey,
+          contentType,
+        }),
+      },
+      { requiresAuth: true },
+    ),
   );
 }
 
