@@ -4,9 +4,40 @@
   background: var(--onboarding-ivory);
 }
 
+.app-shell-home .site-header-figma {
+  gap: clamp(16px, 2vw, 32px);
+}
+
+.app-shell-home .figma-brand {
+  width: clamp(180px, 20.5vw, 394px);
+  flex-basis: clamp(180px, 20.5vw, 394px);
+  min-width: 0;
+}
+
+.app-shell-home .figma-header-nav {
+  gap: clamp(20px, 4.16vw, 80px);
+  min-width: 0;
+}
+
+.app-shell-home .figma-nav-item,
+.app-shell-home .figma-nav-item > img,
+.app-shell-home .figma-nav-icon,
+.app-shell-home .figma-nav-icon-active {
+  width: clamp(44px, 4.16vw, 80px);
+  height: clamp(44px, 4.16vw, 80px);
+}
+
+.app-shell-home .figma-nav-item {
+  flex-basis: clamp(44px, 4.16vw, 80px);
+  font-size: clamp(12px, 1.04vw, 20px);
+}
+
 .app-shell-home .main-content {
-  padding-top: clamp(20px, 3vh, 36px);
-  padding-bottom: clamp(24px, 4vh, 48px);
+  display: grid;
+  align-items: center;
+  width: 100%;
+  min-height: calc(100dvh - var(--figma-header-height));
+  padding: clamp(20px, 3vh, 48px) clamp(24px, 3.125vw, 60px);
   background: var(--onboarding-ivory);
 }
 
@@ -18,17 +49,11 @@
 .home-dashboard {
   position: relative;
   isolation: isolate;
-  width: min(100%, 1406px);
-  height: clamp(
-    430px,
-    calc(100dvh - var(--figma-header-height) - 104px),
-    480px
-  );
-  min-height: 430px;
   display: grid;
-  grid-template-columns: minmax(410px, 520px) repeat(2, minmax(0, 425px));
+  grid-template-columns: minmax(0, clamp(392px, 29vw, 556px)) minmax(0, 1fr);
   align-items: stretch;
-  gap: 18px;
+  gap: clamp(28px, 3.54vw, 68px);
+  width: min(100%, 1628px);
   margin: 0 auto;
   color: #2b2b2b;
 }
@@ -195,6 +220,7 @@
 }
 
 .home-dashboard-intro,
+.home-dashboard-cards,
 .home-dashboard-card {
   position: relative;
   z-index: 1;
@@ -202,18 +228,19 @@
 
 .home-dashboard-intro {
   min-width: 0;
-  align-self: center;
-  padding: 0 30px 0 8px;
+  align-self: start;
+  padding-top: clamp(16px, 1.35vw, 26px);
 }
 
 .home-dashboard-intro h1 {
   display: flex;
   flex-direction: column;
   margin: 0;
-  font-size: clamp(40px, 2.65vw, 51px);
+  font-size: clamp(36px, 2.85vw, 54.629px);
   font-weight: 700;
-  line-height: 1.14;
+  line-height: 1.12;
   letter-spacing: -.04em;
+  text-wrap: balance;
 }
 
 .home-dashboard-intro h1 span {
@@ -226,19 +253,32 @@
 }
 
 .home-dashboard-intro p {
-  margin-top: 30px;
+  max-width: 100%;
+  margin-top: clamp(20px, 1.62vw, 31px);
   color: #4f4b45;
-  font-size: clamp(17px, 1.05vw, 20px);
-  line-height: 1.55;
+  font-size: clamp(16px, 1.16vw, 22.348px);
+  line-height: 1.45;
   letter-spacing: -.025em;
-  white-space: nowrap;
+  text-wrap: pretty;
+}
+
+.home-dashboard-cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(10px, .68vw, 13px);
+  min-width: 0;
+  min-height: 420px;
+  aspect-ratio: 1003 / 555;
 }
 
 .home-dashboard-card {
-  display: block;
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  flex-direction: column;
   overflow: hidden;
-  border: 1px solid var(--home-card-border);
-  border-radius: 20px;
+  border: 1px solid var(--home-card-border, #e3dfd5);
+  border-radius: clamp(16px, 1.04vw, 20px);
   background-color: var(--home-card-background);
   color: #2b2b2b;
   box-shadow: 0 10px 30px rgba(73, 61, 35, .045);
@@ -282,24 +322,23 @@
 }
 
 .home-dashboard-card-heading {
-  position: absolute;
-  top: 34px;
-  left: 32px;
-  right: 32px;
+  position: relative;
   z-index: 2;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 18px;
+  gap: clamp(12px, 1vw, 18px);
+  margin: clamp(26px, 2.86vw, 55px) clamp(20px, 2.08vw, 40px) 0;
 }
 
 .home-dashboard-card-heading strong {
+  min-width: 0;
+  font-size: clamp(27px, 2.08vw, 40px);
   display: inline-flex;
   align-items: center;
   gap: 10px;
-  font-size: clamp(27px, 1.7vw, 32px);
   font-weight: 700;
-  line-height: 1.2;
+  line-height: 1.15;
   letter-spacing: -.035em;
   white-space: nowrap;
 }
@@ -315,8 +354,8 @@
 }
 
 .home-dashboard-arrow {
-  width: 50px;
-  height: 50px;
+  width: clamp(44px, 2.92vw, 56px);
+  height: clamp(44px, 2.92vw, 56px);
   display: grid;
   place-items: center;
   flex: 0 0 auto;
@@ -332,8 +371,8 @@
 }
 
 .home-dashboard-arrow img {
-  width: 28px;
-  height: 25px;
+  width: clamp(24px, 2.08vw, 40px);
+  height: clamp(22px, 2.08vw, 40px);
   display: block;
 }
 
@@ -347,29 +386,41 @@
 
 .home-dashboard-card-image-frame {
   position: absolute;
-  inset: 96px 24px 52px;
+  inset: 106px 24px 16px;
   overflow: hidden;
   pointer-events: none;
 }
 
 .home-dashboard-card-image {
   position: absolute;
-  top: 50%;
   left: 50%;
-  width: 100%;
-  height: 100%;
+  bottom: 0;
+  width: var(--home-card-image-size, 100%);
+  height: var(--home-card-image-size, 100%);
   display: block;
   max-width: none;
   object-fit: contain;
-  object-position: center;
-  transform: translate(-50%, -50%) scale(1);
-  transform-origin: center;
+  object-position: center bottom;
+  transform: translate(-50%, var(--home-card-image-offset, 0)) scale(1);
+  transform-origin: center bottom;
   transition: transform .32s ease;
 }
 
 .home-dashboard-card:hover .home-dashboard-card-image,
 .home-dashboard-card:focus-visible .home-dashboard-card-image {
-  transform: translate(-50%, -50%) scale(1.025);
+  transform: translate(-50%, var(--home-card-image-offset, 0)) scale(1.025);
+}
+
+.home-dashboard-call-image {
+  bottom: clamp(8px, .52vw, 10px);
+  width: min(94%, 455px);
+  height: 61.1%;
+}
+
+.home-dashboard-diary-image {
+  bottom: 0;
+  width: min(84%, 356px);
+  height: 71%;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -386,7 +437,7 @@
 
   .home-dashboard-card:hover .home-dashboard-card-image,
   .home-dashboard-card:focus-visible .home-dashboard-card-image {
-    transform: translate(-50%, -50%);
+    transform: translate(-50%, var(--home-card-image-offset, 0));
   }
 
   .home-dashboard-card:hover .home-dashboard-arrow,
@@ -395,19 +446,48 @@
   }
 }
 
-@media (max-width: 1180px) {
+@media (max-width: 1280px) {
+  .app-shell-home .site-header-figma {
+    padding-inline: clamp(20px, 3vw, 40px);
+  }
+
+  .app-shell-home .figma-brand {
+    width: clamp(190px, 20vw, 262px);
+    flex-basis: clamp(190px, 20vw, 262px);
+  }
+
+  .app-shell-home .figma-header-nav {
+    gap: clamp(18px, 3.5vw, 45px);
+  }
+
+  .app-shell-home .figma-nav-item,
+  .app-shell-home .figma-nav-item > img,
+  .app-shell-home .figma-nav-icon,
+  .app-shell-home .figma-nav-icon-active {
+    width: clamp(42px, 4vw, 56px);
+    height: clamp(42px, 4vw, 56px);
+  }
+
+  .app-shell-home .figma-nav-item {
+    flex-basis: clamp(42px, 4vw, 56px);
+    font-size: clamp(12px, 1.1vw, 15px);
+  }
+}
+
+@media (max-width: 1024px) {
+  .app-shell-home .main-content {
+    align-items: start;
+  }
+
   .home-dashboard {
-    width: min(100%, 1000px);
     height: auto;
-    min-height: 0;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 18px;
+    grid-template-columns: 1fr;
+    gap: clamp(28px, 5vw, 48px);
+    width: min(100%, 1000px);
   }
 
   .home-dashboard-intro {
-    grid-column: 1 / -1;
-    padding: 0 0 10px;
-    text-align: center;
+    padding-top: 0;
   }
 
   .home-dashboard-intro h1 {
@@ -415,12 +495,18 @@
   }
 
   .home-dashboard-intro p {
-    margin-top: 18px;
+    margin-top: clamp(18px, 2vw, 24px);
+  }
+
+  .home-dashboard-cards {
+    width: 100%;
+    min-height: 0;
+    aspect-ratio: auto;
   }
 
   .home-dashboard-card {
     height: auto;
-    aspect-ratio: 425 / 480;
+    aspect-ratio: 495 / 555;
   }
 
   .home-dashboard-decoration-star,
@@ -433,6 +519,33 @@
 }
 
 @media (max-width: 760px) {
+  .app-shell-home .site-header-figma {
+    height: auto;
+    flex-direction: column;
+    gap: 20px;
+    padding-block: 24px;
+  }
+
+  .app-shell-home .figma-brand {
+    width: min(100%, 260px);
+    flex-basis: auto;
+  }
+
+  .app-shell-home .figma-header-nav {
+    width: 100%;
+    height: auto;
+    justify-content: center;
+    gap: clamp(8px, 3vw, 20px);
+  }
+
+  .app-shell-home .figma-nav-item,
+  .app-shell-home .figma-nav-item > img,
+  .app-shell-home .figma-nav-icon,
+  .app-shell-home .figma-nav-icon-active {
+    width: clamp(42px, 12vw, 56px);
+    height: clamp(42px, 12vw, 56px);
+  }
+
   .home-dashboard {
     grid-template-columns: 1fr;
     gap: 18px;
@@ -464,9 +577,8 @@
   }
 
   .home-dashboard-card-heading {
-    top: 8%;
-    left: 8%;
-    right: 8%;
+    width: auto;
+    margin: 8% 8% 0;
   }
 
   .home-dashboard-card-heading strong {

@@ -72,20 +72,22 @@ export function HomePage() {
         <p>아이와 얼굴을 보며 다정한 하루를 만들어 보세요.</p>
       </div>
 
-      <HomeActionCard
-        title="영상통화 하기"
-        to={ROUTES.call}
-        image={videoCallImage}
-        imageClassName="home-dashboard-call-image"
-        variant="call"
-      />
-      <HomeActionCard
-        title="그림일기 보기"
-        to={ROUTES.diary}
-        image={diaryImage}
-        imageClassName="home-dashboard-diary-image"
-        variant="diary"
-      />
+      <div className="home-dashboard-cards" aria-label="오늘의 활동">
+        <HomeActionCard
+          title="영상통화 하기"
+          to={ROUTES.call}
+          image={videoCallImage}
+          imageClassName="home-dashboard-call-image"
+          variant="call"
+        />
+        <HomeActionCard
+          title="그림일기 보기"
+          to={ROUTES.diary}
+          image={diaryImage}
+          imageClassName="home-dashboard-diary-image"
+          variant="diary"
+        />
+      </div>
     </section>
   );
 }
