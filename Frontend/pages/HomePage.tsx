@@ -11,6 +11,7 @@ type HomeActionCardProps = {
   to: string;
   image: string;
   imageClassName: string;
+  variant: "call" | "diary";
 };
 
 function HomeActionCard({
@@ -18,10 +19,11 @@ function HomeActionCard({
   to,
   image,
   imageClassName,
+  variant,
 }: HomeActionCardProps) {
   return (
     <Link
-      className="home-dashboard-card"
+      className={`home-dashboard-card home-dashboard-card--${variant}`}
       to={to}
       aria-label={`${title} 페이지로 이동`}
     >
@@ -31,11 +33,13 @@ function HomeActionCard({
           <img src={arrowNextIcon} alt="" />
         </span>
       </span>
-      <img
-        className={`home-dashboard-card-image ${imageClassName}`}
-        src={image}
-        alt=""
-      />
+      <span className="home-dashboard-card-image-frame" aria-hidden="true">
+        <img
+          className={`home-dashboard-card-image ${imageClassName}`}
+          src={image}
+          alt=""
+        />
+      </span>
     </Link>
   );
 }
@@ -53,6 +57,10 @@ export function HomePage() {
         <span className="home-dashboard-decoration home-dashboard-decoration-stroke home-dashboard-decoration-stroke-sky" />
         <span className="home-dashboard-decoration home-dashboard-decoration-stroke home-dashboard-decoration-stroke-pink" />
         <span className="home-dashboard-decoration home-dashboard-decoration-dots" />
+        <span className="home-dashboard-decoration home-dashboard-decoration-pencil home-dashboard-decoration-pencil-yellow" />
+        <span className="home-dashboard-decoration home-dashboard-decoration-pencil home-dashboard-decoration-pencil-orange" />
+        <span className="home-dashboard-decoration home-dashboard-decoration-pencil home-dashboard-decoration-pencil-pink" />
+        <span className="home-dashboard-decoration home-dashboard-decoration-pencil home-dashboard-decoration-pencil-sky" />
       </div>
 
       <div className="home-dashboard-intro">
@@ -70,12 +78,14 @@ export function HomePage() {
           to={ROUTES.call}
           image={videoCallImage}
           imageClassName="home-dashboard-call-image"
+          variant="call"
         />
         <HomeActionCard
           title="그림일기 보기"
           to={ROUTES.diary}
           image={diaryImage}
           imageClassName="home-dashboard-diary-image"
+          variant="diary"
         />
       </div>
     </section>
