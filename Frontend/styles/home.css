@@ -290,30 +290,31 @@
 }
 
 .home-dashboard-card--call {
-  --home-card-background: var(--cmb-brand-primary-dim-1);
-  --home-card-border: var(--cmb-brand-primary-dim-2);
-  --home-card-arrow: var(--cmb-brand-primary-dim-2);
-  --home-card-arrow-hover: rgb(255 197 5 / 24%);
-  --home-card-arrow-border: rgb(255 197 5 / 32%);
-  --home-card-point: var(--cmb-brand-primary);
+  --home-card-background: var(--color-vanilla-cream);
+  --home-card-border: var(--color-oat-beige);
+  --home-card-arrow: var(--color-soft-lemon);
+  --home-card-arrow-hover: var(--color-creamy-yellow);
+  --home-card-arrow-border: var(--color-soft-lemon);
+  --home-card-point: var(--color-soft-cocoa);
 }
 
 .home-dashboard-card--diary {
-  --home-card-background: var(--cmb-brand-primary-dim-2);
-  --home-card-border: rgb(255 197 5 / 22%);
-  --home-card-arrow: rgb(255 197 5 / 18%);
-  --home-card-arrow-hover: rgb(255 197 5 / 28%);
-  --home-card-arrow-border: rgb(255 197 5 / 36%);
-  --home-card-point: var(--cmb-brand-primary);
+  --home-card-background: var(--color-vanilla-cream);
+  --home-card-border: var(--color-oat-beige);
+  --home-card-arrow: var(--color-soft-lemon);
+  --home-card-arrow-hover: var(--color-creamy-yellow);
+  --home-card-arrow-border: var(--color-soft-lemon);
+  --home-card-point: var(--color-soft-cocoa);
 }
 
 .home-dashboard-card:hover,
 .home-dashboard-card:focus-visible {
   z-index: 2;
   border-color: var(--home-card-point);
+  background-color: var(--color-creamy-yellow);
   outline: none;
-  box-shadow: 0 18px 46px rgba(214, 166, 38, .2);
-  transform: translateY(-6px);
+  box-shadow: 0 12px 30px rgba(107, 91, 74, .1);
+  transform: translateY(-2px);
 }
 
 .home-dashboard-card:focus-visible {

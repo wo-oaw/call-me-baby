@@ -19,7 +19,11 @@ import {
   RoomEvent,
   Track,
 } from "livekit-client";
-import type { CallRole, CallRoomSession } from "../api/callRooms";
+import type {
+  CallRole,
+  CallRoomSession,
+  DrawingSaveResult,
+} from "../api/callRooms";
 import cameraIcon from "../assets/parent-video-call/camera.svg";
 import drawingIcon from "../assets/parent-video-call/drawing-feature.svg";
 import endCallIcon from "../assets/parent-video-call/end-call.svg";
@@ -30,7 +34,10 @@ import speakerIcon from "../assets/parent-video-call/speaker.svg";
 import stickerIcon from "../assets/parent-video-call/sticker-feature.svg";
 import conversationPet from "../assets/video-call/conversation-pet.webp";
 import { ConfirmModal } from "../components/common/ConfirmModal";
-import { DrawingBoard } from "../components/video-call/DrawingBoard";
+import {
+  DrawingBoard,
+  type DrawingBoardHandle,
+} from "../components/video-call/DrawingBoard";
 import { LiveKitRoomProvider } from "../components/video-call/LiveKitRoomProvider";
 import { LocalVideo } from "../components/video-call/LocalVideo";
 import { MediaStatusBadge } from "../components/video-call/ParentMediaStatus";
@@ -195,6 +202,7 @@ export function ParentVideoCallPage({
       role="PARENT"
     >
       <ParentVideoCallExperience
+        callRoomId={session?.callRoomId}
         childName={childName}
         childProfileImage={childProfileImage}
         onBeforeEnd={onBeforeEnd}
@@ -210,11 +218,13 @@ export type ParentVideoCallExperienceProps = Omit<
   ParentVideoCallPageProps,
   "session"
 > & {
+  callRoomId?: number;
   parentName?: string;
   viewerRole?: CallRole;
 };
 
 export function ParentVideoCallExperience({
+  callRoomId,
   childName = "아이",
   childProfileImage = null,
   onBeforeEnd,
@@ -246,9 +256,14 @@ export function ParentVideoCallExperience({
   const [topicIndex, setTopicIndex] = useState(0);
   const [stickers, setStickers] = useState<PlacedSticker[]>([]);
   const [endCallPending, setEndCallPending] = useState(false);
+  const [endingCall, setEndingCall] = useState(false);
   const [postCallOpen, setPostCallOpen] = useState(false);
+  const [savedDrawing, setSavedDrawing] = useState<DrawingSaveResult | null>(
+    null,
+  );
   const [announcement, setAnnouncement] = useState("");
   const modeRef = useRef<CallMode>("call");
+  const drawingBoardRef = useRef<DrawingBoardHandle>(null);
   const callLayoutRef = useRef<HTMLElement | null>(null);
   const remoteTileRef = useRef<HTMLDivElement | null>(null);
   const isMicEnabled = microphone.enabled;
@@ -359,14 +374,19 @@ export function ParentVideoCallExperience({
 
   useEffect(() => {
     const closeModeWithEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && mode !== "call" && !endCallPending) {
+      if (
+        event.key === "Escape" &&
+        mode !== "call" &&
+        !endCallPending &&
+        !endingCall
+      ) {
         applyMode("call");
         sendModeMessage({ type: "mode", mode: "call" });
       }
     };
     window.addEventListener("keydown", closeModeWithEscape);
     return () => window.removeEventListener("keydown", closeModeWithEscape);
-  }, [applyMode, endCallPending, mode, sendModeMessage]);
+  }, [applyMode, endCallPending, endingCall, mode, sendModeMessage]);
 
   const updateDevice = async (
     device: "microphone" | "camera" | "speaker",
@@ -394,6 +414,7 @@ export function ParentVideoCallExperience({
   };
 
   const openMode = (nextMode: CallMode) => {
+    if (endingCall) return;
     applyMode(nextMode);
     sendModeMessage({ type: "mode", mode: nextMode });
     setAnnouncement(
@@ -445,6 +466,11 @@ export function ParentVideoCallExperience({
       data-viewer-role={viewerRole}
     >
       <div aria-live="polite" className="sr-only">{announcement}</div>
+      {savedDrawing && (
+        <div className="sr-only">
+          그림일기 #{savedDrawing.diaryId} 저장 완료
+        </div>
+      )}
 
       <header className="parent-call-session-bar">
         <div className="parent-call-session-meta">
@@ -455,19 +481,24 @@ export function ParentVideoCallExperience({
         </div>
       </header>
 
-      {mode === "drawing" && (
-        <DrawingBoard
-          localProfileImage={localProfileImage}
-          remoteName={remoteName}
-          remoteProfileImage={remoteProfileImage}
-          viewerRole={viewerRole}
-          conversationPet={conversationPetPanel}
-          conversationPetOpen={petOpen}
-          cameraOn={isCameraEnabled}
-          microphoneOn={isMicEnabled}
-          remoteMicrophoneOn={remoteMicrophoneOn}
-        />
-      )}
+      <DrawingBoard
+        callRoomId={callRoomId}
+        cameraOn={isCameraEnabled}
+        conversationPet={conversationPetPanel}
+        conversationPetOpen={petOpen}
+        hidden={mode !== "drawing"}
+        localProfileImage={localProfileImage}
+        microphoneOn={isMicEnabled}
+        onSaved={(result) => {
+          setSavedDrawing(result);
+          setAnnouncement(`그림일기 #${result.diaryId}에 그림을 저장했어요.`);
+        }}
+        ref={drawingBoardRef}
+        remoteMicrophoneOn={remoteMicrophoneOn}
+        remoteName={remoteName}
+        remoteProfileImage={remoteProfileImage}
+        viewerRole={viewerRole}
+      />
 
       {mode === "stickers" && (
         <StickerStudio
@@ -552,7 +583,10 @@ export function ParentVideoCallExperience({
             icon={endCallIcon}
             iconClassName="is-end-call-icon"
             label="통화 종료"
-            onClick={() => setEndCallPending(true)}
+            onClick={() => {
+              if (!endingCall) setEndCallPending(true);
+            }}
+            status={endingCall ? "그림 저장 중" : undefined}
           />
         </div>
 
@@ -605,7 +639,16 @@ export function ParentVideoCallExperience({
         onConfirm={() => {
           setEndCallPending(false);
           void (async () => {
+            setEndingCall(true);
+            setAnnouncement(
+              isParentViewer
+                ? "그림 저장이 끝나면 통화를 종료할게요."
+                : "통화를 종료하고 있어요.",
+            );
             try {
+              if (isParentViewer) {
+                await drawingBoardRef.current?.saveIfNeeded();
+              }
               await onBeforeEnd?.();
               await room.disconnect();
               if (isParentViewer) {
@@ -622,6 +665,7 @@ export function ParentVideoCallExperience({
                   : new Error("통화를 종료하지 못했어요.");
               onError?.(endError);
               setAnnouncement(endError.message);
+              setEndingCall(false);
             }
           })();
         }}
