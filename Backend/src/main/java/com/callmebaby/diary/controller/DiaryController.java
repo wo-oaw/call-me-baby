@@ -1,5 +1,7 @@
 package com.callmebaby.diary.controller;
 
+import java.time.LocalDate;
+
 import com.callmebaby.common.exception.BusinessException;
 import com.callmebaby.common.exception.ErrorCode;
 import com.callmebaby.common.response.ApiResponse;
@@ -18,6 +20,7 @@ import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.security.core.Authentication;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -29,6 +32,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import jakarta.validation.constraints.Positive;
 
 @Validated
 @RestController
@@ -46,6 +50,28 @@ public class DiaryController {
         this.diaryQueryService = diaryQueryService;
         this.diaryCommandService = diaryCommandService;
         this.diaryMemoService = diaryMemoService;
+    }
+
+    /**
+     * 현재 보호자에게 등록된 모든 아이의 그림일기를 조회합니다.
+     * 아이와 날짜는 각각 또는 함께 필터링할 수 있습니다.
+     */
+    @GetMapping("/diaries")
+    public ApiResponse<DiaryListResponse> getParentDiaries(
+            Authentication authentication,
+            @RequestParam(required = false) @Positive Integer childId,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
+            LocalDate date,
+            @RequestParam(defaultValue = "0") @Min(0) int page,
+            @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size
+    ) {
+        return ApiResponse.success(diaryQueryService.getDiaries(
+                currentParentId(authentication),
+                childId,
+                date,
+                page,
+                size
+        ));
     }
 
     /**
