@@ -15,6 +15,8 @@ import com.callmebaby.callroom.dto.CallRoomStatusResponse;
 import com.callmebaby.callroom.dto.CanvasSnapshotRequest;
 import com.callmebaby.callroom.dto.CanvasSnapshotResponse;
 import com.callmebaby.callroom.dto.CanvasSnapshotSaveResponse;
+import com.callmebaby.callroom.dto.DrawingUploadUrlRequest;
+import com.callmebaby.callroom.dto.DrawingUploadUrlResponse;
 import com.callmebaby.callroom.entity.CallRoom;
 import com.callmebaby.callroom.entity.ParticipantRole;
 import com.callmebaby.callroom.entity.RoomStatus;
@@ -39,6 +41,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 class CallRoomServiceTest {
@@ -49,6 +52,7 @@ class CallRoomServiceTest {
     private ParentRepository parentRepository;
     private CallRoomRedisService redisService;
     private LiveKitTokenService liveKitTokenService;
+    private DrawingStorageService drawingStorageService;
     private ObjectMapper objectMapper;
     private CallRoomService service;
 
@@ -59,6 +63,7 @@ class CallRoomServiceTest {
         parentRepository = mock(ParentRepository.class);
         redisService = mock(CallRoomRedisService.class);
         liveKitTokenService = mock(LiveKitTokenService.class);
+        drawingStorageService = mock(DrawingStorageService.class);
         objectMapper = mock(ObjectMapper.class);
 
         CallRoomProperties properties = new CallRoomProperties(
@@ -81,6 +86,7 @@ class CallRoomServiceTest {
                 properties,
                 new LiveKitProperties("wss://livekit.example.com", "dev-key", "dev-secret", false),
                 liveKitTokenService,
+                drawingStorageService,
                 objectMapper,
                 new java.security.SecureRandom(),
                 Clock.fixed(NOW, ZoneOffset.UTC)
@@ -299,6 +305,49 @@ class CallRoomServiceTest {
         Optional<CanvasSnapshotResponse> response = service.getCanvasSnapshot(1, 15);
 
         assertThat(response).isEmpty();
+    }
+
+    @Test
+    void issuesDrawingUploadUrlForOwnedUploadableRoom() {
+        Parent parent = saveParent(1, "Parent");
+        Child child = saveChild(3, parent, "Child");
+        CallRoom callRoom = saveCallRoom(15, child);
+        DrawingUploadUrlRequest request = new DrawingUploadUrlRequest("drawing.png", "image/png", 1024L);
+        DrawingUploadUrlResponse uploadUrl = new DrawingUploadUrlResponse(
+                "https://s3.example.com/upload",
+                "drawings/final/parents/1/children/3/call-rooms/15/test.png",
+                "PUT",
+                Map.of("Content-Type", "image/png"),
+                300
+        );
+        when(parentRepository.findById(1)).thenReturn(Optional.of(parent));
+        when(callRoomRepository.findByIdAndChild_Parent_Id(15, 1)).thenReturn(Optional.of(callRoom));
+        when(drawingStorageService.issueUploadUrl(1, 3, 15, request)).thenReturn(uploadUrl);
+
+        DrawingUploadUrlResponse response = service.issueDrawingUploadUrl(1, 15, request);
+
+        assertThat(response).isEqualTo(uploadUrl);
+        verify(drawingStorageService).issueUploadUrl(1, 3, 15, request);
+    }
+
+    @Test
+    void rejectsDrawingUploadUrlForCancelledRoom() {
+        Parent parent = saveParent(1, "Parent");
+        Child child = saveChild(3, parent, "Child");
+        CallRoom callRoom = saveCallRoom(15, child);
+        callRoom.cancel(NOW);
+        when(parentRepository.findById(1)).thenReturn(Optional.of(parent));
+        when(callRoomRepository.findByIdAndChild_Parent_Id(15, 1)).thenReturn(Optional.of(callRoom));
+
+        assertThatThrownBy(() -> service.issueDrawingUploadUrl(
+                1,
+                15,
+                new DrawingUploadUrlRequest("drawing.png", "image/png", 1024L)
+        ))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.INVALID_STATUS_TRANSITION);
+        verifyNoInteractions(drawingStorageService);
     }
 
     @Test
