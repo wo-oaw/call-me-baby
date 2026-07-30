@@ -202,11 +202,12 @@ button:disabled { cursor: not-allowed; }
 .children-empty-card p { margin-top: 15px; color: #706b63; font-size: 18px; line-height: 1.45; letter-spacing: -.035em; }
 .children-empty-action { min-width: 216px; min-height: 66px; margin-top: 53px; padding: 0 34px; border-radius: 18px; background: #ffc73b; color: #2b2e29; box-shadow: none; font-size: 20px; font-weight: 600; }
 .children-empty-action:hover:not(:disabled) { box-shadow: 0 10px 22px rgba(255, 199, 59, .25); }
-.child-register-modal { width: min(100%, 556px); padding: 20px 30px 40px; border-radius: 16px; gap: 40px; }
+.child-register-modal { width: min(100%, 556px); padding: 20px 30px 30px; border-radius: 16px; gap: 40px; }
+.child-register-header { align-items: center; padding-top: 10px; }
 .child-register-header h2 { font-size: 30px; letter-spacing: -.06em; }
 .child-register-close { width: 24px; height: 24px; padding: 0; display: grid; place-items: center; font-size: 0; }
 .child-register-close img { width: 24px; height: 24px; object-fit: contain; }
-.child-register-profile { padding: 0; }
+.child-register-profile { padding: 8px 0 12px; }
 .child-register-profile-button { width: 156px; height: 156px; position: relative; padding: 0; border-radius: 50%; background: transparent; }
 .child-register-avatar { width: 156px; height: 156px; display: block; overflow: clip; border-radius: 50%; background: rgba(34, 34, 34, .1); }
 .child-register-avatar > img { display: block; }
@@ -214,8 +215,8 @@ button:disabled { cursor: not-allowed; }
 .child-register-avatar > img.child-register-placeholder-image { position: absolute; top: 50%; left: 50%; width: 64px; height: 66px; object-fit: contain; transform: translate(-50%, -50%); }
 .child-register-avatar-edit { position: absolute; right: 0; bottom: 0; width: 44px; height: 44px; display: grid; place-items: center; border: 3px solid #fff; border-radius: 18px; background: rgba(0, 0, 0, .4); color: #fff; }
 .child-register-avatar-edit img { width: 24px; height: 24px; object-fit: contain; }
-.child-register-form { gap: 10px; }
-.child-register-field { gap: 15px; }
+.child-register-form { gap: 16px; }
+.child-register-field { gap: 8px; }
 .child-register-field > span { color: #666; font-size: 17px; line-height: 20px; letter-spacing: -.03em; }
 .child-register-field input, .child-register-field select { min-height: 63px; padding: 10px 16px; border: 1px solid #f5f6f8; border-radius: 16px; background: #f5f6f8; font-size: 20px; }
 .child-register-field input::placeholder { color: #a4a4a4; }
@@ -230,14 +231,15 @@ button:disabled { cursor: not-allowed; }
 }
 .child-register-field select:valid { color: #2d2d30; }
 .child-register-interest-control button { min-height: 63px; border-radius: 16px; }
-.child-register-submit { min-height: 63px; margin-top: 30px; border-radius: 18px; background: #f2f2f2; font-size: 19px; }
+.child-register-submit { min-height: 63px; margin-top: 0; border-radius: 18px; background: #f2f2f2; font-size: 19px; }
 .child-register-submit:not(:disabled) { background: #ffc73b; color: #292924; box-shadow: none; }
 
 @media (max-height: 800px) {
-  .child-register-modal { padding-top: 12px; padding-bottom: 20px; }
-  .child-register-form { gap: 5px; }
+  .child-register-modal { padding-top: 14px; padding-bottom: 8px; }
+  .child-register-profile { padding: 0; }
+  .child-register-form { gap: 8px; }
   .child-register-field { gap: 8px; }
-  .child-register-submit { margin-top: 12px; }
+  .child-register-submit { margin-top: 0; }
 }
 
 .character-picker-backdrop { position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; padding: 24px; background: rgba(0, 0, 0, .4); }
