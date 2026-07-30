@@ -12,7 +12,11 @@ class SttApiSettings:
 
     model_path: Path
     internal_api_key: str
+    backend: str = "transformers"
     device: str = "auto"
+    compute_type: str = "auto"
+    cpu_threads: int = 0
+    beam_size: int = 1
     local_files_only: bool = True
     max_file_bytes: int = 10 * 1024 * 1024
     min_audio_seconds: float = 0.2
@@ -27,8 +31,18 @@ class SttApiSettings:
             )
         if not str(self.model_path).strip():
             raise ValueError("STT_MODEL_PATH is required")
+        if self.backend not in {"transformers", "faster-whisper"}:
+            raise ValueError(
+                "STT_MODEL_BACKEND must be transformers or faster-whisper"
+            )
         if not self.device.strip():
             raise ValueError("STT_MODEL_DEVICE must not be blank")
+        if not self.compute_type.strip():
+            raise ValueError("STT_COMPUTE_TYPE must not be blank")
+        if self.cpu_threads < 0:
+            raise ValueError("STT_CPU_THREADS must not be negative")
+        if self.beam_size <= 0:
+            raise ValueError("STT_BEAM_SIZE must be positive")
         if self.max_file_bytes <= 0:
             raise ValueError("STT_MAX_FILE_BYTES must be positive")
         if self.min_audio_seconds <= 0:
@@ -45,7 +59,11 @@ class SttApiSettings:
         return cls(
             model_path=Path(cls._required_env("STT_MODEL_PATH")),
             internal_api_key=cls._required_env("STT_INTERNAL_API_KEY"),
+            backend=os.getenv("STT_MODEL_BACKEND", "transformers").strip(),
             device=os.getenv("STT_MODEL_DEVICE", "auto").strip(),
+            compute_type=os.getenv("STT_COMPUTE_TYPE", "auto").strip(),
+            cpu_threads=cls._int_env("STT_CPU_THREADS", 0),
+            beam_size=cls._int_env("STT_BEAM_SIZE", 1),
             local_files_only=cls._bool_env("STT_LOCAL_FILES_ONLY", True),
             max_file_bytes=cls._int_env(
                 "STT_MAX_FILE_BYTES",

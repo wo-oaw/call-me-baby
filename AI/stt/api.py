@@ -24,7 +24,7 @@ from .config import SttApiSettings
 from .transcriber import (
     InvalidAudioError,
     Transcriber,
-    WhisperTranscriber,
+    create_transcriber,
 )
 
 
@@ -63,9 +63,8 @@ def create_app(
     async def lifespan(application: FastAPI) -> AsyncIterator[None]:
         service = transcriber
         if service is None:
-            whisper = WhisperTranscriber(settings)
-            await asyncio.to_thread(whisper.load)
-            service = whisper
+            service = create_transcriber(settings)
+            await asyncio.to_thread(service.load)
         application.state.transcriber = service
         application.state.inference_lock = asyncio.Lock()
         yield

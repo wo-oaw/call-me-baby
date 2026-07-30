@@ -1,0 +1,21 @@
+services:
+  stt-api:
+    build:
+      context: ../..
+      dockerfile: AI/stt/Dockerfile.gpu
+    ports:
+      - "127.0.0.1:8001:8001"
+    gpus: all
+    environment:
+      STT_MODEL_PATH: /models/whisper-small-child-ko-v2-merged
+      STT_MODEL_BACKEND: transformers
+      STT_MODEL_DEVICE: cuda:0
+      STT_COMPUTE_TYPE: float16
+      STT_BEAM_SIZE: 1
+      STT_LOCAL_FILES_ONLY: "true"
+      STT_INTERNAL_API_KEY: ${STT_INTERNAL_API_KEY}
+      STT_ENABLE_DOCS: "false"
+      CUDA_VISIBLE_DEVICES: ${CUDA_VISIBLE_DEVICES:-0}
+    volumes:
+      - ${STT_MODEL_HOST_PATH}:/models/whisper-small-child-ko-v2-merged:ro
+    restart: unless-stopped
