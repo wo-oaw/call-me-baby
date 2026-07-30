@@ -41,8 +41,8 @@
   --radius-lg: 20px;
   --header-height: 64px;
 
-  --cmb-gnb-height: 188px;
-  --cmb-page-gutter: 60px;
+  --cmb-gnb-height: 160px;
+  --cmb-page-gutter: 48px;
   --cmb-gnb-icon-muted: #dcdcdc;
   --cmb-gnb-label-muted: #888888;
   --cmb-gnb-icon-active: var(--cmb-brand-primary);
