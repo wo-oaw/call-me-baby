@@ -11,18 +11,12 @@
   position: relative;
   margin: -48px -80px -80px;
   overflow: hidden;
-  background: #fff3c4;
+  background: var(--color-bg-main);
   color: #503e2d;
 }
 
 .diary-flow-page::before {
-  content: "";
-  position: absolute;
-  top: -2px;
-  left: -4%;
-  width: 108%;
-  height: 92px;
-  background: radial-gradient(70px 62px at 70px -2px, var(--color-background) 99%, transparent 100%) 0 0 / 140px 92px repeat-x;
+  content: none;
 }
 
 .diary-collection {
@@ -35,7 +29,7 @@
 
 .diary-collection::before,
 .diary-collection::after {
-  content: "";
+  content: none;
   position: absolute;
   z-index: 0;
   border-radius: 50%;
