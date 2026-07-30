@@ -20,6 +20,7 @@ import { Loading } from "../components/common/Loading";
 import { ROUTES } from "../constants/routes";
 
 const weekDays = ["일", "월", "화", "수", "목", "금", "토"];
+const monthOptions = Array.from({ length: 12 }, (_, index) => index + 1);
 
 function toDateValue(date: Date) {
   const year = date.getFullYear();
@@ -76,6 +77,8 @@ export function DiaryPage() {
   );
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const [isCalendarOpen, setIsCalendarOpen] = useState(false);
+  const [isYearMonthPickerOpen, setIsYearMonthPickerOpen] =
+    useState(false);
   const hasInitializedMonthRef = useRef(false);
 
   const loadChildren = useCallback(async () => {
@@ -165,6 +168,19 @@ export function DiaryPage() {
     () => new Set(diaryItems.map((diary) => diary.diaryDate)),
     [diaryItems],
   );
+  const yearOptions = useMemo(() => {
+    const currentYear = new Date().getFullYear();
+    const diaryYears = diaryItems
+      .map((diary) => Number(diary.diaryDate.slice(0, 4)))
+      .filter(Number.isFinite);
+    const firstYear = Math.min(currentYear - 10, ...diaryYears);
+    const lastYear = Math.max(currentYear + 5, ...diaryYears);
+
+    return Array.from(
+      { length: lastYear - firstYear + 1 },
+      (_, index) => firstYear + index,
+    );
+  }, [diaryItems]);
 
   const diaries = useMemo(
     () => diaryItems
@@ -181,9 +197,16 @@ export function DiaryPage() {
   );
 
   const calendarDays = createCalendarDays(selectedMonth);
+  const today = toDateValue(new Date());
 
   const changeMonth = (amount: number) => {
     setSelectedMonth((current) => moveMonth(current, amount));
+    setSelectedDate(null);
+    setIsYearMonthPickerOpen(false);
+  };
+
+  const selectYearMonth = (year: number, month: number) => {
+    setSelectedMonth(`${year}-${String(month).padStart(2, "0")}`);
     setSelectedDate(null);
   };
 
@@ -261,10 +284,16 @@ export function DiaryPage() {
               type="button"
               className="diary-month-button"
               aria-expanded={isCalendarOpen}
-              onClick={() => setIsCalendarOpen((current) => !current)}
+              onClick={() => {
+                setIsCalendarOpen((current) => !current);
+                setIsYearMonthPickerOpen(false);
+              }}
             >
               <span>{selectedDate ? formatSelectedDate(selectedDate) : formatMonth(selectedMonth)}</span>
-              <span aria-hidden="true">{isCalendarOpen ? "⌃" : "⌄"}</span>
+              <span
+                className={`diary-month-chevron ${isCalendarOpen ? "is-open" : ""}`}
+                aria-hidden="true"
+              />
             </button>
 
             {selectedDate && (
@@ -281,9 +310,64 @@ export function DiaryPage() {
               <div className="diary-calendar" role="dialog" aria-label="그림일기 날짜 선택">
                 <div className="diary-calendar-heading">
                   <button type="button" onClick={() => changeMonth(-1)} aria-label="이전 달">‹</button>
-                  <strong>{formatMonth(selectedMonth)}</strong>
+                  <button
+                    type="button"
+                    className="diary-calendar-month-picker-button"
+                    aria-expanded={isYearMonthPickerOpen}
+                    onClick={() =>
+                      setIsYearMonthPickerOpen((current) => !current)}
+                  >
+                    <strong>{formatMonth(selectedMonth)}</strong>
+                    <span aria-hidden="true">▾</span>
+                  </button>
                   <button type="button" onClick={() => changeMonth(1)} aria-label="다음 달">›</button>
                 </div>
+                {isYearMonthPickerOpen && (
+                  <div className="diary-year-month-picker">
+                    <label>
+                      <span>년도</span>
+                      <select
+                        aria-label="년도 선택"
+                        value={selectedMonth.slice(0, 4)}
+                        onChange={(event) =>
+                          selectYearMonth(
+                            Number(event.target.value),
+                            Number(selectedMonth.slice(5, 7)),
+                          )}
+                      >
+                        {yearOptions.map((year) => (
+                          <option key={year} value={year}>
+                            {year}년
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label>
+                      <span>월</span>
+                      <select
+                        aria-label="월 선택"
+                        value={Number(selectedMonth.slice(5, 7))}
+                        onChange={(event) =>
+                          selectYearMonth(
+                            Number(selectedMonth.slice(0, 4)),
+                            Number(event.target.value),
+                          )}
+                      >
+                        {monthOptions.map((month) => (
+                          <option key={month} value={month}>
+                            {month}월
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => setIsYearMonthPickerOpen(false)}
+                    >
+                      선택 완료
+                    </button>
+                  </div>
+                )}
                 <div className="diary-calendar-grid diary-calendar-weekdays" aria-hidden="true">
                   {weekDays.map((day) => <span key={day}>{day}</span>)}
                 </div>
@@ -295,6 +379,7 @@ export function DiaryPage() {
                       className={[
                         calendarDay.isCurrentMonth ? "" : "is-outside",
                         selectedDate === calendarDay.date ? "is-selected" : "",
+                        calendarDay.date === today ? "is-today" : "",
                         availableDates.has(calendarDay.date) ? "has-diary" : "",
                       ].join(" ")}
                       onClick={() => selectDate(calendarDay.date)}

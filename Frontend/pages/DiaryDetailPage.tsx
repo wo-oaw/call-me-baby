@@ -14,7 +14,6 @@ import { DiaryImage } from "../components/diary/DiaryImage";
 import { ROUTES } from "../constants/routes";
 import {
   diaryBody,
-  diaryTitle,
   formatCallDuration,
   formatDiaryDate,
 } from "../utils/diaryFormat";
@@ -132,7 +131,6 @@ export function DiaryDetailPage() {
     );
   }
 
-  const title = diaryTitle(diary.title);
   const story = diaryBody(diary.body);
   const memo = diary.memoContent?.trim() ?? "";
   const manuscriptCells = createManuscriptCells(story);
@@ -148,8 +146,10 @@ export function DiaryDetailPage() {
         </Link>
         <div className="diary-detail-heading-copy">
           <h1>{diary.childName}의 그림일기</h1>
-          <p className="diary-detail-title">{title}</p>
           <p className="diary-detail-call-meta">
+            <span>
+              {formatDiaryDate(diary.diaryDate, diary.callStartedAt)}
+            </span>
             <span>그림일기 #{diary.id}</span>
             <span>통화 {formatCallDuration(diary.callDurationSeconds)}</span>
           </p>
@@ -157,18 +157,18 @@ export function DiaryDetailPage() {
       </header>
 
       <article className="diary-detail-book-new">
-        {memo && (
-          <button
-            type="button"
-            className={`diary-memo-index ${activePage === "memo" ? "is-active" : ""}`}
-            aria-pressed={activePage === "memo"}
-            onClick={() =>
-              setActivePage((current) =>
-                current === "memo" ? "diary" : "memo")}
-          >
-            메모
-          </button>
-        )}
+        <button
+          type="button"
+          className={`diary-memo-index ${activePage === "memo" ? "is-active" : ""}`}
+          aria-controls="diary-writing-page"
+          aria-expanded={activePage === "memo"}
+          onClick={() =>
+            setActivePage((current) =>
+              current === "memo" ? "diary" : "memo")}
+        >
+          <span aria-hidden="true">♥</span>
+          메모
+        </button>
 
         <section className="diary-detail-art-side">
           <div className="diary-detail-polaroid">
@@ -181,11 +181,19 @@ export function DiaryDetailPage() {
               {formatDiaryDate(diary.diaryDate, diary.callStartedAt)}
             </strong>
           </div>
-          <span className="diary-pencil" aria-hidden="true">✎</span>
+          <span className="diary-pencil-cluster" aria-hidden="true">
+            <i className="diary-color-pencil diary-color-pencil-yellow" />
+            <i className="diary-color-pencil diary-color-pencil-pink" />
+            <i className="diary-color-pencil diary-color-pencil-blue" />
+          </span>
         </section>
 
-        <section className="diary-detail-writing" aria-live="polite">
-          {activePage === "memo" && memo ? (
+        <section
+          id="diary-writing-page"
+          className="diary-detail-writing"
+          aria-live="polite"
+        >
+          {activePage === "memo" ? (
             <div className="diary-memo-paper">
               <img
                 className="diary-memo-image"
@@ -194,7 +202,10 @@ export function DiaryDetailPage() {
                 aria-hidden="true"
               />
               <div className="diary-memo-writing">
-                <p>{memo}</p>
+                <span className="diary-page-label">부모님이 남긴 메모</span>
+                <p className={memo ? "" : "is-empty"}>
+                  {memo || "아직 남겨진 메모가 없어요."}
+                </p>
               </div>
             </div>
           ) : (
