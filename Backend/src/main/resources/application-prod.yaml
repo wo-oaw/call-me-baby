@@ -37,6 +37,12 @@ app:
     api-key: ${LIVEKIT_API_KEY}
     api-secret: ${LIVEKIT_API_SECRET}
     verification-enabled: ${APP_LIVEKIT_VERIFICATION_ENABLED:true}
+  topic-integration:
+    ai:
+      base-url: ${AI_TOPIC_BASE_URL}
+      internal-api-key: ${AI_INTERNAL_API_KEY}
+    agent:
+      internal-api-key: ${REALTIME_AGENT_INTERNAL_API_KEY}
   s3:
     bucket-name: ${AWS_S3_BUCKET}
     region: ${AWS_REGION:ap-northeast-2}

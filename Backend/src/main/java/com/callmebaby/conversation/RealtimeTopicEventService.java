@@ -1,0 +1,103 @@
+package com.callmebaby.conversation;
+
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.util.EnumSet;
+import java.util.List;
+
+import com.callmebaby.callroom.entity.CallRoom;
+import com.callmebaby.callroom.entity.RoomStatus;
+import com.callmebaby.callroom.repository.CallRoomRepository;
+import com.callmebaby.common.exception.BusinessException;
+import com.callmebaby.common.exception.ErrorCode;
+import com.callmebaby.interest.entity.ChildInterestStatus;
+import com.callmebaby.interest.repository.ChildInterestRepository;
+import org.springframework.stereotype.Service;
+
+/** Agent STT 검증과 AI 토픽 분석 연결 */
+@Service
+public class RealtimeTopicEventService {
+    private static final EnumSet<RoomStatus> ANALYZABLE_STATUSES = EnumSet.of(
+            RoomStatus.WAITING,
+            RoomStatus.ACTIVE
+    );
+
+    private final CallRoomRepository callRoomRepository;
+    private final ChildInterestRepository childInterestRepository;
+    private final AiTopicClient aiTopicClient;
+    private final TopicIntegrationProperties properties;
+
+    public RealtimeTopicEventService(
+            CallRoomRepository callRoomRepository,
+            ChildInterestRepository childInterestRepository,
+            AiTopicClient aiTopicClient,
+            TopicIntegrationProperties properties
+    ) {
+        this.callRoomRepository = callRoomRepository;
+        this.childInterestRepository = childInterestRepository;
+        this.aiTopicClient = aiTopicClient;
+        this.properties = properties;
+    }
+
+    public AiTopicClient.AnalyzeEventResult process(
+            Integer callRoomId,
+            String providedApiKey,
+            SttEvent event
+    ) {
+        verifyAgent(providedApiKey);
+        CallRoom callRoom = callRoomRepository.findByIdAndChild_Id(callRoomId, event.childId())
+                .orElseThrow(() -> new BusinessException(ErrorCode.RESOURCE_NOT_FOUND));
+        if (!ANALYZABLE_STATUSES.contains(callRoom.getRoomStatus())) {
+            throw new BusinessException(ErrorCode.INVALID_STATUS_TRANSITION);
+        }
+
+        List<AiTopicClient.ActiveInterest> activeInterests = childInterestRepository
+                .findAllByChild_IdAndStatusAndInterest_ActiveTrueOrderByInterest_IdAsc(
+                        event.childId(),
+                        ChildInterestStatus.ACTIVE
+                )
+                .stream()
+                .map(childInterest -> new AiTopicClient.ActiveInterest(
+                        childInterest.getInterest().getId(),
+                        null,
+                        childInterest.getInterest().getName(),
+                        childInterest.getInterest().getCategory()
+                ))
+                .toList();
+
+        return aiTopicClient.analyze(new AiTopicClient.AnalyzeEventRequest(
+                new AiTopicClient.FinalChildSttEvent(
+                        event.schemaVersion(),
+                        event.eventId(),
+                        callRoomId,
+                        event.childId(),
+                        event.utteranceIndex(),
+                        event.speaker(),
+                        event.isFinal(),
+                        event.text()
+                ),
+                activeInterests
+        ));
+    }
+
+    private void verifyAgent(String providedApiKey) {
+        byte[] expected = properties.agent().internalApiKey().getBytes(StandardCharsets.UTF_8);
+        byte[] provided = providedApiKey == null
+                ? new byte[0]
+                : providedApiKey.getBytes(StandardCharsets.UTF_8);
+        if (!MessageDigest.isEqual(expected, provided)) {
+            throw new BusinessException(ErrorCode.INVALID_INTERNAL_API_KEY);
+        }
+    }
+
+    public record SttEvent(
+            String schemaVersion,
+            String eventId,
+            Integer childId,
+            Integer utteranceIndex,
+            String speaker,
+            Boolean isFinal,
+            String text
+    ) {
+    }
+}
