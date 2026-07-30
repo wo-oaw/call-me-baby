@@ -1,5 +1,7 @@
 package com.callmebaby.diary.service;
 
+import java.time.LocalDate;
+
 import com.callmebaby.callroom.service.DrawingStorageService;
 import com.callmebaby.child.repository.ChildRepository;
 import com.callmebaby.common.exception.BusinessException;
@@ -30,14 +32,25 @@ public class DiaryQueryService {
     }
 
     public DiaryListResponse getDiaries(Integer parentId, Integer childId, int page, int size) {
-        if (!childRepository.existsByIdAndParent_Id(childId, parentId)) {
+        return getDiaries(parentId, childId, null, page, size);
+    }
+
+    public DiaryListResponse getDiaries(
+            Integer parentId,
+            Integer childId,
+            LocalDate diaryDate,
+            int page,
+            int size
+    ) {
+        if (childId != null && !childRepository.existsByIdAndParent_Id(childId, parentId)) {
             throw new BusinessException(ErrorCode.RESOURCE_NOT_FOUND);
         }
 
         return DiaryListResponse.from(
-                diaryRepository.findAllByCallRoom_Child_IdAndCallRoom_Child_Parent_IdOrderByDiaryDateDescIdDesc(
-                                childId,
+                diaryRepository.findAllByParentAndOptionalFilters(
                                 parentId,
+                                childId,
+                                diaryDate,
                                 PageRequest.of(page, size)
                         ),
                 this::drawingUrl

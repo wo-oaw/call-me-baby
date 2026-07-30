@@ -1,11 +1,14 @@
 package com.callmebaby.diary.repository;
 
 import java.util.Optional;
+import java.time.LocalDate;
 
 import com.callmebaby.diary.entity.Diary;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 public interface DiaryRepository extends JpaRepository<Diary, Integer> {
 
@@ -19,6 +22,32 @@ public interface DiaryRepository extends JpaRepository<Diary, Integer> {
     Page<Diary> findAllByCallRoom_Child_IdAndCallRoom_Child_Parent_IdOrderByDiaryDateDescIdDesc(
             Integer childId,
             Integer parentId,
+            Pageable pageable
+    );
+
+    @Query(value = """
+            select diary
+            from Diary diary
+            join fetch diary.callRoom callRoom
+            join fetch callRoom.child child
+            where child.parent.id = :parentId
+              and (:childId is null or child.id = :childId)
+              and (:diaryDate is null or diary.diaryDate = :diaryDate)
+            order by diary.diaryDate desc, diary.id desc
+            """,
+            countQuery = """
+            select count(diary)
+            from Diary diary
+            join diary.callRoom callRoom
+            join callRoom.child child
+            where child.parent.id = :parentId
+              and (:childId is null or child.id = :childId)
+              and (:diaryDate is null or diary.diaryDate = :diaryDate)
+            """)
+    Page<Diary> findAllByParentAndOptionalFilters(
+            @Param("parentId") Integer parentId,
+            @Param("childId") Integer childId,
+            @Param("diaryDate") LocalDate diaryDate,
             Pageable pageable
     );
 

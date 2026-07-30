@@ -390,6 +390,91 @@ class DiaryControllerTest {
     }
 
     @Test
+    void getParentDiariesSupportsChildAndDateFiltersWithCallSummary() throws Exception {
+        Parent parent = parentRepository.save(Parent.create("Parent Diary Overview"));
+        Child firstChild = childRepository.save(Child.create(
+                parent,
+                "첫째 아이",
+                LocalDate.of(2020, 1, 1),
+                null,
+                "profiles/first.png"
+        ));
+        Child secondChild = childRepository.save(Child.create(
+                parent,
+                "둘째 아이",
+                LocalDate.of(2021, 1, 1),
+                null,
+                null
+        ));
+
+        Diary olderDiary = saveDiary(firstChild, LocalDate.of(2026, 7, 20), "Older Diary");
+        olderDiary.saveMemo("첫째 메모");
+        CallRoom olderCallRoom = olderDiary.getCallRoom();
+        olderCallRoom.activate(Instant.parse("2026-07-20T01:00:00Z"));
+        olderCallRoom.end(Instant.parse("2026-07-20T01:30:00Z"));
+        diaryRepository.saveAndFlush(olderDiary);
+        callRoomRepository.saveAndFlush(olderCallRoom);
+
+        Diary newerDiary = saveDiary(secondChild, LocalDate.of(2026, 7, 21), "Newer Diary");
+        CallRoom newerCallRoom = newerDiary.getCallRoom();
+        newerCallRoom.activate(Instant.parse("2026-07-21T02:00:00Z"));
+        newerCallRoom.end(Instant.parse("2026-07-21T02:45:00Z"));
+        callRoomRepository.saveAndFlush(newerCallRoom);
+
+        mockMvc.perform(get("/api/diaries")
+                        .param("page", "0")
+                        .param("size", "10")
+                        .with(jwt().jwt(token -> token.subject(parent.getId().toString()))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data.totalElements").value(2))
+                .andExpect(jsonPath("$.data.items[0].childId").value(secondChild.getId()))
+                .andExpect(jsonPath("$.data.items[0].childName").value("둘째 아이"))
+                .andExpect(jsonPath("$.data.items[0].diaryDate").value("2026-07-21"))
+                .andExpect(jsonPath("$.data.items[0].callStartedAt").value("2026-07-21T02:00:00Z"))
+                .andExpect(jsonPath("$.data.items[0].callEndedAt").value("2026-07-21T02:45:00Z"))
+                .andExpect(jsonPath("$.data.items[0].callDurationSeconds").value(2700))
+                .andExpect(jsonPath("$.data.items[1].childProfileImageKey").value("profiles/first.png"))
+                .andExpect(jsonPath("$.data.items[1].hasMemo").value(true));
+
+        mockMvc.perform(get("/api/diaries")
+                        .param("childId", firstChild.getId().toString())
+                        .param("date", "2026-07-20")
+                        .with(jwt().jwt(token -> token.subject(parent.getId().toString()))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.totalElements").value(1))
+                .andExpect(jsonPath("$.data.items[0].id").value(olderDiary.getId()))
+                .andExpect(jsonPath("$.data.items[0].childName").value("첫째 아이"));
+
+        mockMvc.perform(get("/api/diaries")
+                        .param("date", "2026-07-21")
+                        .with(jwt().jwt(token -> token.subject(parent.getId().toString()))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.totalElements").value(1))
+                .andExpect(jsonPath("$.data.items[0].id").value(newerDiary.getId()));
+    }
+
+    @Test
+    void getParentDiariesRejectsOtherParentsChildFilter() throws Exception {
+        Parent parent = parentRepository.save(Parent.create("Parent Diary Filter Owner"));
+        Parent otherParent = parentRepository.save(Parent.create("Other Diary Filter Owner"));
+        Child otherChild = childRepository.save(Child.create(
+                otherParent,
+                "Other Filter Child",
+                LocalDate.of(2021, 1, 1),
+                null,
+                null
+        ));
+
+        mockMvc.perform(get("/api/diaries")
+                        .param("childId", otherChild.getId().toString())
+                        .with(jwt().jwt(token -> token.subject(parent.getId().toString()))))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.success").value(false))
+                .andExpect(jsonPath("$.error.code").value("RESOURCE_NOT_FOUND"));
+    }
+
+    @Test
     void getDiaryReturnsCurrentParentsDiaryDetail() throws Exception {
         Parent parent = parentRepository.save(Parent.create("Diary Detail Parent"));
         Child child = childRepository.save(Child.create(
@@ -400,6 +485,11 @@ class DiaryControllerTest {
                 null
         ));
         Diary diary = saveDiary(child, LocalDate.of(2026, 7, 21), "Detail Diary");
+        diary.saveMemo("상세 화면에서 확인할 부모 메모");
+        diary.getCallRoom().activate(Instant.parse("2026-07-21T03:00:00Z"));
+        diary.getCallRoom().end(Instant.parse("2026-07-21T03:20:00Z"));
+        callRoomRepository.saveAndFlush(diary.getCallRoom());
+        diaryRepository.saveAndFlush(diary);
         String drawingObjectKey = "drawings/final/parents/%d/children/%d/call-rooms/%d/%s.png".formatted(
                 parent.getId(),
                 child.getId(),
@@ -418,9 +508,14 @@ class DiaryControllerTest {
                 .andExpect(jsonPath("$.data.id").value(diary.getId()))
                 .andExpect(jsonPath("$.data.callRoomId").value(diary.getCallRoom().getId()))
                 .andExpect(jsonPath("$.data.childId").value(child.getId()))
+                .andExpect(jsonPath("$.data.childName").value("Diary Detail Child"))
                 .andExpect(jsonPath("$.data.title").value("Detail Diary"))
                 .andExpect(jsonPath("$.data.drawingUrl").value("https://s3.example.com/detail-drawing.png"))
-                .andExpect(jsonPath("$.data.diaryStatus").value("COMPLETED"));
+                .andExpect(jsonPath("$.data.diaryStatus").value("COMPLETED"))
+                .andExpect(jsonPath("$.data.callStartedAt").value("2026-07-21T03:00:00Z"))
+                .andExpect(jsonPath("$.data.callEndedAt").value("2026-07-21T03:20:00Z"))
+                .andExpect(jsonPath("$.data.callDurationSeconds").value(1200))
+                .andExpect(jsonPath("$.data.memoContent").value("상세 화면에서 확인할 부모 메모"));
     }
 
     @Test
