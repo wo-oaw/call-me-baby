@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { GuestCallSession } from "../api/callRooms";
-import { CallRoomPage } from "../components/video-call/CallRoomPage";
+import { LiveKitRoomProvider } from "../components/video-call/LiveKitRoomProvider";
+import { ParentVideoCallExperience } from "./ParentVideoCallPage";
 
 type ChildCallPageProps = {
   session: GuestCallSession;
@@ -29,14 +30,20 @@ export function ChildCallPage({
 
   return (
     <>
-      <CallRoomPage
-        childName={childName}
-        onEnd={onEnd}
+      <LiveKitRoomProvider
+        livekitToken={session.livekitToken}
+        livekitUrl={session.livekitUrl}
         onError={(livekitError) => setError(livekitError.message)}
-        parentName={parentName}
-        role={session.participantRole}
-        session={session}
-      />
+        role="CHILD"
+      >
+        <ParentVideoCallExperience
+          childName={childName}
+          onEnd={onEnd}
+          onError={(livekitError) => setError(livekitError.message)}
+          parentName={parentName}
+          viewerRole="CHILD"
+        />
+      </LiveKitRoomProvider>
       {error && <p className="role-call-toast" role="status">{error}</p>}
     </>
   );

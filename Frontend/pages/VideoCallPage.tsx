@@ -1,6 +1,9 @@
 import { useEffect, useState, type CSSProperties } from "react";
 import { useNavigate } from "react-router-dom";
-import { createCallRoom, saveParentCallSession } from "../api/callRooms";
+import {
+  replaceActiveCallRoom,
+  saveParentCallSession,
+} from "../api/callRooms";
 import { getChildren, type Child } from "../api/children";
 import { FIGMA_ASSETS } from "../constants/figmaAssets";
 import { ROUTES } from "../constants/routes";
@@ -60,7 +63,7 @@ export function VideoCallPage() {
     setErrorMessage(null);
 
     try {
-      const session = await createCallRoom(selectedChild.id);
+      const session = await replaceActiveCallRoom(selectedChild.id);
       const callData = {
         childName: selectedChild.name,
         childProfileImage: selectedChild.profileImage,

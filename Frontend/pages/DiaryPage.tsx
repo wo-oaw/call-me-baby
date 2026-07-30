@@ -68,7 +68,20 @@ export function DiaryPage() {
     setChildrenError(null);
 
     try {
-      setChildren(await getChildren());
+      const result = await getChildren();
+
+      if (result.length === 0) {
+        navigate(ROUTES.children, {
+          replace: true,
+          state: {
+            reason: "NO_REGISTERED_CHILD",
+            from: ROUTES.diary,
+          },
+        });
+        return;
+      }
+
+      setChildren(result);
     } catch (error) {
       setChildrenError(
         error instanceof Error
@@ -78,34 +91,11 @@ export function DiaryPage() {
     } finally {
       setIsLoadingChildren(false);
     }
-  }, [status, user]);
+  }, [navigate, status, user]);
 
   useEffect(() => {
     void loadChildren();
   }, [loadChildren]);
-
-  useEffect(() => {
-    if (
-      status === "authenticated" &&
-      !isLoadingChildren &&
-      !childrenError &&
-      children.length === 0
-    ) {
-      navigate(ROUTES.children, {
-        replace: true,
-        state: {
-          reason: "NO_REGISTERED_CHILD",
-          from: ROUTES.diary,
-        },
-      });
-    }
-  }, [
-    children.length,
-    childrenError,
-    isLoadingChildren,
-    navigate,
-    status,
-  ]);
 
   const registeredChildIds = useMemo(
     () => new Set(children.map((child) => child.id)),

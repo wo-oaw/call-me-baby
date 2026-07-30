@@ -3,29 +3,38 @@ import {
   useEffect,
   useRef,
   useState,
+  type CSSProperties,
   type KeyboardEvent as ReactKeyboardEvent,
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from "react";
 import { RoomEvent } from "livekit-client";
+import type { CallRole } from "../../api/callRooms";
 import {
   CameraOffPlaceholder,
   MediaStatusBadge,
 } from "./ParentMediaStatus";
 import { LocalVideo } from "./LocalVideo";
 import { RemoteVideo } from "./RemoteVideo";
+import {
+  detectTrackedFace,
+  type TrackedFace,
+} from "./faceLandmarker";
 
 export type StickerTarget = "child" | "parent";
 export type FaceAnchor = "free" | "forehead" | "eyes" | "nose" | "cheek";
 
 export type PlacedSticker = {
-  id: number;
+  id: string;
   optionId: string;
   emoji: string;
   target: StickerTarget;
   x: number;
   y: number;
   anchor: FaceAnchor;
+  offsetX: number;
+  offsetY: number;
+  size: number;
 };
 
 type StickerOption = {
@@ -75,8 +84,10 @@ type StickerStudioProps = {
   conversationPet?: ReactNode;
   conversationPetOpen?: boolean;
   microphoneOn: boolean;
+  parentName?: string;
   remoteMicrophoneOn?: boolean;
   stickers: PlacedSticker[];
+  viewerRole?: CallRole;
   onChange: (stickers: PlacedSticker[]) => void;
 };
 
@@ -94,21 +105,27 @@ export function StickerStudio({
   conversationPet,
   conversationPetOpen = true,
   microphoneOn,
+  parentName = "부모님",
   remoteMicrophoneOn = true,
   stickers,
+  viewerRole = "PARENT",
   onChange,
 }: StickerStudioProps) {
   const room = useRoomContext();
-  const nextStickerId = useRef(Math.max(0, ...stickers.map((sticker) => sticker.id)) + 1);
   const stickersRef = useRef(stickers);
   const onChangeRef = useRef(onChange);
-  const remoteStickerIdsRef = useRef(new Set<string>());
   const [selectedOption, setSelectedOption] = useState<StickerOption>(STICKER_OPTIONS[0]);
-  const [selectedStickerId, setSelectedStickerId] = useState<number | null>(
+  const [selectedStickerId, setSelectedStickerId] = useState<string | null>(
     stickers[stickers.length - 1]?.id ?? null,
   );
   const [hintVisible, setHintVisible] = useState(true);
   const hasPlacedSticker = stickers.length > 0;
+  const localTarget: StickerTarget = viewerRole === "PARENT" ? "parent" : "child";
+  const remoteTarget: StickerTarget = localTarget === "parent" ? "child" : "parent";
+  const remoteName =
+    remoteTarget === "child" ? childName : parentName.trim() || "부모님";
+  const localProfileImage = localTarget === "child" ? childProfileImage : null;
+  const remoteProfileImage = remoteTarget === "child" ? childProfileImage : null;
 
   useEffect(() => {
     stickersRef.current = stickers;
@@ -127,32 +144,75 @@ export function StickerStudio({
       try {
         const message = JSON.parse(new TextDecoder().decode(payload)) as {
           type?: string;
-          sticker?: { id?: string; emoji?: string; x?: number; y?: number };
+          stickerId?: string;
+          sticker?: {
+            id?: string;
+            optionId?: string;
+            emoji?: string;
+            target?: StickerTarget;
+            x?: number;
+            y?: number;
+            anchor?: FaceAnchor;
+            offsetX?: number;
+            offsetY?: number;
+            size?: number;
+          };
         };
+
+        if (message.type === "sticker-delete" && message.stickerId) {
+          const next = stickersRef.current.filter(
+            (current) => current.id !== message.stickerId,
+          );
+          stickersRef.current = next;
+          onChangeRef.current(next);
+          setSelectedStickerId((current) =>
+            current === message.stickerId ? null : current,
+          );
+          return;
+        }
+
         const sticker = message.sticker;
         if (
           message.type !== "sticker" ||
           !sticker?.id ||
           !sticker.emoji ||
           typeof sticker.x !== "number" ||
-          typeof sticker.y !== "number" ||
-          remoteStickerIdsRef.current.has(sticker.id)
+          typeof sticker.y !== "number"
         ) {
           return;
         }
 
-        remoteStickerIdsRef.current.add(sticker.id);
         const placedSticker: PlacedSticker = {
-          id: nextStickerId.current,
-          optionId: `remote-${sticker.id}`,
+          id: sticker.id,
+          optionId: sticker.optionId ?? `remote-${sticker.id}`,
           emoji: sticker.emoji,
-          target: "child",
+          target:
+            sticker.target === "child" || sticker.target === "parent"
+              ? sticker.target
+              : remoteTarget,
           x: sticker.x,
           y: sticker.y,
-          anchor: "free",
+          anchor:
+            sticker.anchor === "forehead" ||
+            sticker.anchor === "eyes" ||
+            sticker.anchor === "nose" ||
+            sticker.anchor === "cheek"
+              ? sticker.anchor
+              : "free",
+          offsetX: sticker.offsetX ?? 0,
+          offsetY: sticker.offsetY ?? 0,
+          size: Math.min(2.2, Math.max(0.5, sticker.size ?? 1)),
         };
-        nextStickerId.current += 1;
-        onChangeRef.current([...stickersRef.current, placedSticker]);
+        const exists = stickersRef.current.some(
+          (current) => current.id === placedSticker.id,
+        );
+        const next = exists
+          ? stickersRef.current.map((current) =>
+              current.id === placedSticker.id ? placedSticker : current,
+            )
+          : [...stickersRef.current, placedSticker];
+        stickersRef.current = next;
+        onChangeRef.current(next);
       } catch {
         // 다른 버전의 클라이언트가 보낸 패킷은 무시합니다.
       }
@@ -162,7 +222,7 @@ export function StickerStudio({
     return () => {
       room.off(RoomEvent.DataReceived, handleData);
     };
-  }, [room]);
+  }, [remoteTarget, room]);
 
   useEffect(() => {
     const timeout = window.setTimeout(() => setHintVisible(false), 3000);
@@ -178,32 +238,36 @@ export function StickerStudio({
         ? pointerPosition
         : FACE_ANCHOR_POSITIONS[selectedOption.anchor];
     const sticker: PlacedSticker = {
-      id: nextStickerId.current,
+      id:
+        typeof crypto !== "undefined" && "randomUUID" in crypto
+          ? crypto.randomUUID()
+          : `${localTarget}-${Date.now()}-${Math.random().toString(36).slice(2)}`,
       optionId: selectedOption.id,
       emoji: selectedOption.emoji,
       target,
       x: position.x,
       y: position.y,
       anchor: selectedOption.anchor,
+      offsetX: 0,
+      offsetY: 0,
+      size: 1,
     };
 
-    nextStickerId.current += 1;
-    onChange([...stickers, sticker]);
+    const next = [...stickers, sticker];
+    stickersRef.current = next;
+    onChange(next);
     setSelectedStickerId(sticker.id);
     void room.localParticipant.publishData(
       new TextEncoder().encode(
         JSON.stringify({
           type: "sticker",
-          sticker: {
-            id: `parent-${sticker.id}`,
-            emoji: sticker.emoji,
-            x: sticker.x,
-            y: sticker.y,
-          },
+          sticker,
         }),
       ),
       { reliable: true, topic: "callmebaby-tools" },
-    );
+    ).catch(() => {
+      // 연결 전 프로토타입에서도 로컬 편집 상태는 유지합니다.
+    });
   };
 
   const placeSticker = (
@@ -219,15 +283,40 @@ export function StickerStudio({
     });
   };
 
-  const updateSticker = (id: number, patch: Partial<PlacedSticker>) => {
-    onChange(
-      stickers.map((sticker) => (sticker.id === id ? { ...sticker, ...patch } : sticker)),
-    );
+  const updateSticker = (id: string, patch: Partial<PlacedSticker>) => {
+    let updated: PlacedSticker | null = null;
+    const next = stickers.map((sticker) => {
+      if (sticker.id !== id) return sticker;
+      updated = { ...sticker, ...patch };
+      return updated;
+    });
+    stickersRef.current = next;
+    onChange(next);
+    if (!updated) return;
+
+    void room.localParticipant.publishData(
+      new TextEncoder().encode(
+        JSON.stringify({ type: "sticker", sticker: updated }),
+      ),
+      { reliable: false, topic: "callmebaby-tools" },
+    ).catch(() => {
+      // 연결이 끊긴 순간의 마지막 드래그 프레임은 로컬 상태만 유지합니다.
+    });
   };
 
-  const deleteSticker = (id: number) => {
-    onChange(stickers.filter((sticker) => sticker.id !== id));
+  const deleteSticker = (id: string) => {
+    const next = stickers.filter((sticker) => sticker.id !== id);
+    stickersRef.current = next;
+    onChange(next);
     setSelectedStickerId(null);
+    void room.localParticipant.publishData(
+      new TextEncoder().encode(
+        JSON.stringify({ type: "sticker-delete", stickerId: id }),
+      ),
+      { reliable: true, topic: "callmebaby-tools" },
+    ).catch(() => {
+      // 연결 종료 중 삭제해도 로컬 UI가 다시 살아나지 않도록 무시합니다.
+    });
   };
 
   return (
@@ -242,12 +331,13 @@ export function StickerStudio({
 
       <div className="call-sticker-video-grid">
         <StickerVideoTile
+          isLocal={false}
           microphoneOn={remoteMicrophoneOn}
-          label={childName}
-          profileImage={childProfileImage}
-          onPlace={(event) => placeSticker("child", event)}
-          onPlaceAtCenter={() => addSticker("child", { x: 50, y: 50 })}
-          target="child"
+          label={remoteName}
+          profileImage={remoteProfileImage}
+          onPlace={(event) => placeSticker(remoteTarget, event)}
+          onPlaceAtCenter={() => addSticker(remoteTarget, { x: 50, y: 50 })}
+          target={remoteTarget}
         >
           <StickerLayer
             interactive
@@ -261,11 +351,13 @@ export function StickerStudio({
 
         <StickerVideoTile
           cameraOn={cameraOn}
+          isLocal
           microphoneOn={microphoneOn}
           label="나"
-          onPlace={(event) => placeSticker("parent", event)}
-          onPlaceAtCenter={() => addSticker("parent", { x: 50, y: 50 })}
-          target="parent"
+          profileImage={localProfileImage}
+          onPlace={(event) => placeSticker(localTarget, event)}
+          onPlaceAtCenter={() => addSticker(localTarget, { x: 50, y: 50 })}
+          target={localTarget}
         >
           <StickerLayer
             interactive
@@ -304,6 +396,7 @@ export function StickerStudio({
 type StickerVideoTileProps = {
   cameraOn?: boolean;
   children: ReactNode;
+  isLocal: boolean;
   label: string;
   microphoneOn: boolean;
   profileImage?: string | null;
@@ -315,6 +408,7 @@ type StickerVideoTileProps = {
 function StickerVideoTile({
   cameraOn = true,
   children,
+  isLocal,
   label,
   microphoneOn,
   profileImage = null,
@@ -335,13 +429,13 @@ function StickerVideoTile({
       aria-keyshortcuts="Enter Space"
       aria-label={`${label} 카메라에 스티커 붙이기. 엔터 또는 스페이스를 누르면 가운데에 붙습니다.`}
       className="call-sticker-video"
-      data-livekit-video-slot={target === "parent" ? "local" : "remote"}
+      data-livekit-video-slot={isLocal ? "local" : "remote"}
       onKeyDown={placeWithKeyboard}
       onPointerDown={onPlace}
       role="group"
       tabIndex={0}
     >
-      {target === "parent" ? (
+      {isLocal ? (
         cameraOn ? (
           <LocalVideo label={label} profileImage={profileImage} />
         ) : (
@@ -365,11 +459,11 @@ function StickerVideoTile({
 
 type StickerLayerProps = {
   interactive?: boolean;
-  selectedId?: number | null;
+  selectedId?: string | null;
   stickers: PlacedSticker[];
-  onDelete?: (id: number) => void;
-  onSelect?: (id: number) => void;
-  onUpdate?: (id: number, patch: Partial<PlacedSticker>) => void;
+  onDelete?: (id: string) => void;
+  onSelect?: (id: string) => void;
+  onUpdate?: (id: string, patch: Partial<PlacedSticker>) => void;
 };
 
 export function StickerLayer({
@@ -380,15 +474,65 @@ export function StickerLayer({
   onSelect,
   onUpdate,
 }: StickerLayerProps) {
+  const layerRef = useRef<HTMLDivElement>(null);
+  const [trackedFace, setTrackedFace] = useState<TrackedFace | null>(null);
   const dragRef = useRef<{
-    id: number;
+    id: string;
     startX: number;
     startY: number;
     initialX: number;
     initialY: number;
+    initialOffsetX: number;
+    initialOffsetY: number;
+    anchor: FaceAnchor;
     width: number;
     height: number;
   } | null>(null);
+  const resizeRef = useRef<{
+    id: string;
+    initialSize: number;
+    startX: number;
+    startY: number;
+  } | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    let animationFrame = 0;
+    let lastRun = 0;
+    let lastVideoTime = -1;
+
+    const trackFace = async (now: number) => {
+      if (!active) return;
+
+      const layer = layerRef.current;
+      const videoTile = layer?.closest<HTMLElement>(".call-sticker-video");
+      const video = videoTile?.querySelector("video");
+      if (
+        layer &&
+        videoTile &&
+        video &&
+        now - lastRun >= 90 &&
+        video.currentTime !== lastVideoTime
+      ) {
+        lastRun = now;
+        lastVideoTime = video.currentTime;
+        try {
+          const face = await detectTrackedFace(video, videoTile);
+          if (active) setTrackedFace(face);
+        } catch {
+          if (active) setTrackedFace(null);
+        }
+      }
+
+      if (active) animationFrame = window.requestAnimationFrame(trackFace);
+    };
+
+    animationFrame = window.requestAnimationFrame(trackFace);
+    return () => {
+      active = false;
+      window.cancelAnimationFrame(animationFrame);
+    };
+  }, []);
 
   const startDrag = (
     event: ReactPointerEvent<HTMLDivElement>,
@@ -405,6 +549,9 @@ export function StickerLayer({
       startY: event.clientY,
       initialX: sticker.x,
       initialY: sticker.y,
+      initialOffsetX: sticker.offsetX,
+      initialOffsetY: sticker.offsetY,
+      anchor: sticker.anchor,
       width: layer.width,
       height: layer.height,
     };
@@ -415,11 +562,20 @@ export function StickerLayer({
     const drag = dragRef.current;
     if (!drag || !onUpdate) return;
     event.stopPropagation();
-    onUpdate(drag.id, {
-      x: Math.min(94, Math.max(6, drag.initialX + ((event.clientX - drag.startX) / drag.width) * 100)),
-      y: Math.min(92, Math.max(8, drag.initialY + ((event.clientY - drag.startY) / drag.height) * 100)),
-      anchor: "free",
-    });
+    const deltaX = ((event.clientX - drag.startX) / drag.width) * 100;
+    const deltaY = ((event.clientY - drag.startY) / drag.height) * 100;
+    onUpdate(
+      drag.id,
+      drag.anchor === "free"
+        ? {
+            x: Math.min(94, Math.max(6, drag.initialX + deltaX)),
+            y: Math.min(92, Math.max(8, drag.initialY + deltaY)),
+          }
+        : {
+            offsetX: Math.min(36, Math.max(-36, drag.initialOffsetX + deltaX)),
+            offsetY: Math.min(36, Math.max(-36, drag.initialOffsetY + deltaY)),
+          },
+    );
   };
 
   const stopDrag = (event: ReactPointerEvent<HTMLDivElement>) => {
@@ -431,17 +587,72 @@ export function StickerLayer({
     dragRef.current = null;
   };
 
+  const startResize = (
+    event: ReactPointerEvent<HTMLButtonElement>,
+    sticker: PlacedSticker,
+  ) => {
+    if (!interactive || !onUpdate) return;
+    event.stopPropagation();
+    event.currentTarget.setPointerCapture(event.pointerId);
+    resizeRef.current = {
+      id: sticker.id,
+      initialSize: sticker.size,
+      startX: event.clientX,
+      startY: event.clientY,
+    };
+    onSelect?.(sticker.id);
+  };
+
+  const resizeSticker = (event: ReactPointerEvent<HTMLButtonElement>) => {
+    const resize = resizeRef.current;
+    if (!resize || !onUpdate) return;
+    event.stopPropagation();
+    const delta =
+      (event.clientX - resize.startX + event.clientY - resize.startY) / 180;
+    onUpdate(resize.id, {
+      size: Math.min(2.2, Math.max(0.5, resize.initialSize + delta)),
+    });
+  };
+
+  const stopResize = (event: ReactPointerEvent<HTMLButtonElement>) => {
+    if (!resizeRef.current) return;
+    event.stopPropagation();
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    }
+    resizeRef.current = null;
+  };
+
   return (
-    <>
+    <div className="call-sticker-layer" ref={layerRef}>
       {stickers.map((sticker) => {
         const selected = interactive && sticker.id === selectedId;
-        const canDelete = interactive && Boolean(onDelete);
+        const canDelete = selected && Boolean(onDelete);
+        const canResize = selected && Boolean(onUpdate);
+        const faceAnchor =
+          sticker.anchor === "free" ? null : trackedFace?.[sticker.anchor];
+        const x = faceAnchor ? faceAnchor.x + sticker.offsetX : sticker.x;
+        const y = faceAnchor ? faceAnchor.y + sticker.offsetY : sticker.y;
+        const faceScale = faceAnchor ? trackedFace?.scale ?? 1 : 1;
+        const rotation = faceAnchor ? trackedFace?.rotation ?? 0 : 0;
         return (
           <div
+            aria-label={`${sticker.emoji} 스티커${selected ? ", 선택됨" : ""}`}
+            aria-pressed={selected}
             className={`call-placed-sticker${selected ? " is-selected" : ""}`}
             data-face-anchor={sticker.anchor}
             data-placed-sticker={sticker.id}
             key={sticker.id}
+            onKeyDown={(event) => {
+              if (!interactive) return;
+              if (event.key === "Enter" || event.key === " ") {
+                event.preventDefault();
+                onSelect?.(sticker.id);
+              } else if ((event.key === "Delete" || event.key === "Backspace") && selected) {
+                event.preventDefault();
+                onDelete?.(sticker.id);
+              }
+            }}
             onClick={(event) => {
               event.stopPropagation();
               onSelect?.(sticker.id);
@@ -451,10 +662,13 @@ export function StickerLayer({
             onPointerMove={moveSticker}
             onPointerUp={stopDrag}
             style={{
-              left: `${sticker.x}%`,
-              top: `${sticker.y}%`,
-              transform: "translate(-50%, -50%)",
-            }}
+              "--sticker-scale": sticker.size * faceScale,
+              "--sticker-rotation": `${rotation}deg`,
+              left: `${x}%`,
+              top: `${y}%`,
+            } as CSSProperties}
+            role={interactive ? "button" : undefined}
+            tabIndex={interactive ? 0 : undefined}
           >
             <span aria-label={sticker.emoji} className="call-placed-sticker-emoji" role="img">
               {sticker.emoji}
@@ -476,9 +690,38 @@ export function StickerLayer({
               </button>
             )}
 
+            {canResize && (
+              <button
+                aria-label="스티커 크기 조절"
+                className="call-sticker-handle is-resize"
+                onKeyDown={(event) => {
+                  const grows =
+                    event.key === "ArrowRight" || event.key === "ArrowUp";
+                  const shrinks =
+                    event.key === "ArrowLeft" || event.key === "ArrowDown";
+                  if (!grows && !shrinks) return;
+                  event.preventDefault();
+                  event.stopPropagation();
+                  onUpdate?.(sticker.id, {
+                    size: Math.min(
+                      2.2,
+                      Math.max(0.5, sticker.size + (grows ? 0.1 : -0.1)),
+                    ),
+                  });
+                }}
+                onPointerCancel={stopResize}
+                onPointerDown={(event) => startResize(event, sticker)}
+                onPointerMove={resizeSticker}
+                onPointerUp={stopResize}
+                title="드래그해서 스티커 크기 조절"
+                type="button"
+              >
+                <span aria-hidden="true">↘</span>
+              </button>
+            )}
           </div>
         );
       })}
-    </>
+    </div>
   );
 }
