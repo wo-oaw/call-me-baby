@@ -9,6 +9,7 @@ from typing import Any
 
 from redis.exceptions import RedisError, WatchError
 
+from question_service import QuestionService, TemplateQuestionService
 from topic_pipeline import TopicPipeline
 from topic_session import Clock, InMemoryTopicSessionManager
 
@@ -25,6 +26,7 @@ class RedisTopicSessionManager:
         cooldown_seconds: float = 120.0,
         max_watch_retries: int = 3,
         clock: Clock | None = None,
+        question_service: QuestionService | None = None,
     ) -> None:
         if (
             not isinstance(session_ttl_seconds, int)
@@ -48,6 +50,7 @@ class RedisTopicSessionManager:
 
         self.redis = redis_client
         self.pipeline = pipeline or TopicPipeline()
+        self.question_service = question_service or TemplateQuestionService()
         self.session_ttl_seconds = session_ttl_seconds
         self.cooldown_seconds = float(cooldown_seconds)
         self.max_watch_retries = max_watch_retries
@@ -77,6 +80,7 @@ class RedisTopicSessionManager:
             pipeline=self.pipeline,
             cooldown_seconds=self.cooldown_seconds,
             clock=self.clock,
+            question_service=self.question_service,
         )
         if raw is not None:
             try:
@@ -197,6 +201,28 @@ class RedisTopicSessionManager:
         snapshot = manager.get_snapshot(call_room_id, child_id)
         snapshot["storage"] = "REDIS"
         return snapshot
+
+    def generate_questions(
+        self,
+        *,
+        call_room_id: int,
+        child_id: int,
+        prompt_id: str,
+        question_set_id: str,
+        count: int = 3,
+    ) -> dict[str, Any]:
+        """생성 질문과 멱등 결과를 Redis 세션에 저장한다."""
+        return self._update(
+            call_room_id,
+            child_id,
+            lambda manager: manager.generate_questions(
+                call_room_id=call_room_id,
+                child_id=child_id,
+                prompt_id=prompt_id,
+                question_set_id=question_set_id,
+                count=count,
+            ),
+        )
 
     def delete_session(self, call_room_id: int, child_id: int) -> bool:
         """아이 소유권을 확인한 뒤 Redis 임시 세션을 삭제"""

@@ -302,9 +302,34 @@ python -m uvicorn topic_api:create_default_app --factory --host 127.0.0.1 --port
 - `POST /internal/ai/topic-sessions/events`: 확정 아이 STT 분석·누적
 - `POST /internal/ai/topic-sessions/{callRoomId}/prompts`: 실제 질문 노출 기록
 - `POST /internal/ai/topic-sessions/{callRoomId}/decisions`: 부모 응답 기록
+- `POST /internal/ai/topic-sessions/{callRoomId}/questions`: `CONTINUE` 토픽 후속 질문 생성
 - `GET /internal/ai/topic-sessions/{callRoomId}`: 현재 세션 조회
 - `DELETE /internal/ai/topic-sessions/{callRoomId}`: 통화 종료 상태 삭제
 - `GET /health/live`, `GET /health/ready`: 프로세스·Redis 준비 상태 확인
 
 Redis 키는 `ai:call:{callRoomId}:topic-session:v1` 형식을 사용한다. 운영 Redis는
 외부에 노출하지 않고 이 키 범위만 허용하는 AI 전용 ACL 계정을 사용한다.
+
+## 토픽 후속 질문 생성 MVP
+
+부모가 토픽 확인 문구에서 `CONTINUE`를 선택한 뒤 보여 줄 질문은 우선
+`TemplateQuestionService`가 생성한다. 질문 풀은 `question_templates_v1.json`으로
+버전을 고정한다.
+
+- 관계별 질문, 카테고리별 질문, 공통 질문 순서로 2~3개 선택
+- 최근 사용 질문과 정규화한 문장을 비교해 중복 제외
+- 아이 근거 발화는 결과 근거에 남기되 템플릿 문장에 직접 삽입하지 않음
+- 질문 길이, 제어문자, 개인정보를 묻는 금지 표현 검증
+- 질문 풀이 소진되면 반복 질문을 만들지 않고 `QuestionPoolExhaustedError` 반환
+
+질문 생성 계약은 `QuestionService`로 분리한다. 현재 운영 모드는
+`TEMPLATE_ONLY`이며 이후 `TEMPLATE_PRIMARY_LLM_SHADOW`,
+`LLM_PRIMARY_TEMPLATE_FALLBACK`을 같은 계약으로 추가한다. 소형 LLM을 연결해도
+출력 질문은 동일한 후검증을 통과해야 하며, shadow 결과가 충분히 검토되기 전에는
+부모 화면에 직접 노출하지 않는다.
+
+질문 생성 API는 `childId`, 토픽 확인용 `promptId`, `questionSetId`, 생성 개수만
+받는다. 토픽명, 근거 발화, 카테고리, 기존 관심사 관계는 Redis 세션에서 복원하므로
+Spring이 AI 내부 문맥을 다시 조립하지 않는다. `questionSetId`를 멱등 키로 사용해
+재시도에는 저장된 결과를 반환한다. 생성 질문은 토픽별로 누적하고 다음 질문 생성 시
+최근 질문에서 제외한다.
