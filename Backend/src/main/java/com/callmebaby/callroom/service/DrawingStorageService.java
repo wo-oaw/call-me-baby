@@ -11,8 +11,10 @@ import com.callmebaby.integration.s3.config.S3Properties;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import software.amazon.awssdk.core.exception.SdkException;
+import software.amazon.awssdk.services.s3.model.GetObjectRequest;
 import software.amazon.awssdk.services.s3.model.PutObjectRequest;
 import software.amazon.awssdk.services.s3.presigner.S3Presigner;
+import software.amazon.awssdk.services.s3.presigner.model.GetObjectPresignRequest;
 import software.amazon.awssdk.services.s3.presigner.model.PutObjectPresignRequest;
 
 @Service
@@ -74,13 +76,58 @@ public class DrawingStorageService {
         }
     }
 
+    public void validateFinalDrawingObjectKey(
+            Integer parentId,
+            Integer childId,
+            Integer callRoomId,
+            String objectKey,
+            String contentType
+    ) {
+        String supportedContentType = requireSupportedContentType(contentType);
+        if (objectKey == null || objectKey.isBlank()) {
+            throw new BusinessException(ErrorCode.INVALID_REQUEST);
+        }
+
+        String prefix = createObjectKeyPrefix(parentId, childId, callRoomId);
+        String extension = extension(supportedContentType);
+        if (!objectKey.startsWith(prefix) || !objectKey.endsWith(extension)) {
+            throw new BusinessException(ErrorCode.INVALID_REQUEST);
+        }
+
+        String fileName = objectKey.substring(prefix.length(), objectKey.length() - extension.length());
+        if (!isValidUuidFileName(fileName)) {
+            throw new BusinessException(ErrorCode.INVALID_REQUEST);
+        }
+    }
+
+    public String issueDownloadUrl(String objectKey) {
+        try {
+            GetObjectRequest getObjectRequest = GetObjectRequest.builder()
+                    .bucket(s3Properties.bucketName())
+                    .key(objectKey)
+                    .build();
+            GetObjectPresignRequest presignRequest = GetObjectPresignRequest.builder()
+                    .signatureDuration(s3Properties.presignedGetTtl())
+                    .getObjectRequest(getObjectRequest)
+                    .build();
+
+            return s3Presigner.presignGetObject(presignRequest).url().toString();
+        } catch (SdkException exception) {
+            throw new BusinessException(ErrorCode.INTERNAL_SERVER_ERROR, "Failed to presign drawing download URL");
+        }
+    }
+
     private String createObjectKey(Integer parentId, Integer childId, Integer callRoomId, String contentType) {
-        return "drawings/final/parents/%d/children/%d/call-rooms/%d/%s%s".formatted(
+        return createObjectKeyPrefix(parentId, childId, callRoomId)
+                + uuidGenerator.generate()
+                + extension(contentType);
+    }
+
+    private String createObjectKeyPrefix(Integer parentId, Integer childId, Integer callRoomId) {
+        return "drawings/final/parents/%d/children/%d/call-rooms/%d/".formatted(
                 parentId,
                 childId,
-                callRoomId,
-                uuidGenerator.generate(),
-                extension(contentType)
+                callRoomId
         );
     }
 
@@ -102,6 +149,15 @@ public class DrawingStorageService {
             return ".png";
         }
         return ".jpg";
+    }
+
+    private boolean isValidUuidFileName(String fileName) {
+        try {
+            UUID.fromString(fileName);
+            return true;
+        } catch (IllegalArgumentException exception) {
+            return false;
+        }
     }
 
     interface UuidGenerator {

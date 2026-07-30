@@ -92,7 +92,9 @@ class DiaryControllerTest {
         CallRoom callRoom = callRoomRepository.save(CallRoom.create(child));
         callRoom.end(Instant.parse("2026-07-28T05:00:00Z"));
         callRoomRepository.saveAndFlush(callRoom);
-        diaryRepository.save(Diary.create(callRoom, LocalDate.of(2026, 7, 28)));
+        Diary diary = Diary.create(callRoom, LocalDate.of(2026, 7, 28));
+        diary.complete("Existing title", "Existing body");
+        diaryRepository.save(diary);
 
         mockMvc.perform(post("/api/call-rooms/{callRoomId}/diary-generation", callRoom.getId())
                         .contentType(APPLICATION_JSON)
@@ -102,6 +104,43 @@ class DiaryControllerTest {
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.success").value(false))
                 .andExpect(jsonPath("$.error.code").value("DUPLICATE_RESOURCE"));
+    }
+
+    @Test
+    void requestDiaryGenerationReusesPendingDiaryWithConfirmedDrawing() throws Exception {
+        Parent parent = parentRepository.save(Parent.create("Diary Drawing Parent"));
+        Child child = childRepository.save(Child.create(
+                parent,
+                "Diary Drawing Child",
+                LocalDate.of(2020, 1, 1),
+                null,
+                null
+        ));
+        CallRoom callRoom = callRoomRepository.save(CallRoom.create(child));
+        callRoom.end(Instant.parse("2026-07-28T05:00:00Z"));
+        callRoomRepository.saveAndFlush(callRoom);
+        Diary diary = Diary.create(callRoom, LocalDate.of(2026, 7, 28));
+        diary.updateDrawingObjectKey("drawings/final/parents/%d/children/%d/call-rooms/%d/%s.png".formatted(
+                parent.getId(),
+                child.getId(),
+                callRoom.getId(),
+                "550e8400-e29b-41d4-a716-446655440000"
+        ));
+        diaryRepository.save(diary);
+
+        mockMvc.perform(post("/api/call-rooms/{callRoomId}/diary-generation", callRoom.getId())
+                        .contentType(APPLICATION_JSON)
+                        .content("{\"memoContent\":\"memo after drawing\"}")
+                        .with(jwt().jwt(token -> token.subject(parent.getId().toString())))
+                        .with(csrf()))
+                .andExpect(status().isAccepted())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data.callRoomId").value(callRoom.getId()))
+                .andExpect(jsonPath("$.data.diaryStatus").value("COMPLETED"));
+
+        Diary generatedDiary = diaryRepository.findByCallRoom_Id(callRoom.getId()).orElseThrow();
+        assertTrue(generatedDiary.hasMemo());
+        assertTrue(generatedDiary.getDrawingObjectKey().contains("550e8400-e29b-41d4-a716-446655440000"));
     }
 
     @Test
