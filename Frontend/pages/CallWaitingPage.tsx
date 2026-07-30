@@ -6,7 +6,7 @@ import {
   readParentCallSession,
   type CallRoomSession,
 } from "../api/callRooms";
-import { ParentCallPage } from "./ParentCallPage";
+import { ParentVideoCallPage } from "./ParentVideoCallPage";
 import { ROUTES } from "../constants/routes";
 
 type ParentCallLocationState = {
@@ -18,6 +18,7 @@ type ParentCallLocationState = {
 export function CallWaitingPage() {
   const location = useLocation();
   const navigate = useNavigate();
+  const [error, setError] = useState<string | null>(null);
   const [callData] = useState(() => {
     const state = location.state as ParentCallLocationState | null;
     if (state?.session && state.childName) {
@@ -41,18 +42,22 @@ export function CallWaitingPage() {
 
   const leaveCall = () => {
     clearCallSessionStorage();
-    navigate(ROUTES.call, { replace: true });
+    navigate(ROUTES.home, { replace: true });
   };
 
   const endCall = () => endCallRoom(callData.session.callRoomId);
 
   return (
-    <ParentCallPage
-      childName={callData.childName}
-      childProfileImage={callData.childProfileImage}
-      onBeforeEnd={endCall}
-      onEnd={leaveCall}
-      session={callData.session}
-    />
+    <>
+      <ParentVideoCallPage
+        childName={callData.childName}
+        childProfileImage={callData.childProfileImage}
+        onBeforeEnd={endCall}
+        onEnd={leaveCall}
+        onError={(livekitError) => setError(livekitError.message)}
+        session={callData.session}
+      />
+      {error && <p className="role-call-toast" role="status">{error}</p>}
+    </>
   );
 }

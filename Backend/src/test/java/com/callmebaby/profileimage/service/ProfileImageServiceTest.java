@@ -27,6 +27,7 @@ class ProfileImageServiceTest {
     private static final S3Properties S3_PROPERTIES = new S3Properties(
             "callmebaby-diary-images-dev-069129260587-ap-northeast-2-an",
             "ap-northeast-2",
+            300,
             300
     );
 

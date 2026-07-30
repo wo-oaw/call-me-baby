@@ -8,6 +8,7 @@ import "../../styles/livekit-call.css";
 
 type LiveKitRoomProviderProps = {
   className?: string;
+  connect?: boolean;
   role: CallRole;
   livekitUrl: string;
   livekitToken: string;
@@ -17,6 +18,7 @@ type LiveKitRoomProviderProps = {
 
 export function LiveKitRoomProvider({
   className = "",
+  connect = true,
   role,
   livekitUrl,
   livekitToken,
@@ -30,7 +32,7 @@ export function LiveKitRoomProvider({
     >
       <LiveKitRoom
         audio
-        connect
+        connect={connect}
         onError={onError}
         serverUrl={livekitUrl}
         token={livekitToken}

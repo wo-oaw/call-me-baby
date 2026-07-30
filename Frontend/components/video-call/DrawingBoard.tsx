@@ -1,4 +1,7 @@
 import {
+  useRoomContext,
+} from "@livekit/components-react";
+import {
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -7,13 +10,19 @@ import {
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from "react";
+import { RoomEvent } from "livekit-client";
 import clearIcon from "../../assets/video-call/drawing/clear.svg";
 import eraserIcon from "../../assets/video-call/drawing/eraser.svg";
 import penIcon from "../../assets/video-call/drawing/pen.svg";
 import redoIcon from "../../assets/video-call/drawing/redo.svg";
 import saveIcon from "../../assets/video-call/drawing/save.svg";
 import undoIcon from "../../assets/video-call/drawing/undo.svg";
-import microphoneIcon from "../../assets/parent-video-call/microphone.svg";
+import {
+  CameraOffPlaceholder,
+  MediaStatusBadge,
+} from "./ParentMediaStatus";
+import { LocalVideo } from "./LocalVideo";
+import { RemoteVideo } from "./RemoteVideo";
 import {
   clampPointerPercent,
   createDrawingPointerChannel,
@@ -21,7 +30,9 @@ import {
 } from "./drawingPointerChannel";
 
 type DrawingBoardProps = {
+  cameraOn: boolean;
   childName: string;
+  childProfileImage?: string | null;
   conversationPet?: ReactNode;
   conversationPetOpen?: boolean;
   microphoneOn: boolean;
@@ -44,12 +55,15 @@ const DRAWING_COLORS = [
 const STROKE_WIDTHS = [3, 7, 13] as const;
 
 export function DrawingBoard({
+  cameraOn,
   childName,
+  childProfileImage = null,
   conversationPet,
   conversationPetOpen = true,
   microphoneOn,
   remoteMicrophoneOn = true,
 }: DrawingBoardProps) {
+  const room = useRoomContext();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const canvasWrapRef = useRef<HTMLDivElement>(null);
   const drawingRef = useRef(false);
@@ -75,6 +89,17 @@ export function DrawingBoard({
     visible: true,
   });
   const pointerChannelRef = useRef<BroadcastChannel | null>(null);
+
+  const sendToolMessage = useCallback(
+    (message: { type: "drawing"; image: string } | { type: "clear" }) => {
+      const payload = new TextEncoder().encode(JSON.stringify(message));
+      void room.localParticipant.publishData(payload, {
+        reliable: true,
+        topic: "callmebaby-tools",
+      });
+    },
+    [room],
+  );
 
   useEffect(() => {
     const channel = createDrawingPointerChannel();
@@ -115,6 +140,47 @@ export function DrawingBoard({
     updateHistoryState(historyRef.current.length - 1, historyRef.current.length);
     setSaved(false);
   }, [updateHistoryState]);
+
+  useEffect(() => {
+    const handleData = (
+      payload: Uint8Array,
+      _participant?: unknown,
+      _kind?: unknown,
+      topic?: string,
+    ) => {
+      if (topic !== "callmebaby-tools") return;
+
+      try {
+        const message = JSON.parse(new TextDecoder().decode(payload)) as {
+          type?: string;
+          image?: string;
+        };
+        const canvas = canvasRef.current;
+        const context = canvas?.getContext("2d");
+        if (!canvas || !context) return;
+
+        if (message.type === "clear") {
+          context.clearRect(0, 0, canvas.width, canvas.height);
+          commitSnapshot();
+        } else if (message.type === "drawing" && message.image) {
+          const image = new Image();
+          image.onload = () => {
+            context.clearRect(0, 0, canvas.width, canvas.height);
+            context.drawImage(image, 0, 0, canvas.width, canvas.height);
+            commitSnapshot();
+          };
+          image.src = message.image;
+        }
+      } catch {
+        // 다른 버전의 클라이언트가 보낸 패킷은 무시합니다.
+      }
+    };
+
+    room.on(RoomEvent.DataReceived, handleData);
+    return () => {
+      room.off(RoomEvent.DataReceived, handleData);
+    };
+  }, [commitSnapshot, room]);
 
   const restoreSnapshot = useCallback((index: number) => {
     const canvas = canvasRef.current;
@@ -250,6 +316,13 @@ export function DrawingBoard({
     }
     updateParentPointer(event, false);
     commitSnapshot();
+    const canvas = canvasRef.current;
+    if (canvas) {
+      sendToolMessage({
+        type: "drawing",
+        image: canvas.toDataURL("image/jpeg", 0.72),
+      });
+    }
   };
 
   const hideParentPointer = () => {
@@ -278,6 +351,7 @@ export function DrawingBoard({
     if (!canvas || !context) return;
     context.clearRect(0, 0, canvas.width, canvas.height);
     commitSnapshot();
+    sendToolMessage({ type: "clear" });
   };
 
   const saveDrawing = () => {
@@ -309,8 +383,12 @@ export function DrawingBoard({
     <div className="call-drawing-layout">
       <aside aria-label="통화 참가자와 그림판 작업" className="call-drawing-sidebar">
         <div className="call-drawing-participants">
-          <MiniVideoTile label={childName} microphoneOn={remoteMicrophoneOn} />
-          <MiniVideoTile label="나" microphoneOn={microphoneOn} />
+          <MiniVideoTile
+            label={childName}
+            microphoneOn={remoteMicrophoneOn}
+            profileImage={childProfileImage}
+          />
+          <MiniVideoTile cameraOn={cameraOn} label="나" microphoneOn={microphoneOn} />
         </div>
 
         <div className="call-drawing-side-actions">
@@ -322,7 +400,7 @@ export function DrawingBoard({
             type="button"
           >
             <img alt="" src={saveIcon} />
-            <span aria-hidden="true" className="call-mode-action-tooltip">그림 저장</span>
+            <span className="call-drawing-save-label">그림 저장</span>
           </button>
         </div>
       </aside>
@@ -433,23 +511,33 @@ export function DrawingBoard({
 }
 
 type MiniVideoTileProps = {
+  cameraOn?: boolean;
   label: string;
   microphoneOn: boolean;
+  profileImage?: string | null;
 };
 
-function MiniVideoTile({ label, microphoneOn }: MiniVideoTileProps) {
+function MiniVideoTile({
+  cameraOn = true,
+  label,
+  microphoneOn,
+  profileImage = null,
+}: MiniVideoTileProps) {
+  const isLocal = label === "나";
+
   return (
-    <div className="call-drawing-mini-video" data-livekit-video-slot={label === "나" ? "local" : "remote"}>
-      <div aria-hidden="true" className="call-video-slot-placeholder">
-        <span>{label === "나" ? "나" : label.slice(0, 1)}</span>
-      </div>
+    <div className="call-drawing-mini-video" data-livekit-video-slot={isLocal ? "local" : "remote"}>
+      {isLocal ? (
+        cameraOn ? (
+          <LocalVideo label={label} profileImage={profileImage} />
+        ) : (
+          <CameraOffPlaceholder label={label} />
+        )
+      ) : (
+        <RemoteVideo label={label} profileImage={profileImage} />
+      )}
       <span>{label}</span>
-      <span
-        aria-label={microphoneOn ? `${label} 마이크 켜짐` : `${label} 마이크 꺼짐`}
-        className={`parent-call-mic-badge${microphoneOn ? " is-on" : " is-off"}`}
-      >
-        <img alt="" src={microphoneIcon} />
-      </span>
+      <MediaStatusBadge enabled={microphoneOn} kind="microphone" label={`${label} 마이크`} />
     </div>
   );
 }

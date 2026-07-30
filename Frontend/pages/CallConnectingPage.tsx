@@ -1,4 +1,7 @@
-import { useRemoteParticipants, useTrackToggle } from "@livekit/components-react";
+import {
+  useRemoteParticipants,
+  useTrackToggle,
+} from "@livekit/components-react";
 import { useEffect, useState } from "react";
 import { Track } from "livekit-client";
 import { useLocation, useNavigate } from "react-router-dom";
@@ -123,6 +126,9 @@ function CallConnectingExperience({
     }
   };
 
+  const toggleMicrophone = () => void microphone.toggle();
+  const toggleCamera = () => void camera.toggle();
+
   return (
     <div className="call-page call-waiting-page">
       <header className="call-waiting-heading">
@@ -168,7 +174,7 @@ function CallConnectingExperience({
                 />
               }
               label="마이크"
-              onClick={() => void microphone.toggle()}
+              onClick={toggleMicrophone}
               tooltip={microphone.enabled ? "마이크 끄기" : "마이크 켜기"}
             />
             <CallControlButton
@@ -182,7 +188,7 @@ function CallConnectingExperience({
                 />
               }
               label="카메라"
-              onClick={() => void camera.toggle()}
+              onClick={toggleCamera}
               tooltip={camera.enabled ? "카메라 끄기" : "카메라 켜기"}
             />
           </div>
