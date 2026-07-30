@@ -220,11 +220,26 @@ button:disabled { cursor: not-allowed; }
 .child-register-field input, .child-register-field select { min-height: 63px; padding: 10px 16px; border: 1px solid #f5f6f8; border-radius: 16px; background: #f5f6f8; font-size: 20px; }
 .child-register-field input::placeholder { color: #a4a4a4; }
 .child-register-birth-row { gap: 10px; }
-.child-register-field select { color: #a4a4a4; }
+.child-register-field select {
+  color: #a4a4a4;
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 14 14' fill='none'%3E%3Cpath d='M3 5.25 7 9.25l4-4' stroke='%23a4a4a4' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 20px center;
+  background-size: 14px 14px;
+}
 .child-register-field select:valid { color: #2d2d30; }
 .child-register-interest-control button { min-height: 63px; border-radius: 16px; }
 .child-register-submit { min-height: 63px; margin-top: 30px; border-radius: 18px; background: #f2f2f2; font-size: 19px; }
 .child-register-submit:not(:disabled) { background: #ffc73b; color: #292924; box-shadow: none; }
+
+@media (max-height: 800px) {
+  .child-register-modal { padding-top: 12px; padding-bottom: 20px; }
+  .child-register-form { gap: 5px; }
+  .child-register-field { gap: 8px; }
+  .child-register-submit { margin-top: 12px; }
+}
+
 .character-picker-backdrop { position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; padding: 24px; background: rgba(0, 0, 0, .4); }
 .character-picker-nested-layer { position: fixed; inset: 0; z-index: 120; display: grid; place-items: center; padding: 24px; background: transparent; }
 .character-picker-modal { --character-picker-scale: clamp(0.5, calc(100vw / 1920px), 1); width: min(100%, 658px); max-height: calc(100vh - 48px); overflow-y: auto; display: flex; flex-direction: column; gap: 60px; padding: 20px 30px 40px; border-radius: 16px; background: #fff; box-shadow: 0 4px 10px rgba(0, 0, 0, .1); transform: scale(var(--character-picker-scale)); transform-origin: center; }
