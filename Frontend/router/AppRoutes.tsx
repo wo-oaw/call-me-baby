@@ -2,6 +2,7 @@ import { Navigate, Route, Routes } from "react-router-dom";
 import { PageLayout } from "../components/layout/PageLayout";
 import { ROUTES, ROUTE_PATTERNS } from "../constants/routes";
 import { CallPreparePage } from "../pages/CallPreparePage";
+import { CallConnectingPage } from "../pages/CallConnectingPage";
 import { CallWaitingPage } from "../pages/CallWaitingPage";
 import { CallInvitePage } from "../pages/CallInvitePage";
 import { ChildFormPage } from "../pages/ChildFormPage";
@@ -52,6 +53,7 @@ export function AppRoutes() {
           <Route path={ROUTE_PATTERNS.childEdit} element={<ChildFormPage />} />
           <Route path={ROUTES.callPrepare} element={<CallPreparePage />} />
           <Route path={ROUTES.call} element={<VideoCallPage />} />
+          <Route path={ROUTES.callConnecting} element={<CallConnectingPage />} />
           <Route path={ROUTES.drawing} element={<DrawingPage />} />
           <Route path={ROUTES.diary} element={<DiaryPage />} />
           <Route

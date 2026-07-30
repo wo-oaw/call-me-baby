@@ -66,7 +66,7 @@ export function VideoCallPage() {
         childProfileImage: selectedChild.profileImage,
         session,
       });
-      navigate(ROUTES.callWaiting, {
+      navigate(ROUTES.callConnecting, {
         state: {
           childName: selectedChild.name,
           childProfileImage: selectedChild.profileImage,

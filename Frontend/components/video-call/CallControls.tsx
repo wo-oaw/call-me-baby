@@ -3,6 +3,7 @@ import {
   useTrackToggle,
 } from "@livekit/components-react";
 import { Track } from "livekit-client";
+import microphoneIcon from "../../assets/parent-video-call/microphone.svg";
 
 export type CallMode = "call" | "drawing" | "stickers";
 
@@ -15,10 +16,14 @@ type CallControlsProps = {
 
 function MicIcon() {
   return (
-    <svg aria-hidden="true" fill="none" viewBox="0 0 24 24">
-      <rect height="11" rx="4" stroke="currentColor" strokeWidth="1.8" width="6" x="9" y="3" />
-      <path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3M8.5 21h7" stroke="currentColor" strokeLinecap="round" strokeWidth="1.8" />
-    </svg>
+    <span
+      aria-hidden="true"
+      className="livekit-control-microphone-icon"
+      style={{
+        WebkitMaskImage: `url("${microphoneIcon}")`,
+        maskImage: `url("${microphoneIcon}")`,
+      }}
+    />
   );
 }
 
