@@ -1,10 +1,12 @@
 # API 문서 사용법
 
-이 프로젝트의 API 문서는 역할에 따라 두 파일로 나눕니다.
+이 프로젝트의 API 문서는 호출 주체와 역할에 따라 나눕니다.
 
 | 파일 | 용도 | 누가 주로 보는가 |
 |---|---|---|
 | `openapi.yaml` | URL, method, 인증, path/query parameter, request/response schema, HTTP status의 기계 판독 계약 | 백엔드·프론트엔드·Swagger/Redoc |
+| `realtime-internal-openapi.yaml` | LiveKit Agent가 Spring에 확정 STT를 전달하는 내부 계약 | AI·백엔드 |
+| `ai-internal-openapi.yaml` | Spring과 AI Agent가 FastAPI를 호출하는 내부 계약 | AI·백엔드 |
 | `API_REVIEW.md` | OAuth·공통 응답·상태 흐름·보안·정합성 검토와 구현 기준 | 개발자 전체 |
 
 ## 권장 작업 방식
