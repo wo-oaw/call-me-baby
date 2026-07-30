@@ -9,13 +9,13 @@
 }
 
 .app-shell-home .figma-brand {
-  width: clamp(180px, 20.5vw, 394px);
-  flex-basis: clamp(180px, 20.5vw, 394px);
+  width: clamp(180px, 16.67vw, 320px);
+  flex-basis: clamp(180px, 16.67vw, 320px);
   min-width: 0;
 }
 
 .app-shell-home .figma-header-nav {
-  gap: clamp(20px, 4.16vw, 80px);
+  gap: clamp(20px, 3.125vw, 60px);
   min-width: 0;
 }
 
@@ -23,13 +23,13 @@
 .app-shell-home .figma-nav-item > img,
 .app-shell-home .figma-nav-icon,
 .app-shell-home .figma-nav-icon-active {
-  width: clamp(44px, 4.16vw, 80px);
-  height: clamp(44px, 4.16vw, 80px);
+  width: clamp(44px, 3.33vw, 64px);
+  height: clamp(44px, 3.33vw, 64px);
 }
 
 .app-shell-home .figma-nav-item {
-  flex-basis: clamp(44px, 4.16vw, 80px);
-  font-size: clamp(12px, 1.04vw, 20px);
+  flex-basis: clamp(44px, 3.33vw, 64px);
+  font-size: clamp(12px, .83vw, 16px);
 }
 
 .app-shell-home .main-content {
@@ -37,7 +37,7 @@
   align-items: center;
   width: 100%;
   min-height: calc(100dvh - var(--figma-header-height));
-  padding: clamp(20px, 3vh, 48px) clamp(24px, 3.125vw, 60px);
+  padding: clamp(20px, 2.5vh, 40px) clamp(24px, 2.5vw, 48px);
   background: var(--onboarding-ivory);
 }
 
@@ -50,10 +50,10 @@
   position: relative;
   isolation: isolate;
   display: grid;
-  grid-template-columns: minmax(0, clamp(392px, 29vw, 556px)) minmax(0, 1fr);
+  grid-template-columns: minmax(0, clamp(340px, 24vw, 460px)) minmax(0, 1fr);
   align-items: stretch;
-  gap: clamp(28px, 3.54vw, 68px);
-  width: min(100%, 1628px);
+  gap: clamp(24px, 2.1vw, 40px);
+  width: min(100%, 1360px);
   margin: 0 auto;
   color: #2b2b2b;
 }
@@ -236,7 +236,7 @@
   display: flex;
   flex-direction: column;
   margin: 0;
-  font-size: clamp(36px, 2.85vw, 54.629px);
+  font-size: clamp(32px, 2.5vw, 48px);
   font-weight: 700;
   line-height: 1.12;
   letter-spacing: -.04em;
@@ -254,9 +254,9 @@
 
 .home-dashboard-intro p {
   max-width: 100%;
-  margin-top: clamp(20px, 1.62vw, 31px);
+  margin-top: clamp(18px, 1.4vw, 26px);
   color: #4f4b45;
-  font-size: clamp(16px, 1.16vw, 22.348px);
+  font-size: clamp(15px, 1vw, 19px);
   line-height: 1.45;
   letter-spacing: -.025em;
   text-wrap: pretty;
@@ -267,7 +267,7 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: clamp(10px, .68vw, 13px);
   min-width: 0;
-  min-height: 420px;
+  min-height: 0;
   aspect-ratio: 1003 / 555;
 }
 
@@ -329,12 +329,12 @@
   align-items: center;
   justify-content: space-between;
   gap: clamp(12px, 1vw, 18px);
-  margin: clamp(26px, 2.86vw, 55px) clamp(20px, 2.08vw, 40px) 0;
+  margin: clamp(22px, 2.1vw, 40px) clamp(18px, 1.67vw, 32px) 0;
 }
 
 .home-dashboard-card-heading strong {
   min-width: 0;
-  font-size: clamp(27px, 2.08vw, 40px);
+  font-size: clamp(24px, 1.67vw, 32px);
   display: inline-flex;
   align-items: center;
   gap: 10px;
@@ -355,8 +355,8 @@
 }
 
 .home-dashboard-arrow {
-  width: clamp(44px, 2.92vw, 56px);
-  height: clamp(44px, 2.92vw, 56px);
+  width: clamp(40px, 2.5vw, 48px);
+  height: clamp(40px, 2.5vw, 48px);
   display: grid;
   place-items: center;
   flex: 0 0 auto;
@@ -372,8 +372,8 @@
 }
 
 .home-dashboard-arrow img {
-  width: clamp(24px, 2.08vw, 40px);
-  height: clamp(22px, 2.08vw, 40px);
+  width: clamp(22px, 1.67vw, 32px);
+  height: clamp(20px, 1.67vw, 32px);
   display: block;
 }
 
@@ -387,7 +387,7 @@
 
 .home-dashboard-card-image-frame {
   position: absolute;
-  inset: 106px 24px 16px;
+  inset: 86px 20px 14px;
   overflow: hidden;
   pointer-events: none;
 }
@@ -482,8 +482,9 @@
 
   .home-dashboard {
     height: auto;
-    grid-template-columns: 1fr;
-    gap: clamp(28px, 5vw, 48px);
+    grid-template-columns: minmax(0, .72fr) minmax(0, 1.28fr);
+    align-items: center;
+    gap: 20px;
     width: min(100%, 1000px);
   }
 
@@ -492,22 +493,35 @@
   }
 
   .home-dashboard-intro h1 {
-    font-size: clamp(36px, 5vw, 48px);
+    font-size: clamp(28px, 3.3vw, 36px);
   }
 
   .home-dashboard-intro p {
-    margin-top: clamp(18px, 2vw, 24px);
+    margin-top: 16px;
+    font-size: 15px;
   }
 
   .home-dashboard-cards {
     width: 100%;
     min-height: 0;
-    aspect-ratio: auto;
+    aspect-ratio: 1003 / 555;
   }
 
   .home-dashboard-card {
     height: auto;
-    aspect-ratio: 495 / 555;
+    aspect-ratio: auto;
+  }
+
+  .home-dashboard-card-heading {
+    margin: 24px 20px 0;
+  }
+
+  .home-dashboard-card-heading strong {
+    font-size: 24px;
+  }
+
+  .home-dashboard-card-image-frame {
+    inset: 72px 14px 10px;
   }
 
   .home-dashboard-decoration-star,
