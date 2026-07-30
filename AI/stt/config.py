@@ -2,7 +2,103 @@ from __future__ import annotations
 
 import os
 from dataclasses import dataclass
+from pathlib import Path
 from urllib.parse import urlparse
+
+
+@dataclass(frozen=True)
+class SttApiSettings:
+    """병합 Whisper 모델을 제공하는 내부 FastAPI 설정."""
+
+    model_path: Path
+    internal_api_key: str
+    device: str = "auto"
+    local_files_only: bool = True
+    max_file_bytes: int = 10 * 1024 * 1024
+    min_audio_seconds: float = 0.2
+    max_audio_seconds: float = 15.0
+    max_new_tokens: int = 128
+    enable_docs: bool = False
+
+    def __post_init__(self) -> None:
+        if len(self.internal_api_key) < 32:
+            raise ValueError(
+                "STT_INTERNAL_API_KEY must contain at least 32 characters"
+            )
+        if not str(self.model_path).strip():
+            raise ValueError("STT_MODEL_PATH is required")
+        if not self.device.strip():
+            raise ValueError("STT_MODEL_DEVICE must not be blank")
+        if self.max_file_bytes <= 0:
+            raise ValueError("STT_MAX_FILE_BYTES must be positive")
+        if self.min_audio_seconds <= 0:
+            raise ValueError("STT_MIN_AUDIO_SECONDS must be positive")
+        if self.max_audio_seconds <= self.min_audio_seconds:
+            raise ValueError(
+                "STT_MAX_AUDIO_SECONDS must exceed STT_MIN_AUDIO_SECONDS"
+            )
+        if self.max_new_tokens <= 0:
+            raise ValueError("STT_MAX_NEW_TOKENS must be positive")
+
+    @classmethod
+    def from_env(cls) -> "SttApiSettings":
+        return cls(
+            model_path=Path(cls._required_env("STT_MODEL_PATH")),
+            internal_api_key=cls._required_env("STT_INTERNAL_API_KEY"),
+            device=os.getenv("STT_MODEL_DEVICE", "auto").strip(),
+            local_files_only=cls._bool_env("STT_LOCAL_FILES_ONLY", True),
+            max_file_bytes=cls._int_env(
+                "STT_MAX_FILE_BYTES",
+                10 * 1024 * 1024,
+            ),
+            min_audio_seconds=cls._float_env(
+                "STT_MIN_AUDIO_SECONDS",
+                0.2,
+            ),
+            max_audio_seconds=cls._float_env(
+                "STT_MAX_AUDIO_SECONDS",
+                15.0,
+            ),
+            max_new_tokens=cls._int_env("STT_MAX_NEW_TOKENS", 128),
+            enable_docs=cls._bool_env("STT_ENABLE_DOCS", False),
+        )
+
+    @staticmethod
+    def _required_env(name: str) -> str:
+        value = os.getenv(name, "").strip()
+        if not value:
+            raise ValueError(f"{name} is required")
+        return value
+
+    @staticmethod
+    def _bool_env(name: str, default: bool) -> bool:
+        raw = os.getenv(name)
+        if raw is None:
+            return default
+        normalized = raw.strip().lower()
+        if normalized not in {"true", "false"}:
+            raise ValueError(f"{name} must be true or false")
+        return normalized == "true"
+
+    @staticmethod
+    def _int_env(name: str, default: int) -> int:
+        raw = os.getenv(name)
+        if raw is None:
+            return default
+        try:
+            return int(raw)
+        except ValueError as exception:
+            raise ValueError(f"{name} must be an integer") from exception
+
+    @staticmethod
+    def _float_env(name: str, default: float) -> float:
+        raw = os.getenv(name)
+        if raw is None:
+            return default
+        try:
+            return float(raw)
+        except ValueError as exception:
+            raise ValueError(f"{name} must be a number") from exception
 
 
 @dataclass(frozen=True)
