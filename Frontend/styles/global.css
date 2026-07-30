@@ -3220,6 +3220,335 @@ body,
   --onboarding-text-soft: #8a7967;
 }
 
+/* Parent screens: fixed Figma-density layout shared by every routed page. */
+:root {
+  --figma-header-height: var(--cmb-gnb-height);
+  --figma-nav-slot-size: var(--cmb-gnb-slot-size);
+  --figma-nav-icon-size: var(--cmb-gnb-icon-size);
+}
+
+.site-header-figma {
+  width: min(100%, var(--cmb-page-max-width));
+  margin-inline: auto;
+  padding-inline: var(--cmb-page-gutter);
+}
+
+.figma-brand {
+  width: var(--cmb-gnb-logo-width);
+  flex: 0 0 var(--cmb-gnb-logo-width);
+}
+
+.figma-header-nav {
+  gap: var(--cmb-gnb-gap);
+}
+
+.figma-nav-item {
+  flex-basis: var(--cmb-gnb-slot-size);
+  font-size: 12px;
+}
+
+.main-content {
+  width: min(100%, var(--cmb-page-max-width));
+  padding: 24px var(--cmb-page-gutter) 40px;
+}
+
+.children-page-empty {
+  width: min(100%, 456px);
+  margin: 46px auto 0;
+}
+
+.children-empty-card {
+  min-height: 340px;
+  padding: 24px 20px 28px;
+}
+
+.children-empty-illustration {
+  width: min(100%, 280px);
+}
+
+.children-empty-card h1 {
+  margin-top: 10px;
+  font-size: 21px;
+}
+
+.children-empty-card p {
+  max-width: 400px;
+  margin-top: 8px;
+  font-size: 12px;
+}
+
+.children-empty-action {
+  min-width: 156px;
+  min-height: 44px;
+  margin-top: 22px;
+  padding-inline: 24px;
+  font-size: 14px;
+}
+
+.children-page-registered {
+  width: min(100%, 456px);
+  margin: 70px auto 0;
+}
+
+.children-page-registered .child-grid {
+  gap: 10px;
+}
+
+.children-page-registered .child-card {
+  min-height: 87px;
+  gap: 10px;
+  padding: 10px 14px;
+}
+
+.children-page-registered .child-card-main {
+  gap: 14px;
+}
+
+.children-page-registered .child-card-avatar {
+  width: 64px;
+  height: 64px;
+}
+
+.children-page-registered .child-card-content {
+  gap: 6px;
+}
+
+.children-page-registered .child-card-heading {
+  gap: 7px;
+}
+
+.children-page-registered .child-card h2 {
+  font-size: 18px;
+  line-height: 22px;
+}
+
+.children-page-registered .child-card-age {
+  padding: 1px 6px;
+  font-size: 11px;
+  line-height: 16px;
+}
+
+.children-page-registered .child-card-tags {
+  gap: 5px;
+}
+
+.children-page-registered .child-card-tags span {
+  padding: 3px 5px;
+  font-size: 11px;
+  line-height: 16px;
+}
+
+.children-page-registered .child-card-edit {
+  min-height: 24px;
+  padding: 4px 9px;
+  font-size: 11px;
+  line-height: 16px;
+}
+
+.child-add-card {
+  min-height: 59px;
+  gap: 10px;
+  margin-top: 20px;
+  padding: 14px;
+  font-size: 18px;
+  line-height: 24px;
+}
+
+.child-add-card img {
+  width: 22px;
+  height: 22px;
+}
+
+.children-limit-note {
+  margin-top: 28px;
+  font-size: 11px;
+  line-height: 16px;
+}
+
+.child-edit-modal {
+  width: min(100%, 278px);
+  gap: 18px;
+  padding: 14px 15px 20px;
+}
+
+.child-edit-header h1 {
+  font-size: 16px;
+}
+
+.child-edit-delete {
+  padding-block: 4px;
+  font-size: 11px;
+}
+
+.child-edit-profile-button,
+.child-edit-profile-image {
+  width: 78px;
+  height: 78px;
+}
+
+.child-edit-profile-edit {
+  width: 22px;
+  height: 22px;
+  border-width: 2px;
+}
+
+.child-edit-profile-edit img {
+  width: 13px;
+  height: 13px;
+}
+
+.child-edit-form {
+  gap: 8px;
+}
+
+.child-edit-field {
+  gap: 5px;
+}
+
+.child-edit-field > span {
+  font-size: 9px;
+}
+
+.child-edit-field input,
+.child-edit-field select {
+  min-height: 32px;
+  padding-inline: 10px;
+  font-size: 10px;
+}
+
+.child-edit-field-row {
+  gap: 8px;
+}
+
+.child-edit-field select {
+  background-position: calc(100% - 13px) 16px, calc(100% - 9px) 16px;
+  background-size: 4px 4px, 4px 4px;
+}
+
+.child-edit-modal .child-register-interest-control {
+  height: 32px;
+  gap: 6px;
+  padding: 4px;
+}
+
+.child-edit-modal .child-register-interest-control input {
+  height: 24px;
+  min-height: 24px;
+  padding: 4px 5px;
+  font-size: 10px;
+}
+
+.child-edit-modal .child-register-interest-control button {
+  width: 42px;
+  min-width: 42px;
+  height: 24px;
+  min-height: 24px;
+  font-size: 9px;
+}
+
+.child-edit-submit {
+  min-height: 32px;
+  margin-top: 12px;
+  font-size: 10px;
+}
+
+.mypage {
+  width: min(100%, 800px);
+}
+
+.mypage > h1 {
+  font-size: 30px;
+}
+
+.mypage-layout {
+  min-height: 312px;
+  grid-template-columns: 170px minmax(0, 1fr);
+  gap: 16px;
+}
+
+.mypage-tabs button {
+  min-height: 44px;
+  font-size: 14px;
+}
+
+.mypage-panel {
+  min-height: 312px;
+  padding: 18px;
+}
+
+.mypage-account {
+  min-height: 276px;
+}
+
+.mypage-account h2 {
+  font-size: 16px;
+}
+
+.mypage-account-row {
+  min-height: 52px;
+}
+
+.mypage-account-row strong {
+  font-size: 13px;
+}
+
+.social-provider-icon {
+  width: 30px;
+  height: 30px;
+}
+
+.mypage-account-action {
+  min-height: 40px;
+  font-size: 12px;
+}
+
+.mypage-guide-banner {
+  min-height: 78px;
+  gap: 12px;
+  padding: 14px;
+}
+
+.mypage-guide-banner > span {
+  width: 44px;
+  height: 44px;
+}
+
+.mypage-guide-banner h2 {
+  font-size: 16px;
+}
+
+.mypage-guide-grid {
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.mypage-guide-grid article {
+  min-height: 100px;
+  gap: 9px;
+  padding: 11px;
+}
+
+.mypage-guide-grid h3 {
+  font-size: 13px;
+}
+
+.mypage-guide-grid p {
+  margin-top: 5px;
+  font-size: 10px;
+}
+
+.mypage-help {
+  min-height: 88px;
+  margin-top: 10px;
+  padding: 12px 14px;
+}
+
+.mypage-terms {
+  height: 420px;
+  padding: 20px 24px;
+  font-size: 11px;
+}
+
 .onboarding-developed-feature-image {
   background: var(--color-vanilla-cream);
 }
