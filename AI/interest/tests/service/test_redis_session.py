@@ -39,6 +39,7 @@ class StubTopicPipeline:
                     "topicKey": "DINOSAURS",
                     "topicName": "공룡",
                     "catalogInterestName": "공룡",
+                    "categoryCode": "NATURE_SCIENCE",
                     "relationToActive": "NEW_UNRELATED",
                     "relatedActiveInterest": None,
                     "matchTypes": ["DIRECT"],
@@ -46,7 +47,10 @@ class StubTopicPipeline:
                     "realtimePromptEligible": True,
                     "realtimeEligibilityReason": "SUPPORTED_TOPIC",
                     "promptText": "공룡 이야기를 더 이어가 볼까요?",
-                    "evidence": {"semanticSimilarity": 0.9},
+                    "evidence": {
+                        "text": event["text"],
+                        "semanticSimilarity": 0.9,
+                    },
                 }
             ],
         }
@@ -121,6 +125,15 @@ class RedisTopicSessionTest(unittest.TestCase):
 
         snapshot = self.manager().get_snapshot(101, 7)
         self.assertEqual(CONTINUE, snapshot["prompts"][0]["decision"])
+
+        generated = self.manager().generate_questions(
+            call_room_id=101,
+            child_id=7,
+            prompt_id="prompt-001",
+            count=2,
+        )
+        self.assertEqual("TEMPLATE_ONLY", generated["mode"])
+        self.assertEqual(2, len(generated["questions"]))
 
     def test_delete_checks_child_and_removes_key(self) -> None:
         manager = self.manager()

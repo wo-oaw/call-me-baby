@@ -36,6 +36,13 @@ class FakeTopicSessionService:
     def record_decision(self, **kwargs: object) -> dict:
         return {"duplicateDecision": False, "received": kwargs}
 
+    def generate_questions(self, **kwargs: object) -> dict:
+        return {
+            "mode": "TEMPLATE_ONLY",
+            "questions": [{"text": "공룡에 대해 가장 궁금한 건 뭐야?"}],
+            "received": kwargs,
+        }
+
     def get_snapshot(self, call_room_id: int, child_id: int) -> dict:
         return {"callRoomId": call_room_id, "childId": child_id}
 
@@ -147,6 +154,29 @@ class TopicApiTest(unittest.TestCase):
         self.assertEqual("CONTINUE", decision.json()["data"]["received"]["decision"])
         self.assertEqual(101, fetched.json()["data"]["callRoomId"])
         self.assertTrue(deleted.json()["data"]["deleted"])
+
+    def test_question_generation_contract(self) -> None:
+        response = self.client.post(
+            "/internal/ai/topic-sessions/101/questions",
+            headers=AUTH_HEADERS,
+            json={"childId": 7, "promptId": "prompt-001", "count": 2},
+        )
+
+        self.assertEqual(200, response.status_code)
+        data = response.json()["data"]
+        self.assertEqual("TEMPLATE_ONLY", data["mode"])
+        self.assertEqual(101, data["received"]["call_room_id"])
+        self.assertEqual(2, data["received"]["count"])
+
+    def test_question_count_is_limited_to_two_or_three(self) -> None:
+        response = self.client.post(
+            "/internal/ai/topic-sessions/101/questions",
+            headers=AUTH_HEADERS,
+            json={"childId": 7, "promptId": "prompt-001", "count": 1},
+        )
+
+        self.assertEqual(422, response.status_code)
+        self.assertEqual("VALIDATION_ERROR", response.json()["error"]["code"])
 
     def test_domain_errors_use_common_error_envelope(self) -> None:
         self.service.raise_value_error = True

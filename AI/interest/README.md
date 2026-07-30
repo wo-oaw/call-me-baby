@@ -302,6 +302,7 @@ python -m uvicorn topic_api:create_default_app --factory --host 127.0.0.1 --port
 - `POST /internal/ai/topic-sessions/events`: 확정 아이 STT 분석·누적
 - `POST /internal/ai/topic-sessions/{callRoomId}/prompts`: 실제 질문 노출 기록
 - `POST /internal/ai/topic-sessions/{callRoomId}/decisions`: 부모 응답 기록
+- `POST /internal/ai/topic-sessions/{callRoomId}/questions`: `CONTINUE` 토픽 후속 질문 생성
 - `GET /internal/ai/topic-sessions/{callRoomId}`: 현재 세션 조회
 - `DELETE /internal/ai/topic-sessions/{callRoomId}`: 통화 종료 상태 삭제
 - `GET /health/live`, `GET /health/ready`: 프로세스·Redis 준비 상태 확인
@@ -326,3 +327,8 @@ Redis 키는 `ai:call:{callRoomId}:topic-session:v1` 형식을 사용한다. 운
 `LLM_PRIMARY_TEMPLATE_FALLBACK`을 같은 계약으로 추가한다. 소형 LLM을 연결해도
 출력 질문은 동일한 후검증을 통과해야 하며, shadow 결과가 충분히 검토되기 전에는
 부모 화면에 직접 노출하지 않는다.
+
+질문 생성 API는 `childId`, 토픽 확인용 `promptId`, 생성 개수만 받는다. 토픽명,
+근거 발화, 카테고리, 기존 관심사 관계는 Redis 세션에서 복원하므로 Spring이 AI
+내부 문맥을 다시 조립하지 않는다. 현재 단계는 생성 결과를 저장하지 않으며,
+질문 노출 이력과 호출 간 중복 제거는 다음 단계에서 Redis 상태에 추가한다.

@@ -58,7 +58,7 @@ class StubTopicPipeline:
                     "topicName": topic_name,
                     "catalogInterestKey": topic_key,
                     "catalogInterestName": topic_name,
-                    "categoryCode": "LIFE_SCIENCE",
+                    "categoryCode": "NATURE_SCIENCE",
                     "categoryName": "생명·자연·과학",
                     "relationToActive": "NEW_UNRELATED",
                     "relatedActiveInterest": None,
@@ -281,6 +281,42 @@ class TopicSessionTest(unittest.TestCase):
             duplicate["prompt"]["promptedAt"],
         )
         self.assertEqual(1, self.only_topic(duplicate)["promptCount"])
+
+    def test_questions_are_generated_only_after_continue(self) -> None:
+        self.process(event("evt-001", 1, preference="POSITIVE"))
+        self.manager.mark_prompted(
+            call_room_id=101,
+            child_id=7,
+            prompt_id="prompt-001",
+            topic_key="DINOSAURS",
+            source_event_id="evt-001",
+        )
+
+        with self.assertRaises(ValueError):
+            self.manager.generate_questions(
+                call_room_id=101,
+                child_id=7,
+                prompt_id="prompt-001",
+            )
+
+        self.manager.record_decision(
+            call_room_id=101,
+            child_id=7,
+            prompt_id="prompt-001",
+            decision_id="decision-001",
+            decision=CONTINUE,
+        )
+        generated = self.manager.generate_questions(
+            call_room_id=101,
+            child_id=7,
+            prompt_id="prompt-001",
+            count=2,
+        )
+
+        self.assertEqual("TEMPLATE_ONLY", generated["mode"])
+        self.assertEqual("prompt-001", generated["promptId"])
+        self.assertEqual(2, len(generated["questions"]))
+        self.assertEqual("공룡 이야기", generated["evidence"]["utterance"])
 
     def test_session_is_bound_to_child_and_can_be_deleted(self) -> None:
         self.process(event("evt-001", 1))

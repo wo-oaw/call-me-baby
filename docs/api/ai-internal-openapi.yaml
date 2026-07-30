@@ -126,6 +126,36 @@ paths:
         '401': { $ref: '#/components/responses/UnauthorizedError' }
         '422': { $ref: '#/components/responses/ValidationError' }
         '503': { $ref: '#/components/responses/StoreUnavailableError' }
+  /internal/ai/topic-sessions/{callRoomId}/questions:
+    parameters:
+      - { $ref: '#/components/parameters/CallRoomId' }
+    post:
+      tags: [Topic Sessions]
+      operationId: generateTopicQuestions
+      summary: 선택한 토픽의 후속 질문 생성
+      description: |
+        부모가 `CONTINUE`로 선택한 토픽에 대해 2~3개의 후속 질문을 생성합니다.
+        Spring은 `childId`, 노출된 토픽 확인 문구의 `promptId`, 질문 개수만 전달합니다.
+        AI는 Redis 세션에서 토픽, 근거 발화, 기존 관심사 관계를 직접 복원합니다.
+
+        현재는 버전이 고정된 `TEMPLATE_ONLY` 방식이며 같은 세션 상태와 요청에는
+        같은 질문을 반환합니다. 생성 질문 이력 저장과 호출 간 중복 제거는 아직 적용하지 않습니다.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/QuestionGenerationRequest' }
+            example:
+              childId: 7
+              promptId: prompt-001
+              count: 3
+      responses:
+        '200': { $ref: '#/components/responses/QuestionGenerationSuccess' }
+        '400': { $ref: '#/components/responses/DomainError' }
+        '401': { $ref: '#/components/responses/UnauthorizedError' }
+        '409': { $ref: '#/components/responses/QuestionPoolExhaustedError' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+        '503': { $ref: '#/components/responses/StoreUnavailableError' }
   /internal/ai/topic-sessions/{callRoomId}:
     parameters:
       - { $ref: '#/components/parameters/CallRoomId' }
@@ -229,6 +259,11 @@ components:
       content:
         application/json:
           schema: { $ref: '#/components/schemas/DecisionActionResponse' }
+    QuestionGenerationSuccess:
+      description: 검증을 통과한 토픽 후속 질문
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/QuestionGenerationResponse' }
     SessionSuccess:
       description: 현재 토픽 세션
       content:
@@ -294,6 +329,18 @@ components:
             error:
               code: TOPIC_SESSION_STORE_UNAVAILABLE
               message: topic session store is unavailable
+              details: null
+    QuestionPoolExhaustedError:
+      description: 최근 사용 질문을 제외한 질문 풀이 부족함
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+          example:
+            success: false
+            data: null
+            error:
+              code: QUESTION_POOL_EXHAUSTED
+              message: no unused questions are available
               details: null
     NotReadyError:
       description: Redis 연결 불가
@@ -375,6 +422,14 @@ components:
           maxLength: 128
           description: 부모 응답 멱등 키
         decision: { $ref: '#/components/schemas/RealtimeDecision' }
+    QuestionGenerationRequest:
+      type: object
+      additionalProperties: false
+      required: [childId, promptId]
+      properties:
+        childId: { type: integer, minimum: 1 }
+        promptId: { type: string, minLength: 1, maxLength: 128 }
+        count: { type: integer, minimum: 2, maximum: 3, default: 3 }
     ProcessEventResponse:
       type: object
       additionalProperties: false
@@ -398,6 +453,14 @@ components:
       properties:
         success: { type: boolean, const: true }
         data: { $ref: '#/components/schemas/DecisionActionData' }
+        error: { type: 'null' }
+    QuestionGenerationResponse:
+      type: object
+      additionalProperties: false
+      required: [success, data, error]
+      properties:
+        success: { type: boolean, const: true }
+        data: { $ref: '#/components/schemas/QuestionGenerationData' }
         error: { type: 'null' }
     SessionResponse:
       type: object
@@ -475,6 +538,71 @@ components:
         duplicateDecision: { type: boolean }
         prompt: { $ref: '#/components/schemas/PromptRecord' }
         session: { $ref: '#/components/schemas/TopicSession' }
+    QuestionGenerationData:
+      type: object
+      additionalProperties: false
+      required:
+        - schemaVersion
+        - callRoomId
+        - childId
+        - promptId
+        - topicKey
+        - mode
+        - generator
+        - version
+        - questions
+        - evidence
+        - safety
+      properties:
+        schemaVersion: { type: string, const: '1.0' }
+        callRoomId: { type: integer, minimum: 1 }
+        childId: { type: integer, minimum: 1 }
+        promptId: { type: string }
+        topicKey: { type: string }
+        mode:
+          type: string
+          enum:
+            - TEMPLATE_ONLY
+            - TEMPLATE_PRIMARY_LLM_SHADOW
+            - LLM_PRIMARY_TEMPLATE_FALLBACK
+        generator: { type: string, enum: [TEMPLATE, LLM] }
+        version: { type: string }
+        questions:
+          type: array
+          minItems: 2
+          maxItems: 3
+          items: { $ref: '#/components/schemas/GeneratedQuestion' }
+        evidence: { $ref: '#/components/schemas/QuestionGenerationEvidence' }
+        safety: { $ref: '#/components/schemas/QuestionSafetyResult' }
+    GeneratedQuestion:
+      type: object
+      additionalProperties: false
+      required: [templateId, purpose, text]
+      properties:
+        templateId: { type: string }
+        purpose: { type: string }
+        text: { type: string, minLength: 1, maxLength: 100 }
+    QuestionGenerationEvidence:
+      type: object
+      additionalProperties: false
+      required: [utterance, usedForGeneration, relationToActive, relatedActiveInterest]
+      properties:
+        utterance: { type: string, minLength: 1, maxLength: 2000 }
+        usedForGeneration: { type: boolean }
+        relationToActive: { $ref: '#/components/schemas/RelationToActive' }
+        relatedActiveInterest:
+          oneOf:
+            - { $ref: '#/components/schemas/RelatedActiveInterest' }
+            - { type: 'null' }
+    QuestionSafetyResult:
+      type: object
+      additionalProperties: false
+      required: [passed, checks]
+      properties:
+        passed: { type: boolean }
+        checks:
+          type: array
+          items: { type: string }
     TopicAnalysis:
       type: object
       additionalProperties: false

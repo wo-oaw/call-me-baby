@@ -11,6 +11,7 @@ from math import isfinite
 from threading import RLock
 from typing import Any
 
+from question_service import QuestionRequest, QuestionService, TemplateQuestionService
 from topic_pipeline import TopicPipeline
 
 
@@ -68,6 +69,7 @@ class InMemoryTopicSessionManager:
         pipeline: TopicPipeline | None = None,
         cooldown_seconds: float = 120.0,
         clock: Clock | None = None,
+        question_service: QuestionService | None = None,
     ) -> None:
         if (
             not isinstance(cooldown_seconds, (int, float))
@@ -77,6 +79,7 @@ class InMemoryTopicSessionManager:
         ):
             raise ValueError("cooldown_seconds must be zero or greater")
         self.pipeline = pipeline or TopicPipeline()
+        self.question_service = question_service or TemplateQuestionService()
         self.cooldown_seconds = float(cooldown_seconds)
         self.clock = clock or (lambda: datetime.now(timezone.utc))
         self._sessions: dict[int, _SessionState] = {}
@@ -396,6 +399,54 @@ class InMemoryTopicSessionManager:
                 "duplicateDecision": False,
                 "prompt": self._serialize_prompt(prompt),
                 "session": self._snapshot(session),
+            }
+
+    def generate_questions(
+        self,
+        *,
+        call_room_id: int,
+        child_id: int,
+        prompt_id: str,
+        count: int = 3,
+    ) -> dict[str, Any]:
+        """CONTINUE로 선택된 토픽의 후속 질문을 생성한다."""
+        prompt_id = self._non_empty_string(prompt_id, "promptId")
+        session = self._existing_session(call_room_id, child_id)
+
+        with session.lock:
+            prompt = session.prompts.get(prompt_id)
+            if prompt is None:
+                raise ValueError("promptId has not been exposed")
+            if prompt.decision != CONTINUE:
+                raise ValueError("prompt decision must be CONTINUE")
+
+            source_topic = self._source_topic(
+                session,
+                prompt.source_event_id,
+                prompt.topic_key,
+            )
+            evidence = source_topic.get("evidence", {})
+            evidence_text = (
+                evidence.get("text") if isinstance(evidence, Mapping) else None
+            )
+            result = self.question_service.generate(
+                QuestionRequest(
+                    topic_key=prompt.topic_key,
+                    topic_name=source_topic["topicName"],
+                    category_code=source_topic.get("categoryCode"),
+                    evidence_utterance=evidence_text,
+                    relation_to_active=source_topic["relationToActive"],
+                    related_active_interest=source_topic.get("relatedActiveInterest"),
+                    count=count,
+                )
+            )
+            return {
+                "schemaVersion": "1.0",
+                "callRoomId": session.call_room_id,
+                "childId": session.child_id,
+                "promptId": prompt.prompt_id,
+                "topicKey": prompt.topic_key,
+                **result.to_dict(),
             }
 
     @staticmethod

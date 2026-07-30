@@ -100,7 +100,7 @@ class TemplateQuestionService:
         "주민등록번호",
     )
     _MAX_TOPIC_LENGTH = 60
-    _MAX_EVIDENCE_LENGTH = 500
+    _MAX_EVIDENCE_LENGTH = 2000
     _MAX_QUESTION_LENGTH = 100
 
     def __init__(self, template_path: str | Path | None = None) -> None:

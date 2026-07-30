@@ -24,6 +24,7 @@ from redis import Redis
 from redis.exceptions import RedisError
 
 from hybrid_interest_extractor import HybridInterestExtractor
+from question_service import QuestionPoolExhaustedError
 from redis_topic_session import RedisTopicSessionManager
 from topic_pipeline import TopicPipeline
 
@@ -36,6 +37,8 @@ class TopicSessionService(Protocol):
     def mark_prompted(self, **kwargs: Any) -> dict: ...
 
     def record_decision(self, **kwargs: Any) -> dict: ...
+
+    def generate_questions(self, **kwargs: Any) -> dict: ...
 
     def get_snapshot(self, call_room_id: int, child_id: int) -> dict: ...
 
@@ -106,6 +109,12 @@ class ParentDecisionRequest(ApiModel):
         max_length=128,
     )
     decision: Literal["CONTINUE", "SKIP"]
+
+
+class QuestionGenerationRequest(ApiModel):
+    child_id: int = Field(alias="childId", gt=0)
+    prompt_id: str = Field(alias="promptId", min_length=1, max_length=128)
+    count: int = Field(default=3, ge=2, le=3)
 
 
 def _success(data: Any) -> dict[str, Any]:
@@ -197,6 +206,20 @@ def create_app(
             content=_error("TOPIC_SESSION_STORE_UNAVAILABLE", "Redis is unavailable"),
         )
 
+    @app.exception_handler(QuestionPoolExhaustedError)
+    async def question_pool_exhausted(
+        request: Request,
+        error: QuestionPoolExhaustedError,
+    ) -> JSONResponse:
+        del request, error
+        return JSONResponse(
+            status_code=409,
+            content=_error(
+                "QUESTION_POOL_EXHAUSTED",
+                "no unused questions are available",
+            ),
+        )
+
     @app.exception_handler(RuntimeError)
     async def runtime_error(request: Request, error: RuntimeError) -> JSONResponse:
         del request, error
@@ -263,6 +286,20 @@ def create_app(
                 prompt_id=request.prompt_id,
                 decision_id=request.decision_id,
                 decision=request.decision,
+            )
+        )
+
+    @router.post("/{call_room_id}/questions")
+    def generate_questions(
+        request: QuestionGenerationRequest,
+        call_room_id: Annotated[int, Path(gt=0)],
+    ) -> dict[str, Any]:
+        return _success(
+            service.generate_questions(
+                call_room_id=call_room_id,
+                child_id=request.child_id,
+                prompt_id=request.prompt_id,
+                count=request.count,
             )
         )
 
