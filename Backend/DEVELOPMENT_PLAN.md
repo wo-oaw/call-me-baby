@@ -517,6 +517,7 @@ Flyway migration과 Entity를 만든다.
 - [x] 초대 URL 환경변수화 및 MVP 통화방 흐름 문서 정리
 - [x] LiveKit Data Packet 발행 권한, 캔버스 스냅샷 저장·조회 API, Redis version 충돌 방지와 장애 테스트
 - [x] S3 최종 그림 presigned PUT URL 발급, object key 확정, 조회용 presigned GET URL 연동
+- [x] 그림일기·영상통화 연동 회귀 테스트 및 목록·상세 조회 계약 문서화
 
 </details>
 
@@ -783,12 +784,16 @@ MVP 구현 범위:
 - [x] 통화방 소유권·상태 검증 및 object key 위조 방지
 - [x] 서비스·컨트롤러 테스트 작성
 - [x] OpenAPI 계약 확인 및 개발 계획 문서 반영
+- [x] 보호자 전체 그림일기 목록·아이/날짜 필터·상세 조회 계약 보완
+- [x] 그림일기 목록·상세 응답에 아이 정보·통화 시각·통화 시간·메모 포함
+- [x] 통화 종료부터 최종 그림 확정·그림일기 조회까지 회귀 테스트 작성
 
 구현된 API:
 
 ```text
 POST /api/call-rooms/{callRoomId}/drawing/upload-url
 PUT  /api/call-rooms/{callRoomId}/drawing
+GET  /api/diaries?childId={childId}&date={yyyy-MM-dd}&page=0&size=20
 GET  /api/children/{childId}/diaries
 GET  /api/diaries/{diaryId}
 ```
@@ -820,6 +825,25 @@ drawings/final/parents/{parentId}/children/{childId}/call-rooms/{callRoomId}/{uu
 후속 고려:
 
 - Diary 삭제 또는 그림 교체 정책이 확정되면 S3 object 삭제·정리 작업을 별도 단계로 구현한다.
+
+### 그림일기·영상통화 연동 회귀 검증 — 완료
+
+`feat/#289`에서 통화방과 그림일기 조회 계약이 실제 흐름으로 연결되는지 검증했다.
+
+검증 흐름:
+
+1. 부모 통화방 생성 및 LiveKit Token 발급
+2. 아이 초대 링크 참여 및 동일 LiveKit 방·서로 다른 identity 확인
+3. `room_finished` Webhook으로 통화방 `ENDED` 전환
+4. 종료된 통화방의 최종 그림 확정
+5. 보호자 그림일기 목록 조회에서 `callRoomId`, `childId`, `drawingUrl`, 통화 시각 확인
+6. 그림일기 상세 조회에서 동일 정보와 `memoContent` 계약 확인
+
+관련 문서:
+
+- `docs/api/openapi.yaml`
+- `docs/api/README.md`
+- `docs/postman/CALL_ROOM_TEST.md`
 
 ### 11단계. SSE와 AI 질문 추천
 

@@ -1,10 +1,12 @@
 # API 문서 사용법
 
-이 프로젝트의 API 문서는 역할에 따라 두 파일로 나눕니다.
+이 프로젝트의 API 문서는 호출 주체와 역할에 따라 나눕니다.
 
 | 파일 | 용도 | 누가 주로 보는가 |
 |---|---|---|
 | `openapi.yaml` | URL, method, 인증, path/query parameter, request/response schema, HTTP status의 기계 판독 계약 | 백엔드·프론트엔드·Swagger/Redoc |
+| `realtime-internal-openapi.yaml` | LiveKit Agent가 Spring에 확정 STT를 전달하는 내부 계약 | AI·백엔드 |
+| `ai-internal-openapi.yaml` | Spring과 AI Agent가 FastAPI를 호출하는 내부 계약 | AI·백엔드 |
 | `API_REVIEW.md` | OAuth·공통 응답·상태 흐름·보안·정합성 검토와 구현 기준 | 개발자 전체 |
 
 ## 권장 작업 방식
@@ -31,6 +33,26 @@
 - LiveKit Webhook은 일반 Bearer 인증이 아니라 LiveKit 서명 검증을 사용합니다.
 - SSE와 LiveKit Data Packet의 상세 계약은 [`../realtime/REALTIME_CONTRACT.md`](../realtime/REALTIME_CONTRACT.md)를 따릅니다.
 
+## 그림일기·영상통화 연동 계약
+
+통화 종료 후 최종 그림을 확정하면 해당 통화방의 그림일기가 생성되거나 갱신됩니다. 보호자는 다음 API로 자신의 모든 아이의 그림일기를 조회할 수 있습니다.
+
+```http
+GET /api/diaries?childId={childId}&date={yyyy-MM-dd}&page=0&size=20
+GET /api/children/{childId}/diaries?page=0&size=20
+GET /api/diaries/{diaryId}
+```
+
+목록 응답에는 `childId`, `childName`, `childProfileImageKey`, `drawingUrl`, `callStartedAt`, `callEndedAt`, `callDurationSeconds`가 포함됩니다. 상세 응답에는 여기에 `memoContent`가 추가됩니다. 생성 전이거나 통화 시간이 없는 경우 제목·본문·그림 URL·통화 시간·메모는 `null`일 수 있습니다.
+
+회귀 흐름은 다음 순서로 검증합니다.
+
+1. 부모가 통화방을 생성하고 LiveKit Token을 발급받습니다.
+2. 아이가 초대 링크로 같은 LiveKit 방에 참여합니다.
+3. `room_finished` Webhook으로 통화방이 `ENDED`가 됩니다.
+4. 부모가 최종 그림을 확정합니다.
+5. 그림일기 목록과 상세 조회에서 동일한 `callRoomId`, `childId`, `drawingUrl`, 통화 시간 정보가 반환되는지 확인합니다.
+
 ## 아이·관심사 구현 현황
 
 | 범위 | 상태 | 비고 |
@@ -42,6 +64,14 @@
 | AI 발견 관심사 조회·승인·거절 | 구현 완료 | `GET /api/children/{childId}/interest-suggestions`, `PATCH /api/children/{childId}/interest-suggestions/{interestId}` |
 | 통화 가능한 아이 사전 조회 | MVP 제외 | 일반 `GET /api/children`에서 선택하고 통화방 생성 단계에서 Redis lock으로 최종 검증 |
 | 오늘의 그림 주제 조회 | 향후 구현 | `GET /api/children/{childId}/drawing-topics`는 그림 주제 기능 단계의 미래 계약 |
+
+## 그림일기 구현 현황
+
+| 범위 | 상태 | 비고 |
+|---|---|---|
+| 통화방 기반 그림일기 생성·최종 그림 연결 | 구현 완료 | `POST /api/call-rooms/{callRoomId}/diary-generation`, `PUT /api/call-rooms/{callRoomId}/drawing` |
+| 보호자 그림일기 목록·상세 조회 | 구현 완료 | `GET /api/diaries`, `GET /api/children/{childId}/diaries`, `GET /api/diaries/{diaryId}` |
+| 그림일기·영상통화 연동 회귀 테스트 | 구현 완료 | 통화방 생성 → 아이 참여 → Webhook 종료 → 그림 확정 → 목록·상세 조회 흐름을 H2 통합 테스트로 검증 |
 
 ## 통화방 구현 현황
 

@@ -68,6 +68,14 @@ app:
     canvas-snapshot-expiration-seconds: ${CALL_ROOM_CANVAS_SNAPSHOT_EXPIRATION_SECONDS:7200}
     suggestions-expiration-seconds: ${CALL_ROOM_SUGGESTIONS_EXPIRATION_SECONDS:7200}
     stt-expiration-seconds: ${CALL_ROOM_STT_EXPIRATION_SECONDS:7200}
+  topic-integration:
+    ai:
+      base-url: ${AI_TOPIC_BASE_URL:http://localhost:8001}
+      internal-api-key: ${AI_INTERNAL_API_KEY:dev-ai-internal-key}
+      connect-timeout: ${AI_CONNECT_TIMEOUT:2s}
+      read-timeout: ${AI_READ_TIMEOUT:10s}
+    agent:
+      internal-api-key: ${REALTIME_AGENT_INTERNAL_API_KEY:dev-realtime-agent-key}
   cors:
     allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173}
   oauth:

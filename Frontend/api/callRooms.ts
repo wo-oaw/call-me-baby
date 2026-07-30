@@ -290,6 +290,53 @@ function parseDrawingSaveResult(value: unknown): DrawingSaveResult {
 
 export const GUEST_SESSION_TOKEN_STORAGE_KEY = "callmebaby.guest-session-token";
 export const PARENT_CALL_SESSION_STORAGE_KEY = "callmebaby.parent-call-session";
+const ACTIVE_PARENT_CALL_STORAGE_KEY = "callmebaby.active-parent-call";
+
+type ActiveParentCall = {
+  callRoomId: number;
+  childId: number;
+};
+
+function readActiveParentCall(): ActiveParentCall | null {
+  const session = readParentCallSession()?.session;
+  if (session) {
+    return {
+      callRoomId: session.callRoomId,
+      childId: session.childId,
+    };
+  }
+
+  try {
+    const stored = localStorage.getItem(ACTIVE_PARENT_CALL_STORAGE_KEY);
+    if (!stored) return null;
+
+    const parsed = JSON.parse(stored) as unknown;
+    if (
+      !isRecord(parsed) ||
+      typeof parsed.callRoomId !== "number" ||
+      typeof parsed.childId !== "number"
+    ) {
+      return null;
+    }
+
+    return {
+      callRoomId: parsed.callRoomId,
+      childId: parsed.childId,
+    };
+  } catch {
+    return null;
+  }
+}
+
+function clearParentCallSessionStorage() {
+  sessionStorage.removeItem(PARENT_CALL_SESSION_STORAGE_KEY);
+  try {
+    localStorage.removeItem(ACTIVE_PARENT_CALL_STORAGE_KEY);
+  } catch {
+    // Session storage still covers the current tab when persistent storage is
+    // unavailable (for example, due to a browser privacy setting).
+  }
+}
 
 export async function createCallRoom(childId: number) {
   const data = await requestData(
@@ -302,6 +349,23 @@ export async function createCallRoom(childId: number) {
   );
 
   return parseCallRoomSession(data);
+}
+
+export async function replaceActiveCallRoom(childId: number) {
+  const activeCall = readActiveParentCall();
+
+  if (activeCall) {
+    try {
+      await endCallRoom(activeCall.callRoomId);
+    } catch {
+      // The previous room may already be expired or ended. Creating the new
+      // room below is the source of truth for whether the child can join.
+    } finally {
+      clearParentCallSessionStorage();
+    }
+  }
+
+  return createCallRoom(childId);
 }
 
 export async function endCallRoom(callRoomId: number) {
@@ -393,6 +457,18 @@ export function saveParentCallSession(value: {
   childProfileImage: string | null;
 }) {
   sessionStorage.setItem(PARENT_CALL_SESSION_STORAGE_KEY, JSON.stringify(value));
+  try {
+    localStorage.setItem(
+      ACTIVE_PARENT_CALL_STORAGE_KEY,
+      JSON.stringify({
+        callRoomId: value.session.callRoomId,
+        childId: value.session.childId,
+      } satisfies ActiveParentCall),
+    );
+  } catch {
+    // Do not block a successfully created call when persistent storage is
+    // unavailable. The session-scoped call data remains usable.
+  }
 }
 
 export function readParentCallSession() {
@@ -411,6 +487,6 @@ export function readParentCallSession() {
 }
 
 export function clearCallSessionStorage() {
-  sessionStorage.removeItem(PARENT_CALL_SESSION_STORAGE_KEY);
+  clearParentCallSessionStorage();
   sessionStorage.removeItem(GUEST_SESSION_TOKEN_STORAGE_KEY);
 }

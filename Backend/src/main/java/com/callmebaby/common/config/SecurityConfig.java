@@ -51,7 +51,8 @@ public class SecurityConfig {
                                     "/api/call-invites/**",
                                     "/api/call-rooms",
                                     "/api/call-rooms/**",
-                                    "/api/webhooks/livekit"
+                                    "/api/webhooks/livekit",
+                                    "/internal/call-rooms/*/stt-events"
                             );
 
                     if (h2ConsoleEnabled) {
@@ -91,6 +92,7 @@ public class SecurityConfig {
                             "/api/auth/**",
                             "/api/call-invites/**",
                             "/api/webhooks/livekit",
+                            "/internal/call-rooms/*/stt-events",
                             "/favicon.ico"
                     ).permitAll();
 

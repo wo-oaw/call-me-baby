@@ -15,6 +15,7 @@ import {
 import { useNavigate } from "react-router-dom";
 import { ConnectionQuality as LiveKitConnectionQuality, Track } from "livekit-client";
 import type {
+  CallRole,
   CallRoomSession,
   DrawingSaveResult,
 } from "../api/callRooms";
@@ -166,7 +167,7 @@ function formatDuration(totalSeconds: number) {
 
 export function ParentVideoCallPage({
   session,
-  childName = "서윤",
+  childName = "아이",
   childProfileImage = null,
   onBeforeEnd,
   onEnd,
@@ -197,25 +198,30 @@ export function ParentVideoCallPage({
         onBeforeEnd={onBeforeEnd}
         onEnd={onEnd}
         onError={onError}
+        viewerRole="PARENT"
       />
     </LiveKitRoomProvider>
   );
 }
 
-type ParentVideoCallExperienceProps = Omit<
+export type ParentVideoCallExperienceProps = Omit<
   ParentVideoCallPageProps,
   "session"
 > & {
   callRoomId?: number;
+  parentName?: string;
+  viewerRole?: CallRole;
 };
 
-function ParentVideoCallExperience({
+export function ParentVideoCallExperience({
   callRoomId,
-  childName = "서윤",
+  childName = "아이",
   childProfileImage = null,
   onBeforeEnd,
   onEnd,
   onError,
+  parentName = "부모님",
+  viewerRole = "PARENT",
 }: ParentVideoCallExperienceProps) {
   const navigate = useNavigate();
   const room = useRoomContext();
@@ -226,11 +232,17 @@ function ParentVideoCallExperience({
   const { quality } = useConnectionQualityIndicator({
     participant: localParticipant,
   });
-  const activeChildName = childName.trim() || "서윤";
+  const activeChildName = childName.trim() || "아이";
+  const isParentViewer = viewerRole === "PARENT";
+  const remoteName = isParentViewer ? activeChildName : parentName.trim() || "부모님";
+  const remoteTarget: StickerTarget = isParentViewer ? "child" : "parent";
+  const localTarget: StickerTarget = isParentViewer ? "parent" : "child";
+  const remoteProfileImage = isParentViewer ? childProfileImage : null;
+  const localProfileImage = isParentViewer ? null : childProfileImage;
   const [duration, setDuration] = useState(0);
   const [isSpeakerEnabled, setIsSpeakerEnabled] = useState(true);
   const [mode, setMode] = useState<CallMode>("call");
-  const [petOpen, setPetOpen] = useState(true);
+  const [petOpen, setPetOpen] = useState(isParentViewer);
   const [topicIndex, setTopicIndex] = useState(0);
   const [stickers, setStickers] = useState<PlacedSticker[]>([]);
   const [endCallPending, setEndCallPending] = useState(false);
@@ -245,7 +257,7 @@ function ParentVideoCallExperience({
   const remoteTileRef = useRef<HTMLDivElement | null>(null);
   const isMicEnabled = microphone.enabled;
   const isCameraEnabled = camera.enabled;
-  const childMicrophoneOn =
+  const remoteMicrophoneOn =
     remoteParticipants[0]?.isMicrophoneEnabled ?? false;
   const connectionQuality: ConnectionQuality =
     quality === LiveKitConnectionQuality.Poor ||
@@ -358,7 +370,7 @@ function ParentVideoCallExperience({
     );
   };
 
-  const conversationPetPanel = (
+  const conversationPetPanel = isParentViewer ? (
     <ConversationPetPanel
       open={petOpen}
       topicIndex={topicIndex}
@@ -368,11 +380,12 @@ function ParentVideoCallExperience({
         )
       }
     />
-  );
+  ) : null;
 
   if (postCallOpen) {
     return (
       <PostCallFlow
+        childName={activeChildName}
         onComplete={() => {
           if (onEnd) onEnd();
           else navigate(ROUTES.home);
@@ -382,7 +395,10 @@ function ParentVideoCallExperience({
   }
 
   return (
-    <main className={`parent-video-call-page is-${mode}-mode`}>
+    <main
+      className={`parent-video-call-page is-${mode}-mode${isParentViewer ? "" : " is-child-viewer"}`}
+      data-viewer-role={viewerRole}
+    >
       <div aria-live="polite" className="sr-only">{announcement}</div>
       {savedDrawing && (
         <div className="sr-only">
@@ -402,18 +418,20 @@ function ParentVideoCallExperience({
       <DrawingBoard
         callRoomId={callRoomId}
         cameraOn={isCameraEnabled}
-        childName={activeChildName}
-        childProfileImage={childProfileImage}
         conversationPet={conversationPetPanel}
         conversationPetOpen={petOpen}
         hidden={mode !== "drawing"}
+        localProfileImage={localProfileImage}
         microphoneOn={isMicEnabled}
         onSaved={(result) => {
           setSavedDrawing(result);
           setAnnouncement(`그림일기 #${result.diaryId}에 그림을 저장했어요.`);
         }}
         ref={drawingBoardRef}
-        remoteMicrophoneOn={childMicrophoneOn}
+        remoteMicrophoneOn={remoteMicrophoneOn}
+        remoteName={remoteName}
+        remoteProfileImage={remoteProfileImage}
+        viewerRole={viewerRole}
       />
 
       {mode === "stickers" && (
@@ -424,8 +442,10 @@ function ParentVideoCallExperience({
           conversationPet={conversationPetPanel}
           conversationPetOpen={petOpen}
           microphoneOn={isMicEnabled}
-          remoteMicrophoneOn={childMicrophoneOn}
+          parentName={parentName}
+          remoteMicrophoneOn={remoteMicrophoneOn}
           stickers={stickers}
+          viewerRole={viewerRole}
           onChange={setStickers}
         />
       )}
@@ -439,24 +459,27 @@ function ParentVideoCallExperience({
           >
             <VideoTile
               className="is-remote"
-              label={activeChildName}
-              microphoneOn={childMicrophoneOn}
-              profileImage={childProfileImage}
+              isLocal={false}
+              label={remoteName}
+              microphoneOn={remoteMicrophoneOn}
+              profileImage={remoteProfileImage}
               stickers={[]}
-              target="child"
+              target={remoteTarget}
               tileRef={remoteTileRef}
             />
 
             <aside className="parent-call-side-column">
               <VideoTile
                 className="is-local"
+                isLocal
                 label="나"
                 microphoneOn={isMicEnabled}
+                profileImage={localProfileImage}
                 stickers={[]}
-                target="parent"
+                target={localTarget}
               />
 
-              {conversationPetPanel}
+              {isParentViewer && conversationPetPanel}
             </aside>
           </section>
         </>
@@ -522,22 +545,28 @@ function ParentVideoCallExperience({
             status={mode === "stickers" ? "닫기" : `${stickers.length}개 적용`}
             visibleLabel="스티커"
           />
-          <CallControlButton
-            active={petOpen}
-            feature
-            icon={recommendationPetIcon}
-            label="대화추천 펫"
-            onClick={togglePet}
-            status={petOpen ? "추천 중" : "꺼짐"}
-            visibleLabel="대화추천 펫"
-          />
+          {isParentViewer && (
+            <CallControlButton
+              active={petOpen}
+              feature
+              icon={recommendationPetIcon}
+              label="대화추천 펫"
+              onClick={togglePet}
+              status={petOpen ? "추천 중" : "꺼짐"}
+              visibleLabel="대화추천 펫"
+            />
+          )}
         </div>
       </nav>
 
       <ConfirmModal
         open={endCallPending}
         title="통화를 종료할까요?"
-        description="통화가 끝나면 오늘의 대화를 메모하고 관심사를 저장할 수 있어요."
+        description={
+          isParentViewer
+            ? "통화가 끝나면 오늘의 대화를 메모하고 관심사를 저장할 수 있어요."
+            : "통화 종료 후 초대 화면을 닫을게요."
+        }
         cancelLabel="계속 통화하기"
         confirmLabel="통화 종료"
         onCancel={() => setEndCallPending(false)}
@@ -545,12 +574,24 @@ function ParentVideoCallExperience({
           setEndCallPending(false);
           void (async () => {
             setEndingCall(true);
-            setAnnouncement("그림 저장이 끝나면 통화를 종료할게요.");
+            setAnnouncement(
+              isParentViewer
+                ? "그림 저장이 끝나면 통화를 종료할게요."
+                : "통화를 종료하고 있어요.",
+            );
             try {
-              await drawingBoardRef.current?.saveIfNeeded();
+              if (isParentViewer) {
+                await drawingBoardRef.current?.saveIfNeeded();
+              }
               await onBeforeEnd?.();
               await room.disconnect();
-              setPostCallOpen(true);
+              if (isParentViewer) {
+                setPostCallOpen(true);
+              } else if (onEnd) {
+                onEnd();
+              } else {
+                navigate(ROUTES.home);
+              }
             } catch (error) {
               const endError =
                 error instanceof Error
@@ -569,6 +610,7 @@ function ParentVideoCallExperience({
 
 type VideoTileProps = {
   className?: string;
+  isLocal: boolean;
   label: string;
   microphoneOn: boolean;
   profileImage?: string | null;
@@ -579,6 +621,7 @@ type VideoTileProps = {
 
 function VideoTile({
   className = "",
+  isLocal,
   label,
   microphoneOn,
   profileImage = null,
@@ -590,11 +633,11 @@ function VideoTile({
     <div
       aria-label={`${label} 영상`}
       className={`parent-call-video-tile ${className}`}
-      data-livekit-video-slot={target === "parent" ? "local" : "remote"}
+      data-livekit-video-slot={isLocal ? "local" : "remote"}
       ref={tileRef}
     >
       <div className="parent-call-livekit-slot">
-        {target === "parent" ? (
+        {isLocal ? (
           <LocalVideo label={label} profileImage={profileImage} />
         ) : (
           <RemoteVideo label={label} profileImage={profileImage} />

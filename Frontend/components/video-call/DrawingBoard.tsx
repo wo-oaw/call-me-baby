@@ -15,6 +15,7 @@ import {
 import { RoomEvent } from "livekit-client";
 import {
   saveDrawingToDiary,
+  type CallRole,
   type DrawingSaveResult,
 } from "../../api/callRooms";
 import clearIcon from "../../assets/video-call/drawing/clear.svg";
@@ -32,20 +33,23 @@ import { RemoteVideo } from "./RemoteVideo";
 import {
   clampPointerPercent,
   createDrawingPointerChannel,
+  type DrawingParticipant,
   type DrawingPointerMessage,
 } from "./drawingPointerChannel";
 
 type DrawingBoardProps = {
   callRoomId?: number;
   cameraOn: boolean;
-  childName: string;
-  childProfileImage?: string | null;
   conversationPet?: ReactNode;
   conversationPetOpen?: boolean;
   hidden?: boolean;
+  localProfileImage?: string | null;
   microphoneOn: boolean;
   onSaved?: (result: DrawingSaveResult) => void;
+  remoteName: string;
   remoteMicrophoneOn?: boolean;
+  remoteProfileImage?: string | null;
+  viewerRole?: CallRole;
 };
 
 export type DrawingBoardHandle = {
@@ -72,14 +76,16 @@ export const DrawingBoard = forwardRef<DrawingBoardHandle, DrawingBoardProps>(
   function DrawingBoard({
     callRoomId,
     cameraOn,
-    childName,
-    childProfileImage = null,
     conversationPet,
     conversationPetOpen = true,
     hidden = false,
+    localProfileImage = null,
     microphoneOn,
     onSaved,
     remoteMicrophoneOn = true,
+    remoteName,
+    remoteProfileImage = null,
+    viewerRole = "PARENT",
   }, ref) {
   const room = useRoomContext();
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -103,17 +109,20 @@ export const DrawingBoard = forwardRef<DrawingBoardHandle, DrawingBoardProps>(
   const [savedDrawing, setSavedDrawing] = useState<DrawingSaveResult | null>(
     null,
   );
-  const [parentPointer, setParentPointer] = useState({
-    x: 78,
-    y: 35,
-    active: false,
-    visible: true,
-  });
-  const [childPointer, setChildPointer] = useState({
-    x: 48,
-    y: 56,
-    active: false,
-    visible: true,
+  const localDrawingParticipant: DrawingParticipant =
+    viewerRole === "PARENT" ? "parent" : "child";
+  const remoteDrawingParticipant: DrawingParticipant =
+    localDrawingParticipant === "parent" ? "child" : "parent";
+  const [pointers, setPointers] = useState<
+    Record<DrawingParticipant, {
+      x: number;
+      y: number;
+      active: boolean;
+      visible: boolean;
+    }>
+  >({
+    parent: { x: 78, y: 35, active: false, visible: true },
+    child: { x: 48, y: 56, active: false, visible: true },
   });
   const pointerChannelRef = useRef<BroadcastChannel | null>(null);
 
@@ -135,21 +144,24 @@ export const DrawingBoard = forwardRef<DrawingBoardHandle, DrawingBoardProps>(
     pointerChannelRef.current = channel;
     channel.onmessage = (event: MessageEvent<DrawingPointerMessage>) => {
       const message = event.data;
-      if (!message || message.participant !== "child") return;
+      if (!message || message.participant !== remoteDrawingParticipant) return;
 
-      setChildPointer({
-        x: clampPointerPercent(message.x),
-        y: clampPointerPercent(message.y),
-        active: message.active,
-        visible: message.visible,
-      });
+      setPointers((current) => ({
+        ...current,
+        [remoteDrawingParticipant]: {
+          x: clampPointerPercent(message.x),
+          y: clampPointerPercent(message.y),
+          active: message.active,
+          visible: message.visible,
+        },
+      }));
     };
 
     return () => {
       channel.close();
       pointerChannelRef.current = null;
     };
-  }, []);
+  }, [remoteDrawingParticipant]);
 
   const updateHistoryState = useCallback((index: number, length: number) => {
     historyIndexRef.current = index;
@@ -299,16 +311,19 @@ export const DrawingBoard = forwardRef<DrawingBoardHandle, DrawingBoardProps>(
     };
   };
 
-  const updateParentPointer = (
+  const updateLocalPointer = (
     event: ReactPointerEvent<HTMLCanvasElement>,
     active: boolean,
   ) => {
     const pointer = getPointerPercent(event);
-    setParentPointer({ ...pointer, active, visible: true });
+    setPointers((current) => ({
+      ...current,
+      [localDrawingParticipant]: { ...pointer, active, visible: true },
+    }));
     pointerChannelRef.current?.postMessage({
       ...pointer,
       active,
-      participant: "parent",
+      participant: localDrawingParticipant,
       visible: true,
     } satisfies DrawingPointerMessage);
   };
@@ -317,13 +332,13 @@ export const DrawingBoard = forwardRef<DrawingBoardHandle, DrawingBoardProps>(
     const canvas = canvasRef.current;
     if (!canvas) return;
     event.currentTarget.setPointerCapture(event.pointerId);
-    updateParentPointer(event, true);
+    updateLocalPointer(event, true);
     drawingRef.current = true;
     lastPointRef.current = getCanvasPoint(event);
   };
 
   const draw = (event: ReactPointerEvent<HTMLCanvasElement>) => {
-    updateParentPointer(event, drawingRef.current);
+    updateLocalPointer(event, drawingRef.current);
     const canvas = canvasRef.current;
     if (!canvas || !drawingRef.current) return;
 
@@ -351,7 +366,7 @@ export const DrawingBoard = forwardRef<DrawingBoardHandle, DrawingBoardProps>(
     if (event.currentTarget.hasPointerCapture(event.pointerId)) {
       event.currentTarget.releasePointerCapture(event.pointerId);
     }
-    updateParentPointer(event, false);
+    updateLocalPointer(event, false);
     hasDrawingRef.current = true;
     commitSnapshot();
     const canvas = canvasRef.current;
@@ -363,12 +378,20 @@ export const DrawingBoard = forwardRef<DrawingBoardHandle, DrawingBoardProps>(
     }
   };
 
-  const hideParentPointer = () => {
-    setParentPointer((current) => ({ ...current, active: false, visible: false }));
+  const hideLocalPointer = () => {
+    const localPointer = pointers[localDrawingParticipant];
+    setPointers((current) => ({
+      ...current,
+      [localDrawingParticipant]: {
+        ...current[localDrawingParticipant],
+        active: false,
+        visible: false,
+      },
+    }));
     pointerChannelRef.current?.postMessage({
-      ...parentPointer,
+      ...localPointer,
       active: false,
-      participant: "parent",
+      participant: localDrawingParticipant,
       visible: false,
     } satisfies DrawingPointerMessage);
   };
@@ -421,6 +444,7 @@ export const DrawingBoard = forwardRef<DrawingBoardHandle, DrawingBoardProps>(
 
   const saveDrawing = useCallback(async () => {
     if (savePromiseRef.current) return savePromiseRef.current;
+    if (viewerRole !== "PARENT") return null;
     if (!callRoomId) {
       const error = new Error("통화방 정보를 확인하지 못했습니다.");
       setSaveStatus("error");
@@ -472,9 +496,10 @@ export const DrawingBoard = forwardRef<DrawingBoardHandle, DrawingBoardProps>(
     } finally {
       savePromiseRef.current = null;
     }
-  }, [callRoomId, createPngBlob, onSaved]);
+  }, [callRoomId, createPngBlob, onSaved, viewerRole]);
 
   const saveIfNeeded = useCallback(async () => {
+    if (viewerRole !== "PARENT") return null;
     let result = lastSavedDrawingRef.current;
 
     if (savePromiseRef.current) {
@@ -485,7 +510,7 @@ export const DrawingBoard = forwardRef<DrawingBoardHandle, DrawingBoardProps>(
     }
 
     return result;
-  }, [saveDrawing]);
+  }, [saveDrawing, viewerRole]);
 
   useImperativeHandle(ref, () => ({ saveIfNeeded }), [saveIfNeeded]);
 
@@ -494,30 +519,39 @@ export const DrawingBoard = forwardRef<DrawingBoardHandle, DrawingBoardProps>(
       <aside aria-label="통화 참가자와 그림판 작업" className="call-drawing-sidebar">
         <div className="call-drawing-participants">
           <MiniVideoTile
-            label={childName}
+            isLocal={false}
+            label={remoteName}
             microphoneOn={remoteMicrophoneOn}
-            profileImage={childProfileImage}
+            profileImage={remoteProfileImage}
           />
-          <MiniVideoTile cameraOn={cameraOn} label="나" microphoneOn={microphoneOn} />
+          <MiniVideoTile
+            cameraOn={cameraOn}
+            isLocal
+            label="나"
+            microphoneOn={microphoneOn}
+            profileImage={localProfileImage}
+          />
         </div>
 
-        <div className="call-drawing-side-actions">
-          <button
-            aria-label="그림 저장"
-            className="call-drawing-side-button"
-            disabled={saveStatus === "saving"}
-            onClick={() => {
-              void saveDrawing().catch(() => undefined);
-            }}
-            title="그림 저장"
-            type="button"
-          >
-            <img alt="" src={saveIcon} />
-            <span className="call-drawing-save-label">
-              {saveStatus === "saving" ? "저장 중" : "그림 저장"}
-            </span>
-          </button>
-        </div>
+        {viewerRole === "PARENT" && (
+          <div className="call-drawing-side-actions">
+            <button
+              aria-label="그림 저장"
+              className="call-drawing-side-button"
+              disabled={saveStatus === "saving"}
+              onClick={() => {
+                void saveDrawing().catch(() => undefined);
+              }}
+              title="그림 저장"
+              type="button"
+            >
+              <img alt="" src={saveIcon} />
+              <span className="call-drawing-save-label">
+                {saveStatus === "saving" ? "저장 중" : "그림 저장"}
+              </span>
+            </button>
+          </div>
+        )}
       </aside>
 
       <section
@@ -598,21 +632,27 @@ export const DrawingBoard = forwardRef<DrawingBoardHandle, DrawingBoardProps>(
             onPointerCancel={finishDrawing}
             onPointerDown={startDrawing}
             onPointerMove={draw}
-            onPointerLeave={hideParentPointer}
+            onPointerLeave={hideLocalPointer}
             onPointerUp={finishDrawing}
             ref={canvasRef}
           />
           <span
             aria-hidden="true"
-            className={`call-collab-pointer is-child${childPointer.visible ? " is-visible" : ""}${childPointer.active ? " is-drawing" : ""}`}
-            style={{ left: `${childPointer.x}%`, top: `${childPointer.y}%` }}
+            className={`call-collab-pointer is-${remoteDrawingParticipant}${pointers[remoteDrawingParticipant].visible ? " is-visible" : ""}${pointers[remoteDrawingParticipant].active ? " is-drawing" : ""}`}
+            style={{
+              left: `${pointers[remoteDrawingParticipant].x}%`,
+              top: `${pointers[remoteDrawingParticipant].y}%`,
+            }}
           >
-            {childName}
+            {remoteName}
           </span>
           <span
             aria-hidden="true"
-            className={`call-collab-pointer is-parent${parentPointer.visible ? " is-visible" : ""}${parentPointer.active ? " is-drawing" : ""}`}
-            style={{ left: `${parentPointer.x}%`, top: `${parentPointer.y}%` }}
+            className={`call-collab-pointer is-${localDrawingParticipant}${pointers[localDrawingParticipant].visible ? " is-visible" : ""}${pointers[localDrawingParticipant].active ? " is-drawing" : ""}`}
+            style={{
+              left: `${pointers[localDrawingParticipant].x}%`,
+              top: `${pointers[localDrawingParticipant].y}%`,
+            }}
           >
             나
           </span>
@@ -636,6 +676,7 @@ export const DrawingBoard = forwardRef<DrawingBoardHandle, DrawingBoardProps>(
 
 type MiniVideoTileProps = {
   cameraOn?: boolean;
+  isLocal: boolean;
   label: string;
   microphoneOn: boolean;
   profileImage?: string | null;
@@ -643,12 +684,11 @@ type MiniVideoTileProps = {
 
 function MiniVideoTile({
   cameraOn = true,
+  isLocal,
   label,
   microphoneOn,
   profileImage = null,
 }: MiniVideoTileProps) {
-  const isLocal = label === "나";
-
   return (
     <div className="call-drawing-mini-video" data-livekit-video-slot={isLocal ? "local" : "remote"}>
       {isLocal ? (
