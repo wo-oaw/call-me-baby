@@ -235,7 +235,7 @@ button:disabled { cursor: not-allowed; }
 .child-register-submit:not(:disabled) { background: #ffc73b; color: #292924; box-shadow: none; }
 
 @media (max-height: 800px) {
-  .child-register-modal { padding-top: 22px; padding-bottom: 10px; }
+  .child-register-modal { padding-top: 14px; padding-bottom: 8px; }
   .child-register-profile { padding: 0; }
   .child-register-form { gap: 8px; }
   .child-register-field { gap: 8px; }
