@@ -22,6 +22,8 @@ servers:
 tags:
   - name: Topic Sessions
     description: 통화 중 토픽 후보·질문 노출·부모 응답 세션 관리
+  - name: Diaries
+    description: 통화 종료 후 근거 기반 그림일기 생성
   - name: Health
     description: AI 프로세스와 Redis 준비 상태 확인
 security:
@@ -139,6 +141,25 @@ paths:
         '401': { $ref: '#/components/responses/UnauthorizedError' }
         '422': { $ref: '#/components/responses/ValidationError' }
         '503': { $ref: '#/components/responses/StoreUnavailableError' }
+  /internal/ai/diaries/generate:
+    post:
+      tags: [Diaries]
+      operationId: generatePictureDiary
+      summary: 확정 STT·채택 토픽·부모 메모 기반 그림일기 생성
+      description: |
+        Spring이 소유권과 종료 상태를 확인한 뒤 호출합니다. `selectedTopics`에는 통화 중
+        부모가 `CONTINUE`로 채택한 토픽만 전달합니다. STT·토픽·메모는 비신뢰 인용
+        자료로 처리하며 출력 본문은 공백과 문장부호를 포함해 20×16=320자 이하입니다.
+        모델 호출이나 검증이 실패하면 `fallbackUsed=true`인 근거 기반 폴백을 반환합니다.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DiaryGenerationRequest' }
+      responses:
+        '200': { $ref: '#/components/responses/DiaryGenerationSuccess' }
+        '401': { $ref: '#/components/responses/UnauthorizedError' }
+        '422': { $ref: '#/components/responses/ValidationError' }
     delete:
       tags: [Topic Sessions]
       operationId: deleteTopicSession
@@ -188,6 +209,11 @@ components:
       required: true
       schema: { type: integer, minimum: 1 }
   responses:
+    DiaryGenerationSuccess:
+      description: 320자 원고지 제약을 통과한 그림일기
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/DiaryGenerationResponse' }
     ProcessEventSuccess:
       description: STT 분석 및 세션 누적 결과
       content:
@@ -689,3 +715,83 @@ components:
     PromptDecision:
       type: string
       enum: [CONTINUE, SKIP, NONE]
+    DiaryGenerationRequest:
+      type: object
+      additionalProperties: false
+      required: [schemaVersion, requestId, callRoomId, childId, transcript]
+      properties:
+        schemaVersion: { type: string, const: '1.0' }
+        requestId: { type: string, minLength: 1, maxLength: 128 }
+        callRoomId: { type: integer, minimum: 1 }
+        childId: { type: integer, minimum: 1 }
+        childAge: { type: [integer, 'null'], minimum: 3, maximum: 13 }
+        transcript:
+          type: array
+          minItems: 1
+          maxItems: 200
+          items: { $ref: '#/components/schemas/DiaryTranscriptUtterance' }
+        selectedTopics:
+          type: array
+          maxItems: 20
+          default: []
+          items: { $ref: '#/components/schemas/DiarySelectedTopic' }
+        parentMemo: { type: [string, 'null'], maxLength: 5000 }
+        language: { type: string, const: ko-KR, default: ko-KR }
+    DiaryTranscriptUtterance:
+      type: object
+      additionalProperties: false
+      required: [utteranceIndex, speaker, text]
+      properties:
+        utteranceIndex: { type: integer, minimum: 0 }
+        speaker: { type: string, enum: [CHILD, PARENT] }
+        text: { type: string, minLength: 1, maxLength: 1000 }
+    DiarySelectedTopic:
+      type: object
+      additionalProperties: false
+      required: [topicKey, topicName]
+      properties:
+        topicKey: { type: string, minLength: 1, maxLength: 128 }
+        topicName: { type: string, minLength: 1, maxLength: 100 }
+        decision: { type: string, const: CONTINUE, default: CONTINUE }
+        evidenceUtteranceIndexes:
+          type: array
+          maxItems: 50
+          uniqueItems: true
+          items: { type: integer, minimum: 0 }
+    DiaryGenerationResponse:
+      type: object
+      additionalProperties: false
+      required: [success, data, error]
+      properties:
+        success: { type: boolean, const: true }
+        data: { $ref: '#/components/schemas/DiaryGenerationData' }
+        error: { type: 'null' }
+    DiaryGenerationData:
+      type: object
+      additionalProperties: false
+      required:
+        - requestId
+        - body
+        - modelName
+        - modelRevision
+        - promptVersion
+        - safetyStatus
+        - fallbackUsed
+        - injectionSignalsDetected
+        - groundingFilteredClauseCount
+        - latencyMs
+        - characterCount
+        - gridCapacity
+      properties:
+        requestId: { type: string }
+        body: { type: string, minLength: 1, maxLength: 320 }
+        modelName: { type: string }
+        modelRevision: { type: string }
+        promptVersion: { type: string }
+        safetyStatus: { type: string, enum: [PASSED, FALLBACK] }
+        fallbackUsed: { type: boolean }
+        injectionSignalsDetected: { type: integer, minimum: 0 }
+        groundingFilteredClauseCount: { type: integer, minimum: 0 }
+        latencyMs: { type: integer, minimum: 0 }
+        characterCount: { type: integer, minimum: 1, maximum: 320 }
+        gridCapacity: { type: integer, const: 320 }
