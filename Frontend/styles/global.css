@@ -1790,7 +1790,7 @@ button:disabled { cursor: not-allowed; }
   min-width: 0;
   max-width: none;
   justify-self: end;
-  align-self: end;
+  align-self: center;
   margin:
     0
     calc(-1 * var(--onboarding-hero-gutter))
@@ -2677,6 +2677,12 @@ button:disabled { cursor: not-allowed; }
   }
 }
 
+@media (min-width: 1201px) and (max-width: 1500px) {
+  .onboarding-developed-hero-media {
+    width: min(64vw, 960px);
+  }
+}
+
 @media (width: 1440px) and (pointer: fine) {
   body:has(.onboarding-developed) {
     background: var(--onboarding-ivory, #fffaf0);
@@ -2813,11 +2819,11 @@ button:disabled { cursor: not-allowed; }
   }
 
   .onboarding-developed-hero-media {
-    width: 987px;
+    width: 900px;
     max-width: none;
     position: absolute;
     right: 0;
-    bottom: 0;
+    bottom: 48px;
     margin: 0;
   }
 
