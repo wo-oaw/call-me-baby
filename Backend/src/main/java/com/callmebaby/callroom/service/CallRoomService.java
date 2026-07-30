@@ -18,6 +18,8 @@ import com.callmebaby.callroom.dto.CanvasSnapshotRequest;
 import com.callmebaby.callroom.dto.CanvasSnapshotResponse;
 import com.callmebaby.callroom.dto.CanvasSnapshotSaveResponse;
 import com.callmebaby.callroom.dto.ChildJoinResponse;
+import com.callmebaby.callroom.dto.DrawingUploadUrlRequest;
+import com.callmebaby.callroom.dto.DrawingUploadUrlResponse;
 import com.callmebaby.callroom.entity.CallRoom;
 import com.callmebaby.callroom.entity.ParticipantRole;
 import com.callmebaby.callroom.entity.RoomStatus;
@@ -47,6 +49,7 @@ public class CallRoomService {
     private final CallRoomProperties properties;
     private final LiveKitProperties liveKitProperties;
     private final LiveKitTokenService liveKitTokenService;
+    private final DrawingStorageService drawingStorageService;
     private final ObjectMapper objectMapper;
     private final SecureRandom secureRandom;
     private final Clock clock;
@@ -61,6 +64,7 @@ public class CallRoomService {
             CallRoomProperties properties,
             LiveKitProperties liveKitProperties,
             LiveKitTokenService liveKitTokenService,
+            DrawingStorageService drawingStorageService,
             ObjectMapper objectMapper
     ) {
         this(
@@ -72,6 +76,7 @@ public class CallRoomService {
                 properties,
                 liveKitProperties,
                 liveKitTokenService,
+                drawingStorageService,
                 objectMapper,
                 new SecureRandom(),
                 Clock.systemUTC()
@@ -87,6 +92,7 @@ public class CallRoomService {
             CallRoomProperties properties,
             LiveKitProperties liveKitProperties,
             LiveKitTokenService liveKitTokenService,
+            DrawingStorageService drawingStorageService,
             ObjectMapper objectMapper,
             SecureRandom secureRandom,
             Clock clock
@@ -99,6 +105,7 @@ public class CallRoomService {
         this.properties = properties;
         this.liveKitProperties = liveKitProperties;
         this.liveKitTokenService = liveKitTokenService;
+        this.drawingStorageService = drawingStorageService;
         this.objectMapper = objectMapper;
         this.secureRandom = secureRandom;
         this.clock = clock;
@@ -275,6 +282,26 @@ public class CallRoomService {
                 .map(this::deserializeCanvasSnapshot);
     }
 
+    @Transactional(readOnly = true)
+    public DrawingUploadUrlResponse issueDrawingUploadUrl(
+            Integer parentId,
+            Integer callRoomId,
+            DrawingUploadUrlRequest request
+    ) {
+        findActiveParent(parentId);
+        CallRoom callRoom = findOwnedCallRoom(parentId, callRoomId);
+        if (!isDrawingUploadAllowed(callRoom.getRoomStatus())) {
+            throw new BusinessException(ErrorCode.INVALID_STATUS_TRANSITION);
+        }
+
+        return drawingStorageService.issueUploadUrl(
+                parentId,
+                callRoom.getChild().getId(),
+                callRoom.getId(),
+                request
+        );
+    }
+
     @Transactional
     public CallRoomStatusResponse cancelCallRoom(Integer parentId, Integer callRoomId) {
         findActiveParent(parentId);
@@ -383,6 +410,12 @@ public class CallRoomService {
 
     private boolean isJoinable(RoomStatus status) {
         return status == RoomStatus.WAITING || status == RoomStatus.ACTIVE;
+    }
+
+    private boolean isDrawingUploadAllowed(RoomStatus status) {
+        return status == RoomStatus.WAITING
+                || status == RoomStatus.ACTIVE
+                || status == RoomStatus.ENDED;
     }
 
     private String issueToken(Integer callRoomId, ParticipantRole role, Integer participantId, String name) {
