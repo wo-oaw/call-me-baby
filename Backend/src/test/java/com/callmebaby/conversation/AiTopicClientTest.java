@@ -127,6 +127,107 @@ class AiTopicClientTest {
         server.verify();
     }
 
+    @Test
+    void requestsQuestionsAndValidatesAiResponse() {
+        server.expect(once(), requestTo("http://ai.test/internal/ai/topic-sessions/15/questions"))
+                .andExpect(method(HttpMethod.POST))
+                .andExpect(content().string(containsString("\"promptId\":\"sug_001\"")))
+                .andExpect(content().string(containsString("\"questionSetId\":\"qset_001\"")))
+                .andExpect(content().string(containsString("\"count\":2")))
+                .andRespond(withSuccess("""
+                        {
+                          "success": true,
+                          "data": {
+                            "schemaVersion": "1.0",
+                            "duplicateQuestionSet": false,
+                            "callRoomId": 15,
+                            "childId": 7,
+                            "questionSetId": "qset_001",
+                            "promptId": "sug_001",
+                            "topicKey": "DINOSAURS",
+                            "requestedCount": 2,
+                            "generatedAt": "2026-07-30T12:00:00Z",
+                            "mode": "TEMPLATE_ONLY",
+                            "generator": "TEMPLATE",
+                            "version": "1.0.0",
+                            "questions": [
+                              {
+                                "questionId": "qset_001:1",
+                                "templateId": "nature_observe",
+                                "purpose": "OBSERVE",
+                                "text": "공룡을 가까이에서 본다면 무엇부터 보고 싶어?"
+                              },
+                              {
+                                "questionId": "qset_001:2",
+                                "templateId": "common_curiosity",
+                                "purpose": "CURIOSITY",
+                                "text": "공룡에 대해 가장 궁금한 건 뭐야?"
+                              }
+                            ],
+                            "evidence": {
+                              "utterance": "공룡이 좋아",
+                              "usedForGeneration": false,
+                              "relationToActive": "NEW_UNRELATED",
+                              "relatedActiveInterest": null
+                            },
+                            "safety": {
+                              "passed": true,
+                              "checks": ["LENGTH", "BANNED_PHRASE"]
+                            }
+                          },
+                          "error": null
+                        }
+                        """, MediaType.APPLICATION_JSON));
+
+        AiTopicClient.QuestionGenerationResult result = client.generateQuestions(
+                15,
+                new AiTopicClient.QuestionGenerationRequest(7, "sug_001", "qset_001", 2)
+        );
+
+        assertThat(result.questionSetId()).isEqualTo("qset_001");
+        assertThat(result.topicKey()).isEqualTo("DINOSAURS");
+        assertThat(result.version()).isEqualTo("1.0.0");
+        assertThat(result.questions()).hasSize(2);
+        assertThat(result.questions().getFirst().questionId()).isEqualTo("qset_001:1");
+        assertThat(result.safety().passed()).isTrue();
+        server.verify();
+    }
+
+    @Test
+    void rejectsQuestionResponseWithMismatchedId() {
+        server.expect(once(), requestTo("http://ai.test/internal/ai/topic-sessions/15/questions"))
+                .andRespond(withSuccess("""
+                        {
+                          "success": true,
+                          "data": {
+                            "duplicateQuestionSet": false,
+                            "callRoomId": 15,
+                            "childId": 7,
+                            "questionSetId": "another-id",
+                            "promptId": "sug_001",
+                            "topicKey": "DINOSAURS",
+                            "requestedCount": 2,
+                            "generatedAt": "2026-07-30T12:00:00Z",
+                            "mode": "TEMPLATE_ONLY",
+                            "generator": "TEMPLATE",
+                            "version": "1.0.0",
+                            "questions": [],
+                            "safety": {"passed": true, "checks": []}
+                          },
+                          "error": null
+                        }
+                        """, MediaType.APPLICATION_JSON));
+
+        assertThatThrownBy(() -> client.generateQuestions(
+                15,
+                new AiTopicClient.QuestionGenerationRequest(7, "sug_001", "qset_001", 2)
+        ))
+                .isInstanceOf(BusinessException.class)
+                .satisfies(exception -> assertThat(((BusinessException) exception).errorCode())
+                        .isEqualTo(ErrorCode.AI_SERVICE_UNAVAILABLE));
+        server.verify();
+    }
+
     private String successActionResponse() {
         return """
                 {
