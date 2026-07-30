@@ -150,7 +150,6 @@ export function DiaryDetailPage() {
             <span>
               {formatDiaryDate(diary.diaryDate, diary.callStartedAt)}
             </span>
-            <span>그림일기 #{diary.id}</span>
             <span>통화 {formatCallDuration(diary.callDurationSeconds)}</span>
           </p>
         </div>

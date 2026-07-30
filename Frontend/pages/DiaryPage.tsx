@@ -168,19 +168,15 @@ export function DiaryPage() {
     () => new Set(diaryItems.map((diary) => diary.diaryDate)),
     [diaryItems],
   );
+  const today = toDateValue(new Date());
+  const currentYear = Number(today.slice(0, 4));
+  const firstSelectableYear = currentYear - 30;
   const yearOptions = useMemo(() => {
-    const currentYear = new Date().getFullYear();
-    const diaryYears = diaryItems
-      .map((diary) => Number(diary.diaryDate.slice(0, 4)))
-      .filter(Number.isFinite);
-    const firstYear = Math.min(currentYear - 10, ...diaryYears);
-    const lastYear = Math.max(currentYear + 5, ...diaryYears);
-
     return Array.from(
-      { length: lastYear - firstYear + 1 },
-      (_, index) => firstYear + index,
+      { length: 31 },
+      (_, index) => firstSelectableYear + index,
     );
-  }, [diaryItems]);
+  }, [firstSelectableYear]);
 
   const diaries = useMemo(
     () => diaryItems
@@ -197,10 +193,18 @@ export function DiaryPage() {
   );
 
   const calendarDays = createCalendarDays(selectedMonth);
-  const today = toDateValue(new Date());
+  const firstSelectableMonth = `${firstSelectableYear}-01`;
+  const lastSelectableMonth = `${currentYear}-12`;
+  const canMoveToPreviousMonth = selectedMonth > firstSelectableMonth;
+  const canMoveToNextMonth = selectedMonth < lastSelectableMonth;
 
   const changeMonth = (amount: number) => {
-    setSelectedMonth((current) => moveMonth(current, amount));
+    setSelectedMonth((current) => {
+      const target = moveMonth(current, amount);
+      if (target < firstSelectableMonth) return firstSelectableMonth;
+      if (target > lastSelectableMonth) return lastSelectableMonth;
+      return target;
+    });
     setSelectedDate(null);
     setIsYearMonthPickerOpen(false);
   };
@@ -208,6 +212,12 @@ export function DiaryPage() {
   const selectYearMonth = (year: number, month: number) => {
     setSelectedMonth(`${year}-${String(month).padStart(2, "0")}`);
     setSelectedDate(null);
+  };
+
+  const moveToToday = () => {
+    setSelectedMonth(today.slice(0, 7));
+    setSelectedDate(null);
+    setIsYearMonthPickerOpen(false);
   };
 
   const selectDate = (date: string) => {
@@ -309,7 +319,14 @@ export function DiaryPage() {
             {isCalendarOpen && (
               <div className="diary-calendar" role="dialog" aria-label="그림일기 날짜 선택">
                 <div className="diary-calendar-heading">
-                  <button type="button" onClick={() => changeMonth(-1)} aria-label="이전 달">‹</button>
+                  <button
+                    type="button"
+                    disabled={!canMoveToPreviousMonth}
+                    onClick={() => changeMonth(-1)}
+                    aria-label="이전 달"
+                  >
+                    ‹
+                  </button>
                   <button
                     type="button"
                     className="diary-calendar-month-picker-button"
@@ -320,7 +337,21 @@ export function DiaryPage() {
                     <strong>{formatMonth(selectedMonth)}</strong>
                     <span aria-hidden="true">▾</span>
                   </button>
-                  <button type="button" onClick={() => changeMonth(1)} aria-label="다음 달">›</button>
+                  <button
+                    type="button"
+                    disabled={!canMoveToNextMonth}
+                    onClick={() => changeMonth(1)}
+                    aria-label="다음 달"
+                  >
+                    ›
+                  </button>
+                  <button
+                    type="button"
+                    className="diary-calendar-today-button"
+                    onClick={moveToToday}
+                  >
+                    오늘
+                  </button>
                 </div>
                 {isYearMonthPickerOpen && (
                   <div className="diary-year-month-picker">
