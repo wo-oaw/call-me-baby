@@ -1,6 +1,5 @@
 import { useEffect, useState, type CSSProperties } from "react";
 import { useNavigate } from "react-router-dom";
-import { createCallRoom, saveParentCallSession } from "../api/callRooms";
 import { getChildren, type Child } from "../api/children";
 import { FIGMA_ASSETS } from "../constants/figmaAssets";
 import { ROUTES } from "../constants/routes";
@@ -11,7 +10,7 @@ export function VideoCallPage() {
   const [children, setChildren] = useState<Child[]>([]);
   const [selectedChildId, setSelectedChildId] = useState<number | null>(null);
   const [status, setStatus] =
-    useState<"loading" | "ready" | "creating" | "error">("loading");
+    useState<"loading" | "ready" | "error">("loading");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   useEffect(() => {
@@ -53,34 +52,12 @@ export function VideoCallPage() {
   const selectedChild =
     children.find((child) => child.id === selectedChildId) ?? null;
 
-  const startCall = async () => {
+  const confirmChild = () => {
     if (!selectedChild) return;
 
-    setStatus("creating");
-    setErrorMessage(null);
-
-    try {
-      const session = await createCallRoom(selectedChild.id);
-      saveParentCallSession({
-        childName: selectedChild.name,
-        childProfileImage: selectedChild.profileImage,
-        session,
-      });
-      navigate(ROUTES.callConnecting, {
-        state: {
-          childName: selectedChild.name,
-          childProfileImage: selectedChild.profileImage,
-          session,
-        },
-      });
-    } catch (error: unknown) {
-      setStatus("error");
-      setErrorMessage(
-        error instanceof Error
-          ? error.message
-          : "통화방을 만들지 못했습니다.",
-      );
-    }
+    navigate(ROUTES.callConfirm, {
+      state: { child: selectedChild },
+    });
   };
 
   if (status === "loading") {
@@ -135,11 +112,10 @@ export function VideoCallPage() {
       <div className="call-target-action" aria-live="polite">
         {selectedChild && (
           <button
-            disabled={status === "creating"}
-            onClick={() => void startCall()}
+            onClick={confirmChild}
             type="button"
           >
-            {status === "creating" ? "통화 준비 중…" : "설정완료"}
+            설정완료
           </button>
         )}
         {status === "error" && children.length > 0 && (
