@@ -1,8 +1,9 @@
 # LiveKit 아이 음성 STT Agent
 
 지정 통화방에 구독 전용 Agent로 접속하고 아이 microphone audio track만 선택 구독한다.
-현재 최소 단계는 WebRTC VAD로 발화 시작·종료를 판정하고 발화 단위 PCM 버퍼를 만드는 데까지 구현한다.
-STT와 Spring 전달은 다음 단계에서 연결한다.
+WebRTC VAD로 발화 시작·종료를 판정하고 발화 단위 PCM 버퍼를 만든다.
+별도 FastAPI는 병합된 `whisper-small-child-ko-v2-merged` 모델을 서버 시작 시 한 번 로드하고
+내부 파일 업로드 요청을 STT 텍스트로 변환한다.
 
 ## 현재 흐름
 
@@ -37,6 +38,38 @@ python -m pip install -r AI/stt/requirements.txt
 python -m AI.stt.main
 ```
 
+GPU 서버에서는 해당 GPU와 CUDA에 맞는 PyTorch 빌드를 먼저 설치하고 `torch.cuda.is_available()`과
+지원 아키텍처를 확인한다. V100을 사용할 때는 `torch.cuda.get_arch_list()`에 `sm_70`이 있어야 한다.
+
+### STT 모델 API
+
+모델 디렉터리는 Git에 포함하지 않는다. `.env.example`을 참고해 `STT_MODEL_PATH`와
+32자 이상의 `STT_INTERNAL_API_KEY`를 설정한 뒤 저장소 루트에서 실행한다.
+
+```powershell
+python -m uvicorn AI.stt.api:create_default_app --factory --host 0.0.0.0 --port 8001 --workers 1
+```
+
+GPU 모델을 프로세스당 한 번 로드하므로 worker는 반드시 1개로 둔다. 주요 API는 다음과 같다.
+
+- `GET /health/live`: 프로세스 생존 확인
+- `GET /health/ready`: 모델 로드 및 device 확인
+- `POST /internal/ai/stt/transcriptions`: `audio` multipart 파일을 한국어 텍스트로 변환
+
+```powershell
+curl.exe -X POST "http://127.0.0.1:8001/internal/ai/stt/transcriptions" `
+  -H "X-Internal-Api-Key: $env:STT_INTERNAL_API_KEY" `
+  -F "audio=@sample.wav;type=audio/wav"
+```
+
+응답에는 원문 음성 없이 인식 텍스트, 음성 길이, 순수 추론 시간, 모델과 device만 포함한다.
+기본 입력 제한은 파일 10 MiB, 발화 길이 0.2~15초다. GPU 추론은 한 프로세스 안에서
+직렬화하여 동시에 같은 모델을 조작하지 않도록 한다.
+
+```powershell
+python -m unittest discover -s AI/stt/tests -p "test_*.py"
+```
+
 필수 환경 변수는 [`.env.example`](.env.example)을 따른다. 로그에는 오디오 원문이나 STT 문장을 남기지 않는다.
 
 ## 현재 서비스와 통합 확인
@@ -67,10 +100,10 @@ python -m AI.stt.main
 
 ## 다음 최소 단계
 
-1. STT Provider 인터페이스 연결
-2. 발화 PCM을 확정 STT로 변환
-3. 확정 STT를 Spring 내부 API로 전달
-4. 같은 발화 재시도에서 동일 eventId 유지
+1. LiveKit VAD 발화 PCM을 STT 추론 계층 또는 API에 연결
+2. 확정 STT를 Spring 내부 API로 전달
+3. 같은 발화 재시도에서 동일 eventId 유지
+4. timeout·재연결·실패 격리 E2E 검증
 
 ## 공식 참고
 
