@@ -289,6 +289,17 @@
   background: transparent;
 }
 
+.livekit-call-root.call-connecting-root,
+.livekit-call-root.call-connecting-root > * {
+  min-height: 0;
+}
+
+.livekit-call-root.call-connecting-root {
+  color: inherit;
+  background: transparent;
+  font-family: inherit;
+}
+
 .call-waiting-heading,
 .call-waiting-content {
   width: min(100%, 1002px);
