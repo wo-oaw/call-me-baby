@@ -6,6 +6,7 @@ import {
   useTrackToggle,
 } from "@livekit/components-react";
 import {
+  useCallback,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -13,7 +14,11 @@ import {
   type Ref,
 } from "react";
 import { useNavigate } from "react-router-dom";
-import { ConnectionQuality as LiveKitConnectionQuality, Track } from "livekit-client";
+import {
+  ConnectionQuality as LiveKitConnectionQuality,
+  RoomEvent,
+  Track,
+} from "livekit-client";
 import type {
   CallRole,
   CallRoomSession,
@@ -49,6 +54,11 @@ import "../styles/parent-video-call.css";
 
 type CallMode = "call" | "drawing" | "stickers";
 type ConnectionQuality = "excellent" | "good" | "poor";
+type CallModeMessage =
+  | { type: "mode-request" }
+  | { type: "mode"; mode: CallMode };
+
+const CALL_MODE_DATA_TOPIC = "callmebaby-call-mode";
 
 type ParentVideoCallPageProps = {
   session?: CallRoomSession;
@@ -252,6 +262,7 @@ export function ParentVideoCallExperience({
     null,
   );
   const [announcement, setAnnouncement] = useState("");
+  const modeRef = useRef<CallMode>("call");
   const drawingBoardRef = useRef<DrawingBoardHandle>(null);
   const callLayoutRef = useRef<HTMLElement | null>(null);
   const remoteTileRef = useRef<HTMLDivElement | null>(null);
@@ -267,6 +278,63 @@ export function ParentVideoCallExperience({
           quality === LiveKitConnectionQuality.Unknown
         ? "good"
         : "excellent";
+
+  const sendModeMessage = useCallback(
+    (message: CallModeMessage) => {
+      const payload = new TextEncoder().encode(JSON.stringify(message));
+      void room.localParticipant
+        .publishData(payload, {
+          reliable: true,
+          topic: CALL_MODE_DATA_TOPIC,
+        })
+        .catch(() => {
+          // 연결 전 미리보기에서는 로컬 모드만 변경합니다.
+        });
+    },
+    [room],
+  );
+
+  const applyMode = useCallback((nextMode: CallMode) => {
+    modeRef.current = nextMode;
+    setMode((currentMode) => {
+      if (nextMode === "call" && currentMode === "stickers") {
+        setStickers([]);
+      }
+      return nextMode;
+    });
+  }, []);
+
+  useEffect(() => {
+    const handleModeData = (
+      payload: Uint8Array,
+      _participant?: unknown,
+      _kind?: unknown,
+      topic?: string,
+    ) => {
+      if (topic !== CALL_MODE_DATA_TOPIC) return;
+
+      try {
+        const message = JSON.parse(
+          new TextDecoder().decode(payload),
+        ) as CallModeMessage;
+        if (message.type === "mode") {
+          applyMode(message.mode);
+          return;
+        }
+        if (message.type === "mode-request" && isParentViewer) {
+          sendModeMessage({ type: "mode", mode: modeRef.current });
+        }
+      } catch {
+        // 다른 버전의 클라이언트가 보낸 패킷은 무시합니다.
+      }
+    };
+
+    room.on(RoomEvent.DataReceived, handleModeData);
+    sendModeMessage({ type: "mode-request" });
+    return () => {
+      room.off(RoomEvent.DataReceived, handleModeData);
+    };
+  }, [applyMode, isParentViewer, room, sendModeMessage]);
 
   useEffect(() => {
     remoteParticipants.forEach((participant) => {
@@ -312,13 +380,13 @@ export function ParentVideoCallExperience({
         !endCallPending &&
         !endingCall
       ) {
-        if (mode === "stickers") setStickers([]);
-        setMode("call");
+        applyMode("call");
+        sendModeMessage({ type: "mode", mode: "call" });
       }
     };
     window.addEventListener("keydown", closeModeWithEscape);
     return () => window.removeEventListener("keydown", closeModeWithEscape);
-  }, [endCallPending, endingCall, mode]);
+  }, [applyMode, endCallPending, endingCall, mode, sendModeMessage]);
 
   const updateDevice = async (
     device: "microphone" | "camera" | "speaker",
@@ -347,10 +415,8 @@ export function ParentVideoCallExperience({
 
   const openMode = (nextMode: CallMode) => {
     if (endingCall) return;
-    if (nextMode === "call" && mode === "stickers") {
-      setStickers([]);
-    }
-    setMode(nextMode);
+    applyMode(nextMode);
+    sendModeMessage({ type: "mode", mode: nextMode });
     setAnnouncement(
       nextMode === "drawing"
         ? "함께 그리는 그림판을 열었어요."

@@ -31,10 +31,8 @@ import {
 import { LocalVideo } from "./LocalVideo";
 import { RemoteVideo } from "./RemoteVideo";
 import {
-  clampPointerPercent,
-  createDrawingPointerChannel,
   type DrawingParticipant,
-  type DrawingPointerMessage,
+  clampPointerPercent,
 } from "./drawingPointerChannel";
 
 type DrawingBoardProps = {
@@ -57,6 +55,33 @@ export type DrawingBoardHandle = {
 };
 
 type DrawingTool = "pen" | "eraser";
+type DrawingPoint = { x: number; y: number };
+type DrawingMessage =
+  | {
+      type: "pointer";
+      participant: DrawingParticipant;
+      point: DrawingPoint;
+      active: boolean;
+      visible: boolean;
+    }
+  | {
+      type: "stroke";
+      participant: DrawingParticipant;
+      from: DrawingPoint;
+      to: DrawingPoint;
+      color: string;
+      strokeWidth: number;
+      tool: DrawingTool;
+    }
+  | {
+      type: "stroke-end";
+      participant: DrawingParticipant;
+    }
+  | { type: "drawing"; image: string }
+  | { type: "clear" };
+
+const DRAWING_DATA_TOPIC = "callmebaby-drawing";
+const LEGACY_DRAWING_DATA_TOPIC = "callmebaby-tools";
 type SaveStatus = "idle" | "saving" | "saved" | "error";
 
 const DRAWING_COLORS = [
@@ -67,7 +92,7 @@ const DRAWING_COLORS = [
   "#4f9f45",
   "#3478bd",
   "#67412b",
-  "#171717",
+  "#ffffff",
 ] as const;
 
 const STROKE_WIDTHS = [3, 7, 13] as const;
@@ -97,6 +122,7 @@ export const DrawingBoard = forwardRef<DrawingBoardHandle, DrawingBoardProps>(
   const savePromiseRef = useRef<Promise<DrawingSaveResult> | null>(null);
   const lastSavedDrawingRef = useRef<DrawingSaveResult | null>(null);
   const lastPointRef = useRef({ x: 0, y: 0 });
+  const lastPointPercentRef = useRef({ x: 0, y: 0 });
   const historyRef = useRef<string[]>([]);
   const historyIndexRef = useRef(-1);
   const [historyIndex, setHistoryIndex] = useState(-1);
@@ -124,44 +150,20 @@ export const DrawingBoard = forwardRef<DrawingBoardHandle, DrawingBoardProps>(
     parent: { x: 78, y: 35, active: false, visible: true },
     child: { x: 48, y: 56, active: false, visible: true },
   });
-  const pointerChannelRef = useRef<BroadcastChannel | null>(null);
-
-  const sendToolMessage = useCallback(
-    (message: { type: "drawing"; image: string } | { type: "clear" }) => {
+  const sendDrawingMessage = useCallback(
+    (message: DrawingMessage, reliable = true) => {
       const payload = new TextEncoder().encode(JSON.stringify(message));
-      void room.localParticipant.publishData(payload, {
-        reliable: true,
-        topic: "callmebaby-tools",
-      });
+      void room.localParticipant
+        .publishData(payload, {
+          reliable,
+          topic: DRAWING_DATA_TOPIC,
+        })
+        .catch(() => {
+          // 연결 전 미리보기에서는 로컬 그림판만 유지합니다.
+        });
     },
     [room],
   );
-
-  useEffect(() => {
-    const channel = createDrawingPointerChannel();
-    if (!channel) return;
-
-    pointerChannelRef.current = channel;
-    channel.onmessage = (event: MessageEvent<DrawingPointerMessage>) => {
-      const message = event.data;
-      if (!message || message.participant !== remoteDrawingParticipant) return;
-
-      setPointers((current) => ({
-        ...current,
-        [remoteDrawingParticipant]: {
-          x: clampPointerPercent(message.x),
-          y: clampPointerPercent(message.y),
-          active: message.active,
-          visible: message.visible,
-        },
-      }));
-    };
-
-    return () => {
-      channel.close();
-      pointerChannelRef.current = null;
-    };
-  }, [remoteDrawingParticipant]);
 
   const updateHistoryState = useCallback((index: number, length: number) => {
     historyIndexRef.current = index;
@@ -186,6 +188,42 @@ export const DrawingBoard = forwardRef<DrawingBoardHandle, DrawingBoardProps>(
     if (markDirty) markDrawingChanged();
   }, [markDrawingChanged, updateHistoryState]);
 
+  const drawSegment = useCallback(
+    (
+      from: DrawingPoint,
+      to: DrawingPoint,
+      segmentColor: string,
+      segmentStrokeWidth: number,
+      segmentTool: DrawingTool,
+      normalized = false,
+    ) => {
+      const canvas = canvasRef.current;
+      const context = canvas?.getContext("2d");
+      if (!canvas || !context) return;
+
+      const scale = canvas.width / canvas.getBoundingClientRect().width;
+      const start = normalized
+        ? { x: (from.x / 100) * canvas.width, y: (from.y / 100) * canvas.height }
+        : from;
+      const end = normalized
+        ? { x: (to.x / 100) * canvas.width, y: (to.y / 100) * canvas.height }
+        : to;
+
+      context.beginPath();
+      context.moveTo(start.x, start.y);
+      context.lineTo(end.x, end.y);
+      context.lineCap = "round";
+      context.lineJoin = "round";
+      context.lineWidth = segmentStrokeWidth * scale;
+      context.strokeStyle = segmentColor;
+      context.globalCompositeOperation =
+        segmentTool === "eraser" ? "destination-out" : "source-over";
+      context.stroke();
+      context.globalCompositeOperation = "source-over";
+    },
+    [],
+  );
+
   useEffect(() => {
     const handleData = (
       payload: Uint8Array,
@@ -193,13 +231,64 @@ export const DrawingBoard = forwardRef<DrawingBoardHandle, DrawingBoardProps>(
       _kind?: unknown,
       topic?: string,
     ) => {
-      if (topic !== "callmebaby-tools") return;
+      if (topic !== DRAWING_DATA_TOPIC && topic !== LEGACY_DRAWING_DATA_TOPIC) return;
 
       try {
-        const message = JSON.parse(new TextDecoder().decode(payload)) as {
-          type?: string;
-          image?: string;
-        };
+        const message = JSON.parse(new TextDecoder().decode(payload)) as DrawingMessage;
+        if (
+          "participant" in message &&
+          message.participant !== remoteDrawingParticipant
+        ) {
+          return;
+        }
+
+        if (message.type === "pointer") {
+          setPointers((current) => ({
+            ...current,
+            [remoteDrawingParticipant]: {
+              x: clampPointerPercent(message.point.x),
+              y: clampPointerPercent(message.point.y),
+              active: message.active,
+              visible: message.visible,
+            },
+          }));
+          return;
+        }
+
+        if (message.type === "stroke") {
+          drawSegment(
+            message.from,
+            message.to,
+            message.color,
+            message.strokeWidth,
+            message.tool,
+            true,
+          );
+          hasDrawingRef.current = true;
+          setPointers((current) => ({
+            ...current,
+            [remoteDrawingParticipant]: {
+              x: clampPointerPercent(message.to.x),
+              y: clampPointerPercent(message.to.y),
+              active: true,
+              visible: true,
+            },
+          }));
+          return;
+        }
+
+        if (message.type === "stroke-end") {
+          setPointers((current) => ({
+            ...current,
+            [remoteDrawingParticipant]: {
+              ...current[remoteDrawingParticipant],
+              active: false,
+            },
+          }));
+          commitSnapshot();
+          return;
+        }
+
         const canvas = canvasRef.current;
         const context = canvas?.getContext("2d");
         if (!canvas || !context) return;
@@ -212,6 +301,8 @@ export const DrawingBoard = forwardRef<DrawingBoardHandle, DrawingBoardProps>(
           const image = new Image();
           image.onload = () => {
             context.clearRect(0, 0, canvas.width, canvas.height);
+            context.fillStyle = "#ffffff";
+            context.fillRect(0, 0, canvas.width, canvas.height);
             context.drawImage(image, 0, 0, canvas.width, canvas.height);
             hasDrawingRef.current = true;
             commitSnapshot();
@@ -227,7 +318,7 @@ export const DrawingBoard = forwardRef<DrawingBoardHandle, DrawingBoardProps>(
     return () => {
       room.off(RoomEvent.DataReceived, handleData);
     };
-  }, [commitSnapshot, room]);
+  }, [commitSnapshot, drawSegment, remoteDrawingParticipant, room]);
 
   const restoreSnapshot = useCallback((index: number) => {
     const canvas = canvasRef.current;
@@ -320,12 +411,13 @@ export const DrawingBoard = forwardRef<DrawingBoardHandle, DrawingBoardProps>(
       ...current,
       [localDrawingParticipant]: { ...pointer, active, visible: true },
     }));
-    pointerChannelRef.current?.postMessage({
-      ...pointer,
+    sendDrawingMessage({
+      type: "pointer",
       active,
       participant: localDrawingParticipant,
+      point: pointer,
       visible: true,
-    } satisfies DrawingPointerMessage);
+    }, false);
   };
 
   const startDrawing = (event: ReactPointerEvent<HTMLCanvasElement>) => {
@@ -335,29 +427,38 @@ export const DrawingBoard = forwardRef<DrawingBoardHandle, DrawingBoardProps>(
     updateLocalPointer(event, true);
     drawingRef.current = true;
     lastPointRef.current = getCanvasPoint(event);
+    lastPointPercentRef.current = getPointerPercent(event);
   };
 
   const draw = (event: ReactPointerEvent<HTMLCanvasElement>) => {
-    updateLocalPointer(event, drawingRef.current);
     const canvas = canvasRef.current;
-    if (!canvas || !drawingRef.current) return;
-
-    const context = canvas.getContext("2d");
-    if (!context) return;
+    if (!canvas || !drawingRef.current) {
+      updateLocalPointer(event, false);
+      return;
+    }
 
     const nextPoint = getCanvasPoint(event);
-    const scale = canvas.width / canvas.getBoundingClientRect().width;
-    context.beginPath();
-    context.moveTo(lastPointRef.current.x, lastPointRef.current.y);
-    context.lineTo(nextPoint.x, nextPoint.y);
-    context.lineCap = "round";
-    context.lineJoin = "round";
-    context.lineWidth = strokeWidth * scale;
-    context.strokeStyle = color;
-    context.globalCompositeOperation = tool === "eraser" ? "destination-out" : "source-over";
-    context.stroke();
-    context.globalCompositeOperation = "source-over";
+    const nextPointPercent = getPointerPercent(event);
+    drawSegment(lastPointRef.current, nextPoint, color, strokeWidth, tool);
+    sendDrawingMessage({
+      type: "stroke",
+      color,
+      from: lastPointPercentRef.current,
+      participant: localDrawingParticipant,
+      strokeWidth,
+      to: nextPointPercent,
+      tool,
+    });
     lastPointRef.current = nextPoint;
+    lastPointPercentRef.current = nextPointPercent;
+    setPointers((current) => ({
+      ...current,
+      [localDrawingParticipant]: {
+        ...nextPointPercent,
+        active: true,
+        visible: true,
+      },
+    }));
   };
 
   const finishDrawing = (event: ReactPointerEvent<HTMLCanvasElement>) => {
@@ -369,13 +470,10 @@ export const DrawingBoard = forwardRef<DrawingBoardHandle, DrawingBoardProps>(
     updateLocalPointer(event, false);
     hasDrawingRef.current = true;
     commitSnapshot();
-    const canvas = canvasRef.current;
-    if (canvas) {
-      sendToolMessage({
-        type: "drawing",
-        image: canvas.toDataURL("image/jpeg", 0.72),
-      });
-    }
+    sendDrawingMessage({
+      type: "stroke-end",
+      participant: localDrawingParticipant,
+    });
   };
 
   const hideLocalPointer = () => {
@@ -388,12 +486,13 @@ export const DrawingBoard = forwardRef<DrawingBoardHandle, DrawingBoardProps>(
         visible: false,
       },
     }));
-    pointerChannelRef.current?.postMessage({
-      ...localPointer,
+    sendDrawingMessage({
+      type: "pointer",
       active: false,
       participant: localDrawingParticipant,
+      point: { x: localPointer.x, y: localPointer.y },
       visible: false,
-    } satisfies DrawingPointerMessage);
+    }, false);
   };
 
   const undo = () => {
@@ -413,7 +512,7 @@ export const DrawingBoard = forwardRef<DrawingBoardHandle, DrawingBoardProps>(
     context.clearRect(0, 0, canvas.width, canvas.height);
     hasDrawingRef.current = false;
     commitSnapshot();
-    sendToolMessage({ type: "clear" });
+    sendDrawingMessage({ type: "clear" });
   };
 
   const createPngBlob = useCallback(() => {
@@ -560,68 +659,69 @@ export const DrawingBoard = forwardRef<DrawingBoardHandle, DrawingBoardProps>(
       >
         <div className="call-mode-pet-overlay">{conversationPet}</div>
         <div aria-label="그림 도구" className="call-drawing-toolbar" role="toolbar">
-          <ToolButton
-            active={tool === "pen"}
-            icon={penIcon}
-            label="펜"
-            onClick={() => setTool("pen")}
-          />
+          <div className="call-drawing-palette-controls">
+            <div aria-label="선 굵기" className="call-drawing-widths">
+              {STROKE_WIDTHS.map((width) => (
+                <button
+                  aria-label={`선 굵기 ${width}`}
+                  aria-pressed={strokeWidth === width}
+                  className={strokeWidth === width ? "is-active" : ""}
+                  key={width}
+                  onClick={() => setStrokeWidth(width)}
+                  title={`선 굵기 ${width}`}
+                  type="button"
+                >
+                  <span style={{ width: Math.max(5, width + 2), height: Math.max(5, width + 2) }} />
+                </button>
+              ))}
+            </div>
 
-          <div aria-label="선 굵기" className="call-drawing-widths">
-            {STROKE_WIDTHS.map((width) => (
-              <button
-                aria-label={`선 굵기 ${width}`}
-                aria-pressed={strokeWidth === width}
-                className={strokeWidth === width ? "is-active" : ""}
-                key={width}
-                onClick={() => setStrokeWidth(width)}
-                title={`선 굵기 ${width}`}
-                type="button"
-              >
-                <span style={{ width: Math.max(5, width + 2), height: Math.max(5, width + 2) }} />
-              </button>
-            ))}
+            <div aria-label="색상" className="call-drawing-colors">
+              {DRAWING_COLORS.map((drawingColor) => (
+                <button
+                  aria-label={`색상 ${drawingColor}`}
+                  aria-pressed={color === drawingColor}
+                  className={color === drawingColor ? "is-active" : ""}
+                  key={drawingColor}
+                  onClick={() => {
+                    setColor(drawingColor);
+                    setTool("pen");
+                  }}
+                  style={{ "--drawing-color": drawingColor } as React.CSSProperties}
+                  title={`색상 ${drawingColor}`}
+                  type="button"
+                />
+              ))}
+            </div>
           </div>
 
-          <div aria-label="색상" className="call-drawing-colors">
-            {DRAWING_COLORS.map((drawingColor) => (
-              <button
-                aria-label={`색상 ${drawingColor}`}
-                aria-pressed={color === drawingColor}
-                className={color === drawingColor ? "is-active" : ""}
-                key={drawingColor}
-                onClick={() => {
-                  setColor(drawingColor);
-                  setTool("pen");
-                }}
-                style={{ "--drawing-color": drawingColor } as React.CSSProperties}
-                title={`색상 ${drawingColor}`}
-                type="button"
-              />
-            ))}
+          <div className="call-drawing-actions">
+            <ToolButton
+              active={tool === "pen"}
+              icon={penIcon}
+              label="펜"
+              onClick={() => setTool("pen")}
+            />
+            <ToolButton
+              active={tool === "eraser"}
+              icon={eraserIcon}
+              label="지우개"
+              onClick={() => setTool("eraser")}
+            />
+            <ToolButton
+              disabled={historyIndex <= 0}
+              icon={undoIcon}
+              label="실행 취소"
+              onClick={undo}
+            />
+            <ToolButton
+              disabled={historyIndex >= historyLength - 1}
+              icon={redoIcon}
+              label="다시 실행"
+              onClick={redo}
+            />
+            <ToolButton icon={clearIcon} label="전체 지우기" onClick={clearCanvas} />
           </div>
-
-          <span aria-hidden="true" className="call-drawing-toolbar-divider" />
-
-          <ToolButton
-            active={tool === "eraser"}
-            icon={eraserIcon}
-            label="지우개"
-            onClick={() => setTool("eraser")}
-          />
-          <ToolButton
-            disabled={historyIndex <= 0}
-            icon={undoIcon}
-            label="실행 취소"
-            onClick={undo}
-          />
-          <ToolButton
-            disabled={historyIndex >= historyLength - 1}
-            icon={redoIcon}
-            label="다시 실행"
-            onClick={redo}
-          />
-          <ToolButton icon={clearIcon} label="전체 지우기" onClick={clearCanvas} />
         </div>
 
         <div className="call-drawing-canvas-wrap" ref={canvasWrapRef}>
