@@ -129,7 +129,9 @@ docker compose -f AI/stt/compose.gpu.yml logs -f --tail=200 stt-api
 ```
 
 로그에는 요청 본문, 오디오 원문, 전사 문장, 내부 API Key를 기록하지 않는다.
-`X-Request-Id`를 보내면 응답 헤더와 로그에 같은 값을 돌려주며, 없으면 서버가 생성한다.
+Agent는 발화의 `eventId`를 STT와 Spring 요청의 `X-Request-Id`로 함께 보내므로
+Agent·GPU API·Spring 로그를 같은 값으로 추적할 수 있다. 외부 호출에서 요청 ID가
+없으면 STT 서버가 생성한다.
 
 ## VAD 기준값
 

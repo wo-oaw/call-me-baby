@@ -51,6 +51,7 @@ class SttBridgeClientTest(unittest.IsolatedAsyncioTestCase):
         def handler(request: httpx.Request) -> httpx.Response:
             if request.url.path.endswith("/transcriptions"):
                 captured["stt_key"] = request.headers["X-Internal-Api-Key"]
+                captured["stt_request_id"] = request.headers["X-Request-Id"]
                 captured["wav_body"] = request.content
                 return httpx.Response(
                     200,
@@ -66,6 +67,7 @@ class SttBridgeClientTest(unittest.IsolatedAsyncioTestCase):
                 )
 
             captured["backend_key"] = request.headers["X-Internal-Api-Key"]
+            captured["backend_request_id"] = request.headers["X-Request-Id"]
             captured["event"] = json.loads(request.content)
             return httpx.Response(
                 200,
@@ -95,6 +97,8 @@ class SttBridgeClientTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(1, result.eligible_topic_count)
         self.assertEqual("stt-key", captured["stt_key"])
         self.assertEqual("backend-key", captured["backend_key"])
+        self.assertEqual("event-3", captured["stt_request_id"])
+        self.assertEqual("event-3", captured["backend_request_id"])
         self.assertIn(b"RIFF", captured["wav_body"])
         event = captured["event"]
         self.assertEqual("event-3", event["eventId"])
