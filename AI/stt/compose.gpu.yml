@@ -18,4 +18,9 @@ services:
       CUDA_VISIBLE_DEVICES: ${CUDA_VISIBLE_DEVICES:-0}
     volumes:
       - ${STT_MODEL_HOST_PATH}:/models/whisper-small-child-ko-v2-merged:ro
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     restart: unless-stopped
