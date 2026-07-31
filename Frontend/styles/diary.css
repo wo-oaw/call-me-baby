@@ -25,6 +25,12 @@
   --app-background: var(--onboarding-ivory);
 }
 
+.app-shell:has(.diary-flow-page),
+.app-shell:has(.diary-flow-page) .app-body,
+.app-shell:has(.diary-flow-page) .main-content {
+  background-color: var(--onboarding-ivory);
+}
+
 .app-shell:has(.diary-flow-page) .site-header-figma,
 .app-shell:has(.diary-detail-page) .site-header-figma {
   background-color: var(--header-background) !important;
@@ -44,7 +50,7 @@
 .diary-flow-page::before {
   content: "";
   position: absolute;
-  inset: 0;
+  inset: 24px 0 -24px;
   z-index: -2;
   background:
     radial-gradient(ellipse 8% 82px at 0 66px, var(--diary-cloud-surface) 98%, transparent 100%),
@@ -76,7 +82,7 @@
   min-height: calc(100svh - var(--figma-header-height));
   position: relative;
   margin: 0 auto;
-  padding: clamp(190px, 11vw, 220px) 20px 48px;
+  padding: clamp(126px, 7.2vw, 148px) 20px 48px;
 }
 
 .diary-collection::before,
@@ -242,10 +248,10 @@
 .diary-calendar-heading {
   min-height: 38px;
   display: grid;
-  grid-template-columns: 38px minmax(0, 1fr) 38px 48px;
-  gap: 2px;
+  grid-template-columns: 30px minmax(0, 1fr) 30px 42px;
+  gap: 1px;
   align-items: center;
-  padding: 0 4px;
+  padding: 0 2px;
   border-radius: 15px;
   background: var(--cmb-brand-primary-dim-1);
   text-align: center;
@@ -268,14 +274,17 @@
 }
 
 .diary-calendar-heading strong {
-  font-size: 14px;
+  font-size: 12px;
+  white-space: nowrap;
 }
 
 .diary-calendar-month-picker-button {
+  min-width: 0;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 7px;
+  gap: 3px;
+  padding: 0 2px;
   font-size: 12px !important;
 }
 
@@ -301,16 +310,17 @@
 
 .diary-year-month-picker {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, .85fr);
+  gap: 7px;
   margin-top: 10px;
-  padding: 12px;
+  padding: 10px;
   border: 1px solid rgb(255 197 5 / 15%);
   border-radius: 16px;
   background: var(--cmb-brand-primary-dim-1);
 }
 
 .diary-year-month-picker label {
+  min-width: 0;
   display: grid;
   gap: 5px;
   color: #8b735c;
@@ -320,15 +330,19 @@
 
 .diary-year-month-picker select {
   width: 100%;
+  min-width: 0;
   height: 38px;
-  padding: 0 10px;
+  padding: 0 5px;
   border: 1px solid #eadfce;
   border-radius: 10px;
   outline: none;
   background: #fff;
   color: #5d4d3e;
-  font-size: 14px;
+  font-size: 12px;
   font-weight: 800;
+  text-align: center;
+  text-align-last: center;
+  white-space: nowrap;
 }
 
 .diary-year-month-picker select:focus {
@@ -1074,7 +1088,7 @@
   }
 
   .diary-collection {
-    padding: 150px 28px 110px;
+    padding: 120px 28px 110px;
   }
 
   .diary-filter-row {
