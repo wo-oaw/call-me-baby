@@ -3621,13 +3621,13 @@ body,
  * Keep the public landing page and tablet/mobile layouts unchanged.
  */
 @media (min-width: 1280px) {
-  .app-shell-member:not(:has(.call-connecting-root)) {
+  .app-shell-member:not(:has(.call-connecting-root)):not(:has(.call-target-page)) {
     --member-viewport-height: 66.666667dvh;
     min-height: var(--member-viewport-height);
     zoom: 1.5;
   }
 
-  .app-shell-member .site-header-figma {
+  .app-shell-member:not(:has(.call-connecting-root)):not(:has(.call-target-page)) .site-header-figma {
     width: 100%;
     zoom: 0.666666667;
   }
