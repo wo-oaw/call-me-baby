@@ -181,7 +181,7 @@ export function PostCallFlow({
     return (
       <section aria-labelledby="memo-saved-title" className="post-call-saved-screen">
         <div className="post-call-saved-content">
-          <h1 id="memo-saved-title">메모가 저장되었어요!</h1>
+          <h1 id="memo-saved-title">그림 일기가 저장되었어요!</h1>
           <img alt="여우와 토끼가 함께 만든 그림일기" src={memoSavedImage} />
           <button onClick={onComplete} type="button">홈으로</button>
         </div>
