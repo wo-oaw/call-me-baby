@@ -49,6 +49,7 @@ import { RemoteVideo } from "../components/video-call/RemoteVideo";
 import {
   CALL_LIFECYCLE_DATA_TOPIC,
   createCallEndedPayload,
+  isCallEndedPayload,
 } from "../components/video-call/callLifecycleChannel";
 import {
   normalizePlacedSticker,
@@ -314,6 +315,7 @@ export function ParentVideoCallExperience({
     revision: 0,
     source: "PARENT",
   });
+  const callFinishStartedRef = useRef(false);
   const stickersRef = useRef<PlacedSticker[]>([]);
   const drawingBoardRef = useRef<DrawingBoardHandle>(null);
   const callLayoutRef = useRef<HTMLElement | null>(null);
@@ -322,6 +324,8 @@ export function ParentVideoCallExperience({
   const isCameraEnabled = camera.enabled;
   const remoteMicrophoneOn =
     remoteParticipants[0]?.isMicrophoneEnabled ?? false;
+  const remoteCameraEnabled =
+    remoteParticipants[0]?.isCameraEnabled ?? true;
   const connectionQuality: ConnectionQuality =
     quality === LiveKitConnectionQuality.Poor ||
     quality === LiveKitConnectionQuality.Lost
@@ -491,6 +495,23 @@ export function ParentVideoCallExperience({
     });
   }, [localTarget, sendStickerMessage]);
 
+  const clearStickersForTarget = useCallback(
+    (target: StickerTarget) => {
+      const removedStickerIds = stickersRef.current
+        .filter((sticker) => sticker.target === target)
+        .map((sticker) => sticker.id);
+      if (removedStickerIds.length === 0) return;
+
+      replaceStickers(
+        stickersRef.current.filter((sticker) => sticker.target !== target),
+      );
+      removedStickerIds.forEach((stickerId) => {
+        sendStickerMessage({ type: "sticker-delete", stickerId });
+      });
+    },
+    [replaceStickers, sendStickerMessage],
+  );
+
   useEffect(() => {
     const handleStickerData = (
       payload: Uint8Array,
@@ -596,6 +617,83 @@ export function ParentVideoCallExperience({
     sendCurrentStickerState,
     sendStickerMessage,
   ]);
+
+  useEffect(() => {
+    if (!isCameraEnabled) clearStickersForTarget(localTarget);
+  }, [clearStickersForTarget, isCameraEnabled, localTarget, stickers]);
+
+  useEffect(() => {
+    if (!remoteCameraEnabled) clearStickersForTarget(remoteTarget);
+  }, [
+    clearStickersForTarget,
+    remoteCameraEnabled,
+    remoteTarget,
+    stickers,
+  ]);
+
+  const finishParentAfterRemoteEnd = useCallback(() => {
+    if (!isParentViewer || callFinishStartedRef.current) return;
+
+    callFinishStartedRef.current = true;
+    const pendingDrawingSave = drawingBoardRef.current?.saveIfNeeded();
+    setEndCallPending(false);
+    setEndingCall(true);
+    setPostCallOpen(true);
+
+    void (async () => {
+      try {
+        try {
+          await pendingDrawingSave;
+        } catch (saveError) {
+          if (!isUnauthorizedCallError(saveError)) throw saveError;
+        }
+        await onBeforeEnd?.();
+      } catch (error) {
+        const endError =
+          error instanceof Error
+            ? error
+            : new Error("종료된 통화 정보를 정리하지 못했어요.");
+        onError?.(endError);
+      } finally {
+        await room.disconnect().catch(() => {
+          // 원격 참가자가 먼저 나간 경우 이미 연결이 닫혀 있을 수 있습니다.
+        });
+      }
+    })();
+  }, [isParentViewer, onBeforeEnd, onError, room]);
+
+  useEffect(() => {
+    if (!isParentViewer) return;
+
+    const handleLifecycleData = (
+      payload: Uint8Array,
+      _participant?: unknown,
+      _kind?: unknown,
+      topic?: string,
+    ) => {
+      if (
+        topic === CALL_LIFECYCLE_DATA_TOPIC &&
+        isCallEndedPayload(payload)
+      ) {
+        finishParentAfterRemoteEnd();
+      }
+    };
+    const handleParticipantDisconnected = () => {
+      if (room.remoteParticipants.size === 0) {
+        finishParentAfterRemoteEnd();
+      }
+    };
+
+    room.on(RoomEvent.DataReceived, handleLifecycleData);
+    room.on(RoomEvent.ParticipantDisconnected, handleParticipantDisconnected);
+    return () => {
+      room.off(RoomEvent.DataReceived, handleLifecycleData);
+      room.off(
+        RoomEvent.ParticipantDisconnected,
+        handleParticipantDisconnected,
+      );
+    };
+  }, [finishParentAfterRemoteEnd, isParentViewer, room]);
 
   useEffect(() => {
     remoteParticipants.forEach((participant) => {
@@ -909,6 +1007,7 @@ export function ParentVideoCallExperience({
         onConfirm={() => {
           setEndCallPending(false);
           void (async () => {
+            callFinishStartedRef.current = true;
             setEndingCall(true);
             setAnnouncement(
               isParentViewer
@@ -927,17 +1026,15 @@ export function ParentVideoCallExperience({
                 }
               }
               await onBeforeEnd?.();
-              if (isParentViewer) {
-                await room.localParticipant.publishData(
-                  createCallEndedPayload(),
-                  {
-                    reliable: true,
-                    topic: CALL_LIFECYCLE_DATA_TOPIC,
-                  },
-                ).catch(() => {
-                  // 연결이 이미 닫힌 경우 disconnect 이벤트가 아이 화면을 정리합니다.
-                });
-              }
+              await room.localParticipant.publishData(
+                createCallEndedPayload(),
+                {
+                  reliable: true,
+                  topic: CALL_LIFECYCLE_DATA_TOPIC,
+                },
+              ).catch(() => {
+                // 연결이 이미 닫힌 경우 disconnect 이벤트가 상대 화면을 정리합니다.
+              });
               await room.disconnect();
               if (isParentViewer) {
                 setPostCallOpen(true);

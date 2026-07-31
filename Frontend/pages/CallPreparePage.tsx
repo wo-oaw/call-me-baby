@@ -69,7 +69,7 @@ export function CallPreparePage() {
               </div>
             ) : (
               <div className="call-preview-off-state">
-                <span aria-hidden="true" className="call-preview-off-icon">◌</span>
+                <span aria-hidden="true" className="call-preview-off-icon">나</span>
                 <strong>카메라가 꺼져 있어요</strong>
                 <span>통화 전에 카메라를 켜주세요.</span>
               </div>
