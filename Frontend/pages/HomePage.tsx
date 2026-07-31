@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
 import arrowNextIcon from "../src/assets/home/arrow-next.svg";
+import familyHugImage from "../src/assets/home/home-family-hug.png";
 import diaryImage from "../src/assets/home/picture-diary-characters.png";
 import videoCallImage from "../src/assets/home/video-call.png";
 import { ROUTES } from "../constants/routes";
@@ -70,6 +71,12 @@ export function HomePage() {
           <span>어떤 활동을 해볼까요?</span>
         </h1>
         <p>아이와 얼굴을 보며 다정한 하루를 만들어 보세요.</p>
+        <img
+          className="home-dashboard-family-image"
+          src={familyHugImage}
+          alt=""
+          aria-hidden="true"
+        />
       </div>
 
       <div className="home-dashboard-cards" aria-label="오늘의 활동">
