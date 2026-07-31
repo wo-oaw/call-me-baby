@@ -509,6 +509,10 @@
   height: 100%;
   position: relative;
   z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-height: 0;
 }
 
 .conversation-pet-badges {
@@ -579,9 +583,8 @@
 .conversation-pet-panel .conversation-pet-next {
   width: fit-content;
   min-height: 40px;
-  position: absolute;
-  bottom: 0;
-  left: 0;
+  position: static;
+  margin-top: auto;
   justify-content: center;
   gap: 7px;
   padding: 0 14px;
@@ -925,7 +928,7 @@
   min-height: 0;
   position: relative;
   display: grid;
-  --conversation-pet-rail-width: clamp(248px, 25vw, 300px);
+  --conversation-pet-rail-width: clamp(280px, 23vw, 360px);
   grid-template-columns: minmax(230px, 24%) minmax(0, 1fr);
   gap: clamp(10px, 1.1vw, 20px);
 }
@@ -1090,20 +1093,36 @@
 }
 
 .call-drawing-board > .call-mode-pet-overlay {
-  width: min(360px, calc(100% - 28px));
-  max-height: min(270px, calc(100% - 28px));
-  position: absolute;
-  z-index: 12;
-  top: 14px;
-  right: 14px;
+  width: auto;
+  max-height: none;
+  position: relative;
+  inset: auto;
+  align-self: stretch;
   pointer-events: none;
 }
 
 .call-drawing-board > .call-mode-pet-overlay > .conversation-pet-panel {
-  height: auto;
-  min-height: 210px;
-  max-height: 270px;
+  height: 100%;
+  min-height: 0;
+  max-height: none;
   pointer-events: auto;
+}
+
+.call-drawing-board.is-pet-open {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--conversation-pet-rail-width);
+  gap: 12px;
+}
+
+.call-drawing-board.is-pet-open > .call-mode-pet-overlay {
+  grid-column: 2;
+  grid-row: 1;
+}
+
+.call-drawing-board.is-pet-open > .call-drawing-canvas-wrap {
+  min-width: 0;
+  grid-column: 1;
+  grid-row: 1;
 }
 
 .call-drawing-board.is-pet-closed > .call-mode-pet-overlay {
@@ -1401,9 +1420,12 @@
   min-height: 0;
   position: relative;
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: minmax(0, 1fr) auto;
-  gap: 10px;
+  container-type: size;
+  --conversation-pet-rail-width: clamp(280px, 23vw, 360px);
+  grid-template-columns: minmax(0, 1fr) var(--conversation-pet-rail-width);
+  grid-template-rows: auto;
+  align-content: start;
+  gap: 12px;
 }
 
 .call-sticker-layout.is-pet-closed {
@@ -1458,17 +1480,22 @@
   grid-row: 1;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
-  height: 100%;
+  width: min(100%, calc(200cqh - 12px));
+  height: auto;
+  align-self: start;
 }
 
 .call-sticker-layout.is-pet-closed .call-sticker-video-grid {
   grid-column: 1 / -1;
+  justify-self: center;
 }
 
 .call-sticker-video {
   min-width: 0;
   min-height: 0;
   position: relative;
+  height: auto;
+  aspect-ratio: 1;
   overflow: hidden;
   border-radius: 22px;
   background: #e6d2b8;
@@ -1496,21 +1523,23 @@
 }
 
 .call-sticker-layout > .call-mode-pet-overlay {
-  width: min(360px, calc(100% - 28px));
-  max-height: min(270px, calc(100% - 28px));
+  width: auto;
+  max-height: none;
   min-height: 0;
-  position: absolute;
+  position: relative;
   z-index: 12;
-  top: 14px;
-  right: 14px;
+  inset: auto;
+  grid-column: 2;
+  grid-row: 1;
+  align-self: stretch;
   pointer-events: none;
 }
 
 .call-sticker-layout > .call-mode-pet-overlay > .conversation-pet-panel {
   width: 100%;
-  height: auto;
-  min-height: 210px;
-  max-height: 270px;
+  height: 100%;
+  min-height: 0;
+  max-height: none;
   pointer-events: auto;
 }
 
@@ -2480,6 +2509,11 @@
     padding: 0;
   }
 
+  .call-drawing-board.is-pet-open {
+    display: block;
+    padding: 0;
+  }
+
   .call-drawing-board > .call-drawing-canvas-wrap {
     min-height: 560px;
   }
@@ -2502,8 +2536,33 @@
     max-height: 270px;
   }
 
+  .call-drawing-board.is-pet-open > .call-mode-pet-overlay,
+  .call-sticker-layout.is-pet-open > .call-mode-pet-overlay {
+    width: min(360px, calc(100% - 28px));
+    max-height: min(270px, calc(100% - 28px));
+    position: absolute;
+    z-index: 12;
+    top: 14px;
+    right: 14px;
+    inset-block: auto;
+    inset-inline: auto 14px;
+    grid-column: auto;
+    grid-row: auto;
+    pointer-events: none;
+  }
+
+  .call-sticker-layout.is-pet-open {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto;
+  }
+
+  .call-sticker-layout.is-pet-open .call-sticker-video-grid {
+    grid-column: 1 / -1;
+  }
+
   .call-sticker-video-grid {
-    min-height: 560px;
+    width: 100%;
+    min-height: 0;
   }
 
   .call-sticker-layout {
@@ -2637,9 +2696,15 @@
   }
 
   .call-sticker-video-grid {
-    min-height: 660px;
+    min-height: 0;
     grid-template-columns: 1fr;
-    grid-template-rows: repeat(2, minmax(310px, 1fr));
+    grid-template-rows: repeat(2, auto);
+  }
+
+  .call-sticker-video {
+    width: 100%;
+    height: auto;
+    align-self: start;
   }
 
   .call-sticker-hint {
