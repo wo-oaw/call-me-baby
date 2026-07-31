@@ -48,6 +48,6 @@ OAuth Client Secret이나 provider Access Token을 프론트에 저장하지 않
 4. LiveKit 영상통화
 5. LiveKit Data Packet 공동 그림판
 6. SSE 기반 AI 질문 표시
-7. 그림일기 조회 및 AI 생성 `title`·`body` 표시
+7. 그림일기 조회 및 AI 생성 `body` 표시
 
-그림일기는 AI 생성 전까지 `title`과 `body`가 `null`일 수 있으므로, 생성 상태가 `PENDING` 또는 `PROCESSING`인 경우 로딩 상태를 표시합니다. 제목은 최대 100자입니다.
+그림일기 본문은 AI 생성 전까지 `null`일 수 있으므로, 생성 상태가 `PENDING` 또는 `PROCESSING`인 경우 로딩 상태를 표시합니다. 본문은 최대 320자입니다.

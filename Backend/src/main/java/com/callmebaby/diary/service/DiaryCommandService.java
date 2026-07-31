@@ -128,10 +128,10 @@ public class DiaryCommandService {
     }
 
     private void runGeneration(Diary diary) {
-        // TODO: 동기 Mock 호출을 비동기 FastAPI AI 생성 작업으로 교체
+        // 그림일기 생성 상태 반영
         try {
             DiaryGenerationResult result = diaryGenerator.generate(diary);
-            diary.complete(result.title(), result.body());
+            diary.complete(result.body());
         } catch (RuntimeException exception) {
             diary.fail();
         }

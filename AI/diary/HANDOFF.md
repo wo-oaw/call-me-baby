@@ -2,7 +2,7 @@
 
 ## 현재 상태
 
-그림일기 AI 서버 구현과 로컬 모델 검증까지 완료했다. Spring 연동과 실제 사용자 데이터 기반 품질 개선은 후속 작업이다.
+그림일기 AI 서버와 로컬 모델 검증을 완료했고, `S15P11B101-300`의 `feat/#300`에서 Spring 연동을 구현했다. 실제 LiveKit 음성의 STT 변환과 사용자 데이터 기반 품질 개선은 후속 작업이다.
 
 - 입력: 확정된 CHILD/PARENT STT, `CONTINUE`로 채택된 토픽, 부모 메모
 - 출력: 제목 없는 `body` 단일 필드
@@ -14,6 +14,7 @@
 - 프롬프트 인젝션 대응: 입력 격리, 의심 문구 제거, 구조화 출력, 결과 재검증, 안전 대체문
 - 상세 실행 방법과 환경 변수: [README.md](./README.md)
 - 내부 API 명세: [ai-internal-openapi.yaml](../../docs/api/ai-internal-openapi.yaml)
+- 전체 API 점검 절차: [DIARY_AI_E2E.md](../../Backend/DIARY_AI_E2E.md)
 
 채택 토픽은 기존 `#145` 세션의 `realtimeDecisionCounts.CONTINUE > 0`인 항목만 전달한다. `SKIP` 항목은 `selectedTopics`에 포함하지 않는다.
 
@@ -31,16 +32,19 @@
 
 따라서 현재 벤치마크 통과를 제품 품질 완료로 보지 않는다.
 
-## Spring 연동 작업
+## Spring 연동 현황
 
-1. 통화가 `ENDED`가 된 뒤 최종 STT, 채택 토픽, 부모 메모를 조합한다.
-2. Redis 토픽 세션을 정리하기 전에 `CONTINUE` 토픽명과 근거 발화 index를 확보한다.
-3. `MockDiaryGenerator`를 내부 FastAPI 호출 구현으로 교체한다.
-4. 호출자 부모의 소유권과 통화 종료 상태는 Spring에서 검증한다.
-5. 생성 작업은 비동기로 실행하고 `PROCESSING → COMPLETED/FAILED` 상태, timeout, 재시도, 중복 요청을 처리한다. `requestId`는 재시도에도 동일하게 유지한다.
-6. AI 응답의 `body`만 저장한다.
+1. `/internal/call-rooms/{callRoomId}/stt-events`에서 확정 CHILD/PARENT STT를 Redis에 임시 저장한다.
+2. 기존 토픽 세션에서 `CONTINUE` 토픽명과 근거 발화 index를 조회한다.
+3. `DiaryAiClient`가 STT·채택 토픽·부모 메모를 내부 FastAPI로 전달한다.
+4. 호출자 부모의 소유권과 통화 종료 상태를 Spring에서 검증한다.
+5. `requestId`는 `diary-{callRoomId}`로 고정해 재시도에도 동일하게 유지한다.
+6. AI 응답의 `body`만 최대 320자로 검증하고 저장한다.
+7. 실패 시 일기 상태를 `FAILED`로 바꾸고 기존 retry API로 재시도한다.
 
-현재 최신 `develop`의 `DiaryGenerationResult`, `Diary.complete(title, body)`, DB/응답 DTO, 프론트 화면은 제목을 전제로 한다. 제품 결정은 제목 없음이므로 이 계약들을 함께 수정하고 기존 데이터의 제목 필드 처리 방식을 정해야 한다.
+`DiaryGenerationResult`, 엔티티, 응답 DTO, OpenAPI는 body-only로 변경했다. 기존 DB의 nullable `diaries.title` 컬럼은 이전 데이터 및 배포 호환성을 위해 남기되 신규 코드에서는 읽거나 쓰지 않는다.
+
+현재 생성 호출은 요청 트랜잭션 안에서 동기로 실행된다. 운영 지연과 중복 실행을 줄이려면 별도 작업 큐 또는 트랜잭션 완료 후 비동기 실행으로 분리하는 후속 작업이 필요하다.
 
 ## 자연스러운 일기 개선안
 
@@ -127,9 +131,11 @@ python -m AI.diary.benchmark --repeats 3 --output AI/diary/benchmark_result.json
 
 ## 완료 조건
 
-- Spring이 실제 STT·채택 토픽·메모로 AI API를 호출함
-- 제목 없는 `body` 계약이 Backend·DB·프론트까지 일치함
+- Spring이 임시 저장 STT·채택 토픽·메모로 AI API를 호출함
+- 제목 없는 `body` 계약이 Backend·응답 DTO·OpenAPI까지 일치함
 - 실패와 재시도 시 일기 상태가 일관됨
 - 320자, 개인정보, 인젝션 검증이 유지됨
 - 실제 통화 골든 세트의 블라인드 평가에서 기준 후보보다 자연스러움이 개선됨
 - 선택한 로컬 또는 GMS 모델의 이름, revision, 프롬프트 버전, 성능 결과가 문서화됨
+
+실제 LiveKit 음성→STT 연결, 프론트 원고지 렌더링, 실제 통화 골든 세트 평가는 아직 완료 조건에 포함된다.

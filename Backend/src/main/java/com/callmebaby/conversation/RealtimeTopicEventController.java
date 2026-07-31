@@ -19,7 +19,7 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-/** LiveKit Agent의 확정 아이 STT 수신 */
+/** LiveKit Agent의 확정 STT 수신 */
 @Validated
 @RestController
 @RequestMapping("/internal/call-rooms")
@@ -74,7 +74,7 @@ public class RealtimeTopicEventController {
             @NotBlank @Size(max = 128) String eventId,
             @NotNull @Positive Integer childId,
             @NotNull @PositiveOrZero Integer utteranceIndex,
-            @NotBlank @Pattern(regexp = "CHILD") String speaker,
+            @NotBlank @Pattern(regexp = "CHILD|PARENT") String speaker,
             @NotNull @AssertTrue Boolean isFinal,
             @NotBlank @Size(max = 2000) String text
     ) {
