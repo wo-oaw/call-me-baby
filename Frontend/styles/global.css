@@ -742,10 +742,9 @@ button:disabled { cursor: not-allowed; }
 }
 
 .social-login-button-google {
-  border: none;
+  border: 1px solid #747775 !important;
   background: #fff;
   color: #1f1f1f;
-  box-shadow: none;
 }
 
 .profile-card { display: flex; align-items: center; gap: 18px; }.profile-card-avatar { background: var(--color-secondary-purple); color: #7562bb; }.profile-card h2 { margin-top: 6px; font-size: 20px; }.profile-card p { margin-top: 6px; color: var(--color-text-secondary); font-size: 12px; }.profile-card .button { margin-left: auto; }.settings-card { padding: 0 24px; }.settings-row { min-height: 90px; }.settings-row + .settings-row { border-top: 1px solid var(--color-border); }.settings-row > div { display: flex; align-items: center; gap: 13px; }.setting-icon { width: 36px; height: 36px; display: grid; place-items: center; border-radius: 12px; background: var(--color-surface-muted); color: #8b77c8; font-size: 18px; }.settings-row h2 { font-size: 14px; }.settings-row p { margin-top: 4px; color: var(--color-text-soft); font-size: 11px; }.toggle { width: 42px; height: 24px; padding: 3px; border-radius: 999px; background: #d9d5cd; text-align: left; }.toggle span { display: block; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: transform .2s ease; }.toggle.is-on { background: #9e8ade; }.toggle.is-on span { transform: translateX(18px); }.danger-zone { display: flex; align-items: center; justify-content: space-between; border-color: #f2d7d5; background: #fffafa; }.danger-zone h2 { margin-top: 7px; font-size: 16px; }.danger-zone p { margin-top: 6px; color: var(--color-text-soft); font-size: 11px; }
