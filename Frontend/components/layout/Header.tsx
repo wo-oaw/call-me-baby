@@ -3,21 +3,85 @@ import { useAuth } from "../../auth/AuthContext";
 import { FIGMA_ASSETS } from "../../constants/figmaAssets";
 import { ROUTES } from "../../constants/routes";
 
+type HeaderNavItem = {
+  label: string;
+  to: string;
+  iconClassName: string;
+  icon: string;
+  active: boolean;
+};
+
+function HeaderNavItem({
+  label,
+  to,
+  iconClassName,
+  icon,
+  active,
+}: HeaderNavItem) {
+  const iconWrapperClassName = active
+    ? "figma-nav-icon-active"
+    : "figma-nav-icon";
+
+  return (
+    <Link
+      className={`figma-nav-item${active ? " is-active" : ""}`}
+      to={to}
+      aria-current={active ? "page" : undefined}
+    >
+      <span
+        className={`${iconWrapperClassName} figma-nav-icon-wrapper ${iconClassName}`}
+        aria-hidden="true"
+      >
+        <img className="figma-nav-icon-base" src={icon} alt="" />
+        <img className="figma-nav-icon-on" src={icon} alt="" />
+      </span>
+      <span>{label}</span>
+    </Link>
+  );
+}
+
 export function Header() {
   const location = useLocation();
   const { status } = useAuth();
   const isAuthenticated = status === "authenticated";
 
-  const logoDestination = isAuthenticated
-    ? ROUTES.home
-    : ROUTES.landing;
-
+  const logoDestination = isAuthenticated ? ROUTES.home : ROUTES.landing;
   const isActive = (route: string) =>
-    location.pathname === route ||
-    location.pathname.startsWith(`${route}/`);
+    location.pathname === route || location.pathname.startsWith(`${route}/`);
+  const isCallActive = location.pathname.startsWith("/call");
 
-  const isCallActive =
-    location.pathname.startsWith("/call");
+  const navItems: HeaderNavItem[] = [
+    {
+      label: "영상통화",
+      to: ROUTES.call,
+      iconClassName: "figma-nav-icon-video",
+      icon: FIGMA_ASSETS.videoCall,
+      active: isCallActive,
+    },
+    {
+      label: "그림일기",
+      to: ROUTES.diary,
+      iconClassName: "figma-nav-icon-diary",
+      icon: FIGMA_ASSETS.drawingDiary,
+      active: isActive(ROUTES.diary),
+    },
+    {
+      label: "아이관리",
+      to: ROUTES.children,
+      iconClassName: "figma-nav-icon-child",
+      icon: FIGMA_ASSETS.children,
+      active: isActive(ROUTES.children),
+    },
+    {
+      label: isAuthenticated ? "마이" : "로그인",
+      to: isAuthenticated ? ROUTES.mypage : ROUTES.login,
+      iconClassName: isAuthenticated
+        ? "figma-nav-icon-mypage"
+        : "figma-nav-icon-login",
+      icon: isAuthenticated ? FIGMA_ASSETS.myPage : FIGMA_ASSETS.login,
+      active: isAuthenticated && isActive(ROUTES.mypage),
+    },
+  ];
 
   return (
     <header className="site-header site-header-figma">
@@ -28,147 +92,13 @@ export function Header() {
           isAuthenticated ? "홈" : "랜딩페이지"
         }으로 이동`}
       >
-        <img
-          src={FIGMA_ASSETS.logo}
-          alt="콜미베이비"
-        />
+        <img src={FIGMA_ASSETS.logo} alt="콜미베이비" />
       </Link>
 
-      <nav
-        className="figma-header-nav"
-        aria-label="주요 메뉴"
-      >
-          <Link
-            className={`figma-nav-item ${
-              isCallActive ? "is-active" : ""
-            }`}
-            to={ROUTES.call}
-          >
-            <span
-              className={`${
-                isCallActive
-                  ? "figma-nav-icon-active"
-                  : "figma-nav-icon"
-              } figma-nav-icon-video`}
-            >
-              <img
-                className="figma-nav-icon-base"
-                src={FIGMA_ASSETS.videoCall}
-                alt=""
-              />
-
-              <img
-                className="figma-nav-icon-on"
-                src={FIGMA_ASSETS.hover.videoCall}
-                alt=""
-              />
-            </span>
-
-            <span>영상통화</span>
-          </Link>
-
-          <Link
-            className={`figma-nav-item ${
-              isActive(ROUTES.diary)
-                ? "is-active"
-                : ""
-            }`}
-            to={ROUTES.diary}
-          >
-            <span
-              className={`${
-                isActive(ROUTES.diary)
-                  ? "figma-nav-icon-active"
-                  : "figma-nav-icon"
-              } figma-nav-icon-diary`}
-            >
-              <img
-                className="figma-nav-icon-base"
-                src={FIGMA_ASSETS.drawingDiary}
-                alt=""
-              />
-
-              <img
-                className="figma-nav-icon-on"
-                src={FIGMA_ASSETS.hover.drawingDiary}
-                alt=""
-              />
-            </span>
-
-            <span>그림일기</span>
-          </Link>
-
-          <Link
-            className={`figma-nav-item ${
-              isActive(ROUTES.children)
-                ? "is-active"
-                : ""
-            }`}
-            to={ROUTES.children}
-          >
-            <span
-              className={`${
-                isActive(ROUTES.children)
-                  ? "figma-nav-icon-active"
-                  : "figma-nav-icon"
-              } figma-nav-icon-child`}
-            >
-              <img
-                className="figma-nav-icon-base"
-                src={FIGMA_ASSETS.children}
-                alt=""
-              />
-
-              <img
-                className="figma-nav-icon-on"
-                src={FIGMA_ASSETS.hover.children}
-                alt=""
-              />
-            </span>
-
-            <span>아이관리</span>
-          </Link>
-
-        {isAuthenticated ? (
-          <Link
-            className={`figma-nav-item ${
-              isActive(ROUTES.mypage)
-                ? "is-active"
-                : ""
-            }`}
-            to={ROUTES.mypage}
-          >
-            <span
-              className={`${
-                isActive(ROUTES.mypage)
-                  ? "figma-nav-icon-active"
-                  : "figma-nav-icon"
-              } figma-nav-icon-mypage`}
-            >
-              <img
-                className="figma-nav-icon-base"
-                src={FIGMA_ASSETS.myPage}
-                alt=""
-              />
-
-              <img
-                className="figma-nav-icon-on"
-                src={FIGMA_ASSETS.hover.myPage}
-                alt=""
-              />
-            </span>
-
-            <span>마이</span>
-          </Link>
-        ) : (
-          <Link className="figma-nav-item" to={ROUTES.login}>
-            <span
-              className="figma-nav-icon figma-nav-icon-login"
-              aria-hidden="true"
-            />
-            <span>로그인</span>
-          </Link>
-        )}
+      <nav className="figma-header-nav" aria-label="주요 메뉴">
+        {navItems.map((item) => (
+          <HeaderNavItem key={item.to} {...item} />
+        ))}
       </nav>
     </header>
   );

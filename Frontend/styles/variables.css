@@ -17,6 +17,8 @@
   --color-secondary-green: #dff3c4;
   --color-secondary-pink: #ffe1e7;
   --color-background: var(--color-bg-main);
+  --app-background: var(--color-bg-main);
+  --header-background: var(--app-background);
   --onboarding-ivory: var(--cmb-brand-secondary);
   --color-surface: #ffffff;
   --color-surface-muted: #f8f5ed;
@@ -41,14 +43,19 @@
   --radius-lg: 20px;
   --header-height: 96px;
 
-  --cmb-gnb-height: 96px;
+  --cmb-gnb-height: clamp(96px, 9.375vw, 141px);
   --cmb-page-gutter: 40px;
   --cmb-page-max-width: 960px;
   --cmb-content-max-width: 880px;
-  --cmb-gnb-logo-width: 180px;
-  --cmb-gnb-slot-size: 44px;
-  --cmb-gnb-icon-size: 29px;
-  --cmb-gnb-gap: 36px;
+  --cmb-gnb-max-width: 1440px;
+  --cmb-gnb-logo-width: clamp(180px, 16.67vw, 295px);
+  --cmb-gnb-slot-size: clamp(44px, 3.333vw, 64px);
+  --cmb-gnb-icon-size: clamp(29px, 2.5vw, 48px);
+  --cmb-gnb-gap: clamp(24px, 3.125vw, 60px);
+  --cmb-gnb-icon-label-gap: 4px;
+  --cmb-gnb-label-size: clamp(11px, .833vw, 15px);
+  --cmb-gnb-label-line-height: 1.2;
+  --cmb-gnb-padding-inline: clamp(20px, 3.125vw, 48px);
   --cmb-gnb-icon-muted: #dcdcdc;
   --cmb-gnb-label-muted: #888888;
   --cmb-gnb-icon-active: var(--cmb-brand-primary);
