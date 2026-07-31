@@ -29,7 +29,7 @@ import cameraIcon from "../assets/parent-video-call/camera.svg";
 import drawingIcon from "../assets/parent-video-call/drawing-feature.svg";
 import endCallIcon from "../assets/parent-video-call/end-call.svg";
 import microphoneIcon from "../assets/parent-video-call/microphone.svg";
-import parentProfileImage from "../assets/parent-video-call/parent-video.webp";
+import parentProfileImage from "../assets/parent-video-call/parent-camera-off-profile.png";
 import recommendationPetIcon from "../assets/parent-video-call/pet-feature.svg";
 import resetAltIcon from "../assets/parent-video-call/reset-alt.svg";
 import speakerIcon from "../assets/parent-video-call/speaker.svg";
