@@ -140,6 +140,10 @@ class RedisTopicSessionTest(unittest.TestCase):
         self.assertEqual(1, len(restored["questionSets"]))
         self.assertEqual("questions-001", restored["questionSets"][0]["questionSetId"])
 
+        candidates = self.manager().summarize_interest_candidates(101, 7)
+        self.assertEqual(1, candidates["candidateCount"])
+        self.assertEqual("DINOSAURS", candidates["candidates"][0]["topicKey"])
+
     def test_delete_checks_child_and_removes_key(self) -> None:
         manager = self.manager()
         manager.process_event(event(), [])

@@ -43,6 +43,18 @@ class FakeTopicSessionService:
             "received": kwargs,
         }
 
+    def summarize_interest_candidates(
+        self,
+        call_room_id: int,
+        child_id: int,
+    ) -> dict:
+        return {
+            "callRoomId": call_room_id,
+            "childId": child_id,
+            "candidateCount": 1,
+            "candidates": [{"topicKey": "DINOSAURS", "score": 0.9}],
+        }
+
     def get_snapshot(self, call_room_id: int, child_id: int) -> dict:
         return {"callRoomId": call_room_id, "childId": child_id}
 
@@ -92,11 +104,17 @@ class TopicApiTest(unittest.TestCase):
         self.assertFalse(response.json()["success"])
 
     def test_final_child_event_is_validated_and_forwarded(self) -> None:
-        response = self.client.post(
-            "/internal/ai/topic-sessions/events",
-            headers=AUTH_HEADERS,
-            json=valid_event_body(),
-        )
+        body = valid_event_body()
+        body["event"]["text"] = "로그에 남으면 안 되는 민감한 발화"
+        with self.assertLogs(
+            "uvicorn.error.callmebaby.interest",
+            level="INFO",
+        ) as captured:
+            response = self.client.post(
+                "/internal/ai/topic-sessions/events",
+                headers=AUTH_HEADERS,
+                json=body,
+            )
 
         self.assertEqual(200, response.status_code)
         self.assertTrue(response.json()["success"])
@@ -105,6 +123,10 @@ class TopicApiTest(unittest.TestCase):
             "WILD_ANIMALS",
             self.service.last_active_interests[0]["interestKey"],
         )
+        logs = "\n".join(captured.output)
+        self.assertIn("topic_event_processed", logs)
+        self.assertNotIn("로그에 남으면 안 되는 민감한 발화", logs)
+        self.assertTrue(response.headers["X-Request-Id"].startswith("ai-"))
 
     def test_parent_or_partial_stt_is_rejected_without_echoing_text(self) -> None:
         body = valid_event_body()
@@ -187,6 +209,19 @@ class TopicApiTest(unittest.TestCase):
 
         self.assertEqual(422, response.status_code)
         self.assertEqual("VALIDATION_ERROR", response.json()["error"]["code"])
+
+    def test_post_call_interest_candidate_contract(self) -> None:
+        response = self.client.post(
+            "/internal/ai/topic-sessions/101/interest-candidates",
+            headers=AUTH_HEADERS,
+            json={"childId": 7},
+        )
+
+        self.assertEqual(200, response.status_code)
+        data = response.json()["data"]
+        self.assertEqual(101, data["callRoomId"])
+        self.assertEqual(7, data["childId"])
+        self.assertEqual("DINOSAURS", data["candidates"][0]["topicKey"])
 
     def test_domain_errors_use_common_error_envelope(self) -> None:
         self.service.raise_value_error = True

@@ -92,6 +92,67 @@ LLM을 사용하는 파이프라인의 추가 규칙:
 
 한 발화가 어느 단계에서 느려지거나 사라졌는지 찾을 수 있도록 Spring과 AI가 같은 correlation 정보를 전달한다.
 
+### 현재 관심사 FastAPI 구조화 로그
+
+관심사 FastAPI는 한 줄 JSON 형식으로 로그를 남긴다. `AI_LOG_LEVEL`의 기본값은
+`INFO`이며 요청의 `X-Request-Id`를 그대로 사용하고 없으면 `ai-` 접두사의 ID를
+생성해 응답 헤더에도 반환한다.
+
+| event | 의미 | 주요 필드 |
+| --- | --- | --- |
+| `ai_http_request_completed` | 모든 HTTP 요청 종료 | `requestId`, method, path, statusCode, durationMs |
+| `topic_event_processed` | 확정 STT 토픽 분석 완료 | callRoomId, childId, eventId, duplicateEvent, topicCount, eligibleTopicCount |
+| `topic_prompt_exposed` | 부모 화면 토픽 문구 노출 | callRoomId, childId, topicKey, duplicatePrompt |
+| `topic_parent_decision_recorded` | CONTINUE/SKIP 저장 | callRoomId, childId, decision, duplicateDecision |
+| `topic_questions_generated` | 후속 질문 생성 | callRoomId, childId, questionCount, generationMode, duplicateQuestionSet |
+| `post_call_interest_candidates_summarized` | 통화 후 후보 종합 | policyVersion, 후보·제외 수, 제외 사유별 수 |
+| `ai_request_rejected` | 인증·검증·도메인 요청 거절 | requestId, path, errorCode |
+| `ai_dependency_failed` | Redis 등 의존성 장애 | requestId, path, dependency, errorCode |
+
+STT 원문, 질문 문장, 부모·아이 이름, API Key, Access Token은 로그에 남기지 않는다.
+후보 응답에는 부모 설명용 근거 발화가 포함될 수 있지만 로그에는 후보 수와 제외 사유
+집계만 기록한다.
+
+인프라팀은 컨테이너 표준 출력에서 다음처럼 확인할 수 있다.
+
+```bash
+docker logs --since 10m callmebaby-ai 2>&1 \
+  | grep -E 'post_call_interest_candidates_summarized|ai_dependency_failed|ai_request_rejected'
+```
+
+운영 수집기가 준비되면 stdout JSON을 Loki 또는 CloudWatch로 전달하고 `requestId`,
+`event`, `statusCode`, `errorCode`를 검색 필드로 파싱한다. 원문이 없는지 배포 전
+로그 마스킹 테스트로 확인한다.
+
+### 현재 Spring 통화 후 후보 로그
+
+Spring은 통화 종료 상태가 MySQL에 커밋된 뒤 AI 후보 API를 호출한다. 요청마다
+`be-` 접두사의 `X-Request-Id`를 보내므로 같은 ID로 Spring의 내부 호출 로그와
+FastAPI의 HTTP·후보 종합 로그를 함께 찾을 수 있다.
+
+| event | 의미 | 주요 필드 |
+| --- | --- | --- |
+| `ai_internal_request_completed` | AI 내부 후보 API 정상 응답 | requestId, path, callRoomId, durationMs, 후보·제외 수 |
+| `ai_internal_request_failed` | timeout·연결·HTTP 오류 | requestId, path, durationMs, errorType |
+| `ai_internal_response_rejected` | AI 응답이 내부 계약과 불일치 | requestId, path, reason |
+| `post_call_interest_candidates_stored` | `AI + PENDING` 후보 저장 완료 | requestId, storedCount, existingCount, missingCatalogCount, 정책·점수 버전 |
+| `post_call_interest_candidates_failed` | 분석 또는 DB 저장 실패 격리 | requestId, callRoomId, childId, endSource, errorCode, errorType |
+
+```bash
+docker logs --since 10m callmebaby-backend 2>&1 \
+  | grep -E 'post_call_interest_candidates|ai_internal_(request|response)'
+```
+
+먼저 `post_call_interest_candidates_stored`의 `missingCatalogCount`를 확인한다. 0보다
+크면 AI가 탐지한 카탈로그 이름과 Backend의 활성 `interests.interest_name` 마스터가
+일치하지 않는 상태다. `existingCount`는 이미 `ACTIVE`, `PENDING`, `REJECTED` 중 하나가
+있어 부모의 기존 판단을 보존한 수다.
+
+현재 최소 구현은 커밋 이후 동기 후처리다. AI 실패는 통화 종료 트랜잭션을 되돌리지
+않지만 AI read timeout만큼 종료 응답이 늦어질 수 있다. 운영 전에는 통화 종료 outbox와
+비동기 worker, 제한 재시도와 실패 상태를 추가해 응답 지연과 프로세스 재시작 시 유실을
+함께 제거한다.
+
 원문 없이 남길 공통 로그 필드:
 
 - `eventId`, `requestId`, `callRoomId`의 가명값
@@ -196,6 +257,7 @@ OpenTelemetry trace를 Spring 요청→AI 작업→콜백까지 이어 붙이고
 - OpenTelemetry trace, 단계별 latency·fallback·score 분포 지표
 - Redis·E5·콜백 장애 주입 테스트와 폴백 검증
 - 내부 API rate limit과 키 회전 자동화, 운영 Redis ACL·TLS 적용
+- 통화 종료 outbox·비동기 worker와 멱등 재처리, 실패 작업 조회 추가
 
 ### LLM을 추가할 때 적용
 

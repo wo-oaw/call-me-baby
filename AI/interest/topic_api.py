@@ -2,10 +2,14 @@
 
 from __future__ import annotations
 
+import json
+import logging
 import os
 from collections.abc import Callable
 from hmac import compare_digest
+from time import perf_counter
 from typing import Annotated, Any, Literal, Protocol
+from uuid import uuid4
 
 from fastapi import (
     APIRouter,
@@ -29,6 +33,21 @@ from redis_topic_session import RedisTopicSessionManager
 from topic_pipeline import TopicPipeline
 
 
+logger = logging.getLogger("uvicorn.error.callmebaby.interest")
+
+
+def _log(level: int, event: str, **fields: Any) -> None:
+    """STT 원문 없이 운영 도구가 읽을 수 있는 JSON 로그 생성"""
+    logger.log(
+        level,
+        json.dumps(
+            {"event": event, **fields},
+            ensure_ascii=False,
+            separators=(",", ":"),
+        ),
+    )
+
+
 class TopicSessionService(Protocol):
     """FastAPI가 사용하는 세션 서비스 동작을 정의"""
 
@@ -39,6 +58,12 @@ class TopicSessionService(Protocol):
     def record_decision(self, **kwargs: Any) -> dict: ...
 
     def generate_questions(self, **kwargs: Any) -> dict: ...
+
+    def summarize_interest_candidates(
+        self,
+        call_room_id: int,
+        child_id: int,
+    ) -> dict: ...
 
     def get_snapshot(self, call_room_id: int, child_id: int) -> dict: ...
 
@@ -122,6 +147,10 @@ class QuestionGenerationRequest(ApiModel):
     count: int = Field(default=3, ge=2, le=3)
 
 
+class PostCallInterestCandidatesRequest(ApiModel):
+    child_id: int = Field(alias="childId", gt=0)
+
+
 def _success(data: Any) -> dict[str, Any]:
     return {"success": True, "data": data, "error": None}
 
@@ -167,12 +196,40 @@ def create_app(
         openapi_url="/openapi.json" if enable_docs else None,
     )
 
+    @app.middleware("http")
+    async def request_log(request: Request, call_next: Callable[..., Any]) -> Any:
+        request_id = request.headers.get("X-Request-Id") or f"ai-{uuid4().hex}"
+        request.state.request_id = request_id
+        started = perf_counter()
+        try:
+            response = await call_next(request)
+        except Exception:
+            _log(
+                logging.ERROR,
+                "ai_http_unhandled_error",
+                requestId=request_id,
+                method=request.method,
+                path=request.url.path,
+                durationMs=round((perf_counter() - started) * 1000, 2),
+            )
+            raise
+        response.headers["X-Request-Id"] = request_id
+        _log(
+            logging.INFO if response.status_code < 500 else logging.ERROR,
+            "ai_http_request_completed",
+            requestId=request_id,
+            method=request.method,
+            path=request.url.path,
+            statusCode=response.status_code,
+            durationMs=round((perf_counter() - started) * 1000, 2),
+        )
+        return response
+
     @app.exception_handler(RequestValidationError)
     async def validation_error(
         request: Request,
         error: RequestValidationError,
     ) -> JSONResponse:
-        del request
         # 원문 STT가 오류 응답에 섞이지 않도록 입력값은 제외
         details = [
             {
@@ -182,6 +239,14 @@ def create_app(
             }
             for item in error.errors()
         ]
+        _log(
+            logging.WARNING,
+            "ai_request_rejected",
+            requestId=getattr(request.state, "request_id", None),
+            path=request.url.path,
+            errorCode="VALIDATION_ERROR",
+            violationCount=len(details),
+        )
         return JSONResponse(
             status_code=422,
             content=_error("VALIDATION_ERROR", "request validation failed", details),
@@ -189,7 +254,13 @@ def create_app(
 
     @app.exception_handler(HTTPException)
     async def http_error(request: Request, error: HTTPException) -> JSONResponse:
-        del request
+        _log(
+            logging.WARNING,
+            "ai_request_rejected",
+            requestId=getattr(request.state, "request_id", None),
+            path=request.url.path,
+            errorCode="UNAUTHORIZED",
+        )
         return JSONResponse(
             status_code=error.status_code,
             content=_error("UNAUTHORIZED", str(error.detail)),
@@ -197,7 +268,14 @@ def create_app(
 
     @app.exception_handler(ValueError)
     async def domain_error(request: Request, error: ValueError) -> JSONResponse:
-        del request
+        _log(
+            logging.WARNING,
+            "ai_request_rejected",
+            requestId=getattr(request.state, "request_id", None),
+            path=request.url.path,
+            errorCode="INVALID_TOPIC_SESSION_REQUEST",
+            errorType=type(error).__name__,
+        )
         return JSONResponse(
             status_code=400,
             content=_error("INVALID_TOPIC_SESSION_REQUEST", str(error)),
@@ -205,7 +283,15 @@ def create_app(
 
     @app.exception_handler(RedisError)
     async def redis_error(request: Request, error: RedisError) -> JSONResponse:
-        del request, error
+        del error
+        _log(
+            logging.ERROR,
+            "ai_dependency_failed",
+            requestId=getattr(request.state, "request_id", None),
+            path=request.url.path,
+            dependency="REDIS",
+            errorCode="TOPIC_SESSION_STORE_UNAVAILABLE",
+        )
         return JSONResponse(
             status_code=503,
             content=_error("TOPIC_SESSION_STORE_UNAVAILABLE", "Redis is unavailable"),
@@ -216,7 +302,14 @@ def create_app(
         request: Request,
         error: QuestionPoolExhaustedError,
     ) -> JSONResponse:
-        del request, error
+        del error
+        _log(
+            logging.WARNING,
+            "ai_request_rejected",
+            requestId=getattr(request.state, "request_id", None),
+            path=request.url.path,
+            errorCode="QUESTION_POOL_EXHAUSTED",
+        )
         return JSONResponse(
             status_code=409,
             content=_error(
@@ -227,7 +320,15 @@ def create_app(
 
     @app.exception_handler(RuntimeError)
     async def runtime_error(request: Request, error: RuntimeError) -> JSONResponse:
-        del request, error
+        del error
+        _log(
+            logging.ERROR,
+            "ai_dependency_failed",
+            requestId=getattr(request.state, "request_id", None),
+            path=request.url.path,
+            dependency="TOPIC_SESSION_STORE",
+            errorCode="TOPIC_SESSION_STORE_UNAVAILABLE",
+        )
         return JSONResponse(
             status_code=503,
             content=_error(
@@ -262,52 +363,112 @@ def create_app(
             interest.model_dump(by_alias=True, exclude_none=True)
             for interest in request.active_interests
         ]
-        return _success(service.process_event(event, active_interests))
+        result = service.process_event(event, active_interests)
+        topics = result.get("analysis", {}).get("topics", [])
+        _log(
+            logging.INFO,
+            "topic_event_processed",
+            callRoomId=request.event.call_room_id,
+            childId=request.event.child_id,
+            eventId=request.event.event_id,
+            duplicateEvent=bool(result.get("duplicateEvent")),
+            topicCount=len(topics),
+            eligibleTopicCount=sum(
+                bool(topic.get("realtimePromptEligible"))
+                for topic in topics
+                if isinstance(topic, dict)
+            ),
+        )
+        return _success(result)
 
     @router.post("/{call_room_id}/prompts")
     def expose_prompt(
         request: PromptExposedRequest,
         call_room_id: Annotated[int, Path(gt=0)],
     ) -> dict[str, Any]:
-        return _success(
-            service.mark_prompted(
-                call_room_id=call_room_id,
-                child_id=request.child_id,
-                prompt_id=request.prompt_id,
-                topic_key=request.topic_key,
-                source_event_id=request.source_event_id,
-            )
+        result = service.mark_prompted(
+            call_room_id=call_room_id,
+            child_id=request.child_id,
+            prompt_id=request.prompt_id,
+            topic_key=request.topic_key,
+            source_event_id=request.source_event_id,
         )
+        _log(
+            logging.INFO,
+            "topic_prompt_exposed",
+            callRoomId=call_room_id,
+            childId=request.child_id,
+            topicKey=request.topic_key,
+            duplicatePrompt=bool(result.get("duplicatePrompt")),
+        )
+        return _success(result)
 
     @router.post("/{call_room_id}/decisions")
     def record_decision(
         request: ParentDecisionRequest,
         call_room_id: Annotated[int, Path(gt=0)],
     ) -> dict[str, Any]:
-        return _success(
-            service.record_decision(
-                call_room_id=call_room_id,
-                child_id=request.child_id,
-                prompt_id=request.prompt_id,
-                decision_id=request.decision_id,
-                decision=request.decision,
-            )
+        result = service.record_decision(
+            call_room_id=call_room_id,
+            child_id=request.child_id,
+            prompt_id=request.prompt_id,
+            decision_id=request.decision_id,
+            decision=request.decision,
         )
+        _log(
+            logging.INFO,
+            "topic_parent_decision_recorded",
+            callRoomId=call_room_id,
+            childId=request.child_id,
+            decision=request.decision,
+            duplicateDecision=bool(result.get("duplicateDecision")),
+        )
+        return _success(result)
 
     @router.post("/{call_room_id}/questions")
     def generate_questions(
         request: QuestionGenerationRequest,
         call_room_id: Annotated[int, Path(gt=0)],
     ) -> dict[str, Any]:
-        return _success(
-            service.generate_questions(
-                call_room_id=call_room_id,
-                child_id=request.child_id,
-                prompt_id=request.prompt_id,
-                question_set_id=request.question_set_id,
-                count=request.count,
-            )
+        result = service.generate_questions(
+            call_room_id=call_room_id,
+            child_id=request.child_id,
+            prompt_id=request.prompt_id,
+            question_set_id=request.question_set_id,
+            count=request.count,
         )
+        _log(
+            logging.INFO,
+            "topic_questions_generated",
+            callRoomId=call_room_id,
+            childId=request.child_id,
+            questionCount=len(result.get("questions", [])),
+            generationMode=result.get("mode"),
+            duplicateQuestionSet=bool(result.get("duplicateQuestionSet")),
+        )
+        return _success(result)
+
+    @router.post("/{call_room_id}/interest-candidates")
+    def summarize_interest_candidates(
+        request: PostCallInterestCandidatesRequest,
+        call_room_id: Annotated[int, Path(gt=0)],
+    ) -> dict[str, Any]:
+        result = service.summarize_interest_candidates(
+            call_room_id,
+            request.child_id,
+        )
+        _log(
+            logging.INFO,
+            "post_call_interest_candidates_summarized",
+            callRoomId=call_room_id,
+            childId=request.child_id,
+            policyVersion=result.get("policyVersion"),
+            evaluatedTopicCount=result.get("evaluatedTopicCount"),
+            candidateCount=result.get("candidateCount"),
+            excludedTopicCount=result.get("excludedTopicCount"),
+            exclusionReasonCounts=result.get("exclusionReasonCounts"),
+        )
+        return _success(result)
 
     @router.get("/{call_room_id}")
     def get_session(
@@ -337,6 +498,8 @@ def create_default_app() -> FastAPI:
     cooldown_seconds = float(os.getenv("AI_TOPIC_COOLDOWN_SECONDS", "120"))
     model_device = os.getenv("AI_MODEL_DEVICE", "cpu")
     enable_docs = os.getenv("AI_ENABLE_DOCS", "false").lower() == "true"
+    log_level = os.getenv("AI_LOG_LEVEL", "INFO").upper()
+    logger.setLevel(getattr(logging, log_level, logging.INFO))
 
     redis_client = Redis.from_url(
         redis_url,

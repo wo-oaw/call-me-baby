@@ -14,6 +14,7 @@ import org.springframework.web.client.RestClient;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.startsWith;
 import static org.springframework.test.web.client.ExpectedCount.once;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.content;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.header;
@@ -225,6 +226,67 @@ class AiTopicClientTest {
                 .isInstanceOf(BusinessException.class)
                 .satisfies(exception -> assertThat(((BusinessException) exception).errorCode())
                         .isEqualTo(ErrorCode.AI_SERVICE_UNAVAILABLE));
+        server.verify();
+    }
+
+    @Test
+    void requestsPostCallInterestCandidatesWithTraceId() {
+        server.expect(once(), requestTo(
+                        "http://ai.test/internal/ai/topic-sessions/15/interest-candidates"
+                ))
+                .andExpect(method(HttpMethod.POST))
+                .andExpect(header(AiTopicClient.REQUEST_ID_HEADER, startsWith("be-")))
+                .andExpect(content().string(containsString("\"childId\":7")))
+                .andRespond(withSuccess("""
+                        {
+                          "success": true,
+                          "data": {
+                            "schemaVersion": "1.0",
+                            "policyVersion": "post-call-interest-v1",
+                            "scoreVersion": "post-call-interest-score-v1",
+                            "callRoomId": 15,
+                            "childId": 7,
+                            "evaluatedTopicCount": 2,
+                            "candidateCount": 1,
+                            "excludedTopicCount": 1,
+                            "exclusionReasonCounts": {"SAME_AS_ACTIVE": 1},
+                            "candidates": [
+                              {
+                                "topicKey": "DINOSAURS",
+                                "catalogInterestName": "공룡",
+                                "categoryName": "생명·자연·과학",
+                                "score": 0.9,
+                                "scoreVersion": "post-call-interest-score-v1",
+                                "rank": 1,
+                                "eligibleReasons": ["PARENT_CONTINUE"],
+                                "evidence": []
+                              }
+                            ],
+                            "excludedTopics": [
+                              {
+                                "topicKey": "PETS",
+                                "catalogInterestName": "반려동물",
+                                "reason": "SAME_AS_ACTIVE"
+                              }
+                            ]
+                          },
+                          "error": null
+                        }
+                        """, MediaType.APPLICATION_JSON));
+
+        AiTopicClient.PostCallInterestCandidatesResult result =
+                client.summarizeInterestCandidates(
+                        15,
+                        new AiTopicClient.PostCallInterestCandidatesRequest(7)
+                );
+
+        assertThat(result.requestId()).startsWith("be-");
+        assertThat(result.candidateCount()).isEqualTo(1);
+        assertThat(result.candidates()).singleElement().satisfies(candidate -> {
+            assertThat(candidate.topicKey()).isEqualTo("DINOSAURS");
+            assertThat(candidate.catalogInterestName()).isEqualTo("공룡");
+            assertThat(candidate.score()).isEqualByComparingTo("0.9");
+        });
         server.verify();
     }
 

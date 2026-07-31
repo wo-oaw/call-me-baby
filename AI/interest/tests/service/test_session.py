@@ -42,6 +42,8 @@ class StubTopicPipeline:
         topic_key = event.get("testTopicKey", "DINOSAURS")
         topic_name = event.get("testTopicName", "공룡")
         preference = event.get("testPreference", "UNKNOWN")
+        relation = event.get("testRelationToActive", "NEW_UNRELATED")
+        related_active = event.get("testRelatedActiveInterest")
         eligible = preference != "NEGATIVE"
         reason = "SUPPORTED_TOPIC" if eligible else "EXPLICIT_NEGATIVE"
         return {
@@ -60,9 +62,9 @@ class StubTopicPipeline:
                     "catalogInterestName": topic_name,
                     "categoryCode": "NATURE_SCIENCE",
                     "categoryName": "생명·자연·과학",
-                    "relationToActive": "NEW_UNRELATED",
-                    "relatedActiveInterest": None,
-                    "personalizationBoost": False,
+                    "relationToActive": relation,
+                    "relatedActiveInterest": related_active,
+                    "personalizationBoost": relation == "RELATED_TO_ACTIVE",
                     "matchTypes": ["DIRECT"],
                     "preference": preference,
                     "realtimePromptEligible": eligible,
@@ -93,6 +95,8 @@ def event(
     preference: str = "UNKNOWN",
     topic_key: str = "DINOSAURS",
     topic_name: str = "공룡",
+    relation_to_active: str = "NEW_UNRELATED",
+    related_active_interest: dict | None = None,
 ) -> dict:
     return {
         "schemaVersion": "1.0",
@@ -106,6 +110,8 @@ def event(
         "testPreference": preference,
         "testTopicKey": topic_key,
         "testTopicName": topic_name,
+        "testRelationToActive": relation_to_active,
+        "testRelatedActiveInterest": related_active_interest,
     }
 
 
@@ -356,6 +362,135 @@ class TopicSessionTest(unittest.TestCase):
         )
         snapshot = self.manager.get_snapshot(101, 7)
         self.assertEqual(2, len(snapshot["questionSets"]))
+
+    def test_post_call_candidate_combines_positive_repeat_and_continue(self) -> None:
+        self.process(event("evt-001", 1, preference="POSITIVE"))
+        self.process(event("evt-002", 2))
+        self.manager.mark_prompted(
+            call_room_id=101,
+            child_id=7,
+            prompt_id="prompt-001",
+            topic_key="DINOSAURS",
+            source_event_id="evt-002",
+        )
+        self.manager.record_decision(
+            call_room_id=101,
+            child_id=7,
+            prompt_id="prompt-001",
+            decision_id="decision-001",
+            decision=CONTINUE,
+        )
+
+        result = self.manager.summarize_interest_candidates(101, 7)
+
+        self.assertEqual("post-call-interest-v1", result["policyVersion"])
+        self.assertEqual(1, result["candidateCount"])
+        candidate = result["candidates"][0]
+        self.assertEqual("DINOSAURS", candidate["topicKey"])
+        self.assertEqual(1, candidate["rank"])
+        self.assertEqual(2, candidate["utteranceCount"])
+        self.assertEqual(
+            ["PARENT_CONTINUE", "EXPLICIT_POSITIVE", "REPEATED_UTTERANCES"],
+            candidate["eligibleReasons"],
+        )
+        self.assertEqual(0.945, candidate["score"])
+        self.assertEqual(["evt-001", "evt-002"], candidate["evidenceEventIds"])
+        self.assertEqual("공룡 이야기", candidate["evidence"][0]["text"])
+
+    def test_post_call_candidate_excludes_active_negative_and_skip_only(self) -> None:
+        self.process(
+            event(
+                "evt-active",
+                1,
+                preference="POSITIVE",
+                relation_to_active="SAME_AS_ACTIVE",
+            )
+        )
+        self.process(
+            event(
+                "evt-negative",
+                2,
+                preference="NEGATIVE",
+                topic_key="MUSIC_INSTRUMENTS",
+                topic_name="악기",
+            )
+        )
+        self.process(
+            event(
+                "evt-skip",
+                3,
+                topic_key="SPACE_ASTRONOMY",
+                topic_name="우주",
+            )
+        )
+        self.manager.mark_prompted(
+            call_room_id=101,
+            child_id=7,
+            prompt_id="prompt-skip",
+            topic_key="SPACE_ASTRONOMY",
+            source_event_id="evt-skip",
+        )
+        self.manager.record_decision(
+            call_room_id=101,
+            child_id=7,
+            prompt_id="prompt-skip",
+            decision_id="decision-skip",
+            decision=SKIP,
+        )
+
+        result = self.manager.summarize_interest_candidates(101, 7)
+
+        self.assertEqual(0, result["candidateCount"])
+        self.assertEqual(
+            {
+                "EXPLICIT_NEGATIVE_ONLY": 1,
+                "SAME_AS_ACTIVE": 1,
+                "SKIP_ONLY": 1,
+            },
+            result["exclusionReasonCounts"],
+        )
+
+    def test_post_call_repeat_can_survive_skip_with_lower_score(self) -> None:
+        for event_id, utterance_index in (("evt-001", 1), ("evt-002", 2)):
+            self.process(
+                event(
+                    event_id,
+                    utterance_index,
+                    topic_key="SPACE_ASTRONOMY",
+                    topic_name="우주",
+                    relation_to_active="RELATED_TO_ACTIVE",
+                    related_active_interest={
+                        "interestId": 11,
+                        "interestKey": "DINOSAURS",
+                        "name": "공룡",
+                        "similarity": 0.86,
+                    },
+                )
+            )
+        self.manager.mark_prompted(
+            call_room_id=101,
+            child_id=7,
+            prompt_id="prompt-001",
+            topic_key="SPACE_ASTRONOMY",
+            source_event_id="evt-002",
+        )
+        self.manager.record_decision(
+            call_room_id=101,
+            child_id=7,
+            prompt_id="prompt-001",
+            decision_id="decision-001",
+            decision=SKIP,
+        )
+
+        result = self.manager.summarize_interest_candidates(101, 7)
+
+        self.assertEqual(1, result["candidateCount"])
+        candidate = result["candidates"][0]
+        self.assertEqual(
+            ["REPEATED_UTTERANCES", "RELATED_TO_ACTIVE", "PARENT_SKIP_PENALTY"],
+            candidate["eligibleReasons"],
+        )
+        self.assertEqual(0.195, candidate["score"])
 
     def test_session_is_bound_to_child_and_can_be_deleted(self) -> None:
         self.process(event("evt-001", 1))

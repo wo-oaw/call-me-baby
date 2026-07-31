@@ -35,6 +35,7 @@ import com.callmebaby.parent.entity.Parent;
 import com.callmebaby.parent.repository.ParentRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.test.util.ReflectionTestUtils;
 import tools.jackson.databind.ObjectMapper;
 
@@ -60,6 +61,7 @@ class CallRoomServiceTest {
     private LiveKitTokenService liveKitTokenService;
     private DrawingStorageService drawingStorageService;
     private ObjectMapper objectMapper;
+    private ApplicationEventPublisher eventPublisher;
     private CallRoomService service;
 
     @BeforeEach
@@ -72,6 +74,7 @@ class CallRoomServiceTest {
         liveKitTokenService = mock(LiveKitTokenService.class);
         drawingStorageService = mock(DrawingStorageService.class);
         objectMapper = mock(ObjectMapper.class);
+        eventPublisher = mock(ApplicationEventPublisher.class);
 
         CallRoomProperties properties = new CallRoomProperties(
                 "http://localhost:5173/call/invites",
@@ -96,6 +99,7 @@ class CallRoomServiceTest {
                 liveKitTokenService,
                 drawingStorageService,
                 objectMapper,
+                eventPublisher,
                 new java.security.SecureRandom(),
                 Clock.fixed(NOW, ZoneOffset.UTC)
         );
@@ -185,6 +189,7 @@ class CallRoomServiceTest {
         Parent parent = saveParent(1, "Parent");
         Child child = saveChild(3, parent, "Child");
         CallRoom callRoom = saveCallRoom(15, child);
+        callRoom.activate(NOW);
         when(parentRepository.findById(1)).thenReturn(Optional.of(parent));
         when(callRoomRepository.findByIdAndChild_Parent_Id(15, 1)).thenReturn(Optional.of(callRoom));
 
@@ -193,6 +198,24 @@ class CallRoomServiceTest {
         assertThat(response.roomStatus()).isEqualTo(RoomStatus.ENDED);
         assertThat(response.endedAt()).isEqualTo(NOW);
         verify(redisService).releaseChildLock(3, 15);
+        verify(eventPublisher).publishEvent(new CallRoomEndedEvent(
+                15,
+                3,
+                CallRoomEndedEvent.EndSource.PARENT_REQUEST
+        ));
+    }
+
+    @Test
+    void doesNotRequestPostCallAnalysisWhenWaitingRoomEnds() {
+        Parent parent = saveParent(1, "Parent");
+        Child child = saveChild(3, parent, "Child");
+        CallRoom callRoom = saveCallRoom(15, child);
+        when(parentRepository.findById(1)).thenReturn(Optional.of(parent));
+        when(callRoomRepository.findByIdAndChild_Parent_Id(15, 1)).thenReturn(Optional.of(callRoom));
+
+        service.endCallRoom(1, 15);
+
+        verifyNoInteractions(eventPublisher);
     }
 
     @Test
@@ -490,6 +513,11 @@ class CallRoomServiceTest {
         verify(callRoomRepository).save(callRoom);
         verify(redisService).releaseChildLock(3, 15);
         verify(redisService).clearParticipants(15);
+        verify(eventPublisher).publishEvent(new CallRoomEndedEvent(
+                15,
+                3,
+                CallRoomEndedEvent.EndSource.LIVEKIT_WEBHOOK
+        ));
     }
 
     @Test
