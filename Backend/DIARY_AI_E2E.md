@@ -36,6 +36,31 @@ $env:AI_DIARY_BASE_URL = "http://127.0.0.1:8002"
 
 로컬 모델과 그림일기 API 실행은 [AI/diary/README.md](../AI/diary/README.md)를 따른다.
 
+## 자동 점검
+
+테스트 전용 `ACTIVE` 통화방에서 다음 스크립트를 실행하면 STT 입력부터 그림일기 상세 검증까지 순서대로 수행한다. 통화방을 실제로 종료하므로 운영 중인 통화방에는 사용하지 않는다.
+
+Access Token과 내부 API Key는 명령 인수나 파일에 넣지 않고 환경 변수로 전달한다.
+
+```powershell
+$env:DIARY_E2E_ACCESS_TOKEN = "부모 Access Token"
+$env:AI_INTERNAL_API_KEY = "32자 이상의 내부 전용 키"
+
+.\scripts\diary-ai-e2e.ps1 `
+  -CallRoomId 108 `
+  -ChildId 36 `
+  -StartUtteranceIndex 1 `
+  -PublicBaseUrl "https://dev.callmebaby.kro.kr" `
+  -InternalBaseUrl "http://localhost:8080" `
+  -ChildText "나는 공룡이 정말 좋아. 티라노사우루스 이야기를 더 하고 싶어." `
+  -ParentText "공룡 중에서 어떤 공룡을 가장 좋아하는지 이야기해 보자." `
+  -ParentMemo "공룡 이야기를 나눈 시간이 가장 즐거웠다고 했음"
+```
+
+이미 사용한 `utteranceIndex`와 겹치면 중복 오류가 발생한다. 기존 발화 다음 번호를 `StartUtteranceIndex`로 지정한다. 기본 토픽은 `DINOSAURS`이며 다른 토픽을 확인할 때는 `TopicKey`, `ChildText`, `ParentText`, `ParentMemo`를 함께 변경한다.
+
+성공 결과에는 `diaryId`, `COMPLETED` 상태, Unicode 코드 포인트 수, 생성 API 지연, 일기 본문이 표시된다. 스크립트는 응답에 `title`이 있거나 `body`가 비어 있거나 320자를 초과하면 실패한다.
+
 ## 1. 확정 STT 입력
 
 통화가 종료되기 전에 CHILD와 PARENT 발화를 각각 입력한다. `eventId`와 `utteranceIndex`는 통화방 안에서 고유해야 한다.
