@@ -39,6 +39,31 @@ function getFriendlyInviteError(error: unknown) {
     : error.message;
 }
 
+function formatInviteExpiry(value?: string) {
+  if (!value) return null;
+
+  const expiry = new Date(value);
+  if (Number.isNaN(expiry.getTime())) return null;
+
+  return `${expiry.toLocaleString("ko-KR", {
+    year: "numeric",
+    month: "long",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  })}까지 유효해요.`;
+}
+
+function closeInvitePage() {
+  window.close();
+
+  window.setTimeout(() => {
+    if (!window.closed) {
+      window.location.replace("about:blank");
+    }
+  }, 100);
+}
+
 export function CallInvitePage() {
   const { inviteToken } = useParams<{ inviteToken: string }>();
   const navigate = useNavigate();
@@ -109,6 +134,7 @@ export function CallInvitePage() {
 
   const isLoading = status === "loading";
   const isError = status === "error";
+  const formattedExpiry = formatInviteExpiry(invite?.expiresAt);
 
   return (
     <main className="child-room-page">
@@ -188,7 +214,7 @@ export function CallInvitePage() {
             <button
               className="child-room-secondary-button"
               type="button"
-              onClick={() => navigate(ROUTES.landing, { replace: true })}
+              onClick={closeInvitePage}
             >
               나중에 할래요
             </button>
@@ -210,9 +236,11 @@ export function CallInvitePage() {
             </button>
           </div>
 
-          <p className="child-room-note">
-            언제든 통화를 종료할 수 있어요.
-          </p>
+          <div className="child-room-note">
+            {formattedExpiry && invite?.expiresAt && (
+              <time dateTime={invite.expiresAt}>{formattedExpiry}</time>
+            )}
+          </div>
         </div>
       </section>
     </main>
