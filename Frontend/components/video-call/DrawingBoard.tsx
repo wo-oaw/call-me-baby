@@ -77,11 +77,30 @@ type DrawingMessage =
       type: "stroke-end";
       participant: DrawingParticipant;
     }
+  | {
+      type: "drawing-state-request";
+      participant: DrawingParticipant;
+    }
+  | {
+      type: "drawing-state";
+      participant: DrawingParticipant;
+      image: null;
+    }
+  | {
+      type: "drawing-image-chunk";
+      participant: DrawingParticipant;
+      transferId: string;
+      index: number;
+      total: number;
+      data: string;
+      replaceHistory: boolean;
+    }
   | { type: "drawing"; image: string }
   | { type: "clear" };
 
 const DRAWING_DATA_TOPIC = "callmebaby-drawing";
 const LEGACY_DRAWING_DATA_TOPIC = "callmebaby-tools";
+const DRAWING_IMAGE_CHUNK_SIZE = 10_000;
 type SaveStatus = "idle" | "saving" | "saved" | "error";
 
 const DRAWING_COLORS = [
@@ -125,6 +144,16 @@ export const DrawingBoard = forwardRef<DrawingBoardHandle, DrawingBoardProps>(
   const lastPointPercentRef = useRef({ x: 0, y: 0 });
   const historyRef = useRef<string[]>([]);
   const historyIndexRef = useRef(-1);
+  const imageTransfersRef = useRef(
+    new Map<
+      string,
+      {
+        chunks: Array<string | undefined>;
+        replaceHistory: boolean;
+        total: number;
+      }
+    >(),
+  );
   const [historyIndex, setHistoryIndex] = useState(-1);
   const [historyLength, setHistoryLength] = useState(0);
   const [tool, setTool] = useState<DrawingTool>("pen");
@@ -188,6 +217,12 @@ export const DrawingBoard = forwardRef<DrawingBoardHandle, DrawingBoardProps>(
     if (markDirty) markDrawingChanged();
   }, [markDrawingChanged, updateHistoryState]);
 
+  const resetHistoryFromCanvas = useCallback((markDirty = false) => {
+    historyRef.current = [];
+    updateHistoryState(-1, 0);
+    commitSnapshot(markDirty);
+  }, [commitSnapshot, updateHistoryState]);
+
   const drawSegment = useCallback(
     (
       from: DrawingPoint,
@@ -224,6 +259,50 @@ export const DrawingBoard = forwardRef<DrawingBoardHandle, DrawingBoardProps>(
     [],
   );
 
+  const sendDrawingImage = useCallback((
+    image: string,
+    replaceHistory = false,
+  ) => {
+    const transferId =
+      typeof crypto !== "undefined" && "randomUUID" in crypto
+        ? crypto.randomUUID()
+        : `${localDrawingParticipant}-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    const total = Math.ceil(image.length / DRAWING_IMAGE_CHUNK_SIZE);
+
+    for (let index = 0; index < total; index += 1) {
+      sendDrawingMessage({
+        type: "drawing-image-chunk",
+        participant: localDrawingParticipant,
+        transferId,
+        index,
+        total,
+        data: image.slice(
+          index * DRAWING_IMAGE_CHUNK_SIZE,
+          (index + 1) * DRAWING_IMAGE_CHUNK_SIZE,
+        ),
+        replaceHistory,
+      });
+    }
+  }, [localDrawingParticipant, sendDrawingMessage]);
+
+  const sendCurrentDrawingState = useCallback(() => {
+    const canvas = canvasRef.current;
+    if (canvas && hasDrawingRef.current) {
+      sendDrawingImage(canvas.toDataURL("image/png"), true);
+      return;
+    }
+
+    sendDrawingMessage({
+      type: "drawing-state",
+      participant: localDrawingParticipant,
+      image: null,
+    });
+  }, [
+    localDrawingParticipant,
+    sendDrawingImage,
+    sendDrawingMessage,
+  ]);
+
   useEffect(() => {
     const handleData = (
       payload: Uint8Array,
@@ -239,6 +318,11 @@ export const DrawingBoard = forwardRef<DrawingBoardHandle, DrawingBoardProps>(
           "participant" in message &&
           message.participant !== remoteDrawingParticipant
         ) {
+          return;
+        }
+
+        if (message.type === "drawing-state-request") {
+          if (viewerRole === "PARENT") sendCurrentDrawingState();
           return;
         }
 
@@ -293,7 +377,77 @@ export const DrawingBoard = forwardRef<DrawingBoardHandle, DrawingBoardProps>(
         const context = canvas?.getContext("2d");
         if (!canvas || !context) return;
 
-        if (message.type === "clear") {
+        if (message.type === "drawing-image-chunk") {
+          if (
+            typeof message.transferId !== "string" ||
+            !Number.isInteger(message.index) ||
+            !Number.isInteger(message.total) ||
+            message.index < 0 ||
+            message.total < 1 ||
+            message.index >= message.total ||
+            message.total > 200 ||
+            typeof message.data !== "string" ||
+            typeof message.replaceHistory !== "boolean" ||
+            (message.replaceHistory && viewerRole === "PARENT")
+          ) {
+            return;
+          }
+
+          if (
+            !imageTransfersRef.current.has(message.transferId) &&
+            imageTransfersRef.current.size >= 4
+          ) {
+            const oldestTransferId =
+              imageTransfersRef.current.keys().next().value;
+            if (typeof oldestTransferId === "string") {
+              imageTransfersRef.current.delete(oldestTransferId);
+            }
+          }
+
+          const transfer =
+            imageTransfersRef.current.get(message.transferId) ??
+            {
+              chunks: Array.from(
+                { length: message.total },
+                () => undefined,
+              ),
+              replaceHistory: message.replaceHistory,
+              total: message.total,
+            };
+          if (
+            transfer.total !== message.total ||
+            transfer.replaceHistory !== message.replaceHistory
+          ) {
+            return;
+          }
+          transfer.chunks[message.index] = message.data;
+          imageTransfersRef.current.set(message.transferId, transfer);
+          if (transfer.chunks.some((chunk) => chunk === undefined)) {
+            return;
+          }
+
+          imageTransfersRef.current.delete(message.transferId);
+          const imageSource = transfer.chunks.join("");
+          if (canvas.toDataURL("image/png") === imageSource) return;
+
+          const image = new Image();
+          image.onload = () => {
+            context.clearRect(0, 0, canvas.width, canvas.height);
+            context.drawImage(image, 0, 0, canvas.width, canvas.height);
+            hasDrawingRef.current = true;
+            if (message.replaceHistory) {
+              resetHistoryFromCanvas(false);
+            } else {
+              commitSnapshot(viewerRole === "PARENT");
+            }
+          };
+          image.src = imageSource;
+        } else if (message.type === "drawing-state") {
+          if (viewerRole === "PARENT") return;
+          context.clearRect(0, 0, canvas.width, canvas.height);
+          hasDrawingRef.current = false;
+          resetHistoryFromCanvas(false);
+        } else if (message.type === "clear") {
           context.clearRect(0, 0, canvas.width, canvas.height);
           hasDrawingRef.current = false;
           commitSnapshot();
@@ -301,8 +455,6 @@ export const DrawingBoard = forwardRef<DrawingBoardHandle, DrawingBoardProps>(
           const image = new Image();
           image.onload = () => {
             context.clearRect(0, 0, canvas.width, canvas.height);
-            context.fillStyle = "#ffffff";
-            context.fillRect(0, 0, canvas.width, canvas.height);
             context.drawImage(image, 0, 0, canvas.width, canvas.height);
             hasDrawingRef.current = true;
             commitSnapshot();
@@ -314,11 +466,43 @@ export const DrawingBoard = forwardRef<DrawingBoardHandle, DrawingBoardProps>(
       }
     };
 
-    room.on(RoomEvent.DataReceived, handleData);
-    return () => {
-      room.off(RoomEvent.DataReceived, handleData);
+    const synchronizeDrawing = () => {
+      if (viewerRole === "PARENT") {
+        sendCurrentDrawingState();
+      } else {
+        sendDrawingMessage({
+          type: "drawing-state-request",
+          participant: localDrawingParticipant,
+        });
+      }
     };
-  }, [commitSnapshot, drawSegment, remoteDrawingParticipant, room]);
+
+    room.on(RoomEvent.DataReceived, handleData);
+    room.on(RoomEvent.Connected, synchronizeDrawing);
+    room.on(RoomEvent.ParticipantConnected, synchronizeDrawing);
+    room.on(RoomEvent.Reconnected, synchronizeDrawing);
+    const retryTimers = [0, 450, 1500].map((delay) =>
+      window.setTimeout(synchronizeDrawing, delay),
+    );
+    return () => {
+      retryTimers.forEach((timer) => window.clearTimeout(timer));
+      room.off(RoomEvent.DataReceived, handleData);
+      room.off(RoomEvent.Connected, synchronizeDrawing);
+      room.off(RoomEvent.ParticipantConnected, synchronizeDrawing);
+      room.off(RoomEvent.Reconnected, synchronizeDrawing);
+    };
+  }, [
+    commitSnapshot,
+    drawSegment,
+    localDrawingParticipant,
+    remoteDrawingParticipant,
+    resetHistoryFromCanvas,
+    room,
+    sendCurrentDrawingState,
+    sendDrawingImage,
+    sendDrawingMessage,
+    viewerRole,
+  ]);
 
   const restoreSnapshot = useCallback((index: number) => {
     const canvas = canvasRef.current;
@@ -332,12 +516,13 @@ export const DrawingBoard = forwardRef<DrawingBoardHandle, DrawingBoardProps>(
     image.onload = () => {
       context.clearRect(0, 0, canvas.width, canvas.height);
       context.drawImage(image, 0, 0, canvas.width, canvas.height);
+      sendDrawingImage(snapshot);
     };
     image.src = snapshot;
     hasDrawingRef.current = index > 0;
     updateHistoryState(index, historyRef.current.length);
     markDrawingChanged();
-  }, [markDrawingChanged, updateHistoryState]);
+  }, [markDrawingChanged, sendDrawingImage, updateHistoryState]);
 
   useLayoutEffect(() => {
     const canvas = canvasRef.current;
