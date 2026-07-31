@@ -1895,7 +1895,7 @@
   position: absolute;
   top: 346px;
   left: 0;
-  width: 100%;
+  width: 700px;
   min-height: 82px;
   margin: 0;
   padding: 0 24px;
@@ -1911,8 +1911,9 @@
   position: absolute;
   top: 466px;
   left: 0;
+  grid-template-columns: repeat(2, 335px);
   gap: 30px;
-  width: 100%;
+  width: 700px;
   margin: 0;
   padding: 0;
 }
@@ -1932,7 +1933,7 @@
   position: absolute;
   top: 556px;
   left: 0;
-  width: 100%;
+  width: 700px;
   min-height: 0;
   margin: 0;
   font-size: 17px;
@@ -1984,15 +1985,19 @@
 
   .child-room-page.is-entry .child-room-info {
     top: 316px;
+    width: 100%;
   }
 
   .child-room-page.is-entry .child-room-actions {
     top: 420px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 18px;
+    width: 100%;
   }
 
   .child-room-page.is-entry .child-room-note {
     top: 500px;
+    width: 100%;
   }
 }
 
@@ -2090,6 +2095,7 @@
   }
 
   .child-room-page.is-entry .child-room-info {
+    width: 100%;
     min-height: 68px;
     margin-top: 20px;
     padding: 0 16px;
@@ -2097,11 +2103,14 @@
   }
 
   .child-room-page.is-entry .child-room-actions {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
     gap: 10px;
     margin-top: 24px;
   }
 
   .child-room-page.is-entry .child-room-note {
+    width: 100%;
     margin-top: 16px;
     font-size: 13px;
   }
