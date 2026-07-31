@@ -14,7 +14,6 @@ export type DiarySummary = {
   childName: string;
   childProfileImageKey: string | null;
   diaryDate: string;
-  title: string | null;
   body: string | null;
   diaryStatus: DiaryStatus;
   drawingUrl: string | null;
@@ -94,7 +93,6 @@ function parseDiarySummary(value: unknown): DiarySummary {
     typeof value.childName !== "string" ||
     !isNullableString(value.childProfileImageKey) ||
     typeof value.diaryDate !== "string" ||
-    !isNullableString(value.title) ||
     !isNullableString(value.body) ||
     !isNullableString(value.drawingUrl) ||
     typeof value.hasMemo !== "boolean" ||
@@ -115,7 +113,6 @@ function parseDiarySummary(value: unknown): DiarySummary {
     childName: value.childName,
     childProfileImageKey: value.childProfileImageKey,
     diaryDate: value.diaryDate,
-    title: value.title,
     body: value.body,
     diaryStatus: parseDiaryStatus(value.diaryStatus),
     drawingUrl: value.drawingUrl,

@@ -99,7 +99,7 @@ class DiaryControllerTest {
         callRoom.end(Instant.parse("2026-07-28T05:00:00Z"));
         callRoomRepository.saveAndFlush(callRoom);
         Diary diary = Diary.create(callRoom, LocalDate.of(2026, 7, 28));
-        diary.complete("Existing title", "Existing body");
+        diary.complete("Existing body");
         diaryRepository.save(diary);
 
         mockMvc.perform(post("/api/call-rooms/{callRoomId}/diary-generation", callRoom.getId())
@@ -364,6 +364,8 @@ class DiaryControllerTest {
                 .andExpect(jsonPath("$.success").value(true))
                 .andExpect(jsonPath("$.data.totalElements").value(2))
                 .andExpect(jsonPath("$.data.items[0].id").value(newerDiary.getId()))
+                .andExpect(jsonPath("$.data.items[0].title").doesNotExist())
+                .andExpect(jsonPath("$.data.items[0].body").value("Newer Diary"))
                 .andExpect(jsonPath("$.data.items[0].drawingUrl").value("https://s3.example.com/newer-drawing.png"))
                 .andExpect(jsonPath("$.data.items[1].drawingUrl").value(nullValue()))
                 .andExpect(jsonPath("$.data.items[1].id").value(olderDiary.getId()));
@@ -508,6 +510,8 @@ class DiaryControllerTest {
                 .andExpect(jsonPath("$.data.callRoomId").value(diary.getCallRoom().getId()))
                 .andExpect(jsonPath("$.data.childId").value(child.getId()))
                 .andExpect(jsonPath("$.data.childName").value("Diary Detail Child"))
+                .andExpect(jsonPath("$.data.title").doesNotExist())
+                .andExpect(jsonPath("$.data.body").value("Detail Diary"))
                 .andExpect(jsonPath("$.data.drawingUrl").value("https://s3.example.com/detail-drawing.png"))
                 .andExpect(jsonPath("$.data.diaryStatus").value("COMPLETED"))
                 .andExpect(jsonPath("$.data.callStartedAt").value("2026-07-21T03:00:00Z"))
@@ -690,10 +694,10 @@ class DiaryControllerTest {
                 .andExpect(jsonPath("$.error.code").value("INVALID_REQUEST"));
     }
 
-    private Diary saveDiary(Child child, LocalDate diaryDate, String title) {
+    private Diary saveDiary(Child child, LocalDate diaryDate, String body) {
         CallRoom callRoom = callRoomRepository.save(CallRoom.create(child));
         Diary diary = Diary.create(callRoom, diaryDate);
-        diary.complete(title, "Generated diary body");
+        diary.complete(body);
         return diaryRepository.save(diary);
     }
 

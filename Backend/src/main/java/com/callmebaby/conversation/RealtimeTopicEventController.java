@@ -19,7 +19,7 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-/** LiveKit Agent의 확정 아이 STT 수신 */
+/** LiveKit Agent의 확정 STT 수신 */
 @Validated
 @RestController
 @RequestMapping("/internal/call-rooms")

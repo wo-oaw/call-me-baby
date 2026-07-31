@@ -1539,7 +1539,7 @@ components:
           items: { $ref: '#/components/schemas/Suggestion' }
     DiarySummary:
       type: object
-      required: [id, callRoomId, childId, childName, childProfileImageKey, diaryDate, title, body, diaryStatus, drawingUrl, hasMemo, callStartedAt, callEndedAt, callDurationSeconds]
+      required: [id, callRoomId, childId, childName, childProfileImageKey, diaryDate, body, diaryStatus, drawingUrl, hasMemo, callStartedAt, callEndedAt, callDurationSeconds]
       properties:
         id: { type: integer, format: int32, minimum: 1 }
         callRoomId: { type: integer, format: int32, minimum: 1 }
@@ -1547,8 +1547,7 @@ components:
         childName: { type: string, maxLength: 100 }
         childProfileImageKey: { type: [string, 'null'], maxLength: 500 }
         diaryDate: { type: string, format: date }
-        title: { type: [string, 'null'], maxLength: 100 }
-        body: { type: [string, 'null'] }
+        body: { type: [string, 'null'], maxLength: 320 }
         diaryStatus: { type: string, enum: [PENDING, PROCESSING, COMPLETED, FAILED, CONFIRMED] }
         drawingUrl: { type: [string, 'null'], format: uri }
         hasMemo: { type: boolean }
@@ -1568,7 +1567,7 @@ components:
         totalPages: { type: integer, minimum: 0 }
     Diary:
       type: object
-      required: [id, callRoomId, childId, childName, childProfileImageKey, diaryDate, title, body, diaryStatus, drawingUrl, hasMemo, callStartedAt, callEndedAt, callDurationSeconds, memoContent]
+      required: [id, callRoomId, childId, childName, childProfileImageKey, diaryDate, body, diaryStatus, drawingUrl, hasMemo, callStartedAt, callEndedAt, callDurationSeconds, memoContent]
       properties:
         id: { type: integer, format: int32, minimum: 1 }
         callRoomId: { type: integer, format: int32, minimum: 1 }
@@ -1576,8 +1575,7 @@ components:
         childName: { type: string, maxLength: 100 }
         childProfileImageKey: { type: [string, 'null'], maxLength: 500 }
         diaryDate: { type: string, format: date }
-        title: { type: [string, 'null'], maxLength: 100 }
-        body: { type: [string, 'null'] }
+        body: { type: [string, 'null'], maxLength: 320 }
         diaryStatus: { type: string, enum: [PENDING, PROCESSING, COMPLETED, FAILED, CONFIRMED] }
         drawingUrl: { type: [string, 'null'], format: uri }
         hasMemo: { type: boolean }

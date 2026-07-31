@@ -24,6 +24,7 @@ import org.springframework.web.client.RestClientException;
 public class DiaryAiGenerator implements DiaryGenerator {
     private static final Logger log = LoggerFactory.getLogger(DiaryAiGenerator.class);
     private static final String GENERATE_PATH = "/internal/ai/diaries/generate";
+    private static final int MAX_BODY_CHARACTERS = 320;
 
     private final RestClient restClient;
     private final SttTranscriptStore sttTranscriptStore;
@@ -80,8 +81,7 @@ public class DiaryAiGenerator implements DiaryGenerator {
                     .body(request)
                     .retrieve()
                     .body(DiaryGenerateResponse.class);
-            if (response == null || !response.success() || response.data() == null
-                    || response.data().body() == null || response.data().body().isBlank()) {
+            if (!isValid(response, requestId)) {
                 throw unavailable();
             }
             log.info(
@@ -91,7 +91,7 @@ public class DiaryAiGenerator implements DiaryGenerator {
                     response.data().latencyMs(),
                     response.data().fallbackUsed()
             );
-            return new DiaryGenerationResult(null, response.data().body());
+            return new DiaryGenerationResult(response.data().body());
         } catch (RestClientException exception) {
             log.warn(
                     "event=diary_ai_generation_failed requestId={} callRoomId={} errorType={}",
@@ -101,6 +101,20 @@ public class DiaryAiGenerator implements DiaryGenerator {
             );
             throw unavailable();
         }
+    }
+
+    /** AI 응답 검증 */
+    private boolean isValid(DiaryGenerateResponse response, String requestId) {
+        if (response == null
+                || !response.success()
+                || response.data() == null
+                || !requestId.equals(response.data().requestId())
+                || response.data().body() == null
+                || response.data().body().isBlank()) {
+            return false;
+        }
+        return response.data().body().codePointCount(0, response.data().body().length())
+                <= MAX_BODY_CHARACTERS;
     }
 
     private List<SelectedTopic> selectedTopics(Integer callRoomId, Integer childId) {

@@ -129,6 +129,49 @@ class AiTopicClientTest {
     }
 
     @Test
+    void readsTopicSessionSnapshot() {
+        server.expect(once(), requestTo("http://ai.test/internal/ai/topic-sessions/15?childId=7"))
+                .andExpect(method(HttpMethod.GET))
+                .andRespond(withSuccess("""
+                        {
+                          "success": true,
+                          "data": {
+                            "schemaVersion": "1.0",
+                            "callRoomId": 15,
+                            "childId": 7,
+                            "topics": [
+                              {
+                                "topicKey": "DINOSAURS",
+                                "topicName": "공룡",
+                                "realtimeDecisionCounts": {"CONTINUE": 1, "SKIP": 0, "NONE": 0},
+                                "evidenceUtteranceIndexes": [1, 3]
+                              },
+                              {
+                                "topicKey": "SPACE",
+                                "topicName": "우주",
+                                "realtimeDecisionCounts": {"CONTINUE": 0, "SKIP": 1, "NONE": 0},
+                                "evidenceUtteranceIndexes": [2]
+                              }
+                            ]
+                          },
+                          "error": null
+                        }
+                        """, MediaType.APPLICATION_JSON));
+
+        AiTopicClient.TopicSessionSnapshot snapshot = client.getSnapshot(15, 7);
+
+        assertThat(snapshot.callRoomId()).isEqualTo(15);
+        assertThat(snapshot.childId()).isEqualTo(7);
+        assertThat(snapshot.topics()).hasSize(2);
+        assertThat(snapshot.topics().getFirst()).satisfies(topic -> {
+            assertThat(topic.topicKey()).isEqualTo("DINOSAURS");
+            assertThat(topic.realtimeDecisionCounts()).containsEntry("CONTINUE", 1);
+            assertThat(topic.evidenceUtteranceIndexes()).containsExactly(1, 3);
+        });
+        server.verify();
+    }
+
+    @Test
     void requestsQuestionsAndValidatesAiResponse() {
         server.expect(once(), requestTo("http://ai.test/internal/ai/topic-sessions/15/questions"))
                 .andExpect(method(HttpMethod.POST))

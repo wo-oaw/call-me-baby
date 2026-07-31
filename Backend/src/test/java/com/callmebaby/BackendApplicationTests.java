@@ -120,7 +120,7 @@ class BackendApplicationTests {
         ));
         CallRoom callRoom = callRoomRepository.save(CallRoom.create(child));
         Diary diary = diaryRepository.save(Diary.create(callRoom, LocalDate.of(2026, 7, 23)));
-        diary.complete("A Test Diary", "A generated diary body");
+        diary.complete("A generated diary body");
         diary.saveMemo("A parent memo");
         diaryRepository.saveAndFlush(diary);
 
@@ -173,7 +173,10 @@ class BackendApplicationTests {
         assertFalse(diaryRepository
                 .findByIdAndCallRoom_Child_Parent_Id(otherDiary.getId(), parent.getId())
                 .isPresent());
-        assertEquals("A Test Diary", diaryRepository.findById(diary.getId()).orElseThrow().getTitle());
+        assertEquals(
+                "A generated diary body",
+                diaryRepository.findById(diary.getId()).orElseThrow().getBody()
+        );
         assertTrue(diaryRepository.findById(diary.getId()).orElseThrow().hasMemo());
         diary.deleteMemo();
         diaryRepository.saveAndFlush(diary);

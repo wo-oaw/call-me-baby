@@ -37,9 +37,6 @@ public class Diary {
     @JoinColumn(name = "call_room_id", nullable = false)
     private CallRoom callRoom;
 
-    @Column(name = "title", nullable = true, length = 100)
-    private String title;
-
     @Column(name = "body", nullable = true, columnDefinition = "TEXT")
     private String body;
 
@@ -69,8 +66,7 @@ public class Diary {
         this.diaryStatus = DiaryStatus.PROCESSING;
     }
 
-    public void complete(String title, String body) {
-        this.title = title;
+    public void complete(String body) {
         this.body = body;
         this.diaryStatus = DiaryStatus.COMPLETED;
     }
