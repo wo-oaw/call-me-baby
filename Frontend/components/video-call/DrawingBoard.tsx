@@ -1038,8 +1038,6 @@ export const DrawingBoard = forwardRef<DrawingBoardHandle, DrawingBoardProps>(
           defaultBottom={96}
           defaultSize={{ height: 154, width: 760 }}
           label="그림 팔레트"
-          minSize={{ height: 112, width: 420 }}
-          resizable
           storageKey="callmebaby-drawing-palette"
         >
           <div aria-label="그림 도구" className="call-drawing-toolbar-content" role="toolbar">

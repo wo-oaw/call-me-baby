@@ -55,6 +55,12 @@ function formatInviteExpiry(value?: string) {
 
 function closeInvitePage() {
   window.close();
+
+  window.setTimeout(() => {
+    if (!window.closed) {
+      window.location.replace("about:blank");
+    }
+  }, 100);
 }
 
 export function CallInvitePage() {
@@ -142,8 +148,6 @@ export function CallInvitePage() {
   const isError = status === "error";
   const isJoinError = isError && errorKind === "join" && Boolean(invite);
   const formattedExpiry = formatInviteExpiry(invite?.expiresAt);
-  const parentName = invite?.parentName?.trim() || "보호자";
-  const parentInitial = parentName.slice(0, 1);
 
   if (pageEnded) {
     return (
@@ -172,11 +176,7 @@ export function CallInvitePage() {
   }
 
   return (
-    <main
-      className="child-room-page"
-      data-error-kind={errorKind ?? undefined}
-      data-status={status}
-    >
+    <main className="child-room-page is-entry">
       <header className="child-room-header">
         <img
           className="child-room-logo"
@@ -186,19 +186,9 @@ export function CallInvitePage() {
         <div className="child-room-safe-badge">
           <img src={CHILD_ROOM_ASSETS.safe} alt="" />
           <span className="child-room-safe-label-full">
-            {isError && !isJoinError
-              ? "확인되지 않은 초대 링크"
-              : isLoading
-                ? "초대 링크 확인 중"
-                : "보호자가 보낸 안전한 초대 링크"}
+            보호자가 보낸 안전한 초대 링크
           </span>
-          <span className="child-room-safe-label-short">
-            {isError && !isJoinError
-              ? "링크 확인 필요"
-              : isLoading
-                ? "확인 중"
-                : "안전한 초대 링크"}
-          </span>
+          <span className="child-room-safe-label-short">안전한 초대 링크</span>
         </div>
       </header>
 
@@ -206,108 +196,59 @@ export function CallInvitePage() {
 
       <section
         className="child-room-dialog"
-        aria-busy={isLoading || status === "joining"}
+        role="dialog"
+        aria-modal="true"
         aria-labelledby="child-room-title"
         aria-describedby="child-room-description"
       >
         <div className="child-room-character">
-          <span className="child-room-character-badge">
-            <span aria-hidden="true" />
-            {isError
-              ? isJoinError
-                ? "연결 다시 시도"
-                : "링크 확인 필요"
-              : isLoading
-                ? "안전 확인 중"
-                : "영상통화 준비 완료"}
-          </span>
           <img src={CHILD_ROOM_ASSETS.character} alt="" />
-          <div className="child-room-character-copy">
-            <p>
-              {isError
-                ? isJoinError
-                  ? "연결이 잠깐 멈췄어"
-                  : "새 초대 링크가 필요해"
-                : isLoading
-                  ? "잠깐만 기다려 줘"
-                  : getWelcomeMessage(invite?.childName)}
-            </p>
-            <span>
-              {isError
-                ? isJoinError
-                  ? "같은 초대로 다시 연결할 수 있어."
-                  : "보호자에게 새 링크를 부탁해 줘."
-                : isLoading
-                  ? "보호자가 보낸 링크인지 살펴보고 있어."
-                  : "준비가 되면 노란 버튼을 눌러 줘!"}
-            </span>
-          </div>
+          <p>{getWelcomeMessage(invite?.childName)}</p>
         </div>
 
         <div className="child-room-content">
-          <span className="child-room-pill" role="status">
-            <img src={CHILD_ROOM_ASSETS.safe} alt="" />
-            {isError
-              ? isJoinError
-                ? "안전한 초대 · 연결 재시도"
-                : "초대 링크를 다시 확인해 주세요"
-              : isLoading
-                ? "안전한 초대 링크 확인 중"
-                : "안전한 영상통화 초대"}
-          </span>
-
-          <div className="child-room-inviter">
-            <span className="child-room-inviter-avatar" aria-hidden="true">
-              {isLoading ? "…" : parentInitial}
-            </span>
-            <span className="child-room-inviter-copy">
-              <small>
-                {isError && !isJoinError ? "링크 상태" : "나를 초대한 사람"}
-              </small>
-              <strong>
-                {isError && !isJoinError
-                  ? "초대 정보를 확인할 수 없어요"
-                  : isLoading
-                    ? "초대 보낸 사람을 확인하고 있어요"
-                    : `${parentName}님이 기다리고 있어요`}
-              </strong>
-            </span>
-          </div>
+          <span className="child-room-pill">초대 링크</span>
 
           <h1 id="child-room-title">
-            {isJoinError ? (
-              <>영상통화 연결을 다시 시도할까요?</>
-            ) : isError ? (
-              <>초대 링크를 확인할 수 없어요</>
+            {isError ? (
+              <>초대 링크를<br />확인할 수 없어요</>
             ) : isLoading ? (
-              <>안전한 초대 링크를 확인하고 있어요</>
+              <>안전한 초대 링크를<br />확인하고 있어요</>
             ) : (
-              <>보호자와 영상통화를 시작해 볼까요?</>
+              <>링크로 영상통화를<br />연결할까요?</>
             )}
           </h1>
 
           <p className="child-room-description" id="child-room-description">
-            {isJoinError ? (
-              errorMessage ?? "연결이 잠시 끊겼어요. 다시 시도해 주세요."
-            ) : isError ? (
-              errorMessage ?? "초대 링크가 만료되었거나 올바르지 않아요."
+            {isError ? (
+              <>
+                {errorMessage ?? "초대 링크가 만료되었거나 올바르지 않아요."}
+                <br />
+                {isJoinError
+                  ? "잠시 후 다시 연결해 주세요."
+                  : "보호자에게 새 링크를 부탁해 주세요."}
+              </>
             ) : isLoading ? (
-              "확인이 끝나면 바로 통화를 연결할 수 있어요. 잠시만 기다려 주세요."
+              <>
+                보호자가 보내준 링크인지 살펴보고 있어요.
+                <br />
+                잠시만 기다려 주세요.
+              </>
             ) : (
-              "카메라와 마이크는 통화 중 언제든 끄거나 켤 수 있어요."
+              <>
+                보호자가 보내준 안전한 링크예요.
+                <br />
+                연결하면 바로 영상통화를 시작할 수 있어요.
+              </>
             )}
           </p>
 
           <div className="child-room-info">
-            <img src={CHILD_ROOM_ASSETS.safe} alt="" />
+            <span aria-hidden="true">●</span>
             <p>
               {isError
-                ? isJoinError
-                  ? "초대 링크는 확인됐어요. 연결만 다시 시도해 주세요."
-                  : "개인정보 보호를 위해 확인된 링크로만 연결해요."
-                : isLoading
-                  ? "보호자가 보낸 링크인지 안전하게 확인하고 있어요."
-                  : "로그인 없이 이 초대 링크로만 안전하게 입장해요."}
+                ? "개인정보 보호를 위해 확인된 링크로만 연결해요."
+                : "연결 버튼을 누르면 보호자와 바로 만나요."}
             </p>
           </div>
 
@@ -315,14 +256,13 @@ export function CallInvitePage() {
             <button
               className="child-room-secondary-button"
               type="button"
-              onClick={finishInvitePage}
+              onClick={closeInvitePage}
             >
               나중에 할래요
             </button>
             <button
               className="child-room-primary-button"
               type="button"
-              aria-busy={status === "joining"}
               disabled={isLoading || status === "joining"}
               onClick={
                 isError && !isJoinError

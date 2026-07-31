@@ -1,4 +1,5 @@
 import { Navigate, Route, Routes } from "react-router-dom";
+import { useAuth } from "../auth/AuthContext";
 import { PageLayout } from "../components/layout/PageLayout";
 import { ROUTES, ROUTE_PATTERNS } from "../constants/routes";
 import { CallPreparePage } from "../pages/CallPreparePage";
@@ -22,6 +23,21 @@ import { ProtectedRoute } from "./ProtectedRoute";
 const isChildPreviewMode =
   import.meta.env.DEV && import.meta.env.MODE === "child";
 
+function LandingRoute() {
+  const { status } = useAuth();
+
+  if (isChildPreviewMode) {
+    return <Navigate to={ROUTES.childRoom("demo")} replace />;
+  }
+  if (status === "loading") {
+    return null;
+  }
+  if (status === "authenticated") {
+    return <Navigate to={ROUTES.home} replace />;
+  }
+  return <LandingPage />;
+}
+
 export function AppRoutes() {
   return (
     <Routes>
@@ -36,16 +52,7 @@ export function AppRoutes() {
       </Route>
 
       <Route element={<PageLayout />}>
-        <Route
-          index
-          element={
-            isChildPreviewMode ? (
-              <Navigate to={ROUTES.childRoom("demo")} replace />
-            ) : (
-              <LandingPage />
-            )
-          }
-        />
+        <Route index element={<LandingRoute />} />
         <Route element={<ProtectedRoute />}>
           <Route path={ROUTES.home} element={<HomePage />} />
           <Route path={ROUTES.children} element={<ChildrenPage />} />

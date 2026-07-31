@@ -22,7 +22,6 @@ type PanelSize = {
 
 type StoredPanelState = {
   position?: PanelPoint;
-  size?: PanelSize;
 };
 
 type FloatingPanelProps = {
@@ -31,16 +30,13 @@ type FloatingPanelProps = {
   defaultBottom?: number;
   defaultSize?: PanelSize;
   label: string;
-  minSize?: PanelSize;
   narrowTop?: number;
-  resizable?: boolean;
   storageKey: string;
 };
 
 const VIEWPORT_MARGIN = 12;
 const KEYBOARD_STEP = 12;
 const KEYBOARD_STEP_LARGE = 32;
-const DEFAULT_MIN_SIZE: PanelSize = { width: 280, height: 88 };
 
 function clamp(value: number, minimum: number, maximum: number) {
   return Math.min(Math.max(value, minimum), Math.max(minimum, maximum));
@@ -48,21 +44,12 @@ function clamp(value: number, minimum: number, maximum: number) {
 
 function clampSize(
   size: PanelSize,
-  minimum: PanelSize,
   viewportWidth = window.innerWidth,
   viewportHeight = window.innerHeight,
 ) {
   return {
-    width: clamp(
-      size.width,
-      Math.min(minimum.width, viewportWidth - VIEWPORT_MARGIN * 2),
-      viewportWidth - VIEWPORT_MARGIN * 2,
-    ),
-    height: clamp(
-      size.height,
-      Math.min(minimum.height, viewportHeight - VIEWPORT_MARGIN * 2),
-      viewportHeight - VIEWPORT_MARGIN * 2,
-    ),
+    width: Math.min(size.width, viewportWidth - VIEWPORT_MARGIN * 2),
+    height: Math.min(size.height, viewportHeight - VIEWPORT_MARGIN * 2),
   };
 }
 
@@ -95,140 +82,82 @@ function readStoredState(storageKey: string): StoredPanelState | null {
   }
 }
 
+function isInteractiveTarget(target: EventTarget | null) {
+  return target instanceof Element && Boolean(
+    target.closest(
+      "button, a, input, textarea, select, option, [role='button'], [role='slider'], [data-floating-no-drag]",
+    ),
+  );
+}
+
 export function FloatingPanel({
   children,
   className = "",
   defaultBottom = 20,
   defaultSize,
   label,
-  minSize = DEFAULT_MIN_SIZE,
   narrowTop,
-  resizable = false,
   storageKey,
 }: FloatingPanelProps) {
   const panelRef = useRef<HTMLDivElement>(null);
   const positionRef = useRef<PanelPoint | null>(null);
-  const sizeRef = useRef<PanelSize | null>(null);
   const dragRef = useRef<{
     pointerId: number;
     startPointer: PanelPoint;
     startPosition: PanelPoint;
   } | null>(null);
-  const resizeRef = useRef<{
-    pointerId: number;
-    startPointer: PanelPoint;
-    startSize: PanelSize;
-  } | null>(null);
   const narrowModeRef = useRef(
     typeof window !== "undefined" && window.innerWidth <= 820,
   );
   const [position, setPositionState] = useState<PanelPoint | null>(null);
-  const [size, setSizeState] = useState<PanelSize | null>(null);
-  const defaultHeight = defaultSize?.height;
-  const defaultWidth = defaultSize?.width;
-  const minHeight = minSize.height;
-  const minWidth = minSize.width;
+  const [dragging, setDragging] = useState(false);
 
   const setPosition = useCallback((next: PanelPoint) => {
     positionRef.current = next;
     setPositionState(next);
   }, []);
 
-  const setSize = useCallback((next: PanelSize | null) => {
-    sizeRef.current = next;
-    setSizeState(next);
-  }, []);
-
   const getRenderedSize = useCallback((): PanelSize => {
     const rect = panelRef.current?.getBoundingClientRect();
-    return sizeRef.current ?? {
-      width: rect?.width ?? minWidth,
-      height: rect?.height ?? minHeight,
+    const measured = {
+      width: rect?.width || defaultSize?.width || 0,
+      height: rect?.height || defaultSize?.height || 0,
     };
-  }, [minHeight, minWidth]);
+    return clampSize(measured);
+  }, [defaultSize?.height, defaultSize?.width]);
+
+  const getDefaultPosition = useCallback((size: PanelSize) => {
+    const useNarrowPlacement =
+      narrowTop !== undefined && window.innerWidth <= 820;
+    return clampPosition({
+      x: (window.innerWidth - size.width) / 2,
+      y: useNarrowPlacement
+        ? narrowTop
+        : window.innerHeight - defaultBottom - size.height,
+    }, size);
+  }, [defaultBottom, narrowTop]);
 
   const resetPlacement = useCallback(() => {
     const panel = panelRef.current;
     if (!panel) return;
-
-    const nextSize = resizable &&
-        defaultHeight !== undefined &&
-        defaultWidth !== undefined
-      ? clampSize(
-          { height: defaultHeight, width: defaultWidth },
-          { height: minHeight, width: minWidth },
-        )
-      : sizeRef.current;
-    if (resizable && nextSize) setSize(nextSize);
-
-    const renderedSize = nextSize ?? {
-      width: panel.getBoundingClientRect().width,
-      height: panel.getBoundingClientRect().height,
-    };
-    const useNarrowPlacement =
-      narrowTop !== undefined && window.innerWidth <= 820;
-    setPosition(clampPosition({
-      x: (window.innerWidth - renderedSize.width) / 2,
-      y: useNarrowPlacement
-        ? narrowTop
-        : window.innerHeight - defaultBottom - renderedSize.height,
-    }, renderedSize));
-  }, [
-    defaultBottom,
-    defaultHeight,
-    defaultWidth,
-    minHeight,
-    minWidth,
-    narrowTop,
-    resizable,
-    setPosition,
-    setSize,
-  ]);
+    setPosition(getDefaultPosition(getRenderedSize()));
+  }, [getDefaultPosition, getRenderedSize, setPosition]);
 
   useLayoutEffect(() => {
-    const panel = panelRef.current;
-    if (!panel) return;
-
     const stored = readStoredState(storageKey);
-    const configuredSize =
-      defaultHeight !== undefined && defaultWidth !== undefined
-        ? { height: defaultHeight, width: defaultWidth }
-        : null;
-    const nextSize =
-      resizable && (stored?.size || configuredSize)
-        ? clampSize(
-            stored?.size ?? configuredSize!,
-            { height: minHeight, width: minWidth },
-          )
-        : null;
-    if (nextSize) setSize(nextSize);
-
-    const measured = nextSize ?? {
-      width: panel.getBoundingClientRect().width,
-      height: panel.getBoundingClientRect().height,
-    };
+    const measured = getRenderedSize();
     const useNarrowPlacement =
       narrowTop !== undefined && window.innerWidth <= 820;
-    const defaultPosition = {
-      x: (window.innerWidth - measured.width) / 2,
-      y: useNarrowPlacement
-        ? narrowTop
-        : window.innerHeight - defaultBottom - measured.height,
-    };
-    setPosition(clampPosition(
-      useNarrowPlacement ? defaultPosition : stored?.position ?? defaultPosition,
-      measured,
-    ));
+    setPosition(
+      useNarrowPlacement || !stored?.position
+        ? getDefaultPosition(measured)
+        : clampPosition(stored.position, measured),
+    );
   }, [
-    defaultBottom,
-    defaultHeight,
-    defaultWidth,
-    minHeight,
-    minWidth,
+    getDefaultPosition,
+    getRenderedSize,
     narrowTop,
-    resizable,
     setPosition,
-    setSize,
     storageKey,
   ]);
 
@@ -237,41 +166,23 @@ export function FloatingPanel({
     try {
       window.sessionStorage.setItem(
         storageKey,
-        JSON.stringify({
-          position,
-          size: resizable ? size ?? undefined : undefined,
-        } satisfies StoredPanelState),
+        JSON.stringify({ position } satisfies StoredPanelState),
       );
     } catch {
-      // 저장 공간을 사용할 수 없어도 현재 통화의 드래그 동작은 유지합니다.
+      // 저장 공간을 사용할 수 없어도 현재 통화의 드래그는 계속 동작합니다.
     }
-  }, [position, resizable, size, storageKey]);
+  }, [position, storageKey]);
 
   useEffect(() => {
     const keepInsideViewport = () => {
       const currentPosition = positionRef.current;
       if (!currentPosition) return;
 
-      let renderedSize = getRenderedSize();
-      if (resizable) {
-        renderedSize = clampSize(
-          renderedSize,
-          { height: minHeight, width: minWidth },
-        );
-        setSize(renderedSize);
-      }
+      const renderedSize = getRenderedSize();
       const isNarrow = window.innerWidth <= 820;
-      if (
-        narrowTop !== undefined &&
-        narrowModeRef.current !== isNarrow
-      ) {
+      if (narrowTop !== undefined && narrowModeRef.current !== isNarrow) {
         narrowModeRef.current = isNarrow;
-        setPosition(clampPosition({
-          x: (window.innerWidth - renderedSize.width) / 2,
-          y: isNarrow
-            ? narrowTop
-            : window.innerHeight - defaultBottom - renderedSize.height,
-        }, renderedSize));
+        setPosition(getDefaultPosition(renderedSize));
         return;
       }
       setPosition(clampPosition(currentPosition, renderedSize));
@@ -279,50 +190,48 @@ export function FloatingPanel({
 
     window.addEventListener("resize", keepInsideViewport);
     return () => window.removeEventListener("resize", keepInsideViewport);
-  }, [
-    getRenderedSize,
-    defaultBottom,
-    minHeight,
-    minWidth,
-    narrowTop,
-    resizable,
-    setPosition,
-    setSize,
-  ]);
+  }, [getDefaultPosition, getRenderedSize, narrowTop, setPosition]);
 
-  const startDrag = (event: PointerEvent<HTMLButtonElement>) => {
-    if (event.button !== 0 || !positionRef.current) return;
+  const startDrag = (event: PointerEvent<HTMLDivElement>) => {
+    if (
+      event.button !== 0 ||
+      !positionRef.current ||
+      isInteractiveTarget(event.target)
+    ) {
+      return;
+    }
     event.preventDefault();
-    event.stopPropagation();
     event.currentTarget.setPointerCapture(event.pointerId);
     dragRef.current = {
       pointerId: event.pointerId,
       startPointer: { x: event.clientX, y: event.clientY },
       startPosition: positionRef.current,
     };
+    setDragging(true);
   };
 
-  const movePanel = (event: PointerEvent<HTMLButtonElement>) => {
+  const movePanel = (event: PointerEvent<HTMLDivElement>) => {
     const drag = dragRef.current;
     if (!drag || drag.pointerId !== event.pointerId) return;
     event.preventDefault();
-    const renderedSize = getRenderedSize();
     setPosition(clampPosition({
       x: drag.startPosition.x + event.clientX - drag.startPointer.x,
       y: drag.startPosition.y + event.clientY - drag.startPointer.y,
-    }, renderedSize));
+    }, getRenderedSize()));
   };
 
-  const stopDrag = (event: PointerEvent<HTMLButtonElement>) => {
+  const stopDrag = (event: PointerEvent<HTMLDivElement>) => {
     const drag = dragRef.current;
     if (!drag || drag.pointerId !== event.pointerId) return;
+    dragRef.current = null;
+    setDragging(false);
     if (event.currentTarget.hasPointerCapture(event.pointerId)) {
       event.currentTarget.releasePointerCapture(event.pointerId);
     }
-    dragRef.current = null;
   };
 
-  const moveWithKeyboard = (event: KeyboardEvent<HTMLButtonElement>) => {
+  const moveWithKeyboard = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.currentTarget !== event.target) return;
     const current = positionRef.current;
     if (!current) return;
     const step = event.shiftKey ? KEYBOARD_STEP_LARGE : KEYBOARD_STEP;
@@ -346,62 +255,6 @@ export function FloatingPanel({
     }, getRenderedSize()));
   };
 
-  const startResize = (event: PointerEvent<HTMLButtonElement>) => {
-    if (event.button !== 0) return;
-    event.preventDefault();
-    event.stopPropagation();
-    event.currentTarget.setPointerCapture(event.pointerId);
-    resizeRef.current = {
-      pointerId: event.pointerId,
-      startPointer: { x: event.clientX, y: event.clientY },
-      startSize: getRenderedSize(),
-    };
-  };
-
-  const resizePanel = (event: PointerEvent<HTMLButtonElement>) => {
-    const resize = resizeRef.current;
-    if (!resize || resize.pointerId !== event.pointerId) return;
-    event.preventDefault();
-    const nextSize = clampSize({
-      width: resize.startSize.width + event.clientX - resize.startPointer.x,
-      height: resize.startSize.height + event.clientY - resize.startPointer.y,
-    }, { height: minHeight, width: minWidth });
-    setSize(nextSize);
-    const current = positionRef.current;
-    if (current) setPosition(clampPosition(current, nextSize));
-  };
-
-  const stopResize = (event: PointerEvent<HTMLButtonElement>) => {
-    const resize = resizeRef.current;
-    if (!resize || resize.pointerId !== event.pointerId) return;
-    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
-      event.currentTarget.releasePointerCapture(event.pointerId);
-    }
-    resizeRef.current = null;
-  };
-
-  const resizeWithKeyboard = (event: KeyboardEvent<HTMLButtonElement>) => {
-    const currentSize = getRenderedSize();
-    const step = event.shiftKey ? KEYBOARD_STEP_LARGE : KEYBOARD_STEP;
-    const delta = {
-      ArrowDown: { width: 0, height: step },
-      ArrowLeft: { width: -step, height: 0 },
-      ArrowRight: { width: step, height: 0 },
-      ArrowUp: { width: 0, height: -step },
-    }[event.key];
-    if (!delta) return;
-    event.preventDefault();
-    const nextSize = clampSize({
-      width: currentSize.width + delta.width,
-      height: currentSize.height + delta.height,
-    }, { height: minHeight, width: minWidth });
-    setSize(nextSize);
-    const currentPosition = positionRef.current;
-    if (currentPosition) {
-      setPosition(clampPosition(currentPosition, nextSize));
-    }
-  };
-
   const style: CSSProperties = {
     ...(position
       ? { left: position.x, top: position.y }
@@ -410,56 +263,30 @@ export function FloatingPanel({
           left: "50%",
           transform: "translateX(-50%)",
         }),
-    ...(size ? { height: size.height, width: size.width } : {}),
+    ...(defaultSize ? clampSize(defaultSize) : {}),
   };
 
   return (
     <div
-      className={`call-floating-panel${position ? " is-ready" : ""}${resizable ? " is-resizable" : ""}${className ? ` ${className}` : ""}`}
+      aria-label={`${label} 위치 이동 영역`}
+      className={`call-floating-panel${position ? " is-ready" : ""}${dragging ? " is-dragging" : ""}${className ? ` ${className}` : ""}`}
       data-floating-panel={storageKey}
+      onDoubleClick={(event) => {
+        if (!isInteractiveTarget(event.target)) resetPlacement();
+      }}
+      onKeyDown={moveWithKeyboard}
+      onLostPointerCapture={stopDrag}
+      onPointerCancel={stopDrag}
+      onPointerDown={startDrag}
+      onPointerMove={movePanel}
+      onPointerUp={stopDrag}
       ref={panelRef}
+      role="group"
       style={style}
+      tabIndex={0}
+      title="빈 공간을 드래그해 이동 · 더블 클릭 또는 Home 키로 원래 위치"
     >
-      <button
-        aria-label={`${label} 위치 이동`}
-        className="call-floating-drag-handle"
-        onDoubleClick={resetPlacement}
-        onKeyDown={moveWithKeyboard}
-        onPointerCancel={stopDrag}
-        onPointerDown={startDrag}
-        onPointerMove={movePanel}
-        onPointerUp={stopDrag}
-        title="드래그해서 이동 · 방향키로 미세 조정 · Home 키로 초기화"
-        type="button"
-      >
-        <svg aria-hidden="true" fill="none" viewBox="0 0 24 24">
-          <circle cx="8" cy="8" r="1.25" />
-          <circle cx="16" cy="8" r="1.25" />
-          <circle cx="8" cy="16" r="1.25" />
-          <circle cx="16" cy="16" r="1.25" />
-        </svg>
-      </button>
-
       <div className="call-floating-panel-content">{children}</div>
-
-      {resizable && (
-        <button
-          aria-label={`${label} 크기 조절`}
-          className="call-floating-resize-handle"
-          onKeyDown={resizeWithKeyboard}
-          onPointerCancel={stopResize}
-          onPointerDown={startResize}
-          onPointerMove={resizePanel}
-          onPointerUp={stopResize}
-          title="드래그해서 크기 조절 · 방향키로 미세 조정"
-          type="button"
-        >
-          <svg aria-hidden="true" fill="none" viewBox="0 0 24 24">
-            <path d="M9 18h9V9" />
-            <path d="m12 15 6-6" />
-          </svg>
-        </button>
-      )}
     </div>
   );
 }

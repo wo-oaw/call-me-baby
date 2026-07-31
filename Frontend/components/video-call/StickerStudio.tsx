@@ -405,8 +405,6 @@ export function StickerStudio({
         defaultBottom={96}
         defaultSize={{ height: 112, width: 980 }}
         label="스티커 팔레트"
-        minSize={{ height: 96, width: 420 }}
-        resizable
         storageKey="callmebaby-sticker-palette"
       >
         <div aria-label="스티커 팔레트" className="call-sticker-palette" role="toolbar">
@@ -522,8 +520,12 @@ export function StickerLayer({
   const layerStickersRef = useRef(stickers);
   const onUpdateRef = useRef(onUpdate);
   const [trackedFace, setTrackedFace] = useState<TrackedFace | null>(null);
+  const [interactingStickerId, setInteractingStickerId] = useState<
+    string | null
+  >(null);
   const dragRef = useRef<{
     id: string;
+    pointerId: number;
     startX: number;
     startY: number;
     initialOffsetX: number;
@@ -533,6 +535,7 @@ export function StickerLayer({
   } | null>(null);
   const resizeRef = useRef<{
     id: string;
+    pointerId: number;
     initialSize: number;
     startX: number;
     startY: number;
@@ -663,12 +666,14 @@ export function StickerLayer({
     if (!interactive || !onUpdate || dragRef.current || resizeRef.current) {
       return;
     }
+    event.preventDefault();
     event.stopPropagation();
     const layer = event.currentTarget.parentElement?.getBoundingClientRect();
     if (!layer) return;
     event.currentTarget.setPointerCapture(event.pointerId);
     dragRef.current = {
       id: sticker.id,
+      pointerId: event.pointerId,
       startX: event.clientX,
       startY: event.clientY,
       initialOffsetX: sticker.offsetX,
@@ -677,12 +682,14 @@ export function StickerLayer({
       height: layer.height,
     };
     beginStickerInteraction();
+    setInteractingStickerId(sticker.id);
     onSelect?.(sticker.id);
   };
 
   const moveSticker = (event: ReactPointerEvent<HTMLDivElement>) => {
     const drag = dragRef.current;
-    if (!drag || !onUpdate) return;
+    if (!drag || drag.pointerId !== event.pointerId || !onUpdate) return;
+    event.preventDefault();
     event.stopPropagation();
     const deltaX = ((event.clientX - drag.startX) / drag.width) * 100;
     const deltaY = ((event.clientY - drag.startY) / drag.height) * 100;
@@ -694,9 +701,10 @@ export function StickerLayer({
 
   const stopDrag = (event: ReactPointerEvent<HTMLDivElement>) => {
     const drag = dragRef.current;
-    if (!drag) return;
+    if (!drag || drag.pointerId !== event.pointerId) return;
     event.stopPropagation();
     dragRef.current = null;
+    setInteractingStickerId(null);
     endStickerInteraction();
     if (event.currentTarget.hasPointerCapture(event.pointerId)) {
       event.currentTarget.releasePointerCapture(event.pointerId);
@@ -712,21 +720,25 @@ export function StickerLayer({
     if (!interactive || !onUpdate || dragRef.current || resizeRef.current) {
       return;
     }
+    event.preventDefault();
     event.stopPropagation();
     event.currentTarget.setPointerCapture(event.pointerId);
     resizeRef.current = {
       id: sticker.id,
+      pointerId: event.pointerId,
       initialSize: sticker.size,
       startX: event.clientX,
       startY: event.clientY,
     };
     beginStickerInteraction();
+    setInteractingStickerId(sticker.id);
     onSelect?.(sticker.id);
   };
 
   const resizeSticker = (event: ReactPointerEvent<HTMLButtonElement>) => {
     const resize = resizeRef.current;
-    if (!resize || !onUpdate) return;
+    if (!resize || resize.pointerId !== event.pointerId || !onUpdate) return;
+    event.preventDefault();
     event.stopPropagation();
     const delta =
       (event.clientX - resize.startX + event.clientY - resize.startY) / 180;
@@ -737,9 +749,10 @@ export function StickerLayer({
 
   const stopResize = (event: ReactPointerEvent<HTMLButtonElement>) => {
     const resize = resizeRef.current;
-    if (!resize) return;
+    if (!resize || resize.pointerId !== event.pointerId) return;
     event.stopPropagation();
     resizeRef.current = null;
+    setInteractingStickerId(null);
     endStickerInteraction();
     if (event.currentTarget.hasPointerCapture(event.pointerId)) {
       event.currentTarget.releasePointerCapture(event.pointerId);
@@ -763,7 +776,7 @@ export function StickerLayer({
           <div
             aria-label={`${sticker.emoji} 스티커${selected ? ", 선택됨" : ""}`}
             aria-pressed={selected}
-            className={`call-placed-sticker${selected ? " is-selected" : ""}`}
+            className={`call-placed-sticker${selected ? " is-selected" : ""}${interactingStickerId === sticker.id ? " is-interacting" : ""}`}
             data-face-anchor={sticker.anchor}
             data-placed-sticker={sticker.id}
             key={sticker.id}
