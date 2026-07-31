@@ -86,6 +86,15 @@
   margin: var(--call-title-offset) auto 0;
 }
 
+.call-target-list:has(> .call-target-card:nth-child(4):last-child) {
+  max-width: calc(
+    var(--call-card-width) + var(--call-card-width) +
+    var(--call-card-width) + var(--call-card-width) +
+    var(--call-card-gap) + var(--call-card-gap) + var(--call-card-gap)
+  );
+  flex-wrap: nowrap;
+}
+
 .call-target-card {
   width: var(--call-card-width);
   height: var(--call-card-height);
@@ -231,6 +240,10 @@
     max-width: calc(
       var(--call-card-width) + var(--call-card-width) + var(--call-card-gap)
     );
+  }
+
+  .call-target-list:has(> .call-target-card:nth-child(4):last-child) {
+    flex-wrap: wrap;
   }
 }
 
