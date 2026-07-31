@@ -237,7 +237,6 @@ export function CallInvitePage() {
           </div>
 
           <div className="child-room-note">
-            <span>언제든 통화를 종료할 수 있어요.</span>
             {formattedExpiry && invite?.expiresAt && (
               <time dateTime={invite.expiresAt}>{formattedExpiry}</time>
             )}
