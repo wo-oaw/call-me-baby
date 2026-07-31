@@ -1,4 +1,8 @@
-import { getAccessToken, setAccessToken } from "../auth/authStorage";
+import {
+  expireAuthSession,
+  getAccessToken,
+  setAccessToken,
+} from "../auth/authStorage";
 import { refreshAccessToken } from "./auth";
 
 const API_BASE_URL =
@@ -86,6 +90,7 @@ export async function requestApiData(
     : undefined;
 
   if (requiresAuth && !accessToken) {
+    expireAuthSession();
     throw new ApiClientError("로그인이 필요합니다.", 401, "UNAUTHORIZED");
   }
 
@@ -102,12 +107,20 @@ export async function requestApiData(
 
   let response = await send();
   if (requiresAuth && response.status === 401) {
+    let refreshFailed = false;
     try {
       accessToken = await refreshAccessToken();
       setAccessToken(accessToken);
       response = await send();
     } catch {
-      // 최초 API의 인증 오류 응답을 호출자에게 전달합니다.
+      // Keep protected-route state in sync with the storage token. Otherwise
+      // every follow-up request surfaces the backend's authentication message.
+      expireAuthSession();
+      refreshFailed = true;
+    }
+
+    if (!refreshFailed && response.status === 401) {
+      expireAuthSession();
     }
   }
 

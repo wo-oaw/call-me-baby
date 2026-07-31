@@ -19,14 +19,18 @@ export function DiaryImage({
   }, [imageUrl]);
 
   if (!imageUrl || hasError) {
+    const fallbackMessage = hasError
+      ? "그림을 불러오지 못했어요"
+      : "저장된 그림이 없어요";
+
     return (
       <div
         className={`diary-image-fallback ${className}`.trim()}
         role="img"
-        aria-label={`${alt}. 그림이 아직 없습니다.`}
+        aria-label={`${alt}. ${fallbackMessage}.`}
       >
         <span aria-hidden="true">✎</span>
-        <strong>그림이 아직 없어요</strong>
+        <strong>{fallbackMessage}</strong>
       </div>
     );
   }

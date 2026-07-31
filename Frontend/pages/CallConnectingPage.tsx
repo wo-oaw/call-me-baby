@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { Track } from "livekit-client";
 import { useLocation, useNavigate } from "react-router-dom";
 import {
+  CallRoomApiError,
   clearCallSessionStorage,
   endCallRoom,
   readParentCallSession,
@@ -61,6 +62,14 @@ export function CallConnectingPage() {
     try {
       await endCallRoom(callData.session.callRoomId);
     } catch (leaveError) {
+      if (
+        leaveError instanceof CallRoomApiError &&
+        leaveError.status === 401
+      ) {
+        clearCallSessionStorage();
+        return;
+      }
+
       setError(
         leaveError instanceof Error
           ? leaveError.message
