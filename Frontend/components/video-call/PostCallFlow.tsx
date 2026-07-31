@@ -18,6 +18,7 @@ import {
 } from "../../api/diaries";
 
 type PostCallFlowProps = {
+  callRoomId?: number;
   childId?: number;
   childName: string;
   diaryId?: number | null;
@@ -27,7 +28,13 @@ type PostCallFlowProps = {
 const MAX_MEMO_LENGTH = 320;
 const MAX_INTERESTS = 5;
 
-export function PostCallFlow({ childId, childName, onComplete }: PostCallFlowProps) {
+export function PostCallFlow({
+  callRoomId,
+  childId,
+  childName,
+  diaryId = null,
+  onComplete,
+}: PostCallFlowProps) {
   const [memo, setMemo] = useState("");
   const [interestModalOpen, setInterestModalOpen] = useState(false);
   const [interestOptions, setInterestOptions] = useState<InterestOption[]>([]);
@@ -35,8 +42,10 @@ export function PostCallFlow({ childId, childName, onComplete }: PostCallFlowPro
   const [activeInterestIds, setActiveInterestIds] = useState<number[]>([]);
   const [selectedInterests, setSelectedInterests] = useState<number[]>([]);
   const [interestsLoading, setInterestsLoading] = useState(true);
+  const [interestsReady, setInterestsReady] = useState(false);
   const [interestError, setInterestError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const displayedInterests = useMemo(() => {
     const optionsById = new Map(
@@ -56,6 +65,7 @@ export function PostCallFlow({ childId, childName, onComplete }: PostCallFlowPro
 
     const loadInterests = async () => {
       setInterestsLoading(true);
+      setInterestsReady(false);
       setInterestError(null);
 
       try {
@@ -81,6 +91,7 @@ export function PostCallFlow({ childId, childName, onComplete }: PostCallFlowPro
             .map((suggestion) => catalogById.get(suggestion.interestId))
             .filter((interest): interest is InterestOption => Boolean(interest)),
         );
+        setInterestsReady(true);
       } catch (error) {
         if (!cancelled) {
           setInterestError(
@@ -111,12 +122,44 @@ export function PostCallFlow({ childId, childName, onComplete }: PostCallFlowPro
   };
 
   const savePostCall = async () => {
-    if (!memo.trim() || saving) return;
+    const memoContent = memo.trim();
+    if (!memoContent || saving) return;
+    if (!diaryId && !callRoomId) {
+      setSaveError("통화 정보를 확인하지 못했어요. 홈에서 다시 시도해 주세요.");
+      return;
+    }
 
     setSaving(true);
-    setInterestError(null);
+    setSaveError(null);
     try {
-      if (childId) {
+      if (diaryId) {
+        await saveDiaryMemo(diaryId, memoContent);
+      } else {
+        if (!callRoomId) {
+          throw new Error("통화 정보를 확인하지 못했어요. 홈에서 다시 시도해 주세요.");
+        }
+
+        try {
+          await requestDiaryGeneration(callRoomId, memoContent);
+        } catch (error) {
+          if (
+            !(error instanceof DiaryApiError) ||
+            error.status !== 409 ||
+            error.code !== "DUPLICATE_RESOURCE"
+          ) {
+            throw error;
+          }
+
+          const diaries = await getAllDiaries();
+          const memoDiaryId =
+            diaries.find((item) => item.callRoomId === callRoomId)?.id ?? null;
+          if (!memoDiaryId) throw error;
+
+          await saveDiaryMemo(memoDiaryId, memoContent);
+        }
+      }
+
+      if (childId && interestsReady) {
         await replaceChildInterests(
           childId,
           Array.from(new Set([...activeInterestIds, ...selectedInterests])),
@@ -124,10 +167,10 @@ export function PostCallFlow({ childId, childName, onComplete }: PostCallFlowPro
       }
       setSaved(true);
     } catch (error) {
-      setInterestError(
+      setSaveError(
         error instanceof Error
           ? error.message
-          : "관심사를 저장하지 못했어요.",
+          : "통화 메모와 관심사를 저장하지 못했어요. 잠시 후 다시 시도해 주세요.",
       );
     } finally {
       setSaving(false);
@@ -229,6 +272,11 @@ export function PostCallFlow({ childId, childName, onComplete }: PostCallFlowPro
           >
             {saving ? "저장 중..." : "저장"}
           </button>
+          {saveError && (
+            <p className="post-call-save-error" role="alert">
+              {saveError}
+            </p>
+          )}
         </div>
       </section>
 

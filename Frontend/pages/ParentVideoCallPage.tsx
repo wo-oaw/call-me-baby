@@ -703,6 +703,7 @@ export function ParentVideoCallExperience({
   if (postCallOpen) {
     return (
       <PostCallFlow
+        callRoomId={callRoomId}
         childId={childId}
         childName={activeChildName}
         diaryId={savedDrawing?.diaryId ?? null}
