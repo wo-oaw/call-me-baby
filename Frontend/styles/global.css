@@ -3627,6 +3627,11 @@ body,
     zoom: 1.5;
   }
 
+  .app-shell-member .site-header-figma {
+    width: 100%;
+    zoom: 0.666666667;
+  }
+
   .app-shell-member.app-shell-home .main-content {
     padding-inline: 20px;
   }
