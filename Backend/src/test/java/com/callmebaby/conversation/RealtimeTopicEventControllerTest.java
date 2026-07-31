@@ -70,6 +70,9 @@ class RealtimeTopicEventControllerTest {
     @MockitoBean
     private ConversationSuggestionEventBroker eventBroker;
 
+    @MockitoBean
+    private SttTranscriptStore sttTranscriptStore;
+
     @Test
     void forwardsFinalChildSttWithOnlyActiveInterests() throws Exception {
         Child child = saveChild("Topic Bridge Child");
@@ -136,6 +139,7 @@ class RealtimeTopicEventControllerTest {
 
         ArgumentCaptor<AiTopicClient.AnalyzeEventRequest> captor =
                 ArgumentCaptor.forClass(AiTopicClient.AnalyzeEventRequest.class);
+        verify(sttTranscriptStore).save(org.mockito.ArgumentMatchers.eq(callRoom.getId()), any());
         verify(aiTopicClient).analyze(captor.capture());
         verify(suggestionService).saveTopicConfirmations(
                 org.mockito.ArgumentMatchers.eq(callRoom.getId()),

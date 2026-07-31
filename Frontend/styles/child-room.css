@@ -503,7 +503,7 @@
   box-sizing: border-box;
   overflow: auto;
   padding: clamp(24px, 4.72vh, 51px) clamp(20px, 3.125vw, 60px) 0;
-  background: var(--cmb-child-page);
+  background: var(--onboarding-ivory);
 }
 
 .child-call-layout {

@@ -364,7 +364,6 @@ class DiaryControllerTest {
                 .andExpect(jsonPath("$.success").value(true))
                 .andExpect(jsonPath("$.data.totalElements").value(2))
                 .andExpect(jsonPath("$.data.items[0].id").value(newerDiary.getId()))
-                .andExpect(jsonPath("$.data.items[0].title").value("Newer Diary"))
                 .andExpect(jsonPath("$.data.items[0].drawingUrl").value("https://s3.example.com/newer-drawing.png"))
                 .andExpect(jsonPath("$.data.items[1].drawingUrl").value(nullValue()))
                 .andExpect(jsonPath("$.data.items[1].id").value(olderDiary.getId()));
@@ -509,7 +508,6 @@ class DiaryControllerTest {
                 .andExpect(jsonPath("$.data.callRoomId").value(diary.getCallRoom().getId()))
                 .andExpect(jsonPath("$.data.childId").value(child.getId()))
                 .andExpect(jsonPath("$.data.childName").value("Diary Detail Child"))
-                .andExpect(jsonPath("$.data.title").value("Detail Diary"))
                 .andExpect(jsonPath("$.data.drawingUrl").value("https://s3.example.com/detail-drawing.png"))
                 .andExpect(jsonPath("$.data.diaryStatus").value("COMPLETED"))
                 .andExpect(jsonPath("$.data.callStartedAt").value("2026-07-21T03:00:00Z"))

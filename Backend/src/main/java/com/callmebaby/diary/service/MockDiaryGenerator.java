@@ -1,9 +1,11 @@
 package com.callmebaby.diary.service;
 
 import com.callmebaby.diary.entity.Diary;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 
 @Component
+@ConditionalOnProperty(prefix = "app.diary-ai", name = "enabled", havingValue = "false", matchIfMissing = true)
 public class MockDiaryGenerator implements DiaryGenerator {
 
     @Override
