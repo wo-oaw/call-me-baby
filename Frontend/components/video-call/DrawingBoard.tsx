@@ -348,16 +348,28 @@ export const DrawingBoard = forwardRef<DrawingBoardHandle, DrawingBoardProps>(
         ? { x: (to.x / 100) * canvas.width, y: (to.y / 100) * canvas.height }
         : to;
 
-      context.beginPath();
-      context.moveTo(start.x, start.y);
-      context.lineTo(end.x, end.y);
       context.lineCap = "round";
       context.lineJoin = "round";
       context.lineWidth = segmentStrokeWidth * scale;
       context.strokeStyle = segmentColor;
+      context.fillStyle = segmentColor;
       context.globalCompositeOperation =
         segmentTool === "eraser" ? "destination-out" : "source-over";
-      context.stroke();
+      context.beginPath();
+      if (start.x === end.x && start.y === end.y) {
+        context.arc(
+          start.x,
+          start.y,
+          Math.max(1, (segmentStrokeWidth * scale) / 2),
+          0,
+          Math.PI * 2,
+        );
+        context.fill();
+      } else {
+        context.moveTo(start.x, start.y);
+        context.lineTo(end.x, end.y);
+        context.stroke();
+      }
       context.globalCompositeOperation = "source-over";
     },
     [],
@@ -797,12 +809,26 @@ export const DrawingBoard = forwardRef<DrawingBoardHandle, DrawingBoardProps>(
   const startDrawing = (event: ReactPointerEvent<HTMLCanvasElement>) => {
     const canvas = canvasRef.current;
     if (!canvas) return;
+    event.preventDefault();
     event.currentTarget.setPointerCapture(event.pointerId);
     updateLocalPointer(event, true);
     drawingRef.current = true;
-    strokeChangedRef.current = false;
-    lastPointRef.current = getCanvasPoint(event);
-    lastPointPercentRef.current = getPointerPercent(event);
+    const point = getCanvasPoint(event);
+    const pointPercent = getPointerPercent(event);
+    lastPointRef.current = point;
+    lastPointPercentRef.current = pointPercent;
+    const changesCanvas = tool === "pen" || hasDrawingRef.current;
+    strokeChangedRef.current = changesCanvas;
+    if (changesCanvas) {
+      drawSegment(point, point, color, strokeWidth, tool);
+      queueStrokeSegment({
+        color,
+        from: pointPercent,
+        strokeWidth,
+        to: pointPercent,
+        tool,
+      });
+    }
   };
 
   const draw = (event: ReactPointerEvent<HTMLCanvasElement>) => {
@@ -1041,7 +1067,25 @@ export const DrawingBoard = forwardRef<DrawingBoardHandle, DrawingBoardProps>(
           storageKey="callmebaby-drawing-palette"
         >
           <div aria-label="그림 도구" className="call-drawing-toolbar-content" role="toolbar">
-            <div className="call-drawing-palette-controls">
+            <div aria-label="색상" className="call-drawing-colors">
+              {DRAWING_COLORS.map((drawingColor) => (
+                <button
+                  aria-label={`색상 ${drawingColor}`}
+                  aria-pressed={color === drawingColor}
+                  className={color === drawingColor ? "is-active" : ""}
+                  key={drawingColor}
+                  onClick={() => {
+                    setColor(drawingColor);
+                    setTool("pen");
+                  }}
+                  style={{ "--drawing-color": drawingColor } as React.CSSProperties}
+                  title={`색상 ${drawingColor}`}
+                  type="button"
+                />
+              ))}
+            </div>
+
+            <div className="call-drawing-bottom-controls">
               <div aria-label="선 굵기" className="call-drawing-widths">
                 {STROKE_WIDTHS.map((width) => (
                   <button
@@ -1058,51 +1102,35 @@ export const DrawingBoard = forwardRef<DrawingBoardHandle, DrawingBoardProps>(
                 ))}
               </div>
 
-              <div aria-label="색상" className="call-drawing-colors">
-                {DRAWING_COLORS.map((drawingColor) => (
-                  <button
-                    aria-label={`색상 ${drawingColor}`}
-                    aria-pressed={color === drawingColor}
-                    className={color === drawingColor ? "is-active" : ""}
-                    key={drawingColor}
-                    onClick={() => {
-                      setColor(drawingColor);
-                      setTool("pen");
-                    }}
-                    style={{ "--drawing-color": drawingColor } as React.CSSProperties}
-                    title={`색상 ${drawingColor}`}
-                    type="button"
-                  />
-                ))}
-              </div>
-            </div>
+              <span aria-hidden="true" className="call-drawing-toolbar-divider" />
 
-            <div className="call-drawing-actions">
-              <ToolButton
-                active={tool === "pen"}
-                icon={penIcon}
-                label="펜"
-                onClick={() => setTool("pen")}
-              />
-              <ToolButton
-                active={tool === "eraser"}
-                icon={eraserIcon}
-                label="지우개"
-                onClick={() => setTool("eraser")}
-              />
-              <ToolButton
-                disabled={historyIndex <= 0}
-                icon={undoIcon}
-                label="실행 취소"
-                onClick={undo}
-              />
-              <ToolButton
-                disabled={historyIndex >= historyLength - 1}
-                icon={redoIcon}
-                label="다시 실행"
-                onClick={redo}
-              />
-              <ToolButton icon={clearIcon} label="전체 지우기" onClick={clearCanvas} />
+              <div className="call-drawing-actions">
+                <ToolButton
+                  active={tool === "pen"}
+                  icon={penIcon}
+                  label="펜"
+                  onClick={() => setTool("pen")}
+                />
+                <ToolButton
+                  active={tool === "eraser"}
+                  icon={eraserIcon}
+                  label="지우개"
+                  onClick={() => setTool("eraser")}
+                />
+                <ToolButton
+                  disabled={historyIndex <= 0}
+                  icon={undoIcon}
+                  label="실행 취소"
+                  onClick={undo}
+                />
+                <ToolButton
+                  disabled={historyIndex >= historyLength - 1}
+                  icon={redoIcon}
+                  label="다시 실행"
+                  onClick={redo}
+                />
+                <ToolButton icon={clearIcon} label="전체 지우기" onClick={clearCanvas} />
+              </div>
             </div>
           </div>
         </FloatingPanel>
@@ -1178,7 +1206,7 @@ function MiniVideoTile({
         cameraOn ? (
           <LocalVideo label={label} profileImage={profileImage} />
         ) : (
-          <CameraOffPlaceholder label={label} />
+          <CameraOffPlaceholder label={label} profileImage={profileImage} />
         )
       ) : (
         <RemoteVideo label={label} profileImage={profileImage} />

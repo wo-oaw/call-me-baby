@@ -34,13 +34,21 @@ export function MediaStatusBadge({
 
 type CameraOffPlaceholderProps = {
   label: string;
+  profileImage?: string | null;
 };
 
-export function CameraOffPlaceholder({ label }: CameraOffPlaceholderProps) {
+export function CameraOffPlaceholder({
+  label,
+  profileImage = null,
+}: CameraOffPlaceholderProps) {
   return (
     <div className="call-camera-off-placeholder">
       <div aria-hidden="true" className="call-camera-off-avatar">
-        <span>{label === "나" ? "나" : label.slice(0, 1)}</span>
+        {profileImage ? (
+          <img src={profileImage} alt="" />
+        ) : (
+          <span>{label === "나" ? "나" : label.slice(0, 1)}</span>
+        )}
       </div>
       <MediaStatusBadge enabled={false} kind="camera" label={`${label} 카메라`} />
       <span className="call-camera-off-label">카메라 꺼짐</span>
