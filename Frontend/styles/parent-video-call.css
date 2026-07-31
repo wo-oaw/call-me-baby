@@ -1430,6 +1430,7 @@
 }
 
 .call-sticker-layout.is-pet-closed .call-sticker-video-grid {
+  width: min(100%, 980px);
   grid-column: 1 / -1;
   justify-self: center;
 }
