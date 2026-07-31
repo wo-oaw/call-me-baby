@@ -90,7 +90,10 @@ export function ChildrenPage() {
   }
 
   const childContent = children.length > 0 ? (
-    <div className="children-page-registered">
+    <div
+      className="children-page-registered"
+      data-child-count={children.length}
+    >
       {errorMessage && (
         <div className="child-inline-error" role="alert">
           {errorMessage}
