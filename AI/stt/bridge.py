@@ -71,7 +71,7 @@ class SttBridgeClient:
     ) -> BridgeProcessResult:
         started = time.perf_counter()
         transcription, stt_seconds, provider_inference_seconds = (
-            await self._transcribe(utterance)
+            await self._transcribe(utterance, request_id=event_id)
         )
         if not transcription:
             return BridgeProcessResult(
@@ -98,6 +98,7 @@ class SttBridgeClient:
                 "text": transcription,
             },
             operation="backend_delivery",
+            request_id=event_id,
         )
         backend_seconds = time.perf_counter() - backend_started
         eligible_topics = self._response_data(backend_payload).get(
@@ -119,6 +120,8 @@ class SttBridgeClient:
     async def _transcribe(
         self,
         utterance: Utterance,
+        *,
+        request_id: str,
     ) -> tuple[str, float, float]:
         wav_bytes = utterance_to_wav_bytes(utterance)
         started = time.perf_counter()
@@ -134,6 +137,7 @@ class SttBridgeClient:
                 )
             },
             operation="stt_transcription",
+            request_id=request_id,
         )
         stt_seconds = time.perf_counter() - started
         data = self._response_data(payload)
@@ -153,6 +157,7 @@ class SttBridgeClient:
         timeout_seconds: float,
         files: dict[str, Any],
         operation: str,
+        request_id: str,
     ) -> dict[str, Any]:
         return await self._request_with_retry(
             url,
@@ -160,6 +165,7 @@ class SttBridgeClient:
             timeout_seconds=timeout_seconds,
             operation=operation,
             files=files,
+            request_id=request_id,
         )
 
     async def _post_json(
@@ -170,6 +176,7 @@ class SttBridgeClient:
         timeout_seconds: float,
         payload: dict[str, Any],
         operation: str,
+        request_id: str,
     ) -> dict[str, Any]:
         return await self._request_with_retry(
             url,
@@ -177,6 +184,7 @@ class SttBridgeClient:
             timeout_seconds=timeout_seconds,
             operation=operation,
             json=payload,
+            request_id=request_id,
         )
 
     async def _request_with_retry(
@@ -186,6 +194,7 @@ class SttBridgeClient:
         api_key: str,
         timeout_seconds: float,
         operation: str,
+        request_id: str,
         **request_kwargs: Any,
     ) -> dict[str, Any]:
         attempts = self._settings.max_retries + 1
@@ -193,7 +202,10 @@ class SttBridgeClient:
             try:
                 response = await self._client.post(
                     url,
-                    headers={"X-Internal-Api-Key": api_key},
+                    headers={
+                        "X-Internal-Api-Key": api_key,
+                        "X-Request-Id": request_id,
+                    },
                     timeout=timeout_seconds,
                     **request_kwargs,
                 )

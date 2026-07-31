@@ -14,6 +14,7 @@ import {
 } from "../api/callRooms";
 import cameraIcon from "../assets/parent-video-call/camera.svg";
 import microphoneIcon from "../assets/parent-video-call/microphone.svg";
+import parentCameraOffProfile from "../assets/parent-video-call/parent-camera-off-profile.png";
 import copyIcon from "../src/assets/call/copy.svg";
 import { Button } from "../components/common/Button";
 import { CallControlButton } from "../components/common/CallControlButton";
@@ -171,7 +172,7 @@ function CallConnectingExperience({
             className="call-waiting-local-video"
             aria-label="내 카메라 미리보기"
           >
-            <LocalVideo label="나" />
+            <LocalVideo label="나" profileImage={parentCameraOffProfile} />
           </div>
           <div
             className="call-waiting-video-controls"

@@ -17,4 +17,9 @@ services:
       STT_ENABLE_DOCS: "false"
     volumes:
       - ${STT_MODEL_HOST_PATH}:/models/whisper-small-child-ko-v2-ct2-int8:ro
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     restart: unless-stopped
