@@ -412,62 +412,6 @@
   transform: rotate(-45deg) scale(1);
 }
 
-.call-camera-off-placeholder {
-  width: 100%;
-  height: 100%;
-  position: relative;
-  display: grid;
-  place-items: center;
-  background:
-    radial-gradient(circle at 50% 42%, rgba(255, 255, 255, 0.18), transparent 26%),
-    linear-gradient(145deg, #bcb5ad, #817b76);
-}
-
-.call-camera-off-avatar {
-  width: clamp(68px, 10vw, 120px);
-  aspect-ratio: 1;
-  display: grid;
-  place-items: center;
-  border: 1px solid rgba(255, 255, 255, 0.32);
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.13);
-  color: rgba(255, 255, 255, 0.92);
-  font-size: clamp(24px, 4vw, 48px);
-  font-weight: 800;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2);
-  backdrop-filter: blur(10px);
-}
-
-.call-camera-off-avatar img {
-  width: 100%;
-  height: 100%;
-  display: block;
-  border-radius: inherit;
-  object-fit: cover;
-  outline: 1px solid oklch(1 0 0 / 0.1);
-  outline-offset: -1px;
-}
-
-.call-camera-off-placeholder .call-media-status-badge {
-  top: auto;
-  right: auto;
-  bottom: 13px;
-  left: 13px;
-}
-
-.call-camera-off-label {
-  position: absolute;
-  left: 50%;
-  bottom: 14px;
-  padding: 5px 9px;
-  border-radius: 999px;
-  background: rgba(27, 23, 21, 0.46);
-  color: rgba(255, 255, 255, 0.88);
-  font-size: 10px;
-  font-weight: 700;
-  transform: translateX(-50%);
-}
-
 .call-mediapipe-layer {
   position: absolute;
   z-index: 3;
@@ -1809,6 +1753,7 @@
   border: 1px solid #f0e1c7;
   border-radius: 13px;
   background: rgba(255, 249, 238, 0.98);
+  color: #252525;
   box-shadow: 0 5px 16px rgba(67, 54, 32, 0.1);
 }
 
