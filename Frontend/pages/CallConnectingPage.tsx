@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { Track } from "livekit-client";
 import { useLocation, useNavigate } from "react-router-dom";
 import {
+  CallRoomApiError,
   clearCallSessionStorage,
   endCallRoom,
   readParentCallSession,
@@ -13,6 +14,7 @@ import {
 } from "../api/callRooms";
 import cameraIcon from "../assets/parent-video-call/camera.svg";
 import microphoneIcon from "../assets/parent-video-call/microphone.svg";
+import parentCameraOffProfile from "../assets/parent-video-call/parent-camera-off-profile.png";
 import copyIcon from "../src/assets/call/copy.svg";
 import { Button } from "../components/common/Button";
 import { CallControlButton } from "../components/common/CallControlButton";
@@ -61,6 +63,18 @@ export function CallConnectingPage() {
     try {
       await endCallRoom(callData.session.callRoomId);
     } catch (leaveError) {
+      if (
+        leaveError instanceof CallRoomApiError &&
+        leaveError.status === 401
+      ) {
+        clearCallSessionStorage();
+        // requestApiData already tried refresh + retry. If the refresh
+        // session is also expired, do not leave the user stuck in the room
+        // just because the best-effort end request could not be authorized.
+        navigate(ROUTES.call, { replace: true });
+        return;
+      }
+
       setError(
         leaveError instanceof Error
           ? leaveError.message
@@ -158,7 +172,7 @@ function CallConnectingExperience({
             className="call-waiting-local-video"
             aria-label="내 카메라 미리보기"
           >
-            <LocalVideo label="나" />
+            <LocalVideo label="나" profileImage={parentCameraOffProfile} />
           </div>
           <div
             className="call-waiting-video-controls"
@@ -166,7 +180,6 @@ function CallConnectingExperience({
           >
             <CallControlButton
               active={microphone.enabled}
-              hideLabel
               icon={
                 <img
                   alt=""
@@ -174,13 +187,13 @@ function CallConnectingExperience({
                   src={microphoneIcon}
                 />
               }
+              hideLabel
               label="마이크"
               onClick={toggleMicrophone}
               tooltip={microphone.enabled ? "마이크 끄기" : "마이크 켜기"}
             />
             <CallControlButton
               active={camera.enabled}
-              hideLabel
               icon={
                 <img
                   alt=""
@@ -188,6 +201,7 @@ function CallConnectingExperience({
                   src={cameraIcon}
                 />
               }
+              hideLabel
               label="카메라"
               onClick={toggleCamera}
               tooltip={camera.enabled ? "카메라 끄기" : "카메라 켜기"}

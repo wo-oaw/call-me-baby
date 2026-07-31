@@ -1,6 +1,6 @@
 .app-shell.app-shell-home {
   --app-background: var(--onboarding-ivory);
-  min-height: 100dvh;
+  min-height: var(--member-viewport-height, 100dvh);
   overflow-x: clip;
   background: var(--app-background);
 }
@@ -9,13 +9,17 @@
   display: grid;
   align-items: center;
   width: 100%;
-  min-height: calc(100dvh - var(--figma-header-height));
+  min-height: calc(
+    var(--member-viewport-height, 100dvh) - var(--figma-header-height)
+  );
   padding: 20px var(--cmb-page-gutter) 32px;
   background: var(--app-background);
 }
 
 .app-shell-home .app-body {
-  min-height: calc(100dvh - var(--figma-header-height));
+  min-height: calc(
+    var(--member-viewport-height, 100dvh) - var(--figma-header-height)
+  );
   background: var(--app-background);
 }
 
@@ -167,7 +171,7 @@
 .home-dashboard-decoration-pencil-yellow {
   --pencil-color: #f0c849;
   --pencil-rotation: -14deg;
-  top: 12px;
+  top: 28px;
   left: 8%;
 }
 
@@ -181,7 +185,7 @@
 .home-dashboard-decoration-pencil-pink {
   --pencil-color: #eaa5b6;
   --pencil-rotation: 11deg;
-  top: 10px;
+  top: 28px;
   left: 61%;
 }
 
@@ -201,7 +205,9 @@
 
 .home-dashboard-intro {
   min-width: 0;
-  align-self: start;
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
   padding-top: 0;
 }
 
@@ -263,7 +269,7 @@
 }
 
 .home-dashboard-card--call {
-  --home-card-background: var(--color-vanilla-cream);
+  --home-card-background: #fff;
   --home-card-border: var(--color-oat-beige);
   --home-card-arrow: var(--color-soft-lemon);
   --home-card-arrow-hover: var(--color-creamy-yellow);
@@ -272,7 +278,7 @@
 }
 
 .home-dashboard-card--diary {
-  --home-card-background: var(--color-vanilla-cream);
+  --home-card-background: #fff;
   --home-card-border: var(--color-oat-beige);
   --home-card-arrow: var(--color-soft-lemon);
   --home-card-arrow-hover: var(--color-creamy-yellow);
@@ -284,7 +290,7 @@
 .home-dashboard-card:focus-visible {
   z-index: 2;
   border-color: var(--home-card-point);
-  background-color: var(--color-creamy-yellow);
+  background-color: var(--color-vanilla-cream);
   outline: none;
   box-shadow: 0 12px 30px rgba(107, 91, 74, .1);
   transform: translateY(-2px);
@@ -310,21 +316,10 @@
   font-size: 20px;
   display: inline-flex;
   align-items: center;
-  gap: 10px;
   font-weight: 700;
   line-height: 1.15;
   letter-spacing: -.035em;
   white-space: nowrap;
-}
-
-.home-dashboard-card-heading strong::before {
-  content: "";
-  width: 9px;
-  height: 9px;
-  flex: 0 0 auto;
-  border-radius: 50%;
-  background: var(--home-card-point);
-  box-shadow: 0 0 0 5px var(--cmb-brand-primary-dim-2);
 }
 
 .home-dashboard-arrow {
@@ -386,15 +381,21 @@
 }
 
 .home-dashboard-call-image {
-  bottom: 6px;
-  width: 92%;
-  height: 66%;
+  bottom: 14px;
+  width: 94%;
+  height: 72%;
 }
 
 .home-dashboard-diary-image {
-  bottom: 0;
-  width: 82%;
-  height: 70%;
+  bottom: -18px;
+  width: 100%;
+  height: 100%;
+  transform: translate(-50%, 0) scale(1.12);
+}
+
+.home-dashboard-card:hover .home-dashboard-diary-image,
+.home-dashboard-card:focus-visible .home-dashboard-diary-image {
+  transform: translate(-50%, 0) scale(1.15);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -412,6 +413,11 @@
   .home-dashboard-card:hover .home-dashboard-card-image,
   .home-dashboard-card:focus-visible .home-dashboard-card-image {
     transform: translate(-50%, var(--home-card-image-offset, 0));
+  }
+
+  .home-dashboard-card:hover .home-dashboard-diary-image,
+  .home-dashboard-card:focus-visible .home-dashboard-diary-image {
+    transform: translate(-50%, 0) scale(1.12);
   }
 
   .home-dashboard-card:hover .home-dashboard-arrow,
@@ -486,6 +492,7 @@
 
   .home-dashboard-intro {
     grid-column: auto;
+    align-self: auto;
     padding: 0 0 12px;
     text-align: left;
   }

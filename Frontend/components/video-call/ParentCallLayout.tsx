@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useRemoteParticipants } from "@livekit/components-react";
+import parentCameraOffProfile from "../../assets/parent-video-call/parent-camera-off-profile.png";
 import type { CallMode } from "./CallControls";
 import { CallControls } from "./CallControls";
 import { CallTools } from "./CallTools";
@@ -71,7 +72,7 @@ export function ParentCallLayout({
 
         <aside className="role-call-side-rail">
           <div className="role-call-local-card">
-            <LocalVideo label="나" />
+            <LocalVideo label="나" profileImage={parentCameraOffProfile} />
             <span className="role-call-local-label">나 · 부모</span>
           </div>
 

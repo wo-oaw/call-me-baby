@@ -3,7 +3,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from AI.stt.config import SttAgentSettings, SttApiSettings
+from AI.stt.config import SttAgentSettings, SttApiSettings, SttBridgeSettings
 from AI.stt.transcriber import (
     FasterWhisperTranscriber,
     WhisperTranscriber,
@@ -33,6 +33,44 @@ class SttAgentSettingsTest(unittest.TestCase):
                 livekit_api_secret="secret",
                 call_room_id=15,
                 child_id=7,
+            )
+
+
+class SttBridgeSettingsTest(unittest.TestCase):
+    def test_reads_service_urls_and_retry_environment(self) -> None:
+        environment = {
+            "STT_API_BASE_URL": "https://stt.example.com/",
+            "STT_INTERNAL_API_KEY": "stt-key",
+            "BACKEND_API_BASE_URL": "https://api.example.com/",
+            "BACKEND_INTERNAL_API_KEY": "backend-key",
+            "STT_API_TIMEOUT_SECONDS": "12.5",
+            "BACKEND_API_TIMEOUT_SECONDS": "3",
+            "STT_BRIDGE_MAX_RETRIES": "3",
+            "STT_BRIDGE_RETRY_BACKOFF_SECONDS": "0.1",
+            "STT_BRIDGE_QUEUE_MAXSIZE": "4",
+        }
+        with patch.dict(os.environ, environment, clear=True):
+            settings = SttBridgeSettings.from_env()
+
+        self.assertEqual(
+            "https://stt.example.com/internal/ai/stt/transcriptions",
+            settings.transcription_url,
+        )
+        self.assertEqual(
+            "https://api.example.com/internal/call-rooms/15/stt-events",
+            settings.stt_event_url(15),
+        )
+        self.assertEqual(12.5, settings.stt_timeout_seconds)
+        self.assertEqual(3, settings.max_retries)
+        self.assertEqual(4, settings.queue_maxsize)
+
+    def test_rejects_non_http_service_url(self) -> None:
+        with self.assertRaisesRegex(ValueError, "STT_API_BASE_URL"):
+            SttBridgeSettings(
+                stt_api_base_url="ws://stt.example.com",
+                stt_internal_api_key="stt-key",
+                backend_api_base_url="https://api.example.com",
+                backend_internal_api_key="backend-key",
             )
 
 

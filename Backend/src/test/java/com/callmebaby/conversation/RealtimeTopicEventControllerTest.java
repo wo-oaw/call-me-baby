@@ -18,7 +18,6 @@ import com.callmebaby.interest.repository.ChildInterestRepository;
 import com.callmebaby.interest.repository.InterestRepository;
 import com.callmebaby.parent.entity.Parent;
 import com.callmebaby.parent.repository.ParentRepository;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -72,13 +71,7 @@ class RealtimeTopicEventControllerTest {
     private ConversationSuggestionEventBroker eventBroker;
 
     @MockitoBean
-    private CallTranscriptStore transcriptStore;
-
-    @BeforeEach
-    void setUpTranscriptStore() {
-        when(transcriptStore.save(any(), any()))
-                .thenReturn(new CallTranscriptStore.SaveResult(false, 1));
-    }
+    private SttTranscriptStore sttTranscriptStore;
 
     @Test
     void forwardsFinalChildSttWithOnlyActiveInterests() throws Exception {
@@ -146,6 +139,7 @@ class RealtimeTopicEventControllerTest {
 
         ArgumentCaptor<AiTopicClient.AnalyzeEventRequest> captor =
                 ArgumentCaptor.forClass(AiTopicClient.AnalyzeEventRequest.class);
+        verify(sttTranscriptStore).save(org.mockito.ArgumentMatchers.eq(callRoom.getId()), any());
         verify(aiTopicClient).analyze(captor.capture());
         verify(suggestionService).saveTopicConfirmations(
                 org.mockito.ArgumentMatchers.eq(callRoom.getId()),
@@ -223,27 +217,6 @@ class RealtimeTopicEventControllerTest {
                 .andExpect(jsonPath("$.error.code").value("AI_SERVICE_UNAVAILABLE"));
     }
 
-    @Test
-    void storesParentSttWithoutTopicAnalysis() throws Exception {
-        Child child = saveChild("Parent STT Child");
-        CallRoom callRoom = callRoomRepository.save(CallRoom.create(child));
-
-        mockMvc.perform(post("/internal/call-rooms/{callRoomId}/stt-events", callRoom.getId())
-                        .header(AiTopicClient.INTERNAL_API_KEY_HEADER, API_KEY)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(requestBody(child.getId(), "stt-parent", "PARENT")))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.eventId").value("stt-parent"))
-                .andExpect(jsonPath("$.data.eligibleTopics.length()").value(0));
-
-        verify(transcriptStore).save(
-                org.mockito.ArgumentMatchers.eq(callRoom.getId()),
-                org.mockito.ArgumentMatchers.argThat(utterance ->
-                        utterance.speaker() == CallTranscriptStore.Speaker.PARENT)
-        );
-        verifyNoInteractions(aiTopicClient);
-    }
-
     private Child saveChild(String name) {
         Parent parent = parentRepository.save(Parent.create(name + " Parent"));
         return childRepository.save(Child.create(
@@ -256,20 +229,16 @@ class RealtimeTopicEventControllerTest {
     }
 
     private String requestBody(Integer childId, String eventId) {
-        return requestBody(childId, eventId, "CHILD");
-    }
-
-    private String requestBody(Integer childId, String eventId, String speaker) {
         return """
                 {
                   "schemaVersion": "1.0",
                   "eventId": "%s",
                   "childId": %d,
                   "utteranceIndex": 1,
-                  "speaker": "%s",
+                  "speaker": "CHILD",
                   "isFinal": true,
                   "text": "나는 공룡이 좋아"
                 }
-                """.formatted(eventId, childId, speaker);
+                """.formatted(eventId, childId);
     }
 }

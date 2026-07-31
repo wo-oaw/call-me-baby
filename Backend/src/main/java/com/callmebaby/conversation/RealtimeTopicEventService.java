@@ -27,8 +27,8 @@ public class RealtimeTopicEventService {
     private final AiTopicClient aiTopicClient;
     private final ConversationSuggestionService suggestionService;
     private final ConversationSuggestionEventBroker eventBroker;
-    private final CallTranscriptStore transcriptStore;
     private final TopicIntegrationProperties properties;
+    private final SttTranscriptStore sttTranscriptStore;
 
     public RealtimeTopicEventService(
             CallRoomRepository callRoomRepository,
@@ -36,19 +36,18 @@ public class RealtimeTopicEventService {
             AiTopicClient aiTopicClient,
             ConversationSuggestionService suggestionService,
             ConversationSuggestionEventBroker eventBroker,
-            CallTranscriptStore transcriptStore,
-            TopicIntegrationProperties properties
+            TopicIntegrationProperties properties,
+            SttTranscriptStore sttTranscriptStore
     ) {
         this.callRoomRepository = callRoomRepository;
         this.childInterestRepository = childInterestRepository;
         this.aiTopicClient = aiTopicClient;
         this.suggestionService = suggestionService;
         this.eventBroker = eventBroker;
-        this.transcriptStore = transcriptStore;
         this.properties = properties;
+        this.sttTranscriptStore = sttTranscriptStore;
     }
 
-    /** 확정 STT 저장 및 토픽 분석 */
     public AiTopicClient.AnalyzeEventResult process(
             Integer callRoomId,
             String providedApiKey,
@@ -61,21 +60,16 @@ public class RealtimeTopicEventService {
             throw new BusinessException(ErrorCode.INVALID_STATUS_TRANSITION);
         }
 
-        CallTranscriptStore.SaveResult saved = transcriptStore.save(
-                callRoomId,
-                new CallTranscriptStore.Utterance(
-                        event.eventId(),
-                        event.utteranceIndex(),
-                        CallTranscriptStore.Speaker.valueOf(event.speaker()),
-                        event.text()
-                )
-        );
-        if (CallTranscriptStore.Speaker.PARENT.name().equals(event.speaker())) {
-            return new AiTopicClient.AnalyzeEventResult(
-                    saved.duplicate(),
-                    event.eventId(),
-                    List.of()
-            );
+        sttTranscriptStore.save(callRoomId, new SttTranscriptStore.SttTranscriptEvent(
+                event.eventId(),
+                event.childId(),
+                event.utteranceIndex(),
+                event.speaker(),
+                event.text()
+        ));
+
+        if (!"CHILD".equals(event.speaker())) {
+            return new AiTopicClient.AnalyzeEventResult(false, event.eventId(), List.of());
         }
 
         List<AiTopicClient.ActiveInterest> activeInterests = childInterestRepository
@@ -107,15 +101,10 @@ public class RealtimeTopicEventService {
         ));
         suggestionService.saveTopicConfirmations(callRoomId, event.childId(), analysis)
                 .forEach(suggestion -> eventBroker.publish(callRoomId, suggestion));
-        return new AiTopicClient.AnalyzeEventResult(
-                saved.duplicate() || analysis.duplicateEvent(),
-                analysis.eventId(),
-                analysis.topics()
-        );
+        return analysis;
     }
 
     private void verifyAgent(String providedApiKey) {
-        // Agent API Key 검증
         byte[] expected = properties.agent().internalApiKey().getBytes(StandardCharsets.UTF_8);
         byte[] provided = providedApiKey == null
                 ? new byte[0]

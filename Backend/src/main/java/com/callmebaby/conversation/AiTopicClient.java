@@ -12,7 +12,6 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.MediaType;
-import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 
@@ -25,9 +24,9 @@ public class AiTopicClient {
     private static final String PROMPT_PATH = "/internal/ai/topic-sessions/{callRoomId}/prompts";
     private static final String DECISION_PATH = "/internal/ai/topic-sessions/{callRoomId}/decisions";
     private static final String QUESTION_PATH = "/internal/ai/topic-sessions/{callRoomId}/questions";
+    private static final String SESSION_PATH = "/internal/ai/topic-sessions/{callRoomId}";
     private static final String INTEREST_CANDIDATES_PATH =
             "/internal/ai/topic-sessions/{callRoomId}/interest-candidates";
-    private static final String SESSION_PATH = "/internal/ai/topic-sessions/{callRoomId}";
 
     private final RestClient restClient;
 
@@ -175,54 +174,24 @@ public class AiTopicClient {
         }
     }
 
-    /** CONTINUE 토픽 조회 */
-    public List<SelectedTopic> getSelectedTopics(Integer callRoomId, Integer childId) {
+    /** 통화 종료 후 그림일기에 전달할 토픽 세션 스냅샷 조회 */
+    public TopicSessionSnapshot getSnapshot(Integer callRoomId, Integer childId) {
         try {
-            TopicSessionResponse response = restClient.get()
+            TopicSessionSnapshotResponse response = restClient.get()
                     .uri(uriBuilder -> uriBuilder
                             .path(SESSION_PATH)
                             .queryParam("childId", childId)
                             .build(callRoomId))
                     .retrieve()
-                    .body(TopicSessionResponse.class);
-            if (!isValidTopicSessionResponse(response, callRoomId, childId)) {
+                    .body(TopicSessionSnapshotResponse.class);
+
+            if (response == null || !response.success() || response.data() == null) {
                 throw unavailable();
             }
-            return response.data().topics().stream()
-                    .filter(topic -> topic.realtimeDecisionCounts().getOrDefault("CONTINUE", 0) > 0)
-                    .map(topic -> new SelectedTopic(
-                            topic.topicKey(),
-                            topic.topicName(),
-                            List.copyOf(topic.evidenceUtteranceIndexes())
-                    ))
-                    .toList();
-        } catch (HttpClientErrorException.NotFound exception) {
-            return List.of();
+            return response.data();
         } catch (RestClientException exception) {
             throw unavailable();
         }
-    }
-
-    private boolean isValidTopicSessionResponse(
-            TopicSessionResponse response,
-            Integer callRoomId,
-            Integer childId
-    ) {
-        if (response == null
-                || !response.success()
-                || response.data() == null
-                || !callRoomId.equals(response.data().callRoomId())
-                || !childId.equals(response.data().childId())
-                || response.data().topics() == null) {
-            return false;
-        }
-        return response.data().topics().stream().allMatch(topic ->
-                topic != null
-                        && !isBlank(topic.topicKey())
-                        && !isBlank(topic.topicName())
-                        && topic.realtimeDecisionCounts() != null
-                        && topic.evidenceUtteranceIndexes() != null
-        );
     }
 
     private boolean isValidPostCallInterestResponse(
@@ -430,10 +399,21 @@ public class AiTopicClient {
     ) {
     }
 
-    public record SelectedTopic(
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record TopicSessionSnapshot(
+            String schemaVersion,
+            Integer callRoomId,
+            Integer childId,
+            List<TopicSessionTopic> topics
+    ) {
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record TopicSessionTopic(
             String topicKey,
             String topicName,
-            List<Integer> evidenceUtteranceIndexes
+            List<Integer> evidenceUtteranceIndexes,
+            Map<String, Integer> realtimeDecisionCounts
     ) {
     }
 
@@ -537,6 +517,14 @@ public class AiTopicClient {
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
+    private record TopicSessionSnapshotResponse(
+            boolean success,
+            TopicSessionSnapshot data,
+            AiError error
+    ) {
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
     private record PostCallInterestCandidatesData(
             String schemaVersion,
             String policyVersion,
@@ -549,31 +537,6 @@ public class AiTopicClient {
             Map<String, Integer> exclusionReasonCounts,
             List<PostCallInterestCandidate> candidates,
             List<Object> excludedTopics
-    ) {
-    }
-
-    @JsonIgnoreProperties(ignoreUnknown = true)
-    private record TopicSessionResponse(
-            boolean success,
-            TopicSessionData data,
-            AiError error
-    ) {
-    }
-
-    @JsonIgnoreProperties(ignoreUnknown = true)
-    private record TopicSessionData(
-            Integer callRoomId,
-            Integer childId,
-            List<TopicSessionTopic> topics
-    ) {
-    }
-
-    @JsonIgnoreProperties(ignoreUnknown = true)
-    private record TopicSessionTopic(
-            String topicKey,
-            String topicName,
-            Map<String, Integer> realtimeDecisionCounts,
-            List<Integer> evidenceUtteranceIndexes
     ) {
     }
 }

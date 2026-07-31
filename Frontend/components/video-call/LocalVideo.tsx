@@ -4,6 +4,7 @@ import {
   VideoTrack,
 } from "@livekit/components-react";
 import { Track } from "livekit-client";
+import { CameraOffPlaceholder } from "./ParentMediaStatus";
 
 type LocalVideoProps = {
   label?: string;
@@ -36,9 +37,11 @@ export function LocalVideo({ label = "나", profileImage = null }: LocalVideoPro
     <div className="livekit-video-surface" data-livekit-video-slot="local">
       {localParticipant.isCameraEnabled && localCamera ? (
         <VideoTrack trackRef={localCamera} />
+      ) : !localParticipant.isCameraEnabled ? (
+        <CameraOffPlaceholder label={label} profileImage={profileImage} />
       ) : (
         <ParticipantFallback
-          cameraOff={!localParticipant.isCameraEnabled}
+          cameraOff={false}
           label={label}
           profileImage={profileImage}
         />

@@ -36,9 +36,9 @@
 
 1. `/internal/call-rooms/{callRoomId}/stt-events`에서 확정 CHILD/PARENT STT를 Redis에 임시 저장한다.
 2. 기존 토픽 세션에서 `CONTINUE` 토픽명과 근거 발화 index를 조회한다.
-3. `DiaryAiClient`가 STT·채택 토픽·부모 메모를 내부 FastAPI로 전달한다.
+3. `DiaryAiGenerator`가 `SttTranscriptStore`의 STT·채택 토픽·부모 메모를 내부 FastAPI로 전달한다.
 4. 호출자 부모의 소유권과 통화 종료 상태를 Spring에서 검증한다.
-5. `requestId`는 `diary-{callRoomId}`로 고정해 재시도에도 동일하게 유지한다.
+5. `requestId`는 `diary-{diaryId}`로 고정해 재시도에도 동일하게 유지한다.
 6. AI 응답의 `body`만 최대 320자로 검증하고 저장한다.
 7. 실패 시 일기 상태를 `FAILED`로 바꾸고 기존 retry API로 재시도한다.
 

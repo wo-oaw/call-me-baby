@@ -43,19 +43,21 @@
   --radius-lg: 20px;
   --header-height: 96px;
 
-  --cmb-gnb-height: clamp(96px, 9.375vw, 141px);
+  /* Jira S15P11B101-297: keep the onboarding GNB dimensions fixed so the
+     signed-out and signed-in headers share one visual contract. */
+  --cmb-gnb-height: 130px;
   --cmb-page-gutter: 40px;
   --cmb-page-max-width: 960px;
   --cmb-content-max-width: 880px;
   --cmb-gnb-max-width: 1440px;
-  --cmb-gnb-logo-width: clamp(180px, 16.67vw, 295px);
-  --cmb-gnb-slot-size: clamp(44px, 3.333vw, 64px);
-  --cmb-gnb-icon-size: clamp(29px, 2.5vw, 48px);
-  --cmb-gnb-gap: clamp(24px, 3.125vw, 60px);
+  --cmb-gnb-logo-width: 230px;
+  --cmb-gnb-slot-size: 46px;
+  --cmb-gnb-icon-size: 36px;
+  --cmb-gnb-gap: 44px;
   --cmb-gnb-icon-label-gap: 4px;
-  --cmb-gnb-label-size: clamp(11px, .833vw, 15px);
+  --cmb-gnb-label-size: 12px;
   --cmb-gnb-label-line-height: 1.2;
-  --cmb-gnb-padding-inline: clamp(20px, 3.125vw, 48px);
+  --cmb-gnb-padding-inline: 44px;
   --cmb-gnb-icon-muted: #dcdcdc;
   --cmb-gnb-label-muted: #888888;
   --cmb-gnb-icon-active: var(--cmb-brand-primary);

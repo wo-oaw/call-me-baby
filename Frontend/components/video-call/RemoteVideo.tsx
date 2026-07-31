@@ -4,6 +4,7 @@ import {
   VideoTrack,
 } from "@livekit/components-react";
 import { Track } from "livekit-client";
+import { CameraOffPlaceholder } from "./ParentMediaStatus";
 
 type RemoteVideoProps = {
   label: string;
@@ -39,14 +40,7 @@ export function RemoteVideo({ label, profileImage = null }: RemoteVideoProps) {
       {cameraOn ? (
         <VideoTrack trackRef={remoteCamera} />
       ) : (
-        <div className="livekit-video-fallback">
-          {profileImage ? (
-            <img src={profileImage} alt="" />
-          ) : (
-            <span aria-hidden="true">{label.slice(0, 1)}</span>
-          )}
-          <strong>카메라가 꺼져 있어요</strong>
-        </div>
+        <CameraOffPlaceholder label={label} profileImage={profileImage} />
       )}
     </div>
   );

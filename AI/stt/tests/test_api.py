@@ -76,18 +76,31 @@ class SttApiTest(unittest.TestCase):
         self.assertEqual("UNAUTHORIZED", response.json()["error"]["code"])
 
     def test_audio_is_forwarded_and_response_contract_is_stable(self) -> None:
-        response = self.client.post(
-            "/internal/ai/stt/transcriptions",
-            headers=AUTH_HEADERS,
-            files={"audio": ("sample.wav", wav_bytes(), "audio/wav")},
-        )
+        transcript = "오늘 친구랑 놀았어요"
+        with self.assertLogs("uvicorn.error", level="INFO") as captured:
+            response = self.client.post(
+                "/internal/ai/stt/transcriptions",
+                headers={
+                    **AUTH_HEADERS,
+                    "X-Request-Id": "integration-test-1",
+                },
+                files={"audio": ("sample.wav", wav_bytes(), "audio/wav")},
+            )
         self.assertEqual(200, response.status_code)
         self.assertGreater(self.transcriber.received_bytes, 0)
-        self.assertEqual("오늘 친구랑 놀았어요", response.json()["data"]["text"])
+        self.assertEqual(transcript, response.json()["data"]["text"])
+        self.assertEqual(
+            "integration-test-1",
+            response.headers["X-Request-Id"],
+        )
         self.assertEqual(
             "whisper-small-child-ko-v2-merged",
             response.json()["data"]["model"],
         )
+        logs = "\n".join(captured.output)
+        self.assertIn("request_id=integration-test-1", logs)
+        self.assertIn("inference_ms=", logs)
+        self.assertNotIn(transcript, logs)
 
     def test_empty_audio_is_rejected(self) -> None:
         response = self.client.post(

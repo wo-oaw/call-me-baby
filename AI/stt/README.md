@@ -14,10 +14,15 @@ LiveKit call-room-{callRoomId}
   → 16 kHz mono 오디오 프레임 콜백
   → WebRTC VAD 발화 구간 판정
   → 발화 단위 PCM 버퍼 생성
-  → 현재는 길이 메타데이터만 로그
+  → 메모리에서 WAV 인코딩
+  → STT FastAPI에서 확정 문장 생성
+  → Spring /internal/call-rooms/{callRoomId}/stt-events 전달
+  → Spring 토픽 분석과 부모 SSE
 ```
 
 Agent는 `auto_subscribe=False`로 접속한다. 부모 참가자, 화면 공유 오디오, 카메라와 data track은 구독하지 않는다.
+발화는 제한된 큐에서 순서대로 처리하므로 STT 요청 중에도 다음 오디오 프레임을 계속 수신한다.
+STT 또는 Spring 요청 실패는 해당 발화에만 격리하며, 같은 발화의 재시도에는 동일한 `eventId`를 사용한다.
 
 ## 토큰 권한
 
@@ -83,15 +88,50 @@ python -m unittest discover -s AI/stt/tests -p "test_*.py"
 로컬 LiveKit과 Spring 실행 방법은 [`Backend/LIVEKIT_VERIFICATION.md`](../../Backend/LIVEKIT_VERIFICATION.md)를 따른다.
 
 1. LiveKit과 Spring을 실행한다.
-2. Agent에 Spring과 동일한 `LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET`을 설정한다.
-3. 실제 통화의 `callRoomId`, `childId`를 `STT_CALL_ROOM_ID`, `STT_CHILD_ID`에 설정하고 Agent를 실행한다.
-4. 아이 화면에서 해당 통화에 입장해 마이크로 말한다.
-5. Agent 로그의 `Child utterance detected duration_ms=... speech_ms=...`를 확인한다.
+2. STT FastAPI를 실행하고 `/health/ready`가 `200`인지 확인한다.
+3. Agent에 Spring과 동일한 `LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET`을 설정한다.
+4. `STT_API_BASE_URL`, `STT_INTERNAL_API_KEY`, `BACKEND_API_BASE_URL`,
+   `BACKEND_INTERNAL_API_KEY`를 설정한다. `BACKEND_INTERNAL_API_KEY`는 Spring의
+   `REALTIME_AGENT_INTERNAL_API_KEY`와 같은 값이어야 한다.
+5. 실제 통화의 `callRoomId`, `childId`를 `STT_CALL_ROOM_ID`, `STT_CHILD_ID`에 설정하고 Agent를 실행한다.
+6. 아이 화면에서 해당 통화에 입장해 마이크로 말한다.
+7. Agent 로그의 `STT utterance delivered ... total_ms=...`를 확인한다.
 
 로컬 검증 페이지를 사용할 때는 방 이름을 `call-room-{callRoomId}`, 참가자 identity를
 `child-{childId}-room-{callRoomId}`로 맞춘다. 운영 LiveKit 비밀키는 로컬 파일이나 저장소에 기록하지 않는다.
 
-이 단계에서는 LiveKit 연결, 아이 트랙 필터, 발화 구간까지만 확인한다. STT 문장과 Spring 내부 API 호출은 확인할 수 없다.
+로그에는 오디오 원문과 STT 문장을 남기지 않고 발화 길이, STT·Spring·전체 지연시간,
+재시도 상태와 토픽 후보 개수만 남긴다.
+
+### 배포 직후 로그 확인
+
+GPU STT FastAPI는 표준 출력에 모델 로딩과 요청별 처리 시간을 남긴다.
+
+```text
+STT model loading backend=transformers configured_device=cuda:0 model=...
+STT model ready model=... device=cuda:0 load_ms=...
+STT transcription completed request_id=... bytes=... audio_ms=...
+queue_wait_ms=... inference_ms=... total_ms=... model=... device=cuda:0 empty=False
+```
+
+Agent는 STT와 Spring을 모두 거친 전체 시간을 남긴다.
+
+```text
+STT utterance delivered index=... event_id=... duration_ms=... speech_ms=...
+stt_ms=... provider_inference_ms=... backend_ms=... total_ms=...
+eligible_topics=...
+```
+
+Docker Compose에서는 다음 명령으로 실시간 확인한다.
+
+```bash
+docker compose -f AI/stt/compose.gpu.yml logs -f --tail=200 stt-api
+```
+
+로그에는 요청 본문, 오디오 원문, 전사 문장, 내부 API Key를 기록하지 않는다.
+Agent는 발화의 `eventId`를 STT와 Spring 요청의 `X-Request-Id`로 함께 보내므로
+Agent·GPU API·Spring 로그를 같은 값으로 추적할 수 있다. 외부 호출에서 요청 ID가
+없으면 STT 서버가 생성한다.
 
 ## VAD 기준값
 
@@ -104,12 +144,12 @@ python -m unittest discover -s AI/stt/tests -p "test_*.py"
 
 기준값은 MVP 러프값이다. 실제 아이 음성, 주변 소음, 기기별 테스트 결과로 조정한다.
 
-## 다음 최소 단계
+## 남은 운영 검증
 
-1. LiveKit VAD 발화 PCM을 STT 추론 계층 또는 API에 연결
-2. 확정 STT를 Spring 내부 API로 전달
-3. 같은 발화 재시도에서 동일 eventId 유지
-4. timeout·재연결·실패 격리 E2E 검증
+1. 배포된 LiveKit·STT·Spring 주소로 실제 통화 E2E 검증
+2. STT timeout과 Spring 5xx 상황에서 재시도·실패 격리 확인
+3. 장시간 통화에서 큐 적체와 지연시간 확인
+4. 통화 시작·종료에 맞춘 Agent 프로세스 자동 관리
 
 ## 공식 참고
 

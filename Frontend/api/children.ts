@@ -21,12 +21,22 @@ type BackendChild = {
   profileImageKey: string | null;
 };
 
-type ChildInterest = {
+export type ChildInterest = {
   id: number;
   name: string;
   category: string;
   source: string;
   status: string;
+};
+
+export type InterestSuggestion = {
+  childId: number;
+  interestId: number;
+  name: string;
+  category: string;
+  confidence: number | null;
+  status: string;
+  source: string;
 };
 
 export type ChildGender = "female" | "male" | "none";
@@ -56,30 +66,8 @@ export type ChildMutationInput = {
   interestIds: number[];
 };
 
-const DEFAULT_INTEREST_CATEGORIES = [
-  { category: "이야기 · 상상 · 캐릭터", names: ["동화", "공주", "마법", "캐릭터", "모험"] },
-  { category: "생명 · 자연 · 과학", names: ["반려동물", "야생 · 바다동물", "공룡", "곤충 · 작은 생물", "식물 · 기르기", "우주 · 천문", "과학 · 실험"] },
-  { category: "만들기 · 예술 · 창작", names: ["그림", "만들기", "음악", "춤", "사진"] },
-  { category: "운동 · 스포츠", names: ["축구", "야구", "수영", "달리기", "자전거"] },
-  { category: "탈것 · 기계 · 로봇", names: ["자동차", "비행기", "기차", "로봇", "우주선"] },
-  { category: "음식 · 요리 · 생활", names: ["과자", "요리", "빵", "카페", "농장"] },
-  { category: "사람 · 사회 · 직업", names: ["가족", "친구", "선생님", "의사", "소방관"] },
-  { category: "게임 · 놀이 · 퍼즐", names: ["보드게임", "블록", "퍼즐", "역할놀이", "숨바꼭질"] },
-  { category: "감정 · 관계 · 성장", names: ["친구 관계", "감정 표현", "도전", "칭찬", "성장"] },
-  { category: "배움 · 언어 · 지식", names: ["책 읽기", "한글", "영어", "숫자", "역사"] },
-] as const;
-
-const DEFAULT_INTEREST_OPTIONS: InterestOption[] =
-  DEFAULT_INTEREST_CATEGORIES.flatMap((group) =>
-    group.names.map((name) => ({
-      id: 0,
-      name,
-      category: group.category,
-    })),
-  ).map((interest, index) => ({ ...interest, id: -(index + 1) }));
-
-const inMemoryFallbackInterests = new Map<number, InterestOption[]>();
-const MOCK_CHILDREN_STORAGE_KEY = "callmebaby.mock-api.children";
+const MOCK_CHILDREN_STORAGE_KEY = "callmebaby.mock-api.children.v2";
+const interestOptionsById = new Map<number, InterestOption>();
 
 const DEFAULT_MOCK_CHILDREN: Child[] = [
   {
@@ -88,8 +76,8 @@ const DEFAULT_MOCK_CHILDREN: Child[] = [
     birthDate: "2021-05-12",
     gender: "female",
     profileImage: CHILD_CHARACTERS[0],
-    interestIds: [-1, -16, -17],
-    tags: ["동화", "그림", "만들기"],
+    interestIds: [],
+    tags: [],
     accent: "yellow",
   },
   {
@@ -98,8 +86,8 @@ const DEFAULT_MOCK_CHILDREN: Child[] = [
     birthDate: "2019-11-03",
     gender: "male",
     profileImage: CHILD_CHARACTERS[3],
-    interestIds: [-6, -22, -23],
-    tags: ["반려동물", "축구", "야구"],
+    interestIds: [],
+    tags: [],
     accent: "purple",
   },
 ];
@@ -167,9 +155,7 @@ function writeMockChildren(children: Child[]) {
 
 function getMockInterestDetails(interestIds: number[]) {
   const interests = interestIds
-    .map((interestId) =>
-      DEFAULT_INTEREST_OPTIONS.find((interest) => interest.id === interestId),
-    )
+    .map((interestId) => interestOptionsById.get(interestId))
     .filter((interest): interest is InterestOption => Boolean(interest));
 
   return {
@@ -391,7 +377,6 @@ function parseChildInterests(value: unknown): ChildInterest[] {
 
 function toChild(child: BackendChild, interests: ChildInterest[]): Child {
   const activeInterests = interests.filter((interest) => interest.status === "ACTIVE");
-  const fallbackInterests = inMemoryFallbackInterests.get(child.id) ?? [];
   const accents = ["yellow", "purple", "green"] as const;
 
   return {
@@ -405,14 +390,8 @@ function toChild(child: BackendChild, interests: ChildInterest[]): Child {
           ? "male"
           : "none",
     profileImage: resolveProfileImage(child.profileImageKey),
-    interestIds: [
-      ...activeInterests.map((interest) => interest.id),
-      ...fallbackInterests.map((interest) => interest.id),
-    ],
-    tags: [
-      ...activeInterests.map((interest) => interest.name),
-      ...fallbackInterests.map((interest) => interest.name),
-    ],
+    interestIds: activeInterests.map((interest) => interest.id),
+    tags: activeInterests.map((interest) => interest.name),
     accent: accents[Math.abs(child.id) % accents.length],
   };
 }
@@ -454,7 +433,7 @@ function toBackendGender(gender: ChildGender): BackendGender {
   return null;
 }
 
-async function getInterestsForChild(childId: number) {
+export async function getChildInterests(childId: number) {
   return parseChildInterests(
     await requestData(`/api/children/${childId}/interests`),
   );
@@ -474,7 +453,7 @@ export async function getChildren(): Promise<Child[]> {
   const children = data.items.map(parseBackendChild);
   const result = await Promise.all(
     children.map(async (child) =>
-      toChild(child, await getInterestsForChild(child.id)),
+      toChild(child, await getChildInterests(child.id)),
     ),
   );
   syncChildrenForCalls(result);
@@ -492,71 +471,80 @@ export async function getChild(childId: number): Promise<Child> {
 
   const [child, interests] = await Promise.all([
     requestData(`/api/children/${childId}`).then(parseBackendChild),
-    getInterestsForChild(childId),
+    getChildInterests(childId),
   ]);
 
   return toChild(child, interests);
 }
 
 export async function getInterestOptions(): Promise<InterestOption[]> {
-  if (isMockChildrenApiEnabled()) {
-    return DEFAULT_INTEREST_OPTIONS;
+  const data = await requestData("/api/interests?default=true&active=true");
+  if (!isRecord(data) || !Array.isArray(data.items)) {
+    throw new ChildApiError("관심사 목록 응답 형식을 확인해 주세요.", 200);
   }
 
-  const responses = await Promise.all([
-    requestData("/api/interests?default=true&active=true"),
-    requestData("/api/interests?default=false&active=true"),
-  ]);
-
-  const backendInterests = responses.flatMap((data) => {
-    if (!isRecord(data) || !Array.isArray(data.items)) {
+  const interests = data.items.map((item) => {
+    if (
+      !isRecord(item) ||
+      typeof item.id !== "number" ||
+      typeof item.name !== "string" ||
+      typeof item.category !== "string"
+    ) {
       throw new ChildApiError("관심사 목록 응답 형식을 확인해 주세요.", 200);
     }
 
-    return data.items.map((item) => {
-      if (
-        !isRecord(item) ||
-        typeof item.id !== "number" ||
-        typeof item.name !== "string" ||
-        typeof item.category !== "string"
-      ) {
-        throw new ChildApiError("관심사 목록 응답 형식을 확인해 주세요.", 200);
-      }
-
-      return { id: item.id, name: item.name, category: item.category };
-    });
+    return { id: item.id, name: item.name, category: item.category };
   });
 
-  const backendNames = new Set(
-    backendInterests.map((interest) => interest.name),
-  );
-
-  return [
-    ...backendInterests,
-    ...DEFAULT_INTEREST_OPTIONS.filter(
-      (interest) => !backendNames.has(interest.name),
-    ),
-  ];
+  interestOptionsById.clear();
+  interests.forEach((interest) => interestOptionsById.set(interest.id, interest));
+  return interests;
 }
 
-async function replaceInterests(childId: number, interestIds: number[]) {
-  const fallbackInterests = interestIds
-    .filter((interestId) => interestId < 0)
-    .map((interestId) =>
-      DEFAULT_INTEREST_OPTIONS.find((interest) => interest.id === interestId),
-    )
-    .filter((interest): interest is InterestOption => Boolean(interest));
-
-  if (fallbackInterests.length > 0) {
-    inMemoryFallbackInterests.set(childId, fallbackInterests);
-  } else {
-    inMemoryFallbackInterests.delete(childId);
+export async function getInterestSuggestions(
+  childId: number,
+): Promise<InterestSuggestion[]> {
+  const data = await requestData(
+    `/api/children/${childId}/interest-suggestions`,
+  );
+  if (!isRecord(data) || !Array.isArray(data.items)) {
+    throw new ChildApiError("추천 관심사 응답 형식을 확인해 주세요.", 200);
   }
 
+  return data.items.map((item) => {
+    if (
+      !isRecord(item) ||
+      typeof item.childId !== "number" ||
+      typeof item.interestId !== "number" ||
+      typeof item.name !== "string" ||
+      typeof item.category !== "string" ||
+      (item.confidence !== null && typeof item.confidence !== "number") ||
+      typeof item.status !== "string" ||
+      typeof item.source !== "string"
+    ) {
+      throw new ChildApiError("추천 관심사 응답 형식을 확인해 주세요.", 200);
+    }
+
+    return {
+      childId: item.childId,
+      interestId: item.interestId,
+      name: item.name,
+      category: item.category,
+      confidence: item.confidence,
+      status: item.status,
+      source: item.source,
+    };
+  });
+}
+
+export async function replaceChildInterests(
+  childId: number,
+  interestIds: number[],
+) {
   await requestData(`/api/children/${childId}/interests`, {
     method: "PUT",
     body: JSON.stringify({
-      interestIds: interestIds.filter((interestId) => interestId > 0),
+      interestIds,
     }),
   });
 }
@@ -577,7 +565,7 @@ export async function createChild(input: ChildMutationInput): Promise<Child> {
   });
   const child = parseBackendChild(data);
 
-  await replaceInterests(child.id, input.interestIds);
+  await replaceChildInterests(child.id, input.interestIds);
   return getChild(child.id);
 }
 
@@ -598,7 +586,7 @@ export async function updateChild(
       profileImageKey: toProfileImageKey(input.profileImageKey),
     }),
   });
-  await replaceInterests(childId, input.interestIds);
+  await replaceChildInterests(childId, input.interestIds);
   return getChild(childId);
 }
 
@@ -606,10 +594,8 @@ export async function deleteChild(childId: number): Promise<void> {
   if (isMockChildrenApiEnabled()) {
     const children = readMockChildren();
     writeMockChildren(children.filter((child) => child.id !== childId));
-    inMemoryFallbackInterests.delete(childId);
     return;
   }
 
   await requestData(`/api/children/${childId}`, { method: "DELETE" });
-  inMemoryFallbackInterests.delete(childId);
 }

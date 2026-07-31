@@ -27,6 +27,18 @@ export type DiaryDetail = DiarySummary & {
   memoContent: string | null;
 };
 
+export type DiaryGenerationResult = {
+  diaryId: number;
+  callRoomId: number;
+  diaryStatus: DiaryStatus;
+  requestedAt: string;
+};
+
+export type DiaryMemo = {
+  diaryId: number;
+  memoContent: string | null;
+};
+
 export type DiaryList = {
   items: DiarySummary[];
   page: number;
@@ -122,14 +134,54 @@ function parseDiaryDetail(value: unknown): DiaryDetail {
   return { ...summary, memoContent: value.memoContent };
 }
 
+function parseDiaryGenerationResult(value: unknown): DiaryGenerationResult {
+  if (
+    !isRecord(value) ||
+    typeof value.diaryId !== "number" ||
+    typeof value.callRoomId !== "number" ||
+    typeof value.requestedAt !== "string"
+  ) {
+    throw new DiaryApiError(
+      "그림일기 생성 응답 형식을 확인해 주세요.",
+      200,
+    );
+  }
+
+  return {
+    diaryId: value.diaryId,
+    callRoomId: value.callRoomId,
+    diaryStatus: parseDiaryStatus(value.diaryStatus),
+    requestedAt: value.requestedAt,
+  };
+}
+
+function parseDiaryMemo(value: unknown): DiaryMemo {
+  if (
+    !isRecord(value) ||
+    typeof value.diaryId !== "number" ||
+    !isNullableString(value.memoContent)
+  ) {
+    throw new DiaryApiError(
+      "그림일기 메모 응답 형식을 확인해 주세요.",
+      200,
+    );
+  }
+
+  return {
+    diaryId: value.diaryId,
+    memoContent: value.memoContent,
+  };
+}
+
 async function diaryRequest(
   path: string,
+  init: RequestInit = {},
   signal?: AbortSignal,
 ): Promise<unknown> {
   try {
     return await requestApiData(
       path,
-      { signal },
+      { ...init, signal },
       { requiresAuth: true },
     );
   } catch (error) {
@@ -169,6 +221,7 @@ export async function getDiaries(
 
   const value = await diaryRequest(
     `/api/diaries?${params.toString()}`,
+    {},
     signal,
   );
   if (
@@ -223,6 +276,40 @@ export async function getDiaryDetail(
   signal?: AbortSignal,
 ): Promise<DiaryDetail> {
   return parseDiaryDetail(
-    await diaryRequest(`/api/diaries/${diaryId}`, signal),
+    await diaryRequest(`/api/diaries/${diaryId}`, {}, signal),
+  );
+}
+
+export async function requestDiaryGeneration(
+  callRoomId: number,
+  memoContent: string,
+  signal?: AbortSignal,
+): Promise<DiaryGenerationResult> {
+  return parseDiaryGenerationResult(
+    await diaryRequest(
+      `/api/call-rooms/${callRoomId}/diary-generation`,
+      {
+        method: "POST",
+        body: JSON.stringify({ memoContent }),
+      },
+      signal,
+    ),
+  );
+}
+
+export async function saveDiaryMemo(
+  diaryId: number,
+  memoContent: string,
+  signal?: AbortSignal,
+): Promise<DiaryMemo> {
+  return parseDiaryMemo(
+    await diaryRequest(
+      `/api/diaries/${diaryId}/memo`,
+      {
+        method: "PUT",
+        body: JSON.stringify({ memoContent }),
+      },
+      signal,
+    ),
   );
 }

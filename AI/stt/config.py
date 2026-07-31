@@ -120,6 +120,118 @@ class SttApiSettings:
 
 
 @dataclass(frozen=True)
+class SttBridgeSettings:
+    """LiveKit Agent가 STT API와 Spring 내부 API를 호출하는 설정."""
+
+    stt_api_base_url: str
+    stt_internal_api_key: str
+    backend_api_base_url: str
+    backend_internal_api_key: str
+    stt_timeout_seconds: float = 30.0
+    backend_timeout_seconds: float = 5.0
+    max_retries: int = 2
+    retry_backoff_seconds: float = 0.25
+    queue_maxsize: int = 8
+
+    def __post_init__(self) -> None:
+        self._require_http_url(self.stt_api_base_url, "STT_API_BASE_URL")
+        self._require_http_url(self.backend_api_base_url, "BACKEND_API_BASE_URL")
+        self._require_value(self.stt_internal_api_key, "STT_INTERNAL_API_KEY")
+        self._require_value(
+            self.backend_internal_api_key,
+            "BACKEND_INTERNAL_API_KEY",
+        )
+        if self.stt_timeout_seconds <= 0:
+            raise ValueError("STT_API_TIMEOUT_SECONDS must be positive")
+        if self.backend_timeout_seconds <= 0:
+            raise ValueError("BACKEND_API_TIMEOUT_SECONDS must be positive")
+        if self.max_retries < 0:
+            raise ValueError("STT_BRIDGE_MAX_RETRIES must not be negative")
+        if self.retry_backoff_seconds < 0:
+            raise ValueError(
+                "STT_BRIDGE_RETRY_BACKOFF_SECONDS must not be negative"
+            )
+        if self.queue_maxsize <= 0:
+            raise ValueError("STT_BRIDGE_QUEUE_MAXSIZE must be positive")
+
+    @property
+    def transcription_url(self) -> str:
+        return (
+            f"{self.stt_api_base_url.rstrip('/')}"
+            "/internal/ai/stt/transcriptions"
+        )
+
+    def stt_event_url(self, call_room_id: int) -> str:
+        return (
+            f"{self.backend_api_base_url.rstrip('/')}"
+            f"/internal/call-rooms/{call_room_id}/stt-events"
+        )
+
+    @classmethod
+    def from_env(cls) -> "SttBridgeSettings":
+        return cls(
+            stt_api_base_url=cls._required_env("STT_API_BASE_URL"),
+            stt_internal_api_key=cls._required_env("STT_INTERNAL_API_KEY"),
+            backend_api_base_url=cls._required_env("BACKEND_API_BASE_URL"),
+            backend_internal_api_key=cls._required_env(
+                "BACKEND_INTERNAL_API_KEY"
+            ),
+            stt_timeout_seconds=cls._float_env(
+                "STT_API_TIMEOUT_SECONDS",
+                30.0,
+            ),
+            backend_timeout_seconds=cls._float_env(
+                "BACKEND_API_TIMEOUT_SECONDS",
+                5.0,
+            ),
+            max_retries=cls._int_env("STT_BRIDGE_MAX_RETRIES", 2),
+            retry_backoff_seconds=cls._float_env(
+                "STT_BRIDGE_RETRY_BACKOFF_SECONDS",
+                0.25,
+            ),
+            queue_maxsize=cls._int_env("STT_BRIDGE_QUEUE_MAXSIZE", 8),
+        )
+
+    @staticmethod
+    def _required_env(name: str) -> str:
+        value = os.getenv(name, "").strip()
+        if not value:
+            raise ValueError(f"{name} is required")
+        return value
+
+    @staticmethod
+    def _int_env(name: str, default: int) -> int:
+        raw = os.getenv(name)
+        if raw is None:
+            return default
+        try:
+            return int(raw)
+        except ValueError as exception:
+            raise ValueError(f"{name} must be an integer") from exception
+
+    @staticmethod
+    def _float_env(name: str, default: float) -> float:
+        raw = os.getenv(name)
+        if raw is None:
+            return default
+        try:
+            return float(raw)
+        except ValueError as exception:
+            raise ValueError(f"{name} must be a number") from exception
+
+    @staticmethod
+    def _require_value(value: str, name: str) -> None:
+        if value is None or not value.strip():
+            raise ValueError(f"{name} is required")
+
+    @staticmethod
+    def _require_http_url(value: str, name: str) -> None:
+        parsed_url = urlparse(value)
+        if parsed_url.scheme not in {"http", "https"} or not parsed_url.netloc:
+            raise ValueError(f"{name} must be an absolute http or https URL")
+
+
+@dataclass(frozen=True)
 class SttAgentSettings:
     """LiveKit Agent 접속 설정."""
 

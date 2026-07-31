@@ -14,6 +14,7 @@ import {
 } from "react";
 import { RoomEvent } from "livekit-client";
 import {
+  CallRoomApiError,
   saveDrawingToDiary,
   type CallRole,
   type DrawingSaveResult,
@@ -28,6 +29,7 @@ import {
   CameraOffPlaceholder,
   MediaStatusBadge,
 } from "./ParentMediaStatus";
+import { FloatingPanel } from "./FloatingPanel";
 import { LocalVideo } from "./LocalVideo";
 import { RemoteVideo } from "./RemoteVideo";
 import {
@@ -56,6 +58,17 @@ export type DrawingBoardHandle = {
 
 type DrawingTool = "pen" | "eraser";
 type DrawingPoint = { x: number; y: number };
+type DrawingStrokeSegment = {
+  color: string;
+  from: DrawingPoint;
+  strokeWidth: number;
+  to: DrawingPoint;
+  tool: DrawingTool;
+};
+type DrawingPointerState = DrawingPoint & {
+  active: boolean;
+  visible: boolean;
+};
 type DrawingMessage =
   | {
       type: "pointer";
@@ -74,8 +87,18 @@ type DrawingMessage =
       tool: DrawingTool;
     }
   | {
+      type: "stroke-batch";
+      participant: DrawingParticipant;
+      strokes: DrawingStrokeSegment[];
+    }
+  | {
       type: "stroke-end";
       participant: DrawingParticipant;
+    }
+  | {
+      type: "capabilities";
+      participant: DrawingParticipant;
+      strokeBatch: true;
     }
   | {
       type: "drawing-state-request";
@@ -101,6 +124,10 @@ type DrawingMessage =
 const DRAWING_DATA_TOPIC = "callmebaby-drawing";
 const LEGACY_DRAWING_DATA_TOPIC = "callmebaby-tools";
 const DRAWING_IMAGE_CHUNK_SIZE = 10_000;
+const DRAWING_STROKE_FLUSH_INTERVAL = 24;
+const DRAWING_HISTORY_SETTLE_DELAY = 180;
+const DRAWING_CANVAS_WIDTH = 1600;
+const DRAWING_CANVAS_HEIGHT = 1200;
 type SaveStatus = "idle" | "saving" | "saved" | "error";
 
 const DRAWING_COLORS = [
@@ -115,6 +142,25 @@ const DRAWING_COLORS = [
 ] as const;
 
 const STROKE_WIDTHS = [3, 7, 13] as const;
+
+function drawImageContained(
+  context: CanvasRenderingContext2D,
+  image: CanvasImageSource,
+  sourceWidth: number,
+  sourceHeight: number,
+) {
+  if (sourceWidth < 1 || sourceHeight < 1) return;
+
+  const scale = Math.min(
+    context.canvas.width / sourceWidth,
+    context.canvas.height / sourceHeight,
+  );
+  const width = sourceWidth * scale;
+  const height = sourceHeight * scale;
+  const x = (context.canvas.width - width) / 2;
+  const y = (context.canvas.height - height) / 2;
+  context.drawImage(image, x, y, width, height);
+}
 
 export const DrawingBoard = forwardRef<DrawingBoardHandle, DrawingBoardProps>(
   function DrawingBoard({
@@ -133,8 +179,8 @@ export const DrawingBoard = forwardRef<DrawingBoardHandle, DrawingBoardProps>(
   }, ref) {
   const room = useRoomContext();
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const canvasWrapRef = useRef<HTMLDivElement>(null);
   const drawingRef = useRef(false);
+  const strokeChangedRef = useRef(false);
   const hasDrawingRef = useRef(false);
   const hasUnsavedChangesRef = useRef(false);
   const drawingVersionRef = useRef(0);
@@ -142,6 +188,13 @@ export const DrawingBoard = forwardRef<DrawingBoardHandle, DrawingBoardProps>(
   const lastSavedDrawingRef = useRef<DrawingSaveResult | null>(null);
   const lastPointRef = useRef({ x: 0, y: 0 });
   const lastPointPercentRef = useRef({ x: 0, y: 0 });
+  const pendingStrokeSegmentsRef = useRef<DrawingStrokeSegment[]>([]);
+  const remoteSupportsStrokeBatchRef = useRef(false);
+  const strokeFlushTimerRef = useRef<number | null>(null);
+  const pendingPointerRef = useRef<DrawingPointerState | null>(null);
+  const pointerAnimationFrameRef = useRef<number | null>(null);
+  const pendingSnapshotRef = useRef(false);
+  const snapshotTimerRef = useRef<number | null>(null);
   const historyRef = useRef<string[]>([]);
   const historyIndexRef = useRef(-1);
   const imageTransfersRef = useRef(
@@ -194,6 +247,45 @@ export const DrawingBoard = forwardRef<DrawingBoardHandle, DrawingBoardProps>(
     [room],
   );
 
+  const flushPendingStrokes = useCallback(() => {
+    if (strokeFlushTimerRef.current !== null) {
+      window.clearTimeout(strokeFlushTimerRef.current);
+      strokeFlushTimerRef.current = null;
+    }
+    const strokes = pendingStrokeSegmentsRef.current;
+    if (strokes.length === 0) return;
+    pendingStrokeSegmentsRef.current = [];
+    if (remoteSupportsStrokeBatchRef.current) {
+      sendDrawingMessage({
+        type: "stroke-batch",
+        participant: localDrawingParticipant,
+        strokes,
+      });
+      return;
+    }
+
+    strokes.forEach((stroke) => {
+      sendDrawingMessage({
+        type: "stroke",
+        participant: localDrawingParticipant,
+        ...stroke,
+      });
+    });
+  }, [localDrawingParticipant, sendDrawingMessage]);
+
+  const queueStrokeSegment = useCallback((segment: DrawingStrokeSegment) => {
+    pendingStrokeSegmentsRef.current.push(segment);
+    if (pendingStrokeSegmentsRef.current.length >= 120) {
+      flushPendingStrokes();
+      return;
+    }
+    if (strokeFlushTimerRef.current !== null) return;
+    strokeFlushTimerRef.current = window.setTimeout(
+      flushPendingStrokes,
+      DRAWING_STROKE_FLUSH_INTERVAL,
+    );
+  }, [flushPendingStrokes]);
+
   const updateHistoryState = useCallback((index: number, length: number) => {
     historyIndexRef.current = index;
     setHistoryIndex(index);
@@ -217,11 +309,43 @@ export const DrawingBoard = forwardRef<DrawingBoardHandle, DrawingBoardProps>(
     if (markDirty) markDrawingChanged();
   }, [markDrawingChanged, updateHistoryState]);
 
+  const cancelScheduledSnapshot = useCallback(() => {
+    if (snapshotTimerRef.current !== null) {
+      window.clearTimeout(snapshotTimerRef.current);
+      snapshotTimerRef.current = null;
+    }
+    pendingSnapshotRef.current = false;
+  }, []);
+
+  const flushScheduledSnapshot = useCallback(() => {
+    if (!pendingSnapshotRef.current) return;
+    cancelScheduledSnapshot();
+    commitSnapshot(false);
+  }, [cancelScheduledSnapshot, commitSnapshot]);
+
+  const scheduleSnapshot = useCallback((markDirty = true) => {
+    if (markDirty) markDrawingChanged();
+    pendingSnapshotRef.current = true;
+    if (snapshotTimerRef.current !== null) {
+      window.clearTimeout(snapshotTimerRef.current);
+    }
+    snapshotTimerRef.current = window.setTimeout(() => {
+      snapshotTimerRef.current = null;
+      pendingSnapshotRef.current = false;
+      commitSnapshot(false);
+    }, DRAWING_HISTORY_SETTLE_DELAY);
+  }, [commitSnapshot, markDrawingChanged]);
+
+  const deferScheduledSnapshot = useCallback(() => {
+    if (pendingSnapshotRef.current) scheduleSnapshot(false);
+  }, [scheduleSnapshot]);
+
   const resetHistoryFromCanvas = useCallback((markDirty = false) => {
+    cancelScheduledSnapshot();
     historyRef.current = [];
     updateHistoryState(-1, 0);
     commitSnapshot(markDirty);
-  }, [commitSnapshot, updateHistoryState]);
+  }, [cancelScheduledSnapshot, commitSnapshot, updateHistoryState]);
 
   const drawSegment = useCallback(
     (
@@ -244,16 +368,28 @@ export const DrawingBoard = forwardRef<DrawingBoardHandle, DrawingBoardProps>(
         ? { x: (to.x / 100) * canvas.width, y: (to.y / 100) * canvas.height }
         : to;
 
-      context.beginPath();
-      context.moveTo(start.x, start.y);
-      context.lineTo(end.x, end.y);
       context.lineCap = "round";
       context.lineJoin = "round";
       context.lineWidth = segmentStrokeWidth * scale;
       context.strokeStyle = segmentColor;
+      context.fillStyle = segmentColor;
       context.globalCompositeOperation =
         segmentTool === "eraser" ? "destination-out" : "source-over";
-      context.stroke();
+      context.beginPath();
+      if (start.x === end.x && start.y === end.y) {
+        context.arc(
+          start.x,
+          start.y,
+          Math.max(1, (segmentStrokeWidth * scale) / 2),
+          0,
+          Math.PI * 2,
+        );
+        context.fill();
+      } else {
+        context.moveTo(start.x, start.y);
+        context.lineTo(end.x, end.y);
+        context.stroke();
+      }
       context.globalCompositeOperation = "source-over";
     },
     [],
@@ -321,6 +457,11 @@ export const DrawingBoard = forwardRef<DrawingBoardHandle, DrawingBoardProps>(
           return;
         }
 
+        if (message.type === "capabilities") {
+          remoteSupportsStrokeBatchRef.current = message.strokeBatch === true;
+          return;
+        }
+
         if (message.type === "drawing-state-request") {
           if (viewerRole === "PARENT") sendCurrentDrawingState();
           return;
@@ -339,7 +480,43 @@ export const DrawingBoard = forwardRef<DrawingBoardHandle, DrawingBoardProps>(
           return;
         }
 
+        if (message.type === "stroke-batch") {
+          remoteSupportsStrokeBatchRef.current = true;
+          if (
+            !Array.isArray(message.strokes) ||
+            message.strokes.length === 0 ||
+            message.strokes.length > 256
+          ) {
+            return;
+          }
+          deferScheduledSnapshot();
+          for (const stroke of message.strokes) {
+            drawSegment(
+              stroke.from,
+              stroke.to,
+              stroke.color,
+              stroke.strokeWidth,
+              stroke.tool,
+              true,
+            );
+          }
+          const lastStroke = message.strokes[message.strokes.length - 1];
+          if (!lastStroke) return;
+          hasDrawingRef.current = true;
+          setPointers((current) => ({
+            ...current,
+            [remoteDrawingParticipant]: {
+              x: clampPointerPercent(lastStroke.to.x),
+              y: clampPointerPercent(lastStroke.to.y),
+              active: true,
+              visible: true,
+            },
+          }));
+          return;
+        }
+
         if (message.type === "stroke") {
+          deferScheduledSnapshot();
           drawSegment(
             message.from,
             message.to,
@@ -369,7 +546,7 @@ export const DrawingBoard = forwardRef<DrawingBoardHandle, DrawingBoardProps>(
               active: false,
             },
           }));
-          commitSnapshot();
+          scheduleSnapshot();
           return;
         }
 
@@ -433,7 +610,12 @@ export const DrawingBoard = forwardRef<DrawingBoardHandle, DrawingBoardProps>(
           const image = new Image();
           image.onload = () => {
             context.clearRect(0, 0, canvas.width, canvas.height);
-            context.drawImage(image, 0, 0, canvas.width, canvas.height);
+            drawImageContained(
+              context,
+              image,
+              image.naturalWidth,
+              image.naturalHeight,
+            );
             hasDrawingRef.current = true;
             if (message.replaceHistory) {
               resetHistoryFromCanvas(false);
@@ -448,6 +630,7 @@ export const DrawingBoard = forwardRef<DrawingBoardHandle, DrawingBoardProps>(
           hasDrawingRef.current = false;
           resetHistoryFromCanvas(false);
         } else if (message.type === "clear") {
+          flushScheduledSnapshot();
           context.clearRect(0, 0, canvas.width, canvas.height);
           hasDrawingRef.current = false;
           commitSnapshot();
@@ -455,7 +638,12 @@ export const DrawingBoard = forwardRef<DrawingBoardHandle, DrawingBoardProps>(
           const image = new Image();
           image.onload = () => {
             context.clearRect(0, 0, canvas.width, canvas.height);
-            context.drawImage(image, 0, 0, canvas.width, canvas.height);
+            drawImageContained(
+              context,
+              image,
+              image.naturalWidth,
+              image.naturalHeight,
+            );
             hasDrawingRef.current = true;
             commitSnapshot();
           };
@@ -467,6 +655,11 @@ export const DrawingBoard = forwardRef<DrawingBoardHandle, DrawingBoardProps>(
     };
 
     const synchronizeDrawing = () => {
+      sendDrawingMessage({
+        type: "capabilities",
+        participant: localDrawingParticipant,
+        strokeBatch: true,
+      });
       if (viewerRole === "PARENT") {
         sendCurrentDrawingState();
       } else {
@@ -493,7 +686,9 @@ export const DrawingBoard = forwardRef<DrawingBoardHandle, DrawingBoardProps>(
     };
   }, [
     commitSnapshot,
+    deferScheduledSnapshot,
     drawSegment,
+    flushScheduledSnapshot,
     localDrawingParticipant,
     remoteDrawingParticipant,
     resetHistoryFromCanvas,
@@ -501,6 +696,7 @@ export const DrawingBoard = forwardRef<DrawingBoardHandle, DrawingBoardProps>(
     sendCurrentDrawingState,
     sendDrawingImage,
     sendDrawingMessage,
+    scheduleSnapshot,
     viewerRole,
   ]);
 
@@ -515,7 +711,12 @@ export const DrawingBoard = forwardRef<DrawingBoardHandle, DrawingBoardProps>(
     const image = new Image();
     image.onload = () => {
       context.clearRect(0, 0, canvas.width, canvas.height);
-      context.drawImage(image, 0, 0, canvas.width, canvas.height);
+      drawImageContained(
+        context,
+        image,
+        image.naturalWidth,
+        image.naturalHeight,
+      );
       sendDrawingImage(snapshot);
     };
     image.src = snapshot;
@@ -526,41 +727,8 @@ export const DrawingBoard = forwardRef<DrawingBoardHandle, DrawingBoardProps>(
 
   useLayoutEffect(() => {
     const canvas = canvasRef.current;
-    const canvasWrap = canvasWrapRef.current;
-    if (!canvas || !canvasWrap) return;
-
-    const resizeCanvas = () => {
-      const rect = canvasWrap.getBoundingClientRect();
-      if (rect.width < 1 || rect.height < 1) return;
-
-      const previous = document.createElement("canvas");
-      previous.width = canvas.width;
-      previous.height = canvas.height;
-      const previousContext = previous.getContext("2d");
-      if (previousContext && canvas.width && canvas.height) {
-        previousContext.drawImage(canvas, 0, 0);
-      }
-
-      const pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
-      canvas.width = Math.round(rect.width * pixelRatio);
-      canvas.height = Math.round(rect.height * pixelRatio);
-
-      const context = canvas.getContext("2d");
-      if (!context) return;
-
-      if (previous.width && previous.height) {
-        context.drawImage(previous, 0, 0, canvas.width, canvas.height);
-      }
-
-      if (historyRef.current.length === 0) {
-        commitSnapshot(false);
-      }
-    };
-
-    resizeCanvas();
-    const observer = new ResizeObserver(resizeCanvas);
-    observer.observe(canvasWrap);
-    return () => observer.disconnect();
+    if (!canvas || historyRef.current.length > 0) return;
+    commitSnapshot(false);
   }, [commitSnapshot]);
 
   useEffect(() => {
@@ -568,6 +736,18 @@ export const DrawingBoard = forwardRef<DrawingBoardHandle, DrawingBoardProps>(
     const timeout = window.setTimeout(() => setSaveStatus("idle"), 3000);
     return () => window.clearTimeout(timeout);
   }, [saveStatus]);
+
+  useEffect(() => () => {
+    if (strokeFlushTimerRef.current !== null) {
+      window.clearTimeout(strokeFlushTimerRef.current);
+    }
+    if (snapshotTimerRef.current !== null) {
+      window.clearTimeout(snapshotTimerRef.current);
+    }
+    if (pointerAnimationFrameRef.current !== null) {
+      window.cancelAnimationFrame(pointerAnimationFrameRef.current);
+    }
+  }, []);
 
   const getCanvasPoint = (event: ReactPointerEvent<HTMLCanvasElement>) => {
     const canvas = canvasRef.current;
@@ -587,32 +767,70 @@ export const DrawingBoard = forwardRef<DrawingBoardHandle, DrawingBoardProps>(
     };
   };
 
+  const flushLocalPointer = () => {
+    if (pointerAnimationFrameRef.current !== null) {
+      window.cancelAnimationFrame(pointerAnimationFrameRef.current);
+      pointerAnimationFrameRef.current = null;
+    }
+    const pointer = pendingPointerRef.current;
+    if (!pointer) return;
+    pendingPointerRef.current = null;
+    setPointers((current) => ({
+      ...current,
+      [localDrawingParticipant]: pointer,
+    }));
+    sendDrawingMessage({
+      type: "pointer",
+      active: pointer.active,
+      participant: localDrawingParticipant,
+      point: pointer,
+      visible: pointer.visible,
+    }, false);
+  };
+
+  const queueLocalPointer = (pointer: DrawingPointerState) => {
+    pendingPointerRef.current = pointer;
+    if (pointerAnimationFrameRef.current !== null) return;
+    pointerAnimationFrameRef.current = window.requestAnimationFrame(() => {
+      pointerAnimationFrameRef.current = null;
+      flushLocalPointer();
+    });
+  };
+
   const updateLocalPointer = (
     event: ReactPointerEvent<HTMLCanvasElement>,
     active: boolean,
   ) => {
-    const pointer = getPointerPercent(event);
-    setPointers((current) => ({
-      ...current,
-      [localDrawingParticipant]: { ...pointer, active, visible: true },
-    }));
-    sendDrawingMessage({
-      type: "pointer",
+    queueLocalPointer({
+      ...getPointerPercent(event),
       active,
-      participant: localDrawingParticipant,
-      point: pointer,
       visible: true,
-    }, false);
+    });
   };
 
   const startDrawing = (event: ReactPointerEvent<HTMLCanvasElement>) => {
     const canvas = canvasRef.current;
     if (!canvas) return;
+    event.preventDefault();
     event.currentTarget.setPointerCapture(event.pointerId);
     updateLocalPointer(event, true);
     drawingRef.current = true;
-    lastPointRef.current = getCanvasPoint(event);
-    lastPointPercentRef.current = getPointerPercent(event);
+    const point = getCanvasPoint(event);
+    const pointPercent = getPointerPercent(event);
+    lastPointRef.current = point;
+    lastPointPercentRef.current = pointPercent;
+    const changesCanvas = tool === "pen" || hasDrawingRef.current;
+    strokeChangedRef.current = changesCanvas;
+    if (changesCanvas) {
+      drawSegment(point, point, color, strokeWidth, tool);
+      queueStrokeSegment({
+        color,
+        from: pointPercent,
+        strokeWidth,
+        to: pointPercent,
+        tool,
+      });
+    }
   };
 
   const draw = (event: ReactPointerEvent<HTMLCanvasElement>) => {
@@ -624,26 +842,26 @@ export const DrawingBoard = forwardRef<DrawingBoardHandle, DrawingBoardProps>(
 
     const nextPoint = getCanvasPoint(event);
     const nextPointPercent = getPointerPercent(event);
+    deferScheduledSnapshot();
     drawSegment(lastPointRef.current, nextPoint, color, strokeWidth, tool);
-    sendDrawingMessage({
-      type: "stroke",
-      color,
-      from: lastPointPercentRef.current,
-      participant: localDrawingParticipant,
-      strokeWidth,
-      to: nextPointPercent,
-      tool,
-    });
+    const changesCanvas = tool === "pen" || hasDrawingRef.current;
+    if (changesCanvas) {
+      strokeChangedRef.current = true;
+      queueStrokeSegment({
+        color,
+        from: lastPointPercentRef.current,
+        strokeWidth,
+        to: nextPointPercent,
+        tool,
+      });
+    }
     lastPointRef.current = nextPoint;
     lastPointPercentRef.current = nextPointPercent;
-    setPointers((current) => ({
-      ...current,
-      [localDrawingParticipant]: {
-        ...nextPointPercent,
-        active: true,
-        visible: true,
-      },
-    }));
+    queueLocalPointer({
+      ...nextPointPercent,
+      active: true,
+      visible: true,
+    });
   };
 
   const finishDrawing = (event: ReactPointerEvent<HTMLCanvasElement>) => {
@@ -653,39 +871,38 @@ export const DrawingBoard = forwardRef<DrawingBoardHandle, DrawingBoardProps>(
       event.currentTarget.releasePointerCapture(event.pointerId);
     }
     updateLocalPointer(event, false);
-    hasDrawingRef.current = true;
-    commitSnapshot();
-    sendDrawingMessage({
-      type: "stroke-end",
-      participant: localDrawingParticipant,
-    });
+    flushLocalPointer();
+    flushPendingStrokes();
+    if (strokeChangedRef.current) {
+      if (tool === "pen") hasDrawingRef.current = true;
+      scheduleSnapshot();
+      sendDrawingMessage({
+        type: "stroke-end",
+        participant: localDrawingParticipant,
+      });
+    }
+    strokeChangedRef.current = false;
   };
 
   const hideLocalPointer = () => {
-    const localPointer = pointers[localDrawingParticipant];
-    setPointers((current) => ({
-      ...current,
-      [localDrawingParticipant]: {
-        ...current[localDrawingParticipant],
-        active: false,
-        visible: false,
-      },
-    }));
-    sendDrawingMessage({
-      type: "pointer",
+    const localPointer =
+      pendingPointerRef.current ?? pointers[localDrawingParticipant];
+    queueLocalPointer({
+      x: localPointer.x,
+      y: localPointer.y,
       active: false,
-      participant: localDrawingParticipant,
-      point: { x: localPointer.x, y: localPointer.y },
       visible: false,
-    }, false);
+    });
   };
 
   const undo = () => {
+    flushScheduledSnapshot();
     if (historyIndexRef.current <= 0) return;
     restoreSnapshot(historyIndexRef.current - 1);
   };
 
   const redo = () => {
+    flushScheduledSnapshot();
     if (historyIndexRef.current >= historyRef.current.length - 1) return;
     restoreSnapshot(historyIndexRef.current + 1);
   };
@@ -694,6 +911,7 @@ export const DrawingBoard = forwardRef<DrawingBoardHandle, DrawingBoardProps>(
     const canvas = canvasRef.current;
     const context = canvas?.getContext("2d");
     if (!canvas || !context) return;
+    flushScheduledSnapshot();
     context.clearRect(0, 0, canvas.width, canvas.height);
     hasDrawingRef.current = false;
     commitSnapshot();
@@ -843,24 +1061,14 @@ export const DrawingBoard = forwardRef<DrawingBoardHandle, DrawingBoardProps>(
         className={`call-drawing-board${conversationPetOpen ? " is-pet-open" : " is-pet-closed"}`}
       >
         <div className="call-mode-pet-overlay">{conversationPet}</div>
-        <div aria-label="그림 도구" className="call-drawing-toolbar" role="toolbar">
-          <div className="call-drawing-palette-controls">
-            <div aria-label="선 굵기" className="call-drawing-widths">
-              {STROKE_WIDTHS.map((width) => (
-                <button
-                  aria-label={`선 굵기 ${width}`}
-                  aria-pressed={strokeWidth === width}
-                  className={strokeWidth === width ? "is-active" : ""}
-                  key={width}
-                  onClick={() => setStrokeWidth(width)}
-                  title={`선 굵기 ${width}`}
-                  type="button"
-                >
-                  <span style={{ width: Math.max(5, width + 2), height: Math.max(5, width + 2) }} />
-                </button>
-              ))}
-            </div>
-
+        <FloatingPanel
+          className="call-drawing-toolbar"
+          defaultBottom={96}
+          defaultSize={{ height: 154, width: 760 }}
+          label="그림 팔레트"
+          storageKey="callmebaby-drawing-palette"
+        >
+          <div aria-label="그림 도구" className="call-drawing-toolbar-content" role="toolbar">
             <div aria-label="색상" className="call-drawing-colors">
               {DRAWING_COLORS.map((drawingColor) => (
                 <button
@@ -878,79 +1086,103 @@ export const DrawingBoard = forwardRef<DrawingBoardHandle, DrawingBoardProps>(
                 />
               ))}
             </div>
-          </div>
 
-          <div className="call-drawing-actions">
-            <ToolButton
-              active={tool === "pen"}
-              icon={penIcon}
-              label="펜"
-              onClick={() => setTool("pen")}
-            />
-            <ToolButton
-              active={tool === "eraser"}
-              icon={eraserIcon}
-              label="지우개"
-              onClick={() => setTool("eraser")}
-            />
-            <ToolButton
-              disabled={historyIndex <= 0}
-              icon={undoIcon}
-              label="실행 취소"
-              onClick={undo}
-            />
-            <ToolButton
-              disabled={historyIndex >= historyLength - 1}
-              icon={redoIcon}
-              label="다시 실행"
-              onClick={redo}
-            />
-            <ToolButton icon={clearIcon} label="전체 지우기" onClick={clearCanvas} />
-          </div>
-        </div>
+            <div className="call-drawing-bottom-controls">
+              <div aria-label="선 굵기" className="call-drawing-widths">
+                {STROKE_WIDTHS.map((width) => (
+                  <button
+                    aria-label={`선 굵기 ${width}`}
+                    aria-pressed={strokeWidth === width}
+                    className={strokeWidth === width ? "is-active" : ""}
+                    key={width}
+                    onClick={() => setStrokeWidth(width)}
+                    title={`선 굵기 ${width}`}
+                    type="button"
+                  >
+                    <span style={{ width: Math.max(5, width + 2), height: Math.max(5, width + 2) }} />
+                  </button>
+                ))}
+              </div>
 
-        <div className="call-drawing-canvas-wrap" ref={canvasWrapRef}>
-          <canvas
-            aria-label="그림을 그리는 캔버스"
-            className={`call-drawing-canvas is-${tool}`}
-            data-livekit-data-channel="collaborative-drawing"
-            onPointerCancel={finishDrawing}
-            onPointerDown={startDrawing}
-            onPointerMove={draw}
-            onPointerLeave={hideLocalPointer}
-            onPointerUp={finishDrawing}
-            ref={canvasRef}
-          />
-          <span
-            aria-hidden="true"
-            className={`call-collab-pointer is-${remoteDrawingParticipant}${pointers[remoteDrawingParticipant].visible ? " is-visible" : ""}${pointers[remoteDrawingParticipant].active ? " is-drawing" : ""}`}
-            style={{
-              left: `${pointers[remoteDrawingParticipant].x}%`,
-              top: `${pointers[remoteDrawingParticipant].y}%`,
-            }}
-          >
-            {remoteName}
-          </span>
-          <span
-            aria-hidden="true"
-            className={`call-collab-pointer is-${localDrawingParticipant}${pointers[localDrawingParticipant].visible ? " is-visible" : ""}${pointers[localDrawingParticipant].active ? " is-drawing" : ""}`}
-            style={{
-              left: `${pointers[localDrawingParticipant].x}%`,
-              top: `${pointers[localDrawingParticipant].y}%`,
-            }}
-          >
-            나
-          </span>
-          <div
-            aria-live="polite"
-            className={`call-drawing-save-toast${saveStatus !== "idle" ? " is-visible" : ""}${saveStatus === "error" ? " is-error" : ""}`}
-            data-diary-id={savedDrawing?.diaryId}
-            data-drawing-url={savedDrawing?.drawingUrl}
-          >
-            <span aria-hidden="true">
-              {saveStatus === "error" ? "!" : saveStatus === "saving" ? "…" : "✓"}
+              <span aria-hidden="true" className="call-drawing-toolbar-divider" />
+
+              <div className="call-drawing-actions">
+                <ToolButton
+                  active={tool === "pen"}
+                  icon={penIcon}
+                  label="펜"
+                  onClick={() => setTool("pen")}
+                />
+                <ToolButton
+                  active={tool === "eraser"}
+                  icon={eraserIcon}
+                  label="지우개"
+                  onClick={() => setTool("eraser")}
+                />
+                <ToolButton
+                  disabled={historyIndex <= 0}
+                  icon={undoIcon}
+                  label="실행 취소"
+                  onClick={undo}
+                />
+                <ToolButton
+                  disabled={historyIndex >= historyLength - 1}
+                  icon={redoIcon}
+                  label="다시 실행"
+                  onClick={redo}
+                />
+                <ToolButton icon={clearIcon} label="전체 지우기" onClick={clearCanvas} />
+              </div>
+            </div>
+          </div>
+        </FloatingPanel>
+
+        <div className="call-drawing-canvas-stage">
+          <div className="call-drawing-canvas-wrap">
+            <canvas
+              aria-label="그림을 그리는 캔버스"
+              className={`call-drawing-canvas is-${tool}`}
+              data-livekit-data-channel="collaborative-drawing"
+              height={DRAWING_CANVAS_HEIGHT}
+              onPointerCancel={finishDrawing}
+              onPointerDown={startDrawing}
+              onPointerMove={draw}
+              onPointerLeave={hideLocalPointer}
+              onPointerUp={finishDrawing}
+              ref={canvasRef}
+              width={DRAWING_CANVAS_WIDTH}
+            />
+            <span
+              aria-hidden="true"
+              className={`call-collab-pointer is-${remoteDrawingParticipant}${pointers[remoteDrawingParticipant].visible ? " is-visible" : ""}${pointers[remoteDrawingParticipant].active ? " is-drawing" : ""}`}
+              style={{
+                left: `${pointers[remoteDrawingParticipant].x}%`,
+                top: `${pointers[remoteDrawingParticipant].y}%`,
+              }}
+            >
+              {remoteName}
             </span>
-            {saveMessage}
+            <span
+              aria-hidden="true"
+              className={`call-collab-pointer is-${localDrawingParticipant}${pointers[localDrawingParticipant].visible ? " is-visible" : ""}${pointers[localDrawingParticipant].active ? " is-drawing" : ""}`}
+              style={{
+                left: `${pointers[localDrawingParticipant].x}%`,
+                top: `${pointers[localDrawingParticipant].y}%`,
+              }}
+            >
+              나
+            </span>
+            <div
+              aria-live="polite"
+              className={`call-drawing-save-toast${saveStatus !== "idle" ? " is-visible" : ""}${saveStatus === "error" ? " is-error" : ""}`}
+              data-diary-id={savedDrawing?.diaryId}
+              data-drawing-url={savedDrawing?.drawingUrl}
+            >
+              <span aria-hidden="true">
+                {saveStatus === "error" ? "!" : saveStatus === "saving" ? "…" : "✓"}
+              </span>
+              {saveMessage}
+            </div>
           </div>
         </div>
       </section>
@@ -980,7 +1212,7 @@ function MiniVideoTile({
         cameraOn ? (
           <LocalVideo label={label} profileImage={profileImage} />
         ) : (
-          <CameraOffPlaceholder label={label} />
+          <CameraOffPlaceholder label={label} profileImage={profileImage} />
         )
       ) : (
         <RemoteVideo label={label} profileImage={profileImage} />

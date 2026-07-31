@@ -4,7 +4,7 @@
 }
 
 .app-shell-call-selected {
-  --app-background: #fff5d9;
+  --app-background: var(--onboarding-ivory);
   background: var(--app-background);
 }
 
@@ -279,15 +279,34 @@
   min-height: calc(100vh - var(--cmb-gnb-height));
   margin: -48px -60px -80px;
   padding: 97px 60px 80px;
-  background: #fff5d9;
+  background: var(--onboarding-ivory);
 }
 
 .call-waiting-page {
-  width: auto;
+  display: block;
+  width: 100%;
   min-height: calc(100vh - var(--cmb-gnb-height));
-  margin: -48px -60px -80px;
-  padding: 0 0 80px;
+  margin: 0;
+  padding: 0;
+  gap: 0;
   background: transparent;
+}
+
+.app-shell:has(.call-connecting-root) {
+  --app-background: var(--onboarding-ivory);
+  --header-background: var(--app-background);
+}
+
+.app-shell:has(.call-connecting-root) .app-body,
+.app-shell:has(.call-connecting-root) .main-content {
+  background: var(--app-background);
+}
+
+.app-shell:has(.call-connecting-root) .main-content {
+  width: 100%;
+  max-width: none;
+  min-height: calc(100svh - var(--cmb-gnb-height));
+  padding: 0;
 }
 
 .livekit-call-root.call-connecting-root,
@@ -303,7 +322,7 @@
 
 .call-waiting-heading,
 .call-waiting-content {
-  width: min(100%, 1002px);
+  width: min(1002px, 52.1875vw, 92.7778vh);
   margin: 0 auto;
 }
 
@@ -311,19 +330,19 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  min-height: 88px;
-  padding: 0 10px;
+  min-height: min(88px, 4.5833vw, 8.1481vh);
+  padding: 0 min(10px, .5208vw, .9259vh);
 }
 
 .call-waiting-child {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: min(12px, .625vw, 1.1111vh);
 }
 
 .call-waiting-child img {
-  width: 78px;
-  height: 78px;
+  width: min(78px, 4.0625vw, 7.2222vh);
+  height: min(78px, 4.0625vw, 7.2222vh);
   border: 2px solid #fff;
   border-radius: 50%;
   object-fit: cover;
@@ -331,35 +350,56 @@
 
 .call-waiting-child h1 {
   color: #232323;
-  font-size: 34px;
+  font-size: min(34px, 1.7708vw, 3.1481vh);
   font-weight: 700;
-  letter-spacing: -.68px;
+  line-height: min(32px, 1.6667vw, 2.963vh);
+  letter-spacing: max(-.68px, -.03542vw, -.06296vh);
 }
 
 .call-loading-status {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 68.5px;
-  height: 21px;
+  width: min(68.5px, 3.5677vw, 6.3426vh);
+  height: min(21px, 1.0938vw, 1.9444vh);
 }
 
 .call-loading-dots {
+  width: min(68.5px, 3.5677vw, 6.3426vh);
+  height: min(21px, 1.0938vw, 1.9444vh);
   color: #8b81dd;
+}
+
+.call-loading-dots .loading-dots-dot:nth-child(1) {
+  width: min(14px, .7292vw, 1.2963vh);
+  height: min(14px, .7292vw, 1.2963vh);
+}
+
+.call-loading-dots .loading-dots-dot:nth-child(2) {
+  width: min(17.5px, .9115vw, 1.6204vh);
+  height: min(17.5px, .9115vw, 1.6204vh);
+}
+
+.call-loading-dots .loading-dots-dot:nth-child(3) {
+  width: min(21px, 1.0938vw, 1.9444vh);
+  height: min(21px, 1.0938vw, 1.9444vh);
 }
 
 .call-waiting-content {
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: min(20px, 1.0417vw, 1.8519vh);
 }
 
 .call-waiting-video {
   position: relative;
-  height: 458px;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1002 / 458;
+  margin-bottom: min(10px, .5208vw, .9259vh);
   overflow: hidden;
   border: 1px solid #bfbfbf;
-  border-radius: 20px;
+  border-radius: min(20px, 1.0417vw, 1.8519vh);
   background: linear-gradient(135deg, #d9c7b3, #f2e4d3 50%, #ccb69e);
 }
 
@@ -369,7 +409,7 @@
 }
 
 .call-waiting-local-video .livekit-video-surface {
-  background: linear-gradient(135deg, #d9c7b3, #f2e4d3 50%, #ccb69e);
+  background: #252232;
 }
 
 .call-waiting-local-video .livekit-video-surface video {
@@ -377,41 +417,44 @@
 }
 
 .call-waiting-local-video .livekit-video-fallback {
-  color: #655b50;
-  background: radial-gradient(circle at 50% 34%, rgba(255,255,255,.55), transparent 35%);
+  color: #e8e2f1;
+  background: #252232;
 }
 
-.call-waiting-local-video .livekit-video-fallback > span {
-  width: 152px;
-  height: 152px;
-  border: 3px solid rgba(255,255,255,.9);
-  background: rgba(255,255,255,.42);
-  color: #655b50;
-  font-size: 56px;
-  box-shadow: 0 12px 28px rgba(73, 61, 35, .18);
-  outline: 1px solid oklch(0 0 0 / 0.1);
+.call-waiting-local-video .call-camera-off-avatar {
+  width: min(152px, 7.9167vw, 14.0741vh);
+  height: min(152px, 7.9167vw, 14.0741vh);
+  border: 0;
+  background: #4b4264;
+  color: #f5d363;
+  font-size: min(56px, 2.9167vw, 5.1852vh);
+  box-shadow: none;
+  outline: 1px solid oklch(1 0 0 / 0.1);
 }
 
 .call-waiting-local-video .livekit-video-fallback strong {
-  color: #4d463f;
+  color: #fff;
+  font-size: min(18px, .9375vw, 1.6667vh);
 }
 
 .call-waiting-video-controls {
   position: absolute;
-  right: 20px;
-  bottom: 16px;
+  right: min(20px, 1.0417vw, 1.8519vh);
+  bottom: min(16px, .8333vw, 1.4815vh);
   display: flex;
   align-items: flex-end;
-  gap: 20px;
+  gap: min(20px, 1.0417vw, 1.8519vh);
 }
 
 .call-waiting-video-controls .call-control-button {
   position: relative;
-  width: 56px;
-  min-height: 56px;
+  width: min(100px, 5.2083vw, 9.2593vh);
+  min-height: min(100px, 5.2083vw, 9.2593vh);
   padding: 0;
-  gap: 0;
+  gap: min(6px, .3125vw, .5556vh);
   color: #fff;
+  font-size: min(17px, .8854vw, 1.5741vh);
+  line-height: min(24px, 1.25vw, 2.2222vh);
 }
 
 .call-waiting-video-controls .call-control-button-primary.is-active,
@@ -422,11 +465,11 @@
 
 .call-waiting-video-controls .call-control-icon {
   position: relative;
-  width: 56px;
-  height: 56px;
-  min-height: 56px;
-  border-radius: 19px;
-  background: #f5f2ec;
+  width: min(70px, 3.6458vw, 6.4815vh);
+  height: min(70px, 3.6458vw, 6.4815vh);
+  min-height: min(70px, 3.6458vw, 6.4815vh);
+  border-radius: 50%;
+  background: #fff;
   color: #000;
   box-shadow: inset 0 0 0 1px rgba(49, 44, 38, .03);
   transition-property: background, box-shadow, transform;
@@ -435,7 +478,7 @@
 }
 
 .call-waiting-video-controls .call-control-button.is-active .call-control-icon {
-  background: #ffe9bd;
+  background: #fff;
 }
 
 .call-waiting-video-controls .call-control-icon > img {
@@ -446,13 +489,13 @@
 }
 
 .call-waiting-video-controls .call-control-icon > img.is-microphone-icon {
-  width: 26px;
-  height: 33px;
+  width: min(32px, 1.6667vw, 2.963vh);
+  height: min(40px, 2.0833vw, 3.7037vh);
 }
 
 .call-waiting-video-controls .call-control-icon > img.is-camera-icon {
-  width: 31px;
-  height: 22px;
+  width: min(39px, 2.0313vw, 3.6111vh);
+  height: min(28px, 1.4583vw, 2.5926vh);
 }
 
 .call-waiting-video-controls .call-control-button.is-off .call-control-icon {
@@ -540,23 +583,30 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  min-height: 88px;
-  padding: 28px 34px;
-  border-radius: 16px;
+  min-height: min(80px, 4.1667vw, 7.4074vh);
+  padding: min(28px, 1.4583vw, 2.5926vh) min(34px, 1.7708vw, 3.1481vh);
+  border-radius: min(16px, .8333vw, 1.4815vh);
   background: #fff5d9;
 }
 
 .call-waiting-link-card strong,
 .call-waiting-link-card button {
   color: #222;
-  font-size: 20px;
+  font-size: min(20px, 1.0417vw, 1.8519vh);
   font-weight: 700;
+  line-height: min(24px, 1.25vw, 2.2222vh);
+}
+
+.call-waiting-link-card strong {
+  flex: 0 0 auto;
+  white-space: nowrap;
 }
 
 .call-waiting-link-card button {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: min(10px, .5208vw, .9259vh);
+  width: min(72%, 760px);
   min-width: 0;
   color: #666;
   transition-property: color, transform;
@@ -579,16 +629,16 @@
 }
 
 .call-waiting-copy-icon {
-  width: 24px;
-  height: 24px;
+  width: min(24px, 1.25vw, 2.2222vh);
+  height: min(24px, 1.25vw, 2.2222vh);
   display: grid;
   place-items: center;
   flex: 0 0 auto;
 }
 
 .call-waiting-copy-icon img {
-  width: 20px;
-  height: 20px;
+  width: min(20px, 1.0417vw, 1.8519vh);
+  height: min(20px, 1.0417vw, 1.8519vh);
   display: block;
 }
 
@@ -600,11 +650,11 @@
 
 .call-waiting-end-button {
   width: 100%;
-  min-height: 75px;
-  border-radius: 16px;
+  min-height: min(75px, 3.9063vw, 6.9444vh);
+  border-radius: min(16px, .8333vw, 1.4815vh);
   background: #ffc505;
   color: #2b2b2b;
-  font-size: 28px;
+  font-size: min(28px, 1.4583vw, 2.5926vh);
   font-weight: 700;
 }
 
@@ -709,21 +759,6 @@
 }
 
 @media (max-width: 820px) {
-  .call-waiting-page {
-    margin: -32px -24px -60px;
-    padding: 0 24px 60px;
-  }
-
-  .call-waiting-video {
-    height: min(458px, 56vw);
-  }
-
-  .call-waiting-local-video .livekit-video-fallback > span {
-    width: min(152px, 24vw);
-    height: auto;
-    aspect-ratio: 1;
-  }
-
   .call-selected-child-page {
     margin: -32px -24px -60px;
     padding: 72px 24px 60px;
@@ -764,8 +799,13 @@
 
 @media (max-width: 600px) {
   .call-waiting-page {
-    margin: -24px -16px -48px;
+    margin: 0;
     padding: 0 16px 48px;
+  }
+
+  .call-waiting-heading,
+  .call-waiting-content {
+    width: 100%;
   }
 
   .call-waiting-heading {
@@ -783,17 +823,34 @@
   }
 
   .call-loading-dots {
-    transform: scale(.74);
-    transform-origin: right center;
+    width: 52px;
+    height: 18px;
+  }
+
+  .call-loading-dots .loading-dots-dot:nth-child(1) {
+    width: 10px;
+    height: 10px;
+  }
+
+  .call-loading-dots .loading-dots-dot:nth-child(2) {
+    width: 14px;
+    height: 14px;
+  }
+
+  .call-loading-dots .loading-dots-dot:nth-child(3) {
+    width: 18px;
+    height: 18px;
   }
 
   .call-waiting-video {
-    height: 56vw;
+    height: auto;
     min-height: 240px;
+    aspect-ratio: 16 / 9;
+    margin-bottom: 0;
     border-radius: 16px;
   }
 
-  .call-waiting-local-video .livekit-video-fallback > span {
+  .call-waiting-local-video .call-camera-off-avatar {
     width: min(132px, 34vw);
   }
 
@@ -804,8 +861,11 @@
   }
 
   .call-waiting-video-controls .call-control-button {
-    width: 56px;
-    min-height: 56px;
+    width: 64px;
+    min-height: 76px;
+    gap: 4px;
+    font-size: 12px;
+    line-height: 16px;
   }
 
   .call-waiting-video-controls .call-control-icon {
@@ -814,11 +874,25 @@
     min-height: 56px;
   }
 
+  .call-waiting-video-controls .call-control-icon > img.is-microphone-icon {
+    width: 26px;
+    height: 33px;
+  }
+
+  .call-waiting-video-controls .call-control-icon > img.is-camera-icon {
+    width: 31px;
+    height: 22px;
+  }
+
   .call-waiting-link-card {
     align-items: flex-start;
     flex-direction: column;
     gap: 10px;
     padding: 20px;
+  }
+
+  .call-waiting-link-card button {
+    width: 100%;
   }
 
   .call-waiting-link-card strong,

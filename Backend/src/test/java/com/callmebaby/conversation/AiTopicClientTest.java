@@ -129,13 +129,14 @@ class AiTopicClientTest {
     }
 
     @Test
-    void readsOnlyContinuedTopicsFromSession() {
+    void readsTopicSessionSnapshot() {
         server.expect(once(), requestTo("http://ai.test/internal/ai/topic-sessions/15?childId=7"))
                 .andExpect(method(HttpMethod.GET))
                 .andRespond(withSuccess("""
                         {
                           "success": true,
                           "data": {
+                            "schemaVersion": "1.0",
                             "callRoomId": 15,
                             "childId": 7,
                             "topics": [
@@ -157,10 +158,14 @@ class AiTopicClientTest {
                         }
                         """, MediaType.APPLICATION_JSON));
 
-        List<AiTopicClient.SelectedTopic> selected = client.getSelectedTopics(15, 7);
+        AiTopicClient.TopicSessionSnapshot snapshot = client.getSnapshot(15, 7);
 
-        assertThat(selected).singleElement().satisfies(topic -> {
+        assertThat(snapshot.callRoomId()).isEqualTo(15);
+        assertThat(snapshot.childId()).isEqualTo(7);
+        assertThat(snapshot.topics()).hasSize(2);
+        assertThat(snapshot.topics().getFirst()).satisfies(topic -> {
             assertThat(topic.topicKey()).isEqualTo("DINOSAURS");
+            assertThat(topic.realtimeDecisionCounts()).containsEntry("CONTINUE", 1);
             assertThat(topic.evidenceUtteranceIndexes()).containsExactly(1, 3);
         });
         server.verify();

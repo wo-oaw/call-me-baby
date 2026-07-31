@@ -94,20 +94,19 @@ function isVideoMirrored(video: HTMLVideoElement) {
   }
 }
 
-function mapPointToCover(
-  point: FaceAnchorPoint,
+function createCoverPointMapper(
   video: HTMLVideoElement,
   container: HTMLElement,
-): FaceAnchorPoint {
+): (point: FaceAnchorPoint) => FaceAnchorPoint {
   const videoWidth = video.videoWidth || container.clientWidth;
   const videoHeight = video.videoHeight || container.clientHeight;
   const containerWidth = container.clientWidth;
   const containerHeight = container.clientHeight;
   if (!videoWidth || !videoHeight || !containerWidth || !containerHeight) {
-    return { x: point.x * 100, y: point.y * 100 };
+    return (point) => ({ x: point.x * 100, y: point.y * 100 });
   }
 
-  const sourceX = isVideoMirrored(video) ? 1 - point.x : point.x;
+  const mirrored = isVideoMirrored(video);
   const coverScale = Math.max(
     containerWidth / videoWidth,
     containerHeight / videoHeight,
@@ -117,9 +116,12 @@ function mapPointToCover(
   const cropX = (renderedWidth - containerWidth) / 2;
   const cropY = (renderedHeight - containerHeight) / 2;
 
-  return {
-    x: ((sourceX * renderedWidth - cropX) / containerWidth) * 100,
-    y: ((point.y * renderedHeight - cropY) / containerHeight) * 100,
+  return (point) => {
+    const sourceX = mirrored ? 1 - point.x : point.x;
+    return {
+      x: ((sourceX * renderedWidth - cropX) / containerWidth) * 100,
+      y: ((point.y * renderedHeight - cropY) / containerHeight) * 100,
+    };
   };
 }
 
@@ -146,8 +148,9 @@ export async function detectTrackedFace(
     forehead: averageLandmarks(landmarks, [10, 109, 338]),
     nose: averageLandmarks(landmarks, [1, 4]),
   };
-  const mappedLeftEye = mapPointToCover(leftEye, video, container);
-  const mappedRightEye = mapPointToCover(rightEye, video, container);
+  const mapPointToCover = createCoverPointMapper(video, container);
+  const mappedLeftEye = mapPointToCover(leftEye);
+  const mappedRightEye = mapPointToCover(rightEye);
   const eyeDistance = Math.hypot(
     mappedRightEye.x - mappedLeftEye.x,
     mappedRightEye.y - mappedLeftEye.y,
@@ -162,10 +165,10 @@ export async function detectTrackedFace(
   if (rotation < -90) rotation += 180;
 
   return {
-    cheek: mapPointToCover(rawAnchors.cheek, video, container),
-    eyes: mapPointToCover(rawAnchors.eyes, video, container),
-    forehead: mapPointToCover(rawAnchors.forehead, video, container),
-    nose: mapPointToCover(rawAnchors.nose, video, container),
+    cheek: mapPointToCover(rawAnchors.cheek),
+    eyes: mapPointToCover(rawAnchors.eyes),
+    forehead: mapPointToCover(rawAnchors.forehead),
+    nose: mapPointToCover(rawAnchors.nose),
     rotation,
     scale: Math.min(1.75, Math.max(0.68, eyeDistance / 20)),
   };

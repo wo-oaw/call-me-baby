@@ -4,6 +4,7 @@ import { Header } from "./Header";
 
 export function PageLayout() {
   const location = useLocation();
+  const isMemberRoute = location.pathname !== ROUTES.landing;
   const isChildrenRoute = location.pathname === ROUTES.children;
   const isHomeRoute = location.pathname === ROUTES.home;
   const isCallRoute = location.pathname.startsWith(ROUTES.call);
@@ -15,7 +16,7 @@ export function PageLayout() {
 
   return (
     <div
-      className={`app-shell${isChildrenRoute ? " app-shell-children" : ""}${isHomeRoute ? " app-shell-home" : ""}${isCallRoute ? " app-shell-call" : ""}${isSelectedCallRoute ? " app-shell-call-selected" : ""}`}
+      className={`app-shell${isMemberRoute ? " app-shell-member" : ""}${isChildrenRoute ? " app-shell-children" : ""}${isHomeRoute ? " app-shell-home" : ""}${isCallRoute ? " app-shell-call" : ""}${isSelectedCallRoute ? " app-shell-call-selected" : ""}`}
     >
       <Header />
       <div className="app-body">

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import cameraIcon from "../assets/parent-video-call/camera.svg";
 import microphoneIcon from "../assets/parent-video-call/microphone.svg";
+import parentCameraOffProfile from "../assets/parent-video-call/parent-camera-off-profile.png";
 import { Button } from "../components/common/Button";
 import { PageHeading } from "../components/common/PageHeading";
 import { mockChildren } from "../data/mockChildren";
@@ -69,7 +70,9 @@ export function CallPreparePage() {
               </div>
             ) : (
               <div className="call-preview-off-state">
-                <span aria-hidden="true" className="call-preview-off-icon">◌</span>
+                <span aria-hidden="true" className="call-preview-off-icon">
+                  <img alt="" src={parentCameraOffProfile} />
+                </span>
                 <strong>카메라가 꺼져 있어요</strong>
                 <span>통화 전에 카메라를 켜주세요.</span>
               </div>

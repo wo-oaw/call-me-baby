@@ -10,11 +10,8 @@ import com.callmebaby.child.entity.Child;
 import com.callmebaby.child.repository.ChildRepository;
 import com.callmebaby.diary.entity.Diary;
 import com.callmebaby.diary.repository.DiaryRepository;
-import com.callmebaby.diary.service.DiaryGenerationResult;
-import com.callmebaby.diary.service.DiaryGenerator;
 import com.callmebaby.parent.entity.Parent;
 import com.callmebaby.parent.repository.ParentRepository;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -26,7 +23,6 @@ import org.springframework.test.web.servlet.MockMvc;
 import static org.hamcrest.Matchers.nullValue;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 import static org.springframework.http.MediaType.APPLICATION_JSON;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
@@ -59,15 +55,6 @@ class DiaryControllerTest {
 
     @MockitoBean
     private DrawingStorageService drawingStorageService;
-
-    @MockitoBean
-    private DiaryGenerator diaryGenerator;
-
-    @BeforeEach
-    void setUpDiaryGenerator() {
-        when(diaryGenerator.generate(any()))
-                .thenReturn(new DiaryGenerationResult("Generated diary body"));
-    }
 
     @Test
     void requestDiaryGenerationCreatesDiaryWithMemo() throws Exception {
