@@ -95,6 +95,7 @@ button { cursor: pointer; }
 button:disabled { cursor: not-allowed; }
 
 .app-shell { min-height: 100vh; background: linear-gradient(135deg, #fffdf6 0%, #fffdf8 54%, #f7f4ff 100%); }
+.app-shell-member { --member-viewport-height: 100dvh; }
 .site-header { height: var(--header-height); display: flex; align-items: center; gap: var(--spacing-4); padding: 0 40px; border-bottom: 0; background: transparent; backdrop-filter: none; position: sticky; top: 0; z-index: 20; }
 .site-header-figma { height: var(--figma-header-height); justify-content: space-between; padding: 0 clamp(24px, 2.5vw, 48px); border-bottom: 0; background: transparent; backdrop-filter: none; position: relative; box-shadow: none; }
 .figma-brand { width: clamp(180px, 16.67vw, 320px); flex: 0 1 clamp(180px, 16.67vw, 320px); }
@@ -3607,6 +3608,43 @@ body,
 .legal-modal-close:hover,
 .legal-modal-close:focus-visible {
   background: var(--color-creamy-yellow);
+}
+
+/*
+ * Jira S15P11B101-297
+ * The signed-in UI was designed on a 1920px desktop canvas. On wide desktop
+ * viewports its capped pixel values made every routed screen look zoomed out.
+ * Recreate the intended 150% desktop scale while keeping the public landing
+ * page and responsive tablet/mobile layouts unchanged.
+ */
+@media (min-width: 2400px) {
+  .app-shell-member {
+    --member-viewport-height: 66.666667dvh;
+    min-height: var(--member-viewport-height);
+    zoom: 1.5;
+  }
+
+  .app-shell-member .app-body {
+    min-height: calc(
+      var(--member-viewport-height) - var(--figma-header-height)
+    );
+  }
+
+  .app-shell-member .main-content,
+  .app-shell-member .call-target-page,
+  .app-shell-member .call-page,
+  .app-shell-member .call-selected-child-page,
+  .app-shell-member .call-waiting-page {
+    min-height: calc(
+      var(--member-viewport-height) - var(--cmb-gnb-height)
+    );
+  }
+
+  .app-shell-member .diary-flow-page {
+    min-height: calc(
+      var(--member-viewport-height) - var(--header-height)
+    );
+  }
 }
 
 @media (max-width: 600px) {
