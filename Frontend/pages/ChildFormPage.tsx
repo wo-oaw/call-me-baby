@@ -182,6 +182,8 @@ export function ChildFormPage() {
         aria-labelledby="child-edit-title"
         onMouseDown={(event) => event.stopPropagation()}
       >
+        <div className="child-edit-content">
+          <div className="child-edit-intro">
         <header className="child-edit-header">
           <h1 id="child-edit-title">{isEdit ? "아이 수정하기" : "아이 등록하기"}</h1>
           {isEdit && (
@@ -203,6 +205,8 @@ export function ChildFormPage() {
             <img src={FIGMA_ASSETS.registerAvatarEdit} alt="" />
           </span>
         </button>
+
+          </div>
 
         <form className="child-edit-form" onSubmit={submit}>
           <label className="child-edit-field">
@@ -271,6 +275,7 @@ export function ChildFormPage() {
             {isSubmitting ? "저장 중..." : isEdit ? "수정 완료" : "등록 완료"}
           </button>
         </form>
+        </div>
       </section>
 
       <CharacterPickerModal

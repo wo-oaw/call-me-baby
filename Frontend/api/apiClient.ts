@@ -109,7 +109,15 @@ export async function requestApiData(
   if (requiresAuth && response.status === 401) {
     let refreshFailed = false;
     try {
-      accessToken = await refreshAccessToken();
+      // Another request (or the proactive timer) may have refreshed the
+      // token while this request was in flight. Reuse it before rotating the
+      // HttpOnly refresh token again.
+      const latestAccessToken = getAccessToken();
+      if (latestAccessToken && latestAccessToken !== accessToken) {
+        accessToken = latestAccessToken;
+      } else {
+        accessToken = await refreshAccessToken();
+      }
       setAccessToken(accessToken);
       response = await send();
     } catch {
