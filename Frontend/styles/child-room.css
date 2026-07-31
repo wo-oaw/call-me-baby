@@ -33,14 +33,17 @@
 
 .child-room-safe-badge {
   display: inline-flex;
+  width: 306px;
   align-items: center;
   gap: 14px;
   min-height: 54px;
+  margin-top: 26px;
   padding: 0 22px;
   border-radius: 999px;
   background: var(--cmb-child-surface);
   font-size: clamp(14px, 1.05vw, 20px);
   font-weight: 500;
+  letter-spacing: -0.025em;
   white-space: nowrap;
 }
 
@@ -48,6 +51,10 @@
   width: 12px;
   height: 12px;
   flex: 0 0 auto;
+}
+
+.child-room-safe-label-short {
+  display: none;
 }
 
 .child-room-dim {
@@ -66,7 +73,7 @@
   grid-template-columns: 520px minmax(0, 720px);
   gap: 60px;
   width: min(1420px, calc(100vw - 64px));
-  min-height: 720px;
+  height: 720px;
   padding: 60px;
   border-radius: 20px;
   background: var(--cmb-child-surface);
@@ -75,24 +82,27 @@
 }
 
 .child-room-character {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 28px;
-  min-height: 600px;
+  position: relative;
+  height: 600px;
   overflow: hidden;
   border-radius: var(--cmb-child-radius-card);
   background: var(--cmb-child-character);
 }
 
 .child-room-character img {
+  position: absolute;
+  top: 124px;
+  left: 90px;
   width: 340px;
   height: 340px;
   object-fit: contain;
 }
 
 .child-room-character p {
+  position: absolute;
+  top: 492px;
+  left: 50px;
+  width: 420px;
   margin: 0;
   font-size: 32px;
   font-weight: 700;
@@ -101,14 +111,16 @@
 }
 
 .child-room-content {
-  display: flex;
+  position: relative;
+  display: block;
+  height: 600px;
   min-width: 0;
-  flex-direction: column;
-  align-items: flex-start;
-  padding-top: 18px;
 }
 
 .child-room-pill {
+  position: absolute;
+  top: 18px;
+  left: 0;
   display: inline-flex;
   align-items: center;
   min-height: 42px;
@@ -121,27 +133,39 @@
 }
 
 .child-room-content h1 {
-  margin: 28px 0 0;
+  position: absolute;
+  top: 88px;
+  left: 0;
+  width: 700px;
+  margin: 0;
   font-size: clamp(36px, 2.5vw, 48px);
   font-weight: 700;
   letter-spacing: -0.06em;
-  line-height: 1.34;
+  line-height: 64px;
+  text-wrap: balance;
 }
 
 .child-room-description {
-  margin: 24px 0 0;
+  position: absolute;
+  top: 244px;
+  left: 0;
+  width: 700px;
+  margin: 0;
   color: var(--cmb-child-text-secondary);
   font-size: clamp(17px, 1.15vw, 22px);
-  line-height: 1.55;
+  line-height: 34px;
+  text-wrap: pretty;
 }
 
 .child-room-info {
+  position: absolute;
+  top: 346px;
+  left: 0;
   display: flex;
   align-items: center;
   gap: 12px;
   width: 100%;
   min-height: 82px;
-  margin-top: 26px;
   padding: 0 24px;
   border-radius: 16px;
   background: var(--cmb-child-entry-page);
@@ -155,12 +179,18 @@
   font-size: 18px;
 }
 
+.child-room-info p {
+  margin: 0;
+}
+
 .child-room-actions {
+  position: absolute;
+  top: 466px;
+  left: 0;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 30px;
   width: 100%;
-  margin-top: 38px;
 }
 
 .child-room-actions button,
@@ -172,6 +202,9 @@
   border-radius: var(--cmb-child-entry-button-radius);
   font-size: clamp(17px, 1.15vw, 22px);
   font-weight: 700;
+  transition-property: filter, transform, opacity;
+  transition-duration: 160ms;
+  transition-timing-function: ease-out;
 }
 
 .child-room-secondary-button {
@@ -192,6 +225,16 @@
   transform: translateY(-2px);
 }
 
+.child-room-actions button:active:not(:disabled),
+.child-room-retry-button:active:not(:disabled) {
+  transform: scale(0.96);
+}
+
+.child-room-actions button:disabled {
+  cursor: wait;
+  opacity: 0.56;
+}
+
 .child-room-actions button:focus-visible,
 .child-room-retry-button:focus-visible {
   outline: 4px solid var(--cmb-child-focus);
@@ -199,11 +242,23 @@
 }
 
 .child-room-note {
+  position: absolute;
+  top: 556px;
+  left: 0;
+  display: grid;
   width: 100%;
-  margin: 24px 0 0;
+  margin: 0;
   color: var(--cmb-child-text-muted);
   font-size: 17px;
+  line-height: 22px;
   text-align: center;
+}
+
+.child-room-note time {
+  color: var(--cmb-child-text-secondary);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  line-height: 18px;
 }
 
 .child-room-retry-button {
@@ -1055,16 +1110,58 @@
   .child-room-dialog {
     grid-template-columns: 38% minmax(0, 1fr);
     gap: 40px;
+    height: auto;
     min-height: 0;
   }
 
   .child-room-character {
-    min-height: 520px;
+    height: 520px;
   }
 
   .child-room-character img {
-    width: min(340px, 90%);
-    height: auto;
+    top: 92px;
+    left: 50%;
+    width: min(300px, 90%);
+    height: min(300px, 90%);
+    transform: translateX(-50%);
+  }
+
+  .child-room-character p {
+    top: 420px;
+    left: 5%;
+    width: 90%;
+    font-size: 26px;
+  }
+
+  .child-room-content {
+    height: 520px;
+  }
+
+  .child-room-content h1,
+  .child-room-description {
+    width: 100%;
+  }
+
+  .child-room-content h1 {
+    font-size: 40px;
+    line-height: 52px;
+  }
+
+  .child-room-description {
+    top: 218px;
+  }
+
+  .child-room-info {
+    top: 316px;
+  }
+
+  .child-room-actions {
+    top: 420px;
+    gap: 18px;
+  }
+
+  .child-room-note {
+    top: 500px;
   }
 
   .child-call-tools {
@@ -1116,14 +1213,25 @@
   }
 
   .child-room-logo {
-    width: 190px;
-    height: 58px;
+    width: 150px;
+    height: 48px;
   }
 
   .child-room-safe-badge {
+    width: auto;
     min-height: 42px;
-    padding: 0 14px;
-    font-size: 12px;
+    margin-top: 0;
+    gap: 8px;
+    padding: 0 10px;
+    font-size: 11px;
+  }
+
+  .child-room-safe-label-full {
+    display: none;
+  }
+
+  .child-room-safe-label-short {
+    display: inline;
   }
 
   .child-room-dialog {
@@ -1132,6 +1240,7 @@
     left: auto;
     grid-template-columns: 1fr;
     gap: 0;
+    height: auto;
     width: calc(100% - 32px);
     margin: 32px auto;
     padding: 16px;
@@ -1139,30 +1248,55 @@
   }
 
   .child-room-character {
+    display: flex;
+    height: auto;
     min-height: 250px;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
     gap: 4px;
   }
 
   .child-room-character img {
+    position: static;
     width: 190px;
     height: 190px;
+    transform: none;
   }
 
   .child-room-character p {
+    position: static;
+    width: auto;
     font-size: 22px;
     line-height: 32px;
   }
 
   .child-room-content {
+    display: flex;
+    height: auto;
+    flex-direction: column;
+    align-items: flex-start;
     padding: 28px 8px 12px;
   }
 
+  .child-room-pill,
+  .child-room-content h1,
+  .child-room-description,
+  .child-room-info,
+  .child-room-actions,
+  .child-room-note {
+    position: static;
+  }
+
   .child-room-content h1 {
+    width: auto;
     margin-top: 20px;
     font-size: 34px;
+    line-height: 1.3;
   }
 
   .child-room-description {
+    width: auto;
     margin-top: 18px;
     font-size: 16px;
   }

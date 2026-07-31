@@ -43,6 +43,8 @@
   --radius-lg: 20px;
   --header-height: 96px;
 
+  /* Jira S15P11B101-297: keep the onboarding GNB dimensions fixed so the
+     signed-out and signed-in headers share one visual contract. */
   --cmb-gnb-height: 130px;
   --cmb-page-gutter: 40px;
   --cmb-page-max-width: 960px;
