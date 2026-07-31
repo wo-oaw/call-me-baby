@@ -103,6 +103,34 @@ python -m unittest discover -s AI/stt/tests -p "test_*.py"
 로그에는 오디오 원문과 STT 문장을 남기지 않고 발화 길이, STT·Spring·전체 지연시간,
 재시도 상태와 토픽 후보 개수만 남긴다.
 
+### 배포 직후 로그 확인
+
+GPU STT FastAPI는 표준 출력에 모델 로딩과 요청별 처리 시간을 남긴다.
+
+```text
+STT model loading backend=transformers configured_device=cuda:0 model=...
+STT model ready model=... device=cuda:0 load_ms=...
+STT transcription completed request_id=... bytes=... audio_ms=...
+queue_wait_ms=... inference_ms=... total_ms=... model=... device=cuda:0 empty=False
+```
+
+Agent는 STT와 Spring을 모두 거친 전체 시간을 남긴다.
+
+```text
+STT utterance delivered index=... event_id=... duration_ms=... speech_ms=...
+stt_ms=... provider_inference_ms=... backend_ms=... total_ms=...
+eligible_topics=...
+```
+
+Docker Compose에서는 다음 명령으로 실시간 확인한다.
+
+```bash
+docker compose -f AI/stt/compose.gpu.yml logs -f --tail=200 stt-api
+```
+
+로그에는 요청 본문, 오디오 원문, 전사 문장, 내부 API Key를 기록하지 않는다.
+`X-Request-Id`를 보내면 응답 헤더와 로그에 같은 값을 돌려주며, 없으면 서버가 생성한다.
+
 ## VAD 기준값
 
 - WebRTC 민감도: `2` (`0`은 덜 엄격, `3`은 가장 엄격)
