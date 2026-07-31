@@ -1754,12 +1754,12 @@
 }
 
 .post-call-interest-panel {
-  width: min(72%, 430px);
+  width: min(55%, 380px);
   position: absolute;
   z-index: 3;
-  bottom: 20px;
+  bottom: 18px;
   left: 42px;
-  padding: 13px 15px;
+  padding: 11px 13px;
   overflow: hidden;
   border: 1px solid #f0e1c7;
   border-radius: 13px;
@@ -1782,13 +1782,13 @@
 }
 
 .post-call-interest-heading span:first-child {
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 900;
 }
 
 .post-call-interest-heading small {
   color: #918b80;
-  font-size: 9px;
+  font-size: 8px;
 }
 
 .post-call-ai-badge {
@@ -1803,7 +1803,7 @@
 }
 
 .post-call-interest-row {
-  margin-top: 9px;
+  margin-top: 7px;
 }
 
 .post-call-interest-chips {
@@ -1812,14 +1812,23 @@
   gap: 5px;
 }
 
+.post-call-interest-chips > span {
+  min-height: 24px;
+  display: inline-flex;
+  align-items: center;
+  color: #7d776d;
+  font-size: 9px;
+  font-weight: 700;
+}
+
 .post-call-interest-chips button {
-  min-height: 28px;
-  padding: 0 10px;
+  min-height: 24px;
+  padding: 0 9px;
   border: 1px solid #ded9d0;
   border-radius: 999px;
   background: #fff;
   color: #6f6a62;
-  font-size: 11px;
+  font-size: 9px;
   font-weight: 800;
   transition-property: background-color, border-color, color, transform;
   transition-duration: 120ms;
@@ -1851,32 +1860,50 @@
 }
 
 .post-call-interest-panel > p {
-  margin-top: 8px;
+  margin-top: 6px;
   color: #a09a90;
-  font-size: 8px;
+  font-size: 7px;
 }
 
 .post-call-pet {
-  width: 154px;
-  height: 190px;
+  width: 280px;
+  height: 204px;
   position: absolute;
   z-index: 2;
-  right: 22px;
-  bottom: 8px;
+  right: 12px;
+  bottom: 4px;
   overflow: hidden;
   pointer-events: none;
 }
 
 .post-call-pet img {
-  width: 254px;
-  height: 190px;
+  width: 320px;
+  height: 213px;
   max-width: none;
   position: absolute;
-  right: -10px;
-  bottom: 0;
+  right: -25px;
+  bottom: -4px;
   object-fit: contain;
   object-position: right bottom;
   filter: drop-shadow(0 9px 12px rgba(76, 56, 27, 0.12));
+}
+
+@media (max-width: 760px) {
+  .post-call-interest-panel {
+    width: 52%;
+    left: 28px;
+  }
+
+  .post-call-pet {
+    width: 240px;
+    right: 8px;
+  }
+
+  .post-call-pet img {
+    width: 278px;
+    height: 185px;
+    right: -19px;
+  }
 }
 
 .post-call-actions {
