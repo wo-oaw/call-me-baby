@@ -74,7 +74,7 @@ public class RealtimeTopicEventController {
             @NotBlank @Size(max = 128) String eventId,
             @NotNull @Positive Integer childId,
             @NotNull @PositiveOrZero Integer utteranceIndex,
-            @NotBlank @Pattern(regexp = "CHILD") String speaker,
+            @NotBlank @Pattern(regexp = "CHILD|PARENT") String speaker,
             @NotNull @AssertTrue Boolean isFinal,
             @NotBlank @Size(max = 2000) String text
     ) {
