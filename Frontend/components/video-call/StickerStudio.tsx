@@ -99,6 +99,7 @@ type StickerStudioProps = {
   conversationPet?: ReactNode;
   conversationPetOpen?: boolean;
   microphoneOn: boolean;
+  parentProfileImage?: string | null;
   parentName?: string;
   remoteMicrophoneOn?: boolean;
   stickers: PlacedSticker[];
@@ -200,6 +201,7 @@ export function StickerStudio({
   conversationPet,
   conversationPetOpen = true,
   microphoneOn,
+  parentProfileImage = null,
   parentName = "부모님",
   remoteMicrophoneOn = true,
   stickers,
@@ -223,8 +225,10 @@ export function StickerStudio({
   const remoteTarget: StickerTarget = localTarget === "parent" ? "child" : "parent";
   const remoteName =
     remoteTarget === "child" ? childName : parentName.trim() || "부모님";
-  const localProfileImage = localTarget === "child" ? childProfileImage : null;
-  const remoteProfileImage = remoteTarget === "child" ? childProfileImage : null;
+  const localProfileImage =
+    localTarget === "child" ? childProfileImage : parentProfileImage;
+  const remoteProfileImage =
+    remoteTarget === "child" ? childProfileImage : parentProfileImage;
   onBroadcastRef.current = onBroadcast;
 
   useEffect(() => {
@@ -475,7 +479,7 @@ function StickerVideoTile({
         cameraOn ? (
           <LocalVideo label={label} profileImage={profileImage} />
         ) : (
-          <CameraOffPlaceholder label={label} />
+          <CameraOffPlaceholder label={label} profileImage={profileImage} />
         )
       ) : (
         <RemoteVideo label={label} profileImage={profileImage} />
