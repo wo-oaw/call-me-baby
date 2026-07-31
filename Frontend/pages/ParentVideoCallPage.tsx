@@ -44,9 +44,12 @@ import { MediaStatusBadge } from "../components/video-call/ParentMediaStatus";
 import { PostCallFlow } from "../components/video-call/PostCallFlow";
 import { RemoteVideo } from "../components/video-call/RemoteVideo";
 import {
+  normalizePlacedSticker,
+  STICKER_DATA_TOPIC,
   StickerLayer,
   StickerStudio,
   type PlacedSticker,
+  type StickerSyncMessage,
   type StickerTarget,
 } from "../components/video-call/StickerStudio";
 import { ROUTES } from "../constants/routes";
@@ -54,11 +57,36 @@ import "../styles/parent-video-call.css";
 
 type CallMode = "call" | "drawing" | "stickers";
 type ConnectionQuality = "excellent" | "good" | "poor";
+type CallModeVersion = {
+  revision: number;
+  source: CallRole;
+};
 type CallModeMessage =
   | { type: "mode-request" }
-  | { type: "mode"; mode: CallMode };
+  | {
+      type: "mode";
+      mode: CallMode;
+      revision?: number;
+      source?: CallRole;
+    };
 
 const CALL_MODE_DATA_TOPIC = "callmebaby-call-mode";
+
+function isCallMode(value: unknown): value is CallMode {
+  return value === "call" || value === "drawing" || value === "stickers";
+}
+
+function isNewerModeVersion(
+  next: CallModeVersion,
+  current: CallModeVersion,
+) {
+  return (
+    next.revision > current.revision ||
+    (next.revision === current.revision &&
+      next.source === "PARENT" &&
+      current.source === "CHILD")
+  );
+}
 
 type ParentVideoCallPageProps = {
   session?: CallRoomSession;
@@ -263,6 +291,11 @@ export function ParentVideoCallExperience({
   );
   const [announcement, setAnnouncement] = useState("");
   const modeRef = useRef<CallMode>("call");
+  const modeVersionRef = useRef<CallModeVersion>({
+    revision: 0,
+    source: "PARENT",
+  });
+  const stickersRef = useRef<PlacedSticker[]>([]);
   const drawingBoardRef = useRef<DrawingBoardHandle>(null);
   const callLayoutRef = useRef<HTMLElement | null>(null);
   const remoteTileRef = useRef<HTMLDivElement | null>(null);
@@ -294,15 +327,46 @@ export function ParentVideoCallExperience({
     [room],
   );
 
-  const applyMode = useCallback((nextMode: CallMode) => {
-    modeRef.current = nextMode;
-    setMode((currentMode) => {
-      if (nextMode === "call" && currentMode === "stickers") {
-        setStickers([]);
-      }
-      return nextMode;
-    });
+  const replaceStickers = useCallback((next: PlacedSticker[]) => {
+    stickersRef.current = next;
+    setStickers(next);
   }, []);
+
+  const applyMode = useCallback((nextMode: CallMode) => {
+    const currentMode = modeRef.current;
+    modeRef.current = nextMode;
+    if (nextMode === "call" && currentMode === "stickers") {
+      replaceStickers([]);
+    }
+    setMode(nextMode);
+  }, [replaceStickers]);
+
+  const sendCurrentMode = useCallback(() => {
+    sendModeMessage({
+      type: "mode",
+      mode: modeRef.current,
+      revision: modeVersionRef.current.revision,
+      source: modeVersionRef.current.source,
+    });
+  }, [sendModeMessage]);
+
+  const changeSharedMode = useCallback(
+    (nextMode: CallMode) => {
+      const nextVersion: CallModeVersion = {
+        revision: modeVersionRef.current.revision + 1,
+        source: viewerRole,
+      };
+      modeVersionRef.current = nextVersion;
+      applyMode(nextMode);
+      sendModeMessage({
+        type: "mode",
+        mode: nextMode,
+        revision: nextVersion.revision,
+        source: nextVersion.source,
+      });
+    },
+    [applyMode, sendModeMessage, viewerRole],
+  );
 
   useEffect(() => {
     const handleModeData = (
@@ -317,24 +381,201 @@ export function ParentVideoCallExperience({
         const message = JSON.parse(
           new TextDecoder().decode(payload),
         ) as CallModeMessage;
-        if (message.type === "mode") {
+        if (message.type === "mode" && isCallMode(message.mode)) {
+          if (
+            typeof message.revision === "number" &&
+            (message.source === "PARENT" || message.source === "CHILD")
+          ) {
+            const nextVersion = {
+              revision: message.revision,
+              source: message.source,
+            };
+            if (!isNewerModeVersion(nextVersion, modeVersionRef.current)) {
+              return;
+            }
+            modeVersionRef.current = nextVersion;
+          } else {
+            modeVersionRef.current = {
+              revision: modeVersionRef.current.revision + 1,
+              source: isParentViewer ? "CHILD" : "PARENT",
+            };
+          }
           applyMode(message.mode);
           return;
         }
         if (message.type === "mode-request" && isParentViewer) {
-          sendModeMessage({ type: "mode", mode: modeRef.current });
+          sendCurrentMode();
         }
       } catch {
         // 다른 버전의 클라이언트가 보낸 패킷은 무시합니다.
       }
     };
 
-    room.on(RoomEvent.DataReceived, handleModeData);
-    sendModeMessage({ type: "mode-request" });
-    return () => {
-      room.off(RoomEvent.DataReceived, handleModeData);
+    const synchronizeMode = () => {
+      if (isParentViewer) {
+        sendCurrentMode();
+        return;
+      }
+
+      if (
+        modeVersionRef.current.revision > 0 &&
+        modeVersionRef.current.source === "CHILD"
+      ) {
+        sendCurrentMode();
+      }
+      sendModeMessage({ type: "mode-request" });
     };
-  }, [applyMode, isParentViewer, room, sendModeMessage]);
+
+    room.on(RoomEvent.DataReceived, handleModeData);
+    room.on(RoomEvent.Connected, synchronizeMode);
+    room.on(RoomEvent.ParticipantConnected, synchronizeMode);
+    room.on(RoomEvent.Reconnected, synchronizeMode);
+    const retryTimers = [0, 350, 1200].map((delay) =>
+      window.setTimeout(synchronizeMode, delay),
+    );
+    return () => {
+      retryTimers.forEach((timer) => window.clearTimeout(timer));
+      room.off(RoomEvent.DataReceived, handleModeData);
+      room.off(RoomEvent.Connected, synchronizeMode);
+      room.off(RoomEvent.ParticipantConnected, synchronizeMode);
+      room.off(RoomEvent.Reconnected, synchronizeMode);
+    };
+  }, [
+    applyMode,
+    isParentViewer,
+    room,
+    sendCurrentMode,
+    sendModeMessage,
+  ]);
+
+  const sendStickerMessage = useCallback(
+    (message: StickerSyncMessage, reliable = true) => {
+      const payload = new TextEncoder().encode(JSON.stringify(message));
+      void room.localParticipant
+        .publishData(payload, {
+          reliable,
+          topic: STICKER_DATA_TOPIC,
+        })
+        .catch(() => {
+          // 재연결되면 전체 스티커 상태를 다시 교환합니다.
+        });
+    },
+    [room],
+  );
+
+  const sendCurrentStickerState = useCallback(() => {
+    sendStickerMessage({
+      type: "sticker-state",
+      participant: localTarget,
+      stickers: stickersRef.current,
+    });
+  }, [localTarget, sendStickerMessage]);
+
+  useEffect(() => {
+    const handleStickerData = (
+      payload: Uint8Array,
+      _participant?: unknown,
+      _kind?: unknown,
+      topic?: string,
+    ) => {
+      if (topic !== STICKER_DATA_TOPIC) return;
+
+      try {
+        const message = JSON.parse(
+          new TextDecoder().decode(payload),
+        ) as StickerSyncMessage;
+
+        if (message.type === "sticker-state-request") {
+          if (isParentViewer) sendCurrentStickerState();
+          return;
+        }
+
+        if (message.type === "sticker-state") {
+          if (isParentViewer || message.participant !== "parent") return;
+          replaceStickers(
+            message.stickers
+              .map((sticker) => normalizePlacedSticker(sticker, remoteTarget))
+              .filter(
+                (sticker): sticker is PlacedSticker => sticker !== null,
+              ),
+          );
+          return;
+        }
+
+        if (message.type === "sticker-delete") {
+          replaceStickers(
+            stickersRef.current.filter(
+              (sticker) => sticker.id !== message.stickerId,
+            ),
+          );
+          if (isParentViewer) sendStickerMessage(message);
+          return;
+        }
+
+        if (message.type === "sticker") {
+          const sticker = normalizePlacedSticker(
+            message.sticker,
+            remoteTarget,
+          );
+          if (!sticker) return;
+          const exists = stickersRef.current.some(
+            (current) => current.id === sticker.id,
+          );
+          replaceStickers(
+            exists
+              ? stickersRef.current.map((current) =>
+                  current.id === sticker.id ? sticker : current,
+                )
+              : [...stickersRef.current, sticker],
+          );
+          if (isParentViewer) {
+            const committed = message.committed ?? !exists;
+            sendStickerMessage(
+              { type: "sticker", sticker, committed },
+              committed,
+            );
+          }
+        }
+      } catch {
+        // 다른 버전의 클라이언트가 보낸 패킷은 무시합니다.
+      }
+    };
+
+    const synchronizeStickers = () => {
+      if (isParentViewer) {
+        sendCurrentStickerState();
+      } else {
+        sendStickerMessage({
+          type: "sticker-state-request",
+          participant: localTarget,
+        });
+      }
+    };
+
+    room.on(RoomEvent.DataReceived, handleStickerData);
+    room.on(RoomEvent.Connected, synchronizeStickers);
+    room.on(RoomEvent.ParticipantConnected, synchronizeStickers);
+    room.on(RoomEvent.Reconnected, synchronizeStickers);
+    const retryTimers = [0, 400, 1400].map((delay) =>
+      window.setTimeout(synchronizeStickers, delay),
+    );
+
+    return () => {
+      retryTimers.forEach((timer) => window.clearTimeout(timer));
+      room.off(RoomEvent.DataReceived, handleStickerData);
+      room.off(RoomEvent.Connected, synchronizeStickers);
+      room.off(RoomEvent.ParticipantConnected, synchronizeStickers);
+      room.off(RoomEvent.Reconnected, synchronizeStickers);
+    };
+  }, [
+    isParentViewer,
+    localTarget,
+    remoteTarget,
+    replaceStickers,
+    room,
+    sendCurrentStickerState,
+    sendStickerMessage,
+  ]);
 
   useEffect(() => {
     remoteParticipants.forEach((participant) => {
@@ -380,13 +621,12 @@ export function ParentVideoCallExperience({
         !endCallPending &&
         !endingCall
       ) {
-        applyMode("call");
-        sendModeMessage({ type: "mode", mode: "call" });
+        changeSharedMode("call");
       }
     };
     window.addEventListener("keydown", closeModeWithEscape);
     return () => window.removeEventListener("keydown", closeModeWithEscape);
-  }, [applyMode, endCallPending, endingCall, mode, sendModeMessage]);
+  }, [changeSharedMode, endCallPending, endingCall, mode]);
 
   const updateDevice = async (
     device: "microphone" | "camera" | "speaker",
@@ -415,8 +655,7 @@ export function ParentVideoCallExperience({
 
   const openMode = (nextMode: CallMode) => {
     if (endingCall) return;
-    applyMode(nextMode);
-    sendModeMessage({ type: "mode", mode: nextMode });
+    changeSharedMode(nextMode);
     setAnnouncement(
       nextMode === "drawing"
         ? "함께 그리는 그림판을 열었어요."
@@ -512,7 +751,8 @@ export function ParentVideoCallExperience({
           remoteMicrophoneOn={remoteMicrophoneOn}
           stickers={stickers}
           viewerRole={viewerRole}
-          onChange={setStickers}
+          onBroadcast={sendStickerMessage}
+          onChange={replaceStickers}
         />
       )}
 
