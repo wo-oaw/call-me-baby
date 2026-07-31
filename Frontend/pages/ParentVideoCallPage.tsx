@@ -29,6 +29,7 @@ import cameraIcon from "../assets/parent-video-call/camera.svg";
 import drawingIcon from "../assets/parent-video-call/drawing-feature.svg";
 import endCallIcon from "../assets/parent-video-call/end-call.svg";
 import microphoneIcon from "../assets/parent-video-call/microphone.svg";
+import parentProfileImage from "../assets/parent-video-call/parent-video.webp";
 import recommendationPetIcon from "../assets/parent-video-call/pet-feature.svg";
 import resetAltIcon from "../assets/parent-video-call/reset-alt.svg";
 import speakerIcon from "../assets/parent-video-call/speaker.svg";
@@ -62,7 +63,7 @@ import { ROUTES } from "../constants/routes";
 import "../styles/parent-video-call.css";
 
 type CallMode = "call" | "drawing" | "stickers";
-type ConnectionQuality = "excellent" | "good" | "poor";
+type ConnectionQuality = "excellent" | "good" | "poor" | "unknown";
 type CallModeVersion = {
   revision: number;
   source: CallRole;
@@ -140,6 +141,7 @@ const CONNECTION_LABELS: Record<ConnectionQuality, string> = {
   excellent: "쾌적",
   good: "양호",
   poor: "불량",
+  unknown: "확인 중",
 };
 
 function CallControlButton({
@@ -285,8 +287,12 @@ export function ParentVideoCallExperience({
   const remoteName = isParentViewer ? activeChildName : parentName.trim() || "부모님";
   const remoteTarget: StickerTarget = isParentViewer ? "child" : "parent";
   const localTarget: StickerTarget = isParentViewer ? "parent" : "child";
-  const remoteProfileImage = isParentViewer ? childProfileImage : null;
-  const localProfileImage = isParentViewer ? null : childProfileImage;
+  const remoteProfileImage = isParentViewer
+    ? childProfileImage
+    : parentProfileImage;
+  const localProfileImage = isParentViewer
+    ? parentProfileImage
+    : childProfileImage;
   const [duration, setDuration] = useState(0);
   const [isSpeakerEnabled, setIsSpeakerEnabled] = useState(true);
   const [mode, setMode] = useState<CallMode>("call");
@@ -317,8 +323,9 @@ export function ParentVideoCallExperience({
     quality === LiveKitConnectionQuality.Poor ||
     quality === LiveKitConnectionQuality.Lost
       ? "poor"
-      : quality === LiveKitConnectionQuality.Good ||
-          quality === LiveKitConnectionQuality.Unknown
+      : quality === LiveKitConnectionQuality.Unknown
+        ? "unknown"
+        : quality === LiveKitConnectionQuality.Good
         ? "good"
         : "excellent";
 
@@ -766,6 +773,7 @@ export function ParentVideoCallExperience({
           conversationPetOpen={petOpen}
           microphoneOn={isMicEnabled}
           parentName={parentName}
+          parentProfileImage={parentProfileImage}
           remoteMicrophoneOn={remoteMicrophoneOn}
           stickers={stickers}
           viewerRole={viewerRole}
