@@ -166,7 +166,6 @@ function CallConnectingExperience({
           >
             <CallControlButton
               active={microphone.enabled}
-              hideLabel
               icon={
                 <img
                   alt=""
@@ -180,7 +179,6 @@ function CallConnectingExperience({
             />
             <CallControlButton
               active={camera.enabled}
-              hideLabel
               icon={
                 <img
                   alt=""
