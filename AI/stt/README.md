@@ -66,6 +66,12 @@ curl.exe -X POST "http://127.0.0.1:8001/internal/ai/stt/transcriptions" `
 기본 입력 제한은 파일 10 MiB, 발화 길이 0.2~15초다. GPU 추론은 한 프로세스 안에서
 직렬화하여 동시에 같은 모델을 조작하지 않도록 한다.
 
+CPU에서는 merged 모델을 CTranslate2 INT8로 한 번 변환하고
+`STT_MODEL_BACKEND=faster-whisper`, `STT_MODEL_DEVICE=cpu`,
+`STT_COMPUTE_TYPE=int8`을 사용한다. GPU에서는 원본 merged 모델에
+`STT_MODEL_BACKEND=transformers`, `STT_MODEL_DEVICE=cuda:0`을 사용한다.
+Docker, 외부 GPU 서버, 로컬 터널 실행 방법은 [`DEPLOYMENT.md`](DEPLOYMENT.md)를 따른다.
+
 ```powershell
 python -m unittest discover -s AI/stt/tests -p "test_*.py"
 ```

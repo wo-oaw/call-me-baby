@@ -34,6 +34,8 @@ class Transcriber(Protocol):
 
     def health_check(self) -> bool: ...
 
+    def load(self) -> None: ...
+
     def transcribe_encoded(self, audio_bytes: bytes) -> TranscriptionResult: ...
 
 
@@ -233,3 +235,161 @@ class WhisperTranscriber:
             except (OSError, ValueError, TypeError):
                 pass
         return model_path.name
+
+
+class FasterWhisperTranscriber:
+    """CPU/GPU transcriber backed by faster-whisper and CTranslate2."""
+
+    target_sample_rate = 16_000
+
+    def __init__(self, settings: SttApiSettings) -> None:
+        self._settings = settings
+        self._model = None
+        self._numpy = None
+        self._device = "unloaded"
+        self._model_name = self._read_model_name(settings.model_path)
+
+    @property
+    def model_name(self) -> str:
+        return self._model_name
+
+    @property
+    def device_name(self) -> str:
+        return self._device
+
+    def load(self) -> None:
+        if self._model is not None:
+            return
+        if not self._settings.model_path.is_dir():
+            raise RuntimeError(
+                f"STT model directory does not exist: {self._settings.model_path}"
+            )
+
+        import numpy as np
+        from faster_whisper import WhisperModel
+
+        device = self._resolve_device()
+        compute_type = self._settings.compute_type
+        if compute_type == "auto":
+            compute_type = "float16" if device == "cuda" else "int8"
+        self._model = WhisperModel(
+            str(self._settings.model_path),
+            device=device,
+            compute_type=compute_type,
+            cpu_threads=self._settings.cpu_threads,
+            local_files_only=self._settings.local_files_only,
+        )
+        self._numpy = np
+        self._device = f"{device}:{compute_type}"
+
+    def health_check(self) -> bool:
+        return self._model is not None
+
+    def transcribe_encoded(self, audio_bytes: bytes) -> TranscriptionResult:
+        if not self.health_check():
+            raise RuntimeError("STT model is not loaded")
+
+        import soundfile as sf
+
+        try:
+            waveform, sample_rate = sf.read(
+                io.BytesIO(audio_bytes),
+                dtype="float32",
+                always_2d=True,
+            )
+        except (RuntimeError, TypeError, ValueError) as exception:
+            raise InvalidAudioError("audio file cannot be decoded") from exception
+
+        if waveform.shape[1] > 1:
+            waveform = waveform.mean(axis=1)
+        else:
+            waveform = waveform[:, 0]
+        return self._transcribe_waveform(waveform, int(sample_rate))
+
+    def _transcribe_waveform(
+        self,
+        waveform: object,
+        sample_rate: int,
+    ) -> TranscriptionResult:
+        np = self._numpy
+        model = self._model
+        if np is None or model is None:
+            raise RuntimeError("STT model is not loaded")
+        if sample_rate <= 0:
+            raise InvalidAudioError("audio sample rate must be positive")
+
+        samples = np.asarray(waveform, dtype=np.float32).reshape(-1)
+        if samples.size == 0 or not np.isfinite(samples).all():
+            raise InvalidAudioError("audio must contain finite samples")
+        duration_seconds = samples.size / sample_rate
+        self._validate_duration(duration_seconds)
+        if sample_rate != self.target_sample_rate:
+            samples = self._linear_resample(
+                samples,
+                sample_rate,
+                self.target_sample_rate,
+            )
+
+        started = time.perf_counter()
+        segments, _ = model.transcribe(
+            samples,
+            language="ko",
+            task="transcribe",
+            beam_size=self._settings.beam_size,
+            condition_on_previous_text=False,
+            vad_filter=False,
+            without_timestamps=True,
+        )
+        text = " ".join(segment.text.strip() for segment in segments).strip()
+        inference_seconds = time.perf_counter() - started
+        return TranscriptionResult(
+            text=text,
+            duration_seconds=duration_seconds,
+            inference_seconds=inference_seconds,
+            model=self.model_name,
+            device=self.device_name,
+        )
+
+    def _validate_duration(self, duration_seconds: float) -> None:
+        if duration_seconds < self._settings.min_audio_seconds:
+            raise InvalidAudioError(
+                "audio is shorter than the configured minimum duration"
+            )
+        if duration_seconds > self._settings.max_audio_seconds:
+            raise InvalidAudioError(
+                "audio exceeds the configured maximum duration"
+            )
+
+    def _linear_resample(
+        self,
+        waveform: object,
+        source_rate: int,
+        target_rate: int,
+    ) -> object:
+        np = self._numpy
+        if np is None:
+            raise RuntimeError("STT model is not loaded")
+        target_length = max(1, round(len(waveform) * target_rate / source_rate))
+        source_positions = np.linspace(0.0, 1.0, num=len(waveform), endpoint=False)
+        target_positions = np.linspace(0.0, 1.0, num=target_length, endpoint=False)
+        return np.interp(target_positions, source_positions, waveform).astype(np.float32)
+
+    def _resolve_device(self) -> str:
+        requested = self._settings.device.lower()
+        if requested == "auto":
+            return "cpu"
+        if requested.startswith("cuda"):
+            return "cuda"
+        if requested != "cpu":
+            raise RuntimeError("faster-whisper device must be cpu, cuda, or auto")
+        return requested
+
+    @staticmethod
+    def _read_model_name(model_path: Path) -> str:
+        return model_path.name
+
+
+def create_transcriber(settings: SttApiSettings) -> Transcriber:
+    if settings.backend == "faster-whisper":
+        return FasterWhisperTranscriber(settings)
+    return WhisperTranscriber(settings)

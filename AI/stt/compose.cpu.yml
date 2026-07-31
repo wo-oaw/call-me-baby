@@ -1,0 +1,20 @@
+services:
+  stt-api:
+    build:
+      context: ../..
+      dockerfile: AI/stt/Dockerfile.cpu
+    ports:
+      - "127.0.0.1:8001:8001"
+    environment:
+      STT_MODEL_PATH: /models/whisper-small-child-ko-v2-ct2-int8
+      STT_MODEL_BACKEND: faster-whisper
+      STT_MODEL_DEVICE: cpu
+      STT_COMPUTE_TYPE: int8
+      STT_CPU_THREADS: ${STT_CPU_THREADS:-8}
+      STT_BEAM_SIZE: 1
+      STT_LOCAL_FILES_ONLY: "true"
+      STT_INTERNAL_API_KEY: ${STT_INTERNAL_API_KEY}
+      STT_ENABLE_DOCS: "false"
+    volumes:
+      - ${STT_MODEL_HOST_PATH}:/models/whisper-small-child-ko-v2-ct2-int8:ro
+    restart: unless-stopped
