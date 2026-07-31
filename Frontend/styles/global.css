@@ -3801,6 +3801,7 @@ body {
 .figma-nav-icon-child img {
   width: min(44px, 100%);
   height: min(44px, 100%);
+  transform: translate(-50%, calc(-50% + 3px));
 }
 
 .figma-nav-icon-base,
