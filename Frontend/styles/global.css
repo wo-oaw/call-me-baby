@@ -3906,6 +3906,15 @@ body {
 }
 
 /* Child edit modal: Figma node 1175:9883 */
+html:has(.child-edit-backdrop),
+body:has(.child-edit-backdrop) {
+  overflow: hidden;
+}
+
+html:has(.child-edit-backdrop) {
+  scrollbar-gutter: auto;
+}
+
 .child-edit-backdrop {
   padding: 20px;
   background: rgba(0, 0, 0, .4);
@@ -3914,12 +3923,13 @@ body {
 .child-edit-modal {
   box-sizing: border-box;
   min-width: 0;
-  width: min(556px, calc(100vw - 40px));
+  width: min(556px, max(278px, 29vw), calc(100vw - 40px));
   max-height: calc(100dvh - 40px);
   overflow-y: auto;
   display: block;
-  padding: 20px 30px 40px;
-  border-radius: 16px;
+  container-type: inline-size;
+  padding: clamp(10px, .99vw, 20px) clamp(15px, 1.48vw, 30px) clamp(20px, 1.98vw, 40px);
+  border-radius: clamp(8px, .79vw, 16px);
   background: #fff;
   box-shadow: 0 20px 60px rgba(0, 0, 0, .12);
 }
@@ -3929,7 +3939,7 @@ body {
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 40px;
+  gap: 8.065cqw;
 }
 
 .child-edit-intro {
@@ -3937,40 +3947,40 @@ body {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 20px;
+  gap: 4.032cqw;
 }
 
 .child-edit-header {
   width: 100%;
-  height: 70px;
-  flex: 0 0 70px;
+  height: 14.113cqw;
+  flex: 0 0 14.113cqw;
 }
 
 .child-edit-header h1 {
-  padding: 15px 8px;
+  padding: 3.226cqw 1.613cqw;
   color: #222;
-  font-size: 30px;
+  font-size: 6.048cqw;
   line-height: 1.55;
   letter-spacing: -.06em;
 }
 
 .child-edit-delete {
-  padding: 10px;
+  padding: 2.016cqw;
   color: #ff5e5e;
-  font-size: 19px;
+  font-size: 3.831cqw;
   font-weight: 600;
   line-height: 1;
 }
 
 .child-edit-profile-button,
 .child-edit-profile-image {
-  width: 156px;
-  height: 156px;
+  width: 31.452cqw;
+  height: 31.452cqw;
 }
 
 .child-edit-profile-button {
   position: relative;
-  flex: 0 0 156px;
+  flex: 0 0 31.452cqw;
   padding: 0;
   border-radius: 50%;
   background: transparent;
@@ -3986,34 +3996,34 @@ body {
 .child-edit-profile-edit {
   right: 0;
   bottom: 0;
-  width: 44px;
-  height: 44px;
-  border: 3px solid #fff;
-  border-radius: 18px;
+  width: 8.871cqw;
+  height: 8.871cqw;
+  border: .605cqw solid #fff;
+  border-radius: 3.629cqw;
   background: rgba(0, 0, 0, .4);
 }
 
 .child-edit-profile-edit img {
-  width: 24px;
-  height: 24px;
+  width: 5.242cqw;
+  height: 5.242cqw;
 }
 
 .child-edit-form {
   width: 100%;
   min-width: 0;
   display: grid;
-  gap: 10px;
+  gap: 2.016cqw;
 }
 
 .child-edit-field {
-  gap: 15px;
+  gap: 3.024cqw;
 }
 
 .child-edit-field > span {
   color: #666;
-  font-size: 17px;
+  font-size: 3.427cqw;
   font-weight: 700;
-  line-height: 20px;
+  line-height: 4.032cqw;
   letter-spacing: -.03em;
 }
 
@@ -4021,14 +4031,14 @@ body {
 .child-edit-field select {
   box-sizing: border-box;
   width: 100%;
-  min-height: 63px;
-  padding: 10px 16px;
-  border: 1px solid #f5f6f8;
-  border-radius: 16px;
+  min-height: 12.702cqw;
+  padding: 2.016cqw 3.226cqw;
+  border: .403cqw solid #f5f6f8;
+  border-radius: 3.226cqw;
   background: #f5f6f8;
   color: #222;
-  font-size: 20px;
-  line-height: 24px;
+  font-size: 4.032cqw;
+  line-height: 4.839cqw;
 }
 
 .child-edit-field input::placeholder {
@@ -4039,29 +4049,29 @@ body {
 .child-edit-field select:focus {
   border-color: #ffc73b;
   outline: 0;
-  box-shadow: 0 0 0 3px rgba(255, 199, 59, .2);
+  box-shadow: 0 0 0 .605cqw rgba(255, 199, 59, .2);
 }
 
 .child-edit-field-row {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 20px;
+  gap: 4.032cqw;
 }
 
 .child-edit-field select {
   appearance: none;
   background-image: linear-gradient(45deg, transparent 50%, #a4a4a4 50%), linear-gradient(135deg, #a4a4a4 50%, transparent 50%);
-  background-position: calc(100% - 22px) 28px, calc(100% - 16px) 28px;
+  background-position: calc(100% - 4.435cqw) 5.645cqw, calc(100% - 3.226cqw) 5.645cqw;
   background-repeat: no-repeat;
-  background-size: 6px 6px, 6px 6px;
+  background-size: 1.21cqw 1.21cqw, 1.21cqw 1.21cqw;
 }
 
 .child-edit-field input[type="date"] {
   appearance: none;
   background-image: linear-gradient(45deg, transparent 50%, #a4a4a4 50%), linear-gradient(135deg, #a4a4a4 50%, transparent 50%);
-  background-position: calc(100% - 22px) 28px, calc(100% - 16px) 28px;
+  background-position: calc(100% - 4.435cqw) 5.645cqw, calc(100% - 3.226cqw) 5.645cqw;
   background-repeat: no-repeat;
-  background-size: 6px 6px, 6px 6px;
+  background-size: 1.21cqw 1.21cqw, 1.21cqw 1.21cqw;
 }
 
 .child-edit-field input[type="date"]::-webkit-calendar-picker-indicator {
@@ -4073,11 +4083,11 @@ body {
   position: relative;
   box-sizing: border-box;
   width: 100%;
-  height: 63px;
+  height: 12.702cqw;
   display: block;
   padding: 0;
-  border: 1px solid #f5f6f8;
-  border-radius: 16px;
+  border: .403cqw solid #f5f6f8;
+  border-radius: 3.226cqw;
   background: #f5f6f8;
 }
 
@@ -4086,13 +4096,13 @@ body {
   width: 100%;
   height: 100%;
   min-height: 0;
-  padding: 10px 16px;
+  padding: 2.016cqw 3.226cqw;
   border: 0;
-  border-radius: 16px;
+  border-radius: 3.226cqw;
   background: transparent;
   color: #222;
-  font-size: 20px;
-  line-height: 24px;
+  font-size: 4.032cqw;
+  line-height: 4.839cqw;
   pointer-events: none;
 }
 
@@ -4104,7 +4114,7 @@ body {
   height: 100%;
   min-height: 0;
   padding: 0;
-  border-radius: 16px;
+  border-radius: 3.226cqw;
   background: transparent;
   color: transparent;
   font-size: 0;
@@ -4112,17 +4122,17 @@ body {
 
 .child-edit-modal .child-register-interest-control:focus-within {
   border-color: #ffc73b;
-  box-shadow: 0 0 0 3px rgba(255, 199, 59, .2);
+  box-shadow: 0 0 0 .605cqw rgba(255, 199, 59, .2);
 }
 
 .child-edit-submit {
   width: 100%;
-  min-height: 63px;
-  margin-top: 50px;
-  border-radius: 18px;
+  min-height: 12.702cqw;
+  margin-top: 10.081cqw;
+  border-radius: 3.629cqw;
   background: #f2f2f2;
   color: #a4a4a4;
-  font-size: 19px;
+  font-size: 3.831cqw;
   font-weight: 600;
   line-height: 1;
 }
@@ -4136,7 +4146,7 @@ body {
   background: #f2bb2f;
 }
 
-@media (max-width: 1100px), (max-height: 800px) {
+@media (max-width: 520px) {
   .child-edit-backdrop {
     padding: 12px;
   }
@@ -4144,107 +4154,5 @@ body {
   .child-edit-modal {
     width: min(278px, calc(100vw - 24px));
     max-height: calc(100dvh - 24px);
-    padding: 10px 15px 20px;
-    border-radius: 16px;
-  }
-
-  .child-edit-content {
-    gap: 20px;
-  }
-
-  .child-edit-intro {
-    gap: 10px;
-  }
-
-  .child-edit-header {
-    height: 35px;
-    flex-basis: 35px;
-  }
-
-  .child-edit-header h1 {
-    padding: 8px 4px;
-    font-size: 15px;
-  }
-
-  .child-edit-delete {
-    padding: 5px;
-    font-size: 9.5px;
-  }
-
-  .child-edit-profile-button,
-  .child-edit-profile-image {
-    width: 78px;
-    height: 78px;
-  }
-
-  .child-edit-profile-button {
-    flex-basis: 78px;
-  }
-
-  .child-edit-profile-edit {
-    width: 22px;
-    height: 22px;
-    border-width: 1.5px;
-    border-radius: 9px;
-  }
-
-  .child-edit-profile-edit img {
-    width: 13px;
-    height: 13px;
-  }
-
-  .child-edit-form {
-    gap: 5px;
-  }
-
-  .child-edit-field {
-    gap: 7.5px;
-  }
-
-  .child-edit-field > span {
-    font-size: 8.5px;
-    line-height: 10px;
-  }
-
-  .child-edit-field input,
-  .child-edit-field select {
-    min-height: 31.5px;
-    padding: 5px 8px;
-    border-radius: 8px;
-    font-size: 10px;
-    line-height: 12px;
-  }
-
-  .child-edit-field-row {
-    gap: 10px;
-  }
-
-  .child-edit-field select,
-  .child-edit-field input[type="date"] {
-    background-position: calc(100% - 11px) 14px, calc(100% - 8px) 14px;
-    background-size: 3px 3px, 3px 3px;
-  }
-
-  .child-edit-modal .child-register-interest-control {
-    height: 31.5px;
-    border-radius: 8px;
-  }
-
-  .child-edit-modal .child-register-interest-control input {
-    padding: 5px 8px;
-    border-radius: 8px;
-    font-size: 10px;
-    line-height: 12px;
-  }
-
-  .child-edit-modal .child-register-interest-control button {
-    border-radius: 8px;
-  }
-
-  .child-edit-submit {
-    min-height: 31.5px;
-    margin-top: 25px;
-    border-radius: 9px;
-    font-size: 9.5px;
   }
 }
