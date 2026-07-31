@@ -858,7 +858,7 @@ export function ParentVideoCallExperience({
             label="그림판"
             onClick={() => openMode(mode === "drawing" ? "call" : "drawing")}
             status={mode === "drawing" ? "닫기" : "함께 그리기"}
-            visibleLabel="그림판 열기"
+            visibleLabel="그림판"
           />
           <CallControlButton
             active={mode === "stickers"}

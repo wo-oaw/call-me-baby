@@ -64,7 +64,8 @@ export function DiaryDetailPage() {
         setDiary(result);
         setActivePage(
           result.memoContent?.trim() &&
-              (!result.drawingUrl?.trim() || !result.body?.trim())
+              !result.drawingUrl?.trim() &&
+              !result.body?.trim()
             ? "memo"
             : "diary",
         );
@@ -141,8 +142,8 @@ export function DiaryDetailPage() {
   const memo = diary.memoContent?.trim() ?? "";
   const hasDrawing = Boolean(diary.drawingUrl?.trim());
   const isDrawingOnly = hasDrawing && !storyContent && !memo;
-  const isMemoOnly = !hasDrawing && Boolean(memo);
-  const isMemoFirst = Boolean(memo) && !storyContent;
+  const isMemoOnly = !hasDrawing && Boolean(memo) && !storyContent;
+  const isMemoFirst = isMemoOnly;
   const manuscriptCells = createManuscriptCells(story);
   const bookClassName = [
     "diary-detail-book-new",

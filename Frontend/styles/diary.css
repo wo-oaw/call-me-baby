@@ -22,7 +22,7 @@
 
 .app-shell:has(.diary-flow-page),
 .app-shell:has(.diary-detail-page) {
-  --app-background: #f7f8fa;
+  --app-background: var(--onboarding-ivory);
 }
 
 .app-shell:has(.diary-flow-page) .site-header-figma,
