@@ -209,11 +209,7 @@ function CallConnectingExperience({
         </div>
 
         <div className="call-waiting-link-card">
-          <strong>
-            영상통화
-            <br />
-            방 링크
-          </strong>
+          <strong>영상통화 방 링크</strong>
           <button
             type="button"
             aria-label={

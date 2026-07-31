@@ -42,7 +42,7 @@ export function CameraOffPlaceholder({
   profileImage = null,
 }: CameraOffPlaceholderProps) {
   return (
-    <div className="call-camera-off-placeholder">
+    <div className="livekit-video-fallback call-camera-off-placeholder">
       <div aria-hidden="true" className="call-camera-off-avatar">
         {profileImage ? (
           <img src={profileImage} alt="" />
@@ -50,8 +50,7 @@ export function CameraOffPlaceholder({
           <span>{label === "나" ? "나" : label.slice(0, 1)}</span>
         )}
       </div>
-      <MediaStatusBadge enabled={false} kind="camera" label={`${label} 카메라`} />
-      <span className="call-camera-off-label">카메라 꺼짐</span>
+      <strong>카메라가 꺼져 있어요</strong>
     </div>
   );
 }

@@ -409,7 +409,7 @@
 }
 
 .call-waiting-local-video .livekit-video-surface {
-  background: linear-gradient(135deg, #d9c7b3, #f2e4d3 50%, #ccb69e);
+  background: #252232;
 }
 
 .call-waiting-local-video .livekit-video-surface video {
@@ -417,23 +417,23 @@
 }
 
 .call-waiting-local-video .livekit-video-fallback {
-  color: #655b50;
-  background: radial-gradient(circle at 50% 34%, rgba(255,255,255,.55), transparent 35%);
+  color: #e8e2f1;
+  background: #252232;
 }
 
-.call-waiting-local-video .livekit-video-fallback > span {
+.call-waiting-local-video .call-camera-off-avatar {
   width: min(152px, 7.9167vw, 14.0741vh);
   height: min(152px, 7.9167vw, 14.0741vh);
-  border: 3px solid rgba(255,255,255,.9);
-  background: rgba(255,255,255,.42);
-  color: #655b50;
+  border: 0;
+  background: #4b4264;
+  color: #f5d363;
   font-size: min(56px, 2.9167vw, 5.1852vh);
-  box-shadow: 0 12px 28px rgba(73, 61, 35, .18);
-  outline: 1px solid oklch(0 0 0 / 0.1);
+  box-shadow: none;
+  outline: 1px solid oklch(1 0 0 / 0.1);
 }
 
 .call-waiting-local-video .livekit-video-fallback strong {
-  color: #4d463f;
+  color: #fff;
   font-size: min(18px, .9375vw, 1.6667vh);
 }
 
@@ -597,10 +597,16 @@
   line-height: min(24px, 1.25vw, 2.2222vh);
 }
 
+.call-waiting-link-card strong {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
 .call-waiting-link-card button {
   display: flex;
   align-items: center;
   gap: min(10px, .5208vw, .9259vh);
+  width: min(72%, 760px);
   min-width: 0;
   color: #666;
   transition-property: color, transform;
@@ -844,7 +850,7 @@
     border-radius: 16px;
   }
 
-  .call-waiting-local-video .livekit-video-fallback > span {
+  .call-waiting-local-video .call-camera-off-avatar {
     width: min(132px, 34vw);
   }
 
@@ -883,6 +889,10 @@
     flex-direction: column;
     gap: 10px;
     padding: 20px;
+  }
+
+  .call-waiting-link-card button {
+    width: 100%;
   }
 
   .call-waiting-link-card strong,
