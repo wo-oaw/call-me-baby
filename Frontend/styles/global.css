@@ -3803,6 +3803,19 @@ body {
   height: var(--cmb-gnb-icon-size);
 }
 
+/* Wide and narrow silhouettes need a slightly larger canvas to carry the
+   same visual weight as the square diary and account icons. */
+.figma-nav-icon-video img {
+  width: min(42px, 100%);
+  height: min(42px, 100%);
+}
+
+.figma-nav-icon-child img {
+  width: min(44px, 100%);
+  height: min(44px, 100%);
+  transform: translate(-50%, calc(-50% + 3px));
+}
+
 .figma-nav-icon-base,
 .figma-nav-icon-on {
   opacity: 1;
