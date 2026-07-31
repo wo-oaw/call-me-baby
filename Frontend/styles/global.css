@@ -3633,13 +3633,13 @@ body,
  * Keep the public landing page and tablet/mobile layouts unchanged.
  */
 @media (min-width: 1280px) {
-  .app-shell-member:not(.app-shell-children):not(:has(.call-connecting-root)):not(:has(.call-target-page)) {
+  .app-shell-member:not(.app-shell-children):not(:has(.call-connecting-root)):not(:has(.call-target-page)):not(:has(.child-edit-backdrop)) {
     --member-viewport-height: 66.666667dvh;
     min-height: var(--member-viewport-height);
     zoom: 1.5;
   }
 
-  .app-shell-member:not(.app-shell-children):not(:has(.call-connecting-root)):not(:has(.call-target-page)) .site-header-figma {
+  .app-shell-member:not(.app-shell-children):not(:has(.call-connecting-root)):not(:has(.call-target-page)):not(:has(.child-edit-backdrop)) .site-header-figma {
     width: 100%;
     zoom: 0.666666667;
   }
@@ -3902,5 +3902,349 @@ body {
   .figma-nav-item {
     font-size: 8px;
     line-height: 12px;
+  }
+}
+
+/* Child edit modal: Figma node 1175:9883 */
+.child-edit-backdrop {
+  padding: 20px;
+  background: rgba(0, 0, 0, .4);
+}
+
+.child-edit-modal {
+  box-sizing: border-box;
+  min-width: 0;
+  width: min(556px, calc(100vw - 40px));
+  max-height: calc(100dvh - 40px);
+  overflow-y: auto;
+  display: block;
+  padding: 20px 30px 40px;
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, .12);
+}
+
+.child-edit-content {
+  width: 100%;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 40px;
+}
+
+.child-edit-intro {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 20px;
+}
+
+.child-edit-header {
+  width: 100%;
+  height: 70px;
+  flex: 0 0 70px;
+}
+
+.child-edit-header h1 {
+  padding: 15px 8px;
+  color: #222;
+  font-size: 30px;
+  line-height: 1.55;
+  letter-spacing: -.06em;
+}
+
+.child-edit-delete {
+  padding: 10px;
+  color: #ff5e5e;
+  font-size: 19px;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.child-edit-profile-button,
+.child-edit-profile-image {
+  width: 156px;
+  height: 156px;
+}
+
+.child-edit-profile-button {
+  position: relative;
+  flex: 0 0 156px;
+  padding: 0;
+  border-radius: 50%;
+  background: transparent;
+}
+
+.child-edit-profile-image {
+  display: block;
+  overflow: hidden;
+  border-radius: 50%;
+  background: rgba(34, 34, 34, .1);
+}
+
+.child-edit-profile-edit {
+  right: 0;
+  bottom: 0;
+  width: 44px;
+  height: 44px;
+  border: 3px solid #fff;
+  border-radius: 18px;
+  background: rgba(0, 0, 0, .4);
+}
+
+.child-edit-profile-edit img {
+  width: 24px;
+  height: 24px;
+}
+
+.child-edit-form {
+  width: 100%;
+  min-width: 0;
+  display: grid;
+  gap: 10px;
+}
+
+.child-edit-field {
+  gap: 15px;
+}
+
+.child-edit-field > span {
+  color: #666;
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 20px;
+  letter-spacing: -.03em;
+}
+
+.child-edit-field input,
+.child-edit-field select {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 63px;
+  padding: 10px 16px;
+  border: 1px solid #f5f6f8;
+  border-radius: 16px;
+  background: #f5f6f8;
+  color: #222;
+  font-size: 20px;
+  line-height: 24px;
+}
+
+.child-edit-field input::placeholder {
+  color: #a4a4a4;
+}
+
+.child-edit-field input:focus,
+.child-edit-field select:focus {
+  border-color: #ffc73b;
+  outline: 0;
+  box-shadow: 0 0 0 3px rgba(255, 199, 59, .2);
+}
+
+.child-edit-field-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.child-edit-field select {
+  appearance: none;
+  background-image: linear-gradient(45deg, transparent 50%, #a4a4a4 50%), linear-gradient(135deg, #a4a4a4 50%, transparent 50%);
+  background-position: calc(100% - 22px) 28px, calc(100% - 16px) 28px;
+  background-repeat: no-repeat;
+  background-size: 6px 6px, 6px 6px;
+}
+
+.child-edit-field input[type="date"] {
+  appearance: none;
+  background-image: linear-gradient(45deg, transparent 50%, #a4a4a4 50%), linear-gradient(135deg, #a4a4a4 50%, transparent 50%);
+  background-position: calc(100% - 22px) 28px, calc(100% - 16px) 28px;
+  background-repeat: no-repeat;
+  background-size: 6px 6px, 6px 6px;
+}
+
+.child-edit-field input[type="date"]::-webkit-calendar-picker-indicator {
+  opacity: 0;
+  cursor: pointer;
+}
+
+.child-edit-modal .child-register-interest-control {
+  position: relative;
+  box-sizing: border-box;
+  width: 100%;
+  height: 63px;
+  display: block;
+  padding: 0;
+  border: 1px solid #f5f6f8;
+  border-radius: 16px;
+  background: #f5f6f8;
+}
+
+.child-edit-modal .child-register-interest-control input {
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  padding: 10px 16px;
+  border: 0;
+  border-radius: 16px;
+  background: transparent;
+  color: #222;
+  font-size: 20px;
+  line-height: 24px;
+  pointer-events: none;
+}
+
+.child-edit-modal .child-register-interest-control button {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  min-width: 0;
+  height: 100%;
+  min-height: 0;
+  padding: 0;
+  border-radius: 16px;
+  background: transparent;
+  color: transparent;
+  font-size: 0;
+}
+
+.child-edit-modal .child-register-interest-control:focus-within {
+  border-color: #ffc73b;
+  box-shadow: 0 0 0 3px rgba(255, 199, 59, .2);
+}
+
+.child-edit-submit {
+  width: 100%;
+  min-height: 63px;
+  margin-top: 50px;
+  border-radius: 18px;
+  background: #f2f2f2;
+  color: #a4a4a4;
+  font-size: 19px;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.child-edit-submit:not(:disabled) {
+  background: #ffc73b;
+  color: #292924;
+}
+
+.child-edit-submit:not(:disabled):hover {
+  background: #f2bb2f;
+}
+
+@media (max-width: 1100px), (max-height: 800px) {
+  .child-edit-backdrop {
+    padding: 12px;
+  }
+
+  .child-edit-modal {
+    width: min(278px, calc(100vw - 24px));
+    max-height: calc(100dvh - 24px);
+    padding: 10px 15px 20px;
+    border-radius: 16px;
+  }
+
+  .child-edit-content {
+    gap: 20px;
+  }
+
+  .child-edit-intro {
+    gap: 10px;
+  }
+
+  .child-edit-header {
+    height: 35px;
+    flex-basis: 35px;
+  }
+
+  .child-edit-header h1 {
+    padding: 8px 4px;
+    font-size: 15px;
+  }
+
+  .child-edit-delete {
+    padding: 5px;
+    font-size: 9.5px;
+  }
+
+  .child-edit-profile-button,
+  .child-edit-profile-image {
+    width: 78px;
+    height: 78px;
+  }
+
+  .child-edit-profile-button {
+    flex-basis: 78px;
+  }
+
+  .child-edit-profile-edit {
+    width: 22px;
+    height: 22px;
+    border-width: 1.5px;
+    border-radius: 9px;
+  }
+
+  .child-edit-profile-edit img {
+    width: 13px;
+    height: 13px;
+  }
+
+  .child-edit-form {
+    gap: 5px;
+  }
+
+  .child-edit-field {
+    gap: 7.5px;
+  }
+
+  .child-edit-field > span {
+    font-size: 8.5px;
+    line-height: 10px;
+  }
+
+  .child-edit-field input,
+  .child-edit-field select {
+    min-height: 31.5px;
+    padding: 5px 8px;
+    border-radius: 8px;
+    font-size: 10px;
+    line-height: 12px;
+  }
+
+  .child-edit-field-row {
+    gap: 10px;
+  }
+
+  .child-edit-field select,
+  .child-edit-field input[type="date"] {
+    background-position: calc(100% - 11px) 14px, calc(100% - 8px) 14px;
+    background-size: 3px 3px, 3px 3px;
+  }
+
+  .child-edit-modal .child-register-interest-control {
+    height: 31.5px;
+    border-radius: 8px;
+  }
+
+  .child-edit-modal .child-register-interest-control input {
+    padding: 5px 8px;
+    border-radius: 8px;
+    font-size: 10px;
+    line-height: 12px;
+  }
+
+  .child-edit-modal .child-register-interest-control button {
+    border-radius: 8px;
+  }
+
+  .child-edit-submit {
+    min-height: 31.5px;
+    margin-top: 25px;
+    border-radius: 9px;
+    font-size: 9.5px;
   }
 }
