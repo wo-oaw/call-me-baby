@@ -216,8 +216,9 @@ export function PostCallFlow({
             <div className="post-call-interest-heading">
               <div>
                 <span>오늘 발견한 관심사</span>
-                <small>통화 분석으로 제안된 관심사 중 프로필에 추가할 항목을 골라주세요.</small>
+                <small>아이 프로필에 추가할 항목을 골라주세요.</small>
               </div>
+              <span className="post-call-ai-badge">AI 추천</span>
             </div>
 
             <div className="post-call-interest-row">
@@ -234,7 +235,7 @@ export function PostCallFlow({
                   </button>
                 ))}
                 {!interestsLoading && displayedInterests.length === 0 && (
-                  <span>새로 발견된 관심사가 없어요.</span>
+                  <span>아직 추천된 관심사가 없어요.</span>
                 )}
                 <button
                   className="is-add"
@@ -245,14 +246,11 @@ export function PostCallFlow({
                   + 직접 추가
                 </button>
               </div>
-              <span className="post-call-interest-count">
-                {selectedInterests.length}/{MAX_INTERESTS}
-              </span>
             </div>
             <p>
               {interestsLoading
-                ? "실제 관심사 카탈로그를 불러오고 있어요."
-                : "키워드를 누르면 추가되고, 한 번 더 누르면 해제돼요."}
+                ? "관심사를 불러오고 있어요."
+                : "선택한 항목은 저장할 때 아이 프로필 관심사에 추가돼요."}
             </p>
             {interestError && <p role="alert">{interestError}</p>}
           </div>
