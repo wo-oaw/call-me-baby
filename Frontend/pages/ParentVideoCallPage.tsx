@@ -241,6 +241,7 @@ export function ParentVideoCallPage({
     >
       <ParentVideoCallExperience
         callRoomId={session?.callRoomId}
+        childId={session?.childId}
         childName={childName}
         childProfileImage={childProfileImage}
         onBeforeEnd={onBeforeEnd}
@@ -257,12 +258,14 @@ export type ParentVideoCallExperienceProps = Omit<
   "session"
 > & {
   callRoomId?: number;
+  childId?: number;
   parentName?: string;
   viewerRole?: CallRole;
 };
 
 export function ParentVideoCallExperience({
   callRoomId,
+  childId,
   childName = "아이",
   childProfileImage = null,
   onBeforeEnd,
@@ -701,6 +704,7 @@ export function ParentVideoCallExperience({
     return (
       <PostCallFlow
         callRoomId={callRoomId}
+        childId={childId}
         childName={activeChildName}
         diaryId={savedDrawing?.diaryId ?? null}
         onComplete={() => {
@@ -858,7 +862,7 @@ export function ParentVideoCallExperience({
             label="그림판"
             onClick={() => openMode(mode === "drawing" ? "call" : "drawing")}
             status={mode === "drawing" ? "닫기" : "함께 그리기"}
-            visibleLabel="그림판 열기"
+            visibleLabel="그림판"
           />
           <CallControlButton
             active={mode === "stickers"}

@@ -1,5 +1,5 @@
 .parent-video-call-page {
-  --call-bg: #fef8ef;
+  --call-bg: var(--onboarding-ivory);
   --call-surface: #ffffff;
   --call-ink: #242629;
   --call-muted: #7b7d81;
@@ -41,6 +41,8 @@
   visibility: hidden;
   opacity: 0;
   isolation: isolate;
+  cursor: grab;
+  user-select: none;
 }
 
 .call-floating-panel.is-ready {
@@ -48,97 +50,29 @@
   opacity: 1;
 }
 
+.call-floating-panel.is-dragging {
+  cursor: grabbing;
+  touch-action: none;
+}
+
+.call-floating-panel:focus-visible {
+  outline: 3px solid rgba(140, 114, 214, 0.48);
+  outline-offset: 3px;
+}
+
+.call-floating-panel button,
+.call-floating-panel a,
+.call-floating-panel input,
+.call-floating-panel textarea,
+.call-floating-panel select {
+  user-select: auto;
+}
+
 .call-floating-panel-content {
   width: 100%;
   height: 100%;
   min-width: 0;
   min-height: 0;
-}
-
-.call-floating-drag-handle,
-.call-floating-resize-handle {
-  width: 44px;
-  height: 44px;
-  position: absolute;
-  z-index: 4;
-  display: grid;
-  place-items: center;
-  padding: 0;
-  border: 0;
-  color: #57534c;
-  touch-action: none;
-  user-select: none;
-}
-
-.call-floating-drag-handle {
-  top: -28px;
-  left: 50%;
-  border-radius: 14px;
-  background: rgba(255, 255, 255, 0.96);
-  box-shadow:
-    0 0 0 1px rgba(36, 38, 41, 0.08),
-    0 5px 14px rgba(53, 44, 31, 0.14);
-  cursor: grab;
-  transform: translateX(-50%);
-  transition-property: background-color, box-shadow, scale;
-  transition-duration: 140ms;
-  transition-timing-function: ease-out;
-}
-
-.call-floating-drag-handle:active {
-  cursor: grabbing;
-  scale: 0.96;
-}
-
-.call-floating-drag-handle:hover {
-  background: #fff9e8;
-  box-shadow:
-    0 0 0 1px rgba(255, 197, 5, 0.38),
-    0 7px 18px rgba(53, 44, 31, 0.18);
-}
-
-.call-floating-drag-handle svg {
-  width: 24px;
-  height: 24px;
-  fill: currentColor;
-}
-
-.call-floating-resize-handle {
-  right: -8px;
-  bottom: -8px;
-  border-radius: 50%;
-  background: #242629;
-  color: #fff;
-  box-shadow:
-    0 0 0 3px rgba(255, 255, 255, 0.92),
-    0 5px 13px rgba(36, 38, 41, 0.24);
-  cursor: nwse-resize;
-  transition-property: background-color, scale;
-  transition-duration: 140ms;
-  transition-timing-function: ease-out;
-}
-
-.call-floating-resize-handle:hover {
-  background: #111214;
-}
-
-.call-floating-resize-handle:active {
-  scale: 0.96;
-}
-
-.call-floating-resize-handle svg {
-  width: 22px;
-  height: 22px;
-  stroke: currentColor;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  stroke-width: 2;
-}
-
-.call-floating-drag-handle:focus-visible,
-.call-floating-resize-handle:focus-visible {
-  outline: 3px solid rgba(140, 114, 214, 0.48);
-  outline-offset: 2px;
 }
 
 .parent-call-session-bar {
@@ -1123,10 +1057,7 @@
   min-height: 0;
   position: relative;
   overflow: hidden;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) var(--conversation-pet-rail-width);
-  grid-template-rows: minmax(0, 1fr);
-  gap: 12px;
+  display: block;
   padding: 12px;
   border: 2px solid rgba(255, 197, 5, 0.22);
   border-radius: 22px;
@@ -1135,12 +1066,20 @@
 }
 
 .call-drawing-board > .call-mode-pet-overlay {
-  grid-column: 2;
-  grid-row: 1;
+  width: min(360px, calc(100% - 28px));
+  max-height: min(230px, calc(100% - 28px));
+  position: absolute;
+  z-index: 12;
+  top: 14px;
+  right: 14px;
+  pointer-events: none;
 }
 
-.call-drawing-board.is-pet-closed {
-  grid-template-columns: minmax(0, 1fr);
+.call-drawing-board > .call-mode-pet-overlay > .conversation-pet-panel {
+  height: auto;
+  min-height: 170px;
+  max-height: 230px;
+  pointer-events: auto;
 }
 
 .call-drawing-board.is-pet-closed > .call-mode-pet-overlay {
@@ -1306,8 +1245,6 @@
 }
 
 .call-drawing-board > .call-drawing-canvas-wrap {
-  grid-column: 1;
-  grid-row: 1;
   min-height: 0;
 }
 
@@ -1623,6 +1560,12 @@
 
 .call-placed-sticker:active {
   cursor: grabbing;
+}
+
+.call-placed-sticker.is-interacting {
+  cursor: grabbing;
+  transition-property: filter;
+  transition-duration: 0ms;
 }
 
 .call-placed-sticker.is-selected {
