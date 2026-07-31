@@ -86,6 +86,22 @@ class InterestControllerTest {
     }
 
     @Test
+    void exposesAiCatalogInterestsToFrontend() throws Exception {
+        Parent parent = saveParent("Catalog Interest Parent");
+
+        mockMvc.perform(get("/api/interests")
+                        .param("default", "true")
+                        .param("active", "true")
+                        .with(jwt().jwt(token -> token.subject(parent.getId().toString()))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data.items[?(@.name == '공룡')].category")
+                        .value("생명·자연·과학"))
+                .andExpect(jsonPath("$.data.items[?(@.name == '로봇·코딩·AI')].category")
+                        .value("디지털게임·기술"));
+    }
+
+    @Test
     void readsOnlyOwnedChildInterests() throws Exception {
         Parent requester = saveParent("Interest Requester");
         Parent owner = saveParent("Interest Owner");

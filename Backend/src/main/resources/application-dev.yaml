@@ -10,11 +10,17 @@ spring:
 
   jpa:
     open-in-view: false
+    defer-datasource-initialization: true
     hibernate:
       ddl-auto: create-drop
 
   flyway:
     enabled: false
+
+  sql:
+    init:
+      mode: always
+      data-locations: classpath:db/migration/V4__seed_interest_catalog_v1.sql
 
   h2:
     console:
