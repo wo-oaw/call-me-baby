@@ -3941,10 +3941,14 @@ body,
 }
 
 .legal-modal-introduction {
+  margin-bottom: 26px;
   padding: 18px 20px;
   border-radius: 14px;
   background: var(--color-vanilla-cream);
   font-weight: 600;
+  line-height: 1.6;
+  white-space: pre-line;
+  word-break: keep-all;
 }
 
 .legal-document-section + .legal-document-section {

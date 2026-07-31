@@ -19,7 +19,7 @@ export type LegalDocument = {
 export const TERMS_OF_SERVICE: LegalDocument = {
   title: "서비스 이용약관",
   introduction:
-    "CallMeBaby를 이용할 때 꼭 알아야 할 내용을 쉽게 정리했습니다. 서비스를 이용하면 아래 내용에 동의한 것으로 봅니다.",
+    "CallMeBaby를 이용할 때 꼭 알아야 할 내용을 쉽게 정리했습니다.\n서비스를 이용하면 아래 내용에 동의한 것으로 봅니다.",
   sections: [
     {
       title: "1. 서비스 소개",
