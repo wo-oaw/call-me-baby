@@ -50,25 +50,25 @@
 .diary-flow-page::before {
   content: "";
   position: absolute;
-  inset: 24px 0 -24px;
+  inset: 0;
   z-index: -2;
   background:
-    radial-gradient(ellipse 8% 82px at 0 66px, var(--diary-cloud-surface) 98%, transparent 100%),
-    radial-gradient(ellipse 7% 58px at 7% 112px, var(--diary-cloud-surface) 98%, transparent 100%),
-    radial-gradient(ellipse 9% 78px at 16% 88px, var(--diary-cloud-surface) 98%, transparent 100%),
-    radial-gradient(ellipse 10% 88px at 27% 72px, var(--diary-cloud-surface) 98%, transparent 100%),
-    radial-gradient(ellipse 7% 56px at 37% 120px, var(--diary-cloud-surface) 98%, transparent 100%),
-    radial-gradient(ellipse 7% 73px at 46% 96px, var(--diary-cloud-surface) 98%, transparent 100%),
-    radial-gradient(ellipse 7% 56px at 54% 122px, var(--diary-cloud-surface) 98%, transparent 100%),
-    radial-gradient(ellipse 10% 86px at 63% 76px, var(--diary-cloud-surface) 98%, transparent 100%),
-    radial-gradient(ellipse 9% 75px at 73% 90px, var(--diary-cloud-surface) 98%, transparent 100%),
-    radial-gradient(ellipse 7% 56px at 82% 120px, var(--diary-cloud-surface) 98%, transparent 100%),
-    radial-gradient(ellipse 8% 76px at 91% 94px, var(--diary-cloud-surface) 98%, transparent 100%),
-    radial-gradient(ellipse 9% 88px at 100% 76px, var(--diary-cloud-surface) 98%, transparent 100%),
+    radial-gradient(ellipse 8% 82px at 0 90px, var(--diary-cloud-surface) 98%, transparent 100%),
+    radial-gradient(ellipse 7% 58px at 7% 136px, var(--diary-cloud-surface) 98%, transparent 100%),
+    radial-gradient(ellipse 9% 78px at 16% 112px, var(--diary-cloud-surface) 98%, transparent 100%),
+    radial-gradient(ellipse 10% 88px at 27% 96px, var(--diary-cloud-surface) 98%, transparent 100%),
+    radial-gradient(ellipse 7% 56px at 37% 144px, var(--diary-cloud-surface) 98%, transparent 100%),
+    radial-gradient(ellipse 7% 73px at 46% 120px, var(--diary-cloud-surface) 98%, transparent 100%),
+    radial-gradient(ellipse 7% 56px at 54% 146px, var(--diary-cloud-surface) 98%, transparent 100%),
+    radial-gradient(ellipse 10% 86px at 63% 100px, var(--diary-cloud-surface) 98%, transparent 100%),
+    radial-gradient(ellipse 9% 75px at 73% 114px, var(--diary-cloud-surface) 98%, transparent 100%),
+    radial-gradient(ellipse 7% 56px at 82% 144px, var(--diary-cloud-surface) 98%, transparent 100%),
+    radial-gradient(ellipse 8% 76px at 91% 118px, var(--diary-cloud-surface) 98%, transparent 100%),
+    radial-gradient(ellipse 9% 88px at 100% 100px, var(--diary-cloud-surface) 98%, transparent 100%),
     linear-gradient(
       to bottom,
-      transparent 0 145px,
-      var(--diary-cloud-surface) 145px 100%
+      transparent 0 169px,
+      var(--diary-cloud-surface) 169px 100%
     );
   pointer-events: none;
 }
