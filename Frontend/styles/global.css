@@ -3799,8 +3799,8 @@ body {
 }
 
 .figma-nav-icon-child img {
-  width: min(40px, 100%);
-  height: min(40px, 100%);
+  width: min(44px, 100%);
+  height: min(44px, 100%);
 }
 
 .figma-nav-icon-base,
