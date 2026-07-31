@@ -186,6 +186,7 @@ function CallConnectingExperience({
                   src={microphoneIcon}
                 />
               }
+              hideLabel
               label="마이크"
               onClick={toggleMicrophone}
               tooltip={microphone.enabled ? "마이크 끄기" : "마이크 켜기"}
@@ -199,6 +200,7 @@ function CallConnectingExperience({
                   src={cameraIcon}
                 />
               }
+              hideLabel
               label="카메라"
               onClick={toggleCamera}
               tooltip={camera.enabled ? "카메라 끄기" : "카메라 켜기"}
@@ -207,7 +209,11 @@ function CallConnectingExperience({
         </div>
 
         <div className="call-waiting-link-card">
-          <strong>영상통화 방 링크</strong>
+          <strong>
+            영상통화
+            <br />
+            방 링크
+          </strong>
           <button
             type="button"
             aria-label={
