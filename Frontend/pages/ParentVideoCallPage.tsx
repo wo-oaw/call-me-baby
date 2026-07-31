@@ -241,6 +241,7 @@ export function ParentVideoCallPage({
     >
       <ParentVideoCallExperience
         callRoomId={session?.callRoomId}
+        childId={session?.childId}
         childName={childName}
         childProfileImage={childProfileImage}
         onBeforeEnd={onBeforeEnd}
@@ -257,12 +258,14 @@ export type ParentVideoCallExperienceProps = Omit<
   "session"
 > & {
   callRoomId?: number;
+  childId?: number;
   parentName?: string;
   viewerRole?: CallRole;
 };
 
 export function ParentVideoCallExperience({
   callRoomId,
+  childId,
   childName = "아이",
   childProfileImage = null,
   onBeforeEnd,
@@ -700,7 +703,7 @@ export function ParentVideoCallExperience({
   if (postCallOpen) {
     return (
       <PostCallFlow
-        callRoomId={callRoomId}
+        childId={childId}
         childName={activeChildName}
         diaryId={savedDrawing?.diaryId ?? null}
         onComplete={() => {

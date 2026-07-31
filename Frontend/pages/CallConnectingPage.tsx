@@ -67,6 +67,10 @@ export function CallConnectingPage() {
         leaveError.status === 401
       ) {
         clearCallSessionStorage();
+        // requestApiData already tried refresh + retry. If the refresh
+        // session is also expired, do not leave the user stuck in the room
+        // just because the best-effort end request could not be authorized.
+        navigate(ROUTES.call, { replace: true });
         return;
       }
 
