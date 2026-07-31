@@ -1,83 +1,130 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import {
+  getChildInterests,
+  getInterestOptions,
+  getInterestSuggestions,
+  replaceChildInterests,
+  type InterestOption,
+} from "../../api/children";
 import postCallCharacter from "../../assets/video-call/post-call/character.webp";
 import closeIcon from "../../assets/video-call/post-call/close.svg";
 import memoSavedImage from "../../assets/video-call/post-call/memo-saved.webp";
 import searchIcon from "../../assets/video-call/post-call/search.svg";
 
 type PostCallFlowProps = {
+  childId?: number;
   childName: string;
   onComplete: () => void;
-};
-
-type InterestCategory = {
-  name: string;
-  items: string[];
 };
 
 const MAX_MEMO_LENGTH = 320;
 const MAX_INTERESTS = 5;
 
-// TODO: SST 통화 분석 API가 연결되면 응답으로 교체합니다.
-const SUGGESTED_INTERESTS = ["그림·색칠", "공룡", "우주·천문"];
-
-const INTEREST_CATEGORIES: InterestCategory[] = [
-  {
-    name: "이야기·상상·캐릭터",
-    items: ["동화", "공주", "영웅", "마법", "상상 놀이", "캐릭터"],
-  },
-  {
-    name: "생명·자연·과학",
-    items: ["반려동물", "야생·바다동물", "공룡", "곤충·작은 생물", "식물·기르기", "우주·천문", "과학·실험"],
-  },
-  {
-    name: "만들기·예술·창작",
-    items: ["그림·색칠", "종이접기", "블록", "노래", "악기", "춤", "사진"],
-  },
-  {
-    name: "운동·스포츠",
-    items: ["축구", "수영", "자전거", "달리기", "야구", "태권도"],
-  },
-  {
-    name: "탈것·기계·로봇",
-    items: ["자동차", "기차", "비행기", "중장비", "로봇", "우주선"],
-  },
-  {
-    name: "음식·요리·생활",
-    items: ["요리", "베이킹", "과일", "간식", "시장 놀이", "정리"],
-  },
-  {
-    name: "사람·사회·직업",
-    items: ["가족", "친구", "소방관", "의사", "선생님", "경찰관"],
-  },
-  {
-    name: "게임·놀이·퍼즐",
-    items: ["보드게임", "퍼즐", "숨바꼭질", "역할 놀이", "퀴즈"],
-  },
-  {
-    name: "감정·관계·성장",
-    items: ["기쁨", "속상함", "용기", "친구 관계", "새로운 도전"],
-  },
-  {
-    name: "배움·언어·지식",
-    items: ["한글", "숫자", "영어", "책 읽기", "역사", "세계 문화"],
-  },
-];
-
-export function PostCallFlow({ childName, onComplete }: PostCallFlowProps) {
+export function PostCallFlow({ childId, childName, onComplete }: PostCallFlowProps) {
   const [memo, setMemo] = useState("");
   const [interestModalOpen, setInterestModalOpen] = useState(false);
-  const [selectedInterests, setSelectedInterests] = useState<string[]>([]);
+  const [interestOptions, setInterestOptions] = useState<InterestOption[]>([]);
+  const [suggestedInterests, setSuggestedInterests] = useState<InterestOption[]>([]);
+  const [activeInterestIds, setActiveInterestIds] = useState<number[]>([]);
+  const [selectedInterests, setSelectedInterests] = useState<number[]>([]);
+  const [interestsLoading, setInterestsLoading] = useState(true);
+  const [interestError, setInterestError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
-  const displayedInterests = [...new Set([...SUGGESTED_INTERESTS, ...selectedInterests])];
+  const displayedInterests = useMemo(() => {
+    const optionsById = new Map(
+      interestOptions.map((interest) => [interest.id, interest]),
+    );
+    const displayedIds = [
+      ...suggestedInterests.map((interest) => interest.id),
+      ...selectedInterests,
+    ];
+    return Array.from(new Set(displayedIds))
+      .map((interestId) => optionsById.get(interestId))
+      .filter((interest): interest is InterestOption => Boolean(interest));
+  }, [interestOptions, selectedInterests, suggestedInterests]);
 
-  const toggleSuggestedInterest = (interest: string) => {
+  useEffect(() => {
+    let cancelled = false;
+
+    const loadInterests = async () => {
+      setInterestsLoading(true);
+      setInterestError(null);
+
+      try {
+        const [catalog, childInterests, suggestions] = await Promise.all([
+          getInterestOptions(),
+          childId ? getChildInterests(childId) : Promise.resolve([]),
+          childId ? getInterestSuggestions(childId) : Promise.resolve([]),
+        ]);
+        if (cancelled) return;
+
+        const catalogById = new Map(
+          catalog.map((interest) => [interest.id, interest]),
+        );
+        setInterestOptions(catalog);
+        setActiveInterestIds(
+          childInterests
+            .filter((interest) => interest.status === "ACTIVE")
+            .map((interest) => interest.id),
+        );
+        setSuggestedInterests(
+          suggestions
+            .filter((suggestion) => suggestion.status === "PENDING")
+            .map((suggestion) => catalogById.get(suggestion.interestId))
+            .filter((interest): interest is InterestOption => Boolean(interest)),
+        );
+      } catch (error) {
+        if (!cancelled) {
+          setInterestError(
+            error instanceof Error
+              ? error.message
+              : "관심사를 불러오지 못했어요.",
+          );
+        }
+      } finally {
+        if (!cancelled) setInterestsLoading(false);
+      }
+    };
+
+    void loadInterests();
+    return () => {
+      cancelled = true;
+    };
+  }, [childId]);
+
+  const toggleSuggestedInterest = (interestId: number) => {
     setSelectedInterests((current) => {
-      if (current.includes(interest)) {
-        return current.filter((item) => item !== interest);
+      if (current.includes(interestId)) {
+        return current.filter((item) => item !== interestId);
       }
       if (current.length >= MAX_INTERESTS) return current;
-      return [...current, interest];
+      return [...current, interestId];
     });
+  };
+
+  const savePostCall = async () => {
+    if (!memo.trim() || saving) return;
+
+    setSaving(true);
+    setInterestError(null);
+    try {
+      if (childId) {
+        await replaceChildInterests(
+          childId,
+          Array.from(new Set([...activeInterestIds, ...selectedInterests])),
+        );
+      }
+      setSaved(true);
+    } catch (error) {
+      setInterestError(
+        error instanceof Error
+          ? error.message
+          : "관심사를 저장하지 못했어요.",
+      );
+    } finally {
+      setSaving(false);
+    }
   };
 
   if (saved) {
@@ -125,16 +172,24 @@ export function PostCallFlow({ childName, onComplete }: PostCallFlowProps) {
               <div className="post-call-interest-chips">
                 {displayedInterests.map((interest) => (
                   <button
-                    aria-pressed={selectedInterests.includes(interest)}
-                    className={selectedInterests.includes(interest) ? "is-selected" : ""}
-                    key={interest}
-                    onClick={() => toggleSuggestedInterest(interest)}
+                    aria-pressed={selectedInterests.includes(interest.id)}
+                    className={selectedInterests.includes(interest.id) ? "is-selected" : ""}
+                    key={interest.id}
+                    onClick={() => toggleSuggestedInterest(interest.id)}
                     type="button"
                   >
-                    {interest}
+                    {interest.name}
                   </button>
                 ))}
-                <button className="is-add" onClick={() => setInterestModalOpen(true)} type="button">
+                {!interestsLoading && displayedInterests.length === 0 && (
+                  <span>새로 발견된 관심사가 없어요.</span>
+                )}
+                <button
+                  className="is-add"
+                  disabled={interestsLoading || interestOptions.length === 0}
+                  onClick={() => setInterestModalOpen(true)}
+                  type="button"
+                >
                   + 직접 추가
                 </button>
               </div>
@@ -143,8 +198,11 @@ export function PostCallFlow({ childName, onComplete }: PostCallFlowProps) {
               </span>
             </div>
             <p>
-              키워드를 누르면 추가되고, 한 번 더 누르면 해제돼요.
+              {interestsLoading
+                ? "실제 관심사 카탈로그를 불러오고 있어요."
+                : "키워드를 누르면 추가되고, 한 번 더 누르면 해제돼요."}
             </p>
+            {interestError && <p role="alert">{interestError}</p>}
           </div>
 
           <div className="post-call-pet" aria-hidden="true">
@@ -154,12 +212,20 @@ export function PostCallFlow({ childName, onComplete }: PostCallFlowProps) {
 
         <div className="post-call-actions">
           <button className="is-skip" onClick={onComplete} type="button">건너뛰기</button>
-          <button className="is-save" disabled={!memo.trim()} onClick={() => setSaved(true)} type="button">저장</button>
+          <button
+            className="is-save"
+            disabled={!memo.trim() || saving}
+            onClick={() => void savePostCall()}
+            type="button"
+          >
+            {saving ? "저장 중..." : "저장"}
+          </button>
         </div>
       </section>
 
       {interestModalOpen && (
         <InterestPicker
+          interests={interestOptions}
           selected={selectedInterests}
           onCancel={() => setInterestModalOpen(false)}
           onConfirm={(interests) => {
@@ -173,32 +239,50 @@ export function PostCallFlow({ childName, onComplete }: PostCallFlowProps) {
 }
 
 type InterestPickerProps = {
-  selected: string[];
+  interests: InterestOption[];
+  selected: number[];
   onCancel: () => void;
-  onConfirm: (interests: string[]) => void;
+  onConfirm: (interestIds: number[]) => void;
 };
 
-function InterestPicker({ selected, onCancel, onConfirm }: InterestPickerProps) {
-  const [activeCategory, setActiveCategory] = useState(INTEREST_CATEGORIES[1].name);
+function InterestPicker({
+  interests,
+  selected,
+  onCancel,
+  onConfirm,
+}: InterestPickerProps) {
+  const categories = useMemo(
+    () => Array.from(new Set(interests.map((interest) => interest.category))),
+    [interests],
+  );
+  const [activeCategory, setActiveCategory] = useState(categories[0] ?? "");
   const [draft, setDraft] = useState(selected);
   const [query, setQuery] = useState("");
 
-  const category = INTEREST_CATEGORIES.find((item) => item.name === activeCategory) ?? INTEREST_CATEGORIES[0];
+  useEffect(() => {
+    setActiveCategory((current) =>
+      categories.includes(current) ? current : (categories[0] ?? ""),
+    );
+  }, [categories]);
+
+  const categoryOptions = interests.filter(
+    (interest) => interest.category === activeCategory,
+  );
   const matchingItems = useMemo(() => {
     const normalizedQuery = query.trim().toLowerCase();
-    if (!normalizedQuery) return category.items;
-    return INTEREST_CATEGORIES.flatMap((item) => item.items).filter((item) =>
-      item.toLowerCase().includes(normalizedQuery),
+    if (!normalizedQuery) return categoryOptions;
+    return interests.filter((interest) =>
+      interest.name.toLowerCase().includes(normalizedQuery),
     );
-  }, [category.items, query]);
+  }, [categoryOptions, interests, query]);
 
-  const toggleInterest = (interest: string) => {
+  const toggleInterest = (interestId: number) => {
     setDraft((current) => {
-      if (current.includes(interest)) {
-        return current.filter((item) => item !== interest);
+      if (current.includes(interestId)) {
+        return current.filter((item) => item !== interestId);
       }
       if (current.length >= MAX_INTERESTS) return current;
-      return [...current, interest];
+      return [...current, interestId];
     });
   };
 
@@ -226,23 +310,23 @@ function InterestPicker({ selected, onCancel, onConfirm }: InterestPickerProps) 
           <button type="button">검색</button>
         </div>
 
-        <p className="interest-picker-limit">10개 대분류에서 골라주세요 · 최대 {MAX_INTERESTS}개</p>
+        <p className="interest-picker-limit">{categories.length}개 대분류에서 골라주세요 · 최대 {MAX_INTERESTS}개</p>
 
         <div className="interest-picker-body">
           <nav aria-label="관심사 대분류" className="interest-picker-categories">
-            {INTEREST_CATEGORIES.map((item) => (
+            {categories.map((category) => (
               <button
-                aria-current={activeCategory === item.name ? "true" : undefined}
-                className={activeCategory === item.name ? "is-active" : ""}
-                key={item.name}
+                aria-current={activeCategory === category ? "true" : undefined}
+                className={activeCategory === category ? "is-active" : ""}
+                key={category}
                 onClick={() => {
-                  setActiveCategory(item.name);
+                  setActiveCategory(category);
                   setQuery("");
                 }}
                 type="button"
               >
-                {activeCategory === item.name && <span aria-hidden="true">✓</span>}
-                {item.name}
+                {activeCategory === category && <span aria-hidden="true">✓</span>}
+                {category}
               </button>
             ))}
           </nav>
@@ -250,25 +334,28 @@ function InterestPicker({ selected, onCancel, onConfirm }: InterestPickerProps) 
           <div className="interest-picker-options">
             <div className="interest-picker-options-heading">
               <div>
-                <h3>{query ? "검색 결과" : category.name}</h3>
+                <h3>{query ? "검색 결과" : activeCategory}</h3>
                 <p>평소 좋아하거나 자주 이야기하는 것을 골라주세요.</p>
               </div>
-              <span>{draft.filter((item) => matchingItems.includes(item)).length}개 선택</span>
+              <span>{draft.filter((interestId) =>
+                categoryOptions.some((interest) => interest.id === interestId)
+              ).length}개 선택</span>
             </div>
             <div className="interest-picker-option-list">
               {matchingItems.map((interest) => (
                 <button
-                  aria-pressed={draft.includes(interest)}
-                  className={draft.includes(interest) ? "is-selected" : ""}
-                  disabled={!draft.includes(interest) && draft.length >= MAX_INTERESTS}
-                  key={interest}
-                  onClick={() => toggleInterest(interest)}
+                  aria-pressed={draft.includes(interest.id)}
+                  className={draft.includes(interest.id) ? "is-selected" : ""}
+                  disabled={!draft.includes(interest.id) && draft.length >= MAX_INTERESTS}
+                  key={interest.id}
+                  onClick={() => toggleInterest(interest.id)}
                   type="button"
                 >
-                  {draft.includes(interest) && <span aria-hidden="true">✓</span>}
-                  {interest}
+                  {draft.includes(interest.id) && <span aria-hidden="true">✓</span>}
+                  {interest.name}
                 </button>
               ))}
+              {matchingItems.length === 0 && <p>검색 결과가 없어요.</p>}
             </div>
           </div>
         </div>
@@ -276,11 +363,19 @@ function InterestPicker({ selected, onCancel, onConfirm }: InterestPickerProps) 
         <div className="interest-picker-selection">
           <strong>선택한 관심사 {draft.length}/{MAX_INTERESTS}</strong>
           <div>
-            {draft.map((interest) => (
-              <button aria-label={`${interest} 삭제`} key={interest} onClick={() => toggleInterest(interest)} type="button">
-                {interest} <span aria-hidden="true">×</span>
-              </button>
-            ))}
+            {draft.map((interestId) => {
+              const interest = interests.find((item) => item.id === interestId);
+              return interest ? (
+                <button
+                  aria-label={`${interest.name} 삭제`}
+                  key={interest.id}
+                  onClick={() => toggleInterest(interest.id)}
+                  type="button"
+                >
+                  {interest.name} <span aria-hidden="true">×</span>
+                </button>
+              ) : null;
+            })}
           </div>
         </div>
 
