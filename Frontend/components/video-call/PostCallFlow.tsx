@@ -3,9 +3,17 @@ import postCallCharacter from "../../assets/video-call/post-call/character.webp"
 import closeIcon from "../../assets/video-call/post-call/close.svg";
 import memoSavedImage from "../../assets/video-call/post-call/memo-saved.webp";
 import searchIcon from "../../assets/video-call/post-call/search.svg";
+import {
+  DiaryApiError,
+  getAllDiaries,
+  requestDiaryGeneration,
+  saveDiaryMemo,
+} from "../../api/diaries";
 
 type PostCallFlowProps = {
+  callRoomId?: number;
   childName: string;
+  diaryId?: number | null;
   onComplete: () => void;
 };
 
@@ -63,10 +71,17 @@ const INTEREST_CATEGORIES: InterestCategory[] = [
   },
 ];
 
-export function PostCallFlow({ childName, onComplete }: PostCallFlowProps) {
+export function PostCallFlow({
+  callRoomId,
+  childName,
+  diaryId = null,
+  onComplete,
+}: PostCallFlowProps) {
   const [memo, setMemo] = useState("");
   const [interestModalOpen, setInterestModalOpen] = useState(false);
   const [selectedInterests, setSelectedInterests] = useState<string[]>([]);
+  const [isSaving, setIsSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const displayedInterests = [...new Set([...SUGGESTED_INTERESTS, ...selectedInterests])];
 
@@ -78,6 +93,53 @@ export function PostCallFlow({ childName, onComplete }: PostCallFlowProps) {
       if (current.length >= MAX_INTERESTS) return current;
       return [...current, interest];
     });
+  };
+
+  const savePostCallMemo = async () => {
+    const memoContent = memo.trim();
+    if (!memoContent || isSaving) return;
+    if (!callRoomId) {
+      setSaveError("통화 정보를 확인하지 못했어요. 홈에서 다시 시도해 주세요.");
+      return;
+    }
+
+    setIsSaving(true);
+    setSaveError(null);
+
+    try {
+      if (diaryId) {
+        await saveDiaryMemo(diaryId, memoContent);
+      } else {
+        try {
+          await requestDiaryGeneration(callRoomId, memoContent);
+        } catch (error) {
+          if (
+            !(error instanceof DiaryApiError) ||
+            error.status !== 409 ||
+            error.code !== "DUPLICATE_RESOURCE"
+          ) {
+            throw error;
+          }
+
+          const diaries = await getAllDiaries();
+          const memoDiaryId =
+            diaries.find((item) => item.callRoomId === callRoomId)?.id ?? null;
+          if (!memoDiaryId) throw error;
+
+          await saveDiaryMemo(memoDiaryId, memoContent);
+        }
+      }
+
+      setSaved(true);
+    } catch (error) {
+      setSaveError(
+        error instanceof Error
+          ? error.message
+          : "메모를 저장하지 못했어요. 잠시 후 다시 시도해 주세요.",
+      );
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   if (saved) {
@@ -104,7 +166,10 @@ export function PostCallFlow({ childName, onComplete }: PostCallFlowProps) {
               aria-describedby="post-call-memo-count"
               aria-label="통화 메모"
               maxLength={MAX_MEMO_LENGTH}
-              onChange={(event) => setMemo(event.target.value.slice(0, MAX_MEMO_LENGTH))}
+              onChange={(event) => {
+                setMemo(event.target.value.slice(0, MAX_MEMO_LENGTH));
+                if (saveError) setSaveError(null);
+              }}
               value={memo}
             />
             <span aria-live="polite" className="post-call-memo-count" id="post-call-memo-count">
@@ -118,7 +183,6 @@ export function PostCallFlow({ childName, onComplete }: PostCallFlowProps) {
                 <span>오늘 발견한 관심사</span>
                 <small>통화 분석으로 제안된 관심사 중 프로필에 추가할 항목을 골라주세요.</small>
               </div>
-              <span className="post-call-ai-badge">SST 추천</span>
             </div>
 
             <div className="post-call-interest-row">
@@ -154,7 +218,19 @@ export function PostCallFlow({ childName, onComplete }: PostCallFlowProps) {
 
         <div className="post-call-actions">
           <button className="is-skip" onClick={onComplete} type="button">건너뛰기</button>
-          <button className="is-save" disabled={!memo.trim()} onClick={() => setSaved(true)} type="button">저장</button>
+          <button
+            className="is-save"
+            disabled={!memo.trim() || isSaving}
+            onClick={() => void savePostCallMemo()}
+            type="button"
+          >
+            {isSaving ? "저장 중" : "저장"}
+          </button>
+          {saveError && (
+            <p className="post-call-save-error" role="alert">
+              {saveError}
+            </p>
+          )}
         </div>
       </section>
 

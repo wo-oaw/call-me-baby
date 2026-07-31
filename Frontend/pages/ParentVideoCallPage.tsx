@@ -19,10 +19,11 @@ import {
   RoomEvent,
   Track,
 } from "livekit-client";
-import type {
-  CallRole,
-  CallRoomSession,
-  DrawingSaveResult,
+import {
+  CallRoomApiError,
+  type CallRole,
+  type CallRoomSession,
+  type DrawingSaveResult,
 } from "../api/callRooms";
 import cameraIcon from "../assets/parent-video-call/camera.svg";
 import drawingIcon from "../assets/parent-video-call/drawing-feature.svg";
@@ -38,11 +39,16 @@ import {
   DrawingBoard,
   type DrawingBoardHandle,
 } from "../components/video-call/DrawingBoard";
+import { FloatingPanel } from "../components/video-call/FloatingPanel";
 import { LiveKitRoomProvider } from "../components/video-call/LiveKitRoomProvider";
 import { LocalVideo } from "../components/video-call/LocalVideo";
 import { MediaStatusBadge } from "../components/video-call/ParentMediaStatus";
 import { PostCallFlow } from "../components/video-call/PostCallFlow";
 import { RemoteVideo } from "../components/video-call/RemoteVideo";
+import {
+  CALL_LIFECYCLE_DATA_TOPIC,
+  createCallEndedPayload,
+} from "../components/video-call/callLifecycleChannel";
 import {
   normalizePlacedSticker,
   STICKER_DATA_TOPIC,
@@ -74,6 +80,10 @@ const CALL_MODE_DATA_TOPIC = "callmebaby-call-mode";
 
 function isCallMode(value: unknown): value is CallMode {
   return value === "call" || value === "drawing" || value === "stickers";
+}
+
+function isUnauthorizedCallError(error: unknown) {
+  return error instanceof CallRoomApiError && error.status === 401;
 }
 
 function isNewerModeVersion(
@@ -690,7 +700,9 @@ export function ParentVideoCallExperience({
   if (postCallOpen) {
     return (
       <PostCallFlow
+        callRoomId={callRoomId}
         childName={activeChildName}
+        diaryId={savedDrawing?.diaryId ?? null}
         onComplete={() => {
           if (onEnd) onEnd();
           else navigate(ROUTES.home);
@@ -711,14 +723,20 @@ export function ParentVideoCallExperience({
         </div>
       )}
 
-      <header className="parent-call-session-bar">
+      <FloatingPanel
+        className="parent-call-session-bar"
+        defaultBottom={24}
+        label="통신 상태 바"
+        narrowTop={56}
+        storageKey="callmebaby-connection-status"
+      >
         <div className="parent-call-session-meta">
           <ConnectionIndicator quality={connectionQuality} />
           <time className="parent-call-duration" dateTime={`PT${duration}S`}>
             {formatDuration(duration)}
           </time>
         </div>
-      </header>
+      </FloatingPanel>
 
       <DrawingBoard
         callRoomId={callRoomId}
@@ -887,9 +905,27 @@ export function ParentVideoCallExperience({
             );
             try {
               if (isParentViewer) {
-                await drawingBoardRef.current?.saveIfNeeded();
+                try {
+                  await drawingBoardRef.current?.saveIfNeeded();
+                } catch (saveError) {
+                  if (!isUnauthorizedCallError(saveError)) throw saveError;
+                  setAnnouncement(
+                    "로그인 세션이 만료되어 그림 저장을 건너뛰고 통화를 종료할게요.",
+                  );
+                }
               }
               await onBeforeEnd?.();
+              if (isParentViewer) {
+                await room.localParticipant.publishData(
+                  createCallEndedPayload(),
+                  {
+                    reliable: true,
+                    topic: CALL_LIFECYCLE_DATA_TOPIC,
+                  },
+                ).catch(() => {
+                  // 연결이 이미 닫힌 경우 disconnect 이벤트가 아이 화면을 정리합니다.
+                });
+              }
               await room.disconnect();
               if (isParentViewer) {
                 setPostCallOpen(true);
