@@ -302,9 +302,89 @@ python -m uvicorn topic_api:create_default_app --factory --host 127.0.0.1 --port
 - `POST /internal/ai/topic-sessions/events`: 확정 아이 STT 분석·누적
 - `POST /internal/ai/topic-sessions/{callRoomId}/prompts`: 실제 질문 노출 기록
 - `POST /internal/ai/topic-sessions/{callRoomId}/decisions`: 부모 응답 기록
+- `POST /internal/ai/topic-sessions/{callRoomId}/questions`: `CONTINUE` 토픽 후속 질문 생성
+- `POST /internal/ai/topic-sessions/{callRoomId}/interest-candidates`: 통화 후 관심사 후보 종합
 - `GET /internal/ai/topic-sessions/{callRoomId}`: 현재 세션 조회
 - `DELETE /internal/ai/topic-sessions/{callRoomId}`: 통화 종료 상태 삭제
 - `GET /health/live`, `GET /health/ready`: 프로세스·Redis 준비 상태 확인
 
 Redis 키는 `ai:call:{callRoomId}:topic-session:v1` 형식을 사용한다. 운영 Redis는
 외부에 노출하지 않고 이 키 범위만 허용하는 AI 전용 ACL 계정을 사용한다.
+
+## 토픽 후속 질문 생성 MVP
+
+부모가 토픽 확인 문구에서 `CONTINUE`를 선택한 뒤 보여 줄 질문은 우선
+`TemplateQuestionService`가 생성한다. 질문 풀은 `question_templates_v1.json`으로
+버전을 고정한다.
+
+- 관계별 질문, 카테고리별 질문, 공통 질문 순서로 2~3개 선택
+- 최근 사용 질문과 정규화한 문장을 비교해 중복 제외
+- 아이 근거 발화는 결과 근거에 남기되 템플릿 문장에 직접 삽입하지 않음
+- 질문 길이, 제어문자, 개인정보를 묻는 금지 표현 검증
+- 질문 풀이 소진되면 반복 질문을 만들지 않고 `QuestionPoolExhaustedError` 반환
+
+질문 생성 계약은 `QuestionService`로 분리한다. 현재 운영 모드는
+`TEMPLATE_ONLY`이며 이후 `TEMPLATE_PRIMARY_LLM_SHADOW`,
+`LLM_PRIMARY_TEMPLATE_FALLBACK`을 같은 계약으로 추가한다. 소형 LLM을 연결해도
+출력 질문은 동일한 후검증을 통과해야 하며, shadow 결과가 충분히 검토되기 전에는
+부모 화면에 직접 노출하지 않는다.
+
+질문 생성 API는 `childId`, 토픽 확인용 `promptId`, `questionSetId`, 생성 개수만
+받는다. 토픽명, 근거 발화, 카테고리, 기존 관심사 관계는 Redis 세션에서 복원하므로
+Spring이 AI 내부 문맥을 다시 조립하지 않는다. `questionSetId`를 멱등 키로 사용해
+재시도에는 저장된 결과를 반환한다. 생성 질문은 토픽별로 누적하고 다음 질문 생성 시
+최근 질문에서 제외한다.
+
+## 통화 후 관심사 후보 종합 MVP
+
+통화 종료 시 Redis 토픽 세션을 읽어 부모가 최종 확인할 후보만 종합한다. 이
+연산은 세션을 변경하지 않으므로 같은 상태로 재호출하면 같은 후보와 점수를 반환한다.
+
+후보 포함 기준은 다음 중 하나다.
+
+- 부모의 `CONTINUE`가 한 번 이상 있음
+- 아이의 명시적 긍정 표현이 한 번 이상 있음
+- 서로 다른 아이 발화에서 같은 토픽이 두 번 이상 반복됨
+
+`SAME_AS_ACTIVE`, 긍정·부정 충돌, 명시적 부정만 있는 토픽, 다른 근거 없는
+`SKIP` 토픽은 제외한다. `RELATED_TO_ACTIVE`는 점수만 보강하며 단독 후보 근거로
+사용하지 않는다. `SKIP`이 있어도 긍정 또는 반복 근거가 있으면 감점한 후보로 남긴다.
+
+초기 점수는 `post-call-interest-score-v1`로 고정한다. 정확도 보증값이 아니라 부모
+검토 후보의 정렬값이며 최종 승인 기준으로 사용하지 않는다.
+
+| 신호 | 점수 |
+| --- | ---: |
+| `CONTINUE` 한 번 이상 | +0.30 |
+| 명시적 긍정 한 번 이상 | +0.35 |
+| 서로 다른 발화 2회 이상 | +0.25 |
+| 3회째부터 추가 반복 | 회당 +0.05, 최대 +0.10 |
+| `RELATED_TO_ACTIVE` | +0.05 |
+| E5 최대 유사도 | 유사도 × 0.05 |
+| `SKIP` 한 번 이상 | -0.15 |
+
+최종 값은 0~1로 제한하고 소수 넷째 자리까지 반환한다. 부모 승인·거절 데이터가
+쌓이면 버전을 올려 가중치를 재조정하고 기존 결과의 재현성을 유지한다.
+
+응답에는 점수뿐 아니라 발화·부모 응답·기존 관심사 관계와 제외 사유를 함께 담는다.
+AI는 관심사를 자동으로 `ACTIVE`로 만들지 않으며 Spring이 `PENDING`으로 저장한 뒤
+부모의 승인 또는 거절을 받는다.
+
+### Spring 저장 연결 최소 구현
+
+부모 종료 요청 또는 LiveKit `room_finished`로 통화가 처음 `ENDED`가 되면 Spring이
+종료 이벤트를 발행한다. 통화 트랜잭션 커밋 뒤 다음 순서로 처리한다.
+
+1. `POST /internal/ai/topic-sessions/{callRoomId}/interest-candidates` 호출
+2. `catalogInterestName`으로 Backend의 활성 관심사 마스터 조회
+3. 기존 아이-관심사 관계가 없는 항목만 `source=AI`, `status=PENDING`으로 저장
+4. AI의 `score`를 `child_interests.confidence`에 저장
+5. 부모가 기존 공개 API에서 승인하거나 거절
+
+이미 관계가 있으면 상태가 `ACTIVE`, `PENDING`, `REJECTED` 중 무엇이든 덮어쓰지 않는다.
+Backend 활성 관심사 마스터에서 이름을 찾지 못한 후보도 임의 생성하지 않고 제외하며
+운영 로그의 `missingCatalogCount`로 남긴다.
+
+현재 DB에는 점수만 저장하고 AI 응답의 상세 근거 발화와 점수 버전은 저장하지 않는다.
+근거를 부모 화면에 제공하고 학습 데이터로 보존하는 작업은 별도 후보·근거 테이블과
+보관·삭제 정책을 정한 뒤 추가한다. AI Redis 세션 삭제도 근거 영속화 이후에 수행한다.

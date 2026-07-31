@@ -14,6 +14,7 @@ import org.springframework.web.client.RestClient;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.startsWith;
 import static org.springframework.test.web.client.ExpectedCount.once;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.content;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.header;
@@ -124,6 +125,168 @@ class AiTopicClientTest {
                 AiTopicClient.RealtimeDecision.CONTINUE
         ));
 
+        server.verify();
+    }
+
+    @Test
+    void requestsQuestionsAndValidatesAiResponse() {
+        server.expect(once(), requestTo("http://ai.test/internal/ai/topic-sessions/15/questions"))
+                .andExpect(method(HttpMethod.POST))
+                .andExpect(content().string(containsString("\"promptId\":\"sug_001\"")))
+                .andExpect(content().string(containsString("\"questionSetId\":\"qset_001\"")))
+                .andExpect(content().string(containsString("\"count\":2")))
+                .andRespond(withSuccess("""
+                        {
+                          "success": true,
+                          "data": {
+                            "schemaVersion": "1.0",
+                            "duplicateQuestionSet": false,
+                            "callRoomId": 15,
+                            "childId": 7,
+                            "questionSetId": "qset_001",
+                            "promptId": "sug_001",
+                            "topicKey": "DINOSAURS",
+                            "requestedCount": 2,
+                            "generatedAt": "2026-07-30T12:00:00Z",
+                            "mode": "TEMPLATE_ONLY",
+                            "generator": "TEMPLATE",
+                            "version": "1.0.0",
+                            "questions": [
+                              {
+                                "questionId": "qset_001:1",
+                                "templateId": "nature_observe",
+                                "purpose": "OBSERVE",
+                                "text": "공룡을 가까이에서 본다면 무엇부터 보고 싶어?"
+                              },
+                              {
+                                "questionId": "qset_001:2",
+                                "templateId": "common_curiosity",
+                                "purpose": "CURIOSITY",
+                                "text": "공룡에 대해 가장 궁금한 건 뭐야?"
+                              }
+                            ],
+                            "evidence": {
+                              "utterance": "공룡이 좋아",
+                              "usedForGeneration": false,
+                              "relationToActive": "NEW_UNRELATED",
+                              "relatedActiveInterest": null
+                            },
+                            "safety": {
+                              "passed": true,
+                              "checks": ["LENGTH", "BANNED_PHRASE"]
+                            }
+                          },
+                          "error": null
+                        }
+                        """, MediaType.APPLICATION_JSON));
+
+        AiTopicClient.QuestionGenerationResult result = client.generateQuestions(
+                15,
+                new AiTopicClient.QuestionGenerationRequest(7, "sug_001", "qset_001", 2)
+        );
+
+        assertThat(result.questionSetId()).isEqualTo("qset_001");
+        assertThat(result.topicKey()).isEqualTo("DINOSAURS");
+        assertThat(result.version()).isEqualTo("1.0.0");
+        assertThat(result.questions()).hasSize(2);
+        assertThat(result.questions().getFirst().questionId()).isEqualTo("qset_001:1");
+        assertThat(result.safety().passed()).isTrue();
+        server.verify();
+    }
+
+    @Test
+    void rejectsQuestionResponseWithMismatchedId() {
+        server.expect(once(), requestTo("http://ai.test/internal/ai/topic-sessions/15/questions"))
+                .andRespond(withSuccess("""
+                        {
+                          "success": true,
+                          "data": {
+                            "duplicateQuestionSet": false,
+                            "callRoomId": 15,
+                            "childId": 7,
+                            "questionSetId": "another-id",
+                            "promptId": "sug_001",
+                            "topicKey": "DINOSAURS",
+                            "requestedCount": 2,
+                            "generatedAt": "2026-07-30T12:00:00Z",
+                            "mode": "TEMPLATE_ONLY",
+                            "generator": "TEMPLATE",
+                            "version": "1.0.0",
+                            "questions": [],
+                            "safety": {"passed": true, "checks": []}
+                          },
+                          "error": null
+                        }
+                        """, MediaType.APPLICATION_JSON));
+
+        assertThatThrownBy(() -> client.generateQuestions(
+                15,
+                new AiTopicClient.QuestionGenerationRequest(7, "sug_001", "qset_001", 2)
+        ))
+                .isInstanceOf(BusinessException.class)
+                .satisfies(exception -> assertThat(((BusinessException) exception).errorCode())
+                        .isEqualTo(ErrorCode.AI_SERVICE_UNAVAILABLE));
+        server.verify();
+    }
+
+    @Test
+    void requestsPostCallInterestCandidatesWithTraceId() {
+        server.expect(once(), requestTo(
+                        "http://ai.test/internal/ai/topic-sessions/15/interest-candidates"
+                ))
+                .andExpect(method(HttpMethod.POST))
+                .andExpect(header(AiTopicClient.REQUEST_ID_HEADER, startsWith("be-")))
+                .andExpect(content().string(containsString("\"childId\":7")))
+                .andRespond(withSuccess("""
+                        {
+                          "success": true,
+                          "data": {
+                            "schemaVersion": "1.0",
+                            "policyVersion": "post-call-interest-v1",
+                            "scoreVersion": "post-call-interest-score-v1",
+                            "callRoomId": 15,
+                            "childId": 7,
+                            "evaluatedTopicCount": 2,
+                            "candidateCount": 1,
+                            "excludedTopicCount": 1,
+                            "exclusionReasonCounts": {"SAME_AS_ACTIVE": 1},
+                            "candidates": [
+                              {
+                                "topicKey": "DINOSAURS",
+                                "catalogInterestName": "공룡",
+                                "categoryName": "생명·자연·과학",
+                                "score": 0.9,
+                                "scoreVersion": "post-call-interest-score-v1",
+                                "rank": 1,
+                                "eligibleReasons": ["PARENT_CONTINUE"],
+                                "evidence": []
+                              }
+                            ],
+                            "excludedTopics": [
+                              {
+                                "topicKey": "PETS",
+                                "catalogInterestName": "반려동물",
+                                "reason": "SAME_AS_ACTIVE"
+                              }
+                            ]
+                          },
+                          "error": null
+                        }
+                        """, MediaType.APPLICATION_JSON));
+
+        AiTopicClient.PostCallInterestCandidatesResult result =
+                client.summarizeInterestCandidates(
+                        15,
+                        new AiTopicClient.PostCallInterestCandidatesRequest(7)
+                );
+
+        assertThat(result.requestId()).startsWith("be-");
+        assertThat(result.candidateCount()).isEqualTo(1);
+        assertThat(result.candidates()).singleElement().satisfies(candidate -> {
+            assertThat(candidate.topicKey()).isEqualTo("DINOSAURS");
+            assertThat(candidate.catalogInterestName()).isEqualTo("공룡");
+            assertThat(candidate.score()).isEqualByComparingTo("0.9");
+        });
         server.verify();
     }
 

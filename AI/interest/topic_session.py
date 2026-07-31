@@ -11,6 +11,8 @@ from math import isfinite
 from threading import RLock
 from typing import Any
 
+from post_call_interest import PostCallInterestAnalyzer
+from question_service import QuestionRequest, QuestionService, TemplateQuestionService
 from topic_pipeline import TopicPipeline
 
 
@@ -31,6 +33,16 @@ class _PromptRecord:
     decision: str = NONE
     decision_id: str | None = None
     decided_at: datetime | None = None
+
+
+@dataclass
+class _QuestionSetRecord:
+    question_set_id: str
+    prompt_id: str
+    topic_key: str
+    requested_count: int
+    generated_at: datetime
+    payload: dict[str, Any]
 
 
 @dataclass
@@ -57,6 +69,7 @@ class _SessionState:
     topics: dict[str, _TopicState] = field(default_factory=dict)
     prompts: dict[str, _PromptRecord] = field(default_factory=dict)
     decisions: dict[str, tuple[str, str]] = field(default_factory=dict)
+    question_sets: dict[str, _QuestionSetRecord] = field(default_factory=dict)
     lock: RLock = field(default_factory=RLock, repr=False)
 
 
@@ -68,6 +81,7 @@ class InMemoryTopicSessionManager:
         pipeline: TopicPipeline | None = None,
         cooldown_seconds: float = 120.0,
         clock: Clock | None = None,
+        question_service: QuestionService | None = None,
     ) -> None:
         if (
             not isinstance(cooldown_seconds, (int, float))
@@ -77,6 +91,7 @@ class InMemoryTopicSessionManager:
         ):
             raise ValueError("cooldown_seconds must be zero or greater")
         self.pipeline = pipeline or TopicPipeline()
+        self.question_service = question_service or TemplateQuestionService()
         self.cooldown_seconds = float(cooldown_seconds)
         self.clock = clock or (lambda: datetime.now(timezone.utc))
         self._sessions: dict[int, _SessionState] = {}
@@ -398,6 +413,98 @@ class InMemoryTopicSessionManager:
                 "session": self._snapshot(session),
             }
 
+    def generate_questions(
+        self,
+        *,
+        call_room_id: int,
+        child_id: int,
+        prompt_id: str,
+        question_set_id: str,
+        count: int = 3,
+    ) -> dict[str, Any]:
+        """CONTINUE로 선택된 토픽의 후속 질문을 생성한다."""
+        prompt_id = self._non_empty_string(prompt_id, "promptId")
+        question_set_id = self._non_empty_string(question_set_id, "questionSetId")
+        if not isinstance(count, int) or isinstance(count, bool) or not 2 <= count <= 3:
+            raise ValueError("count must be between 2 and 3")
+        session = self._existing_session(call_room_id, child_id)
+
+        with session.lock:
+            existing = session.question_sets.get(question_set_id)
+            if existing is not None:
+                if (
+                    existing.prompt_id != prompt_id
+                    or existing.requested_count != count
+                ):
+                    raise ValueError(
+                        "questionSetId is already used by another request"
+                    )
+                return {
+                    "schemaVersion": "1.0",
+                    "duplicateQuestionSet": True,
+                    "callRoomId": session.call_room_id,
+                    "childId": session.child_id,
+                    **self._serialize_question_set(existing),
+                }
+
+            prompt = session.prompts.get(prompt_id)
+            if prompt is None:
+                raise ValueError("promptId has not been exposed")
+            if prompt.decision != CONTINUE:
+                raise ValueError("prompt decision must be CONTINUE")
+
+            source_topic = self._source_topic(
+                session,
+                prompt.source_event_id,
+                prompt.topic_key,
+            )
+            evidence = source_topic.get("evidence", {})
+            evidence_text = (
+                evidence.get("text") if isinstance(evidence, Mapping) else None
+            )
+            recent_questions = [
+                question["text"]
+                for question_set in session.question_sets.values()
+                if question_set.topic_key == prompt.topic_key
+                for question in question_set.payload["questions"]
+            ]
+            result = self.question_service.generate(
+                QuestionRequest(
+                    topic_key=prompt.topic_key,
+                    topic_name=source_topic["topicName"],
+                    category_code=source_topic.get("categoryCode"),
+                    evidence_utterance=evidence_text,
+                    relation_to_active=source_topic["relationToActive"],
+                    related_active_interest=source_topic.get("relatedActiveInterest"),
+                    recent_questions=recent_questions,
+                    count=count,
+                )
+            )
+            payload = result.to_dict()
+            payload["questions"] = [
+                {
+                    "questionId": f"{question_set_id}:{index}",
+                    **question,
+                }
+                for index, question in enumerate(payload["questions"], start=1)
+            ]
+            question_set = _QuestionSetRecord(
+                question_set_id=question_set_id,
+                prompt_id=prompt.prompt_id,
+                topic_key=prompt.topic_key,
+                requested_count=count,
+                generated_at=self._now(),
+                payload=payload,
+            )
+            session.question_sets[question_set_id] = question_set
+            return {
+                "schemaVersion": "1.0",
+                "duplicateQuestionSet": False,
+                "callRoomId": session.call_room_id,
+                "childId": session.child_id,
+                **self._serialize_question_set(question_set),
+            }
+
     @staticmethod
     def _serialize_prompt(prompt: _PromptRecord) -> dict[str, Any]:
         return {
@@ -413,6 +520,19 @@ class InMemoryTopicSessionManager:
                 if prompt.decided_at is not None
                 else None
             ),
+        }
+
+    @staticmethod
+    def _serialize_question_set(
+        question_set: _QuestionSetRecord,
+    ) -> dict[str, Any]:
+        return {
+            "questionSetId": question_set.question_set_id,
+            "promptId": question_set.prompt_id,
+            "topicKey": question_set.topic_key,
+            "requestedCount": question_set.requested_count,
+            "generatedAt": question_set.generated_at.isoformat(),
+            **deepcopy(question_set.payload),
         }
 
     def _serialize_topic(
@@ -477,12 +597,30 @@ class InMemoryTopicSessionManager:
                     key=lambda value: (value.prompted_at, value.prompt_id),
                 )
             ],
+            "questionSets": [
+                self._serialize_question_set(question_set)
+                for question_set in sorted(
+                    session.question_sets.values(),
+                    key=lambda value: (value.generated_at, value.question_set_id),
+                )
+            ],
         }
 
     def get_snapshot(self, call_room_id: int, child_id: int) -> dict[str, Any]:
         session = self._existing_session(call_room_id, child_id)
         with session.lock:
             return self._snapshot(session)
+
+    def summarize_interest_candidates(
+        self,
+        call_room_id: int,
+        child_id: int,
+    ) -> dict[str, Any]:
+        """누적 세션을 부모 확인용 통화 후 관심사 후보로 종합"""
+        session = self._existing_session(call_room_id, child_id)
+        with session.lock:
+            state = self._persisted_state(session)
+        return PostCallInterestAnalyzer().analyze(state)
 
     def _persisted_state(self, session: _SessionState) -> dict[str, Any]:
         """Redis에서도 복원할 수 있는 JSON 호환 상태를 생성"""
@@ -527,6 +665,10 @@ class InMemoryTopicSessionManager:
                 decision_id: [prompt_id, decision]
                 for decision_id, (prompt_id, decision) in session.decisions.items()
             },
+            "questionSets": {
+                question_set_id: self._serialize_question_set(question_set)
+                for question_set_id, question_set in session.question_sets.items()
+            },
         }
 
     def export_state(self, call_room_id: int, child_id: int) -> dict[str, Any]:
@@ -559,12 +701,14 @@ class InMemoryTopicSessionManager:
         topics = state.get("topics", {})
         prompts = state.get("prompts", {})
         decisions = state.get("decisions", {})
+        question_sets = state.get("questionSets", {})
         for field_name, value in (
             ("processedEvents", processed_events),
             ("processedEventFingerprints", fingerprints),
             ("topics", topics),
             ("prompts", prompts),
             ("decisions", decisions),
+            ("questionSets", question_sets),
         ):
             if not isinstance(value, Mapping):
                 raise ValueError(f"{field_name} must be an object")
@@ -656,6 +800,64 @@ class InMemoryTopicSessionManager:
             if not isinstance(value, list) or len(value) != 2:
                 raise ValueError("decision state must contain promptId and decision")
             session.decisions[str(decision_id)] = (str(value[0]), str(value[1]))
+
+        for question_set_id, raw_question_set in question_sets.items():
+            if not isinstance(raw_question_set, Mapping):
+                raise ValueError("question set state must be an object")
+            generated_at = self._parse_datetime(
+                raw_question_set.get("generatedAt"),
+                "generatedAt",
+            )
+            if generated_at is None:
+                raise ValueError("generatedAt is required")
+            questions = raw_question_set.get("questions")
+            evidence = raw_question_set.get("evidence")
+            safety = raw_question_set.get("safety")
+            if not isinstance(questions, list) or not questions:
+                raise ValueError("questions must be a non-empty list")
+            if not isinstance(evidence, Mapping) or not isinstance(safety, Mapping):
+                raise ValueError("question set evidence and safety must be objects")
+            question_set = _QuestionSetRecord(
+                question_set_id=self._non_empty_string(
+                    question_set_id,
+                    "questionSetId",
+                ),
+                prompt_id=self._non_empty_string(
+                    raw_question_set.get("promptId"),
+                    "promptId",
+                ),
+                topic_key=self._non_empty_string(
+                    raw_question_set.get("topicKey"),
+                    "topicKey",
+                ),
+                requested_count=self._positive_int(
+                    raw_question_set.get("requestedCount"),
+                    "requestedCount",
+                ),
+                generated_at=generated_at,
+                payload={
+                    "mode": self._non_empty_string(
+                        raw_question_set.get("mode"),
+                        "mode",
+                    ),
+                    "generator": self._non_empty_string(
+                        raw_question_set.get("generator"),
+                        "generator",
+                    ),
+                    "version": self._non_empty_string(
+                        raw_question_set.get("version"),
+                        "version",
+                    ),
+                    "questions": deepcopy(questions),
+                    "evidence": deepcopy(dict(evidence)),
+                    "safety": deepcopy(dict(safety)),
+                },
+            )
+            if question_set.requested_count != len(questions):
+                raise ValueError("question set count is inconsistent")
+            if not 2 <= question_set.requested_count <= 3:
+                raise ValueError("question set count must be between 2 and 3")
+            session.question_sets[question_set.question_set_id] = question_set
 
         if set(session.processed_events) != set(
             session.processed_event_fingerprints

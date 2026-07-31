@@ -1,35 +1,8 @@
 .app-shell.app-shell-home {
+  --app-background: var(--onboarding-ivory);
   min-height: var(--member-viewport-height, 100dvh);
   overflow-x: clip;
-  background: var(--onboarding-ivory);
-}
-
-.app-shell-home .site-header-figma {
-  gap: clamp(16px, 2vw, 32px);
-}
-
-.app-shell-home .figma-brand {
-  width: clamp(180px, 20.5vw, 394px);
-  flex-basis: clamp(180px, 20.5vw, 394px);
-  min-width: 0;
-}
-
-.app-shell-home .figma-header-nav {
-  gap: clamp(20px, 4.16vw, 80px);
-  min-width: 0;
-}
-
-.app-shell-home .figma-nav-item,
-.app-shell-home .figma-nav-item > img,
-.app-shell-home .figma-nav-icon,
-.app-shell-home .figma-nav-icon-active {
-  width: clamp(44px, 4.16vw, 80px);
-  height: clamp(44px, 4.16vw, 80px);
-}
-
-.app-shell-home .figma-nav-item {
-  flex-basis: clamp(44px, 4.16vw, 80px);
-  font-size: clamp(12px, 1.04vw, 20px);
+  background: var(--app-background);
 }
 
 .app-shell-home .main-content {
@@ -39,25 +12,25 @@
   min-height: calc(
     var(--member-viewport-height, 100dvh) - var(--figma-header-height)
   );
-  padding: clamp(20px, 3vh, 48px) clamp(24px, 3.125vw, 60px);
-  background: var(--onboarding-ivory);
+  padding: 20px var(--cmb-page-gutter) 32px;
+  background: var(--app-background);
 }
 
 .app-shell-home .app-body {
   min-height: calc(
     var(--member-viewport-height, 100dvh) - var(--figma-header-height)
   );
-  background: var(--onboarding-ivory);
+  background: var(--app-background);
 }
 
 .home-dashboard {
   position: relative;
   isolation: isolate;
   display: grid;
-  grid-template-columns: minmax(0, clamp(392px, 29vw, 556px)) minmax(0, 1fr);
-  align-items: stretch;
-  gap: clamp(28px, 3.54vw, 68px);
-  width: min(100%, 1628px);
+  grid-template-columns: 280px minmax(0, 501px);
+  align-items: center;
+  gap: 31px;
+  width: min(100%, 812px);
   margin: 0 auto;
   color: #2b2b2b;
 }
@@ -233,14 +206,14 @@
 .home-dashboard-intro {
   min-width: 0;
   align-self: start;
-  padding-top: clamp(16px, 1.35vw, 26px);
+  padding-top: 0;
 }
 
 .home-dashboard-intro h1 {
   display: flex;
   flex-direction: column;
   margin: 0;
-  font-size: clamp(36px, 2.85vw, 54.629px);
+  font-size: 30px;
   font-weight: 700;
   line-height: 1.12;
   letter-spacing: -.04em;
@@ -258,9 +231,9 @@
 
 .home-dashboard-intro p {
   max-width: 100%;
-  margin-top: clamp(20px, 1.62vw, 31px);
+  margin-top: 18px;
   color: #4f4b45;
-  font-size: clamp(16px, 1.16vw, 22.348px);
+  font-size: 12px;
   line-height: 1.45;
   letter-spacing: -.025em;
   text-wrap: pretty;
@@ -269,10 +242,10 @@
 .home-dashboard-cards {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: clamp(10px, .68vw, 13px);
+  gap: 8px;
   min-width: 0;
-  min-height: 420px;
-  aspect-ratio: 1003 / 555;
+  min-height: 0;
+  height: 277px;
 }
 
 .home-dashboard-card {
@@ -332,13 +305,13 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: clamp(12px, 1vw, 18px);
-  margin: clamp(26px, 2.86vw, 55px) clamp(20px, 2.08vw, 40px) 0;
+  gap: 12px;
+  margin: 24px 20px 0;
 }
 
 .home-dashboard-card-heading strong {
   min-width: 0;
-  font-size: clamp(27px, 2.08vw, 40px);
+  font-size: 20px;
   display: inline-flex;
   align-items: center;
   gap: 10px;
@@ -359,8 +332,8 @@
 }
 
 .home-dashboard-arrow {
-  width: clamp(44px, 2.92vw, 56px);
-  height: clamp(44px, 2.92vw, 56px);
+  width: 32px;
+  height: 32px;
   display: grid;
   place-items: center;
   flex: 0 0 auto;
@@ -376,8 +349,8 @@
 }
 
 .home-dashboard-arrow img {
-  width: clamp(24px, 2.08vw, 40px);
-  height: clamp(22px, 2.08vw, 40px);
+  width: 18px;
+  height: 18px;
   display: block;
 }
 
@@ -391,7 +364,7 @@
 
 .home-dashboard-card-image-frame {
   position: absolute;
-  inset: 106px 24px 16px;
+  inset: 64px 14px 10px;
   overflow: hidden;
   pointer-events: none;
 }
@@ -417,15 +390,15 @@
 }
 
 .home-dashboard-call-image {
-  bottom: clamp(8px, .52vw, 10px);
-  width: min(94%, 455px);
-  height: 61.1%;
+  bottom: 6px;
+  width: 92%;
+  height: 66%;
 }
 
 .home-dashboard-diary-image {
   bottom: 0;
-  width: min(84%, 356px);
-  height: 71%;
+  width: 82%;
+  height: 70%;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -451,44 +424,17 @@
   }
 }
 
-@media (max-width: 1280px) {
-  .app-shell-home .site-header-figma {
-    padding-inline: clamp(20px, 3vw, 40px);
-  }
-
-  .app-shell-home .figma-brand {
-    width: clamp(190px, 20vw, 262px);
-    flex-basis: clamp(190px, 20vw, 262px);
-  }
-
-  .app-shell-home .figma-header-nav {
-    gap: clamp(18px, 3.5vw, 45px);
-  }
-
-  .app-shell-home .figma-nav-item,
-  .app-shell-home .figma-nav-item > img,
-  .app-shell-home .figma-nav-icon,
-  .app-shell-home .figma-nav-icon-active {
-    width: clamp(42px, 4vw, 56px);
-    height: clamp(42px, 4vw, 56px);
-  }
-
-  .app-shell-home .figma-nav-item {
-    flex-basis: clamp(42px, 4vw, 56px);
-    font-size: clamp(12px, 1.1vw, 15px);
-  }
-}
-
 @media (max-width: 1024px) {
   .app-shell-home .main-content {
-    align-items: start;
+    align-items: center;
   }
 
   .home-dashboard {
     height: auto;
-    grid-template-columns: 1fr;
-    gap: clamp(28px, 5vw, 48px);
-    width: min(100%, 1000px);
+    grid-template-columns: 280px minmax(0, 501px);
+    align-items: center;
+    gap: 31px;
+    width: min(100%, 812px);
   }
 
   .home-dashboard-intro {
@@ -496,22 +442,35 @@
   }
 
   .home-dashboard-intro h1 {
-    font-size: clamp(36px, 5vw, 48px);
+    font-size: 30px;
   }
 
   .home-dashboard-intro p {
-    margin-top: clamp(18px, 2vw, 24px);
+    margin-top: 16px;
+    font-size: 12px;
   }
 
   .home-dashboard-cards {
     width: 100%;
     min-height: 0;
-    aspect-ratio: auto;
+    height: 277px;
   }
 
   .home-dashboard-card {
     height: auto;
-    aspect-ratio: 495 / 555;
+    aspect-ratio: auto;
+  }
+
+  .home-dashboard-card-heading {
+    margin: 24px 20px 0;
+  }
+
+  .home-dashboard-card-heading strong {
+    font-size: 20px;
+  }
+
+  .home-dashboard-card-image-frame {
+    inset: 64px 14px 10px;
   }
 
   .home-dashboard-decoration-star,
@@ -524,33 +483,6 @@
 }
 
 @media (max-width: 760px) {
-  .app-shell-home .site-header-figma {
-    height: auto;
-    flex-direction: column;
-    gap: 20px;
-    padding-block: 24px;
-  }
-
-  .app-shell-home .figma-brand {
-    width: min(100%, 260px);
-    flex-basis: auto;
-  }
-
-  .app-shell-home .figma-header-nav {
-    width: 100%;
-    height: auto;
-    justify-content: center;
-    gap: clamp(8px, 3vw, 20px);
-  }
-
-  .app-shell-home .figma-nav-item,
-  .app-shell-home .figma-nav-item > img,
-  .app-shell-home .figma-nav-icon,
-  .app-shell-home .figma-nav-icon-active {
-    width: clamp(42px, 12vw, 56px);
-    height: clamp(42px, 12vw, 56px);
-  }
-
   .home-dashboard {
     grid-template-columns: 1fr;
     gap: 18px;

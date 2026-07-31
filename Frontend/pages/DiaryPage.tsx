@@ -1,15 +1,26 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { useNavigate } from "react-router-dom";
 import { getChildren, type Child } from "../api/children";
+import {
+  DiaryApiError,
+  getAllDiaries,
+  type DiarySummary,
+} from "../api/diaries";
 import { useAuth } from "../auth/AuthContext";
 import { DiaryCard } from "../components/common/DiaryCard";
 import { EmptyState } from "../components/common/EmptyState";
 import { ErrorState } from "../components/common/ErrorState";
 import { Loading } from "../components/common/Loading";
 import { ROUTES } from "../constants/routes";
-import { mockDiaries } from "../data/mockDiaries";
 
 const weekDays = ["일", "월", "화", "수", "목", "금", "토"];
+const monthOptions = Array.from({ length: 12 }, (_, index) => index + 1);
 
 function toDateValue(date: Date) {
   const year = date.getFullYear();
@@ -52,14 +63,23 @@ function createCalendarDays(monthValue: string) {
 
 export function DiaryPage() {
   const navigate = useNavigate();
-  const { status, user } = useAuth();
+  const { reloadUser, status, user } = useAuth();
   const [children, setChildren] = useState<Child[]>([]);
   const [isLoadingChildren, setIsLoadingChildren] = useState(true);
   const [childrenError, setChildrenError] = useState<string | null>(null);
+  const [diaryItems, setDiaryItems] = useState<DiarySummary[]>([]);
+  const [isLoadingDiaries, setIsLoadingDiaries] = useState(true);
+  const [diariesError, setDiariesError] = useState<string | null>(null);
+  const [diaryReloadKey, setDiaryReloadKey] = useState(0);
   const [selectedChildId, setSelectedChildId] = useState("all");
-  const [selectedMonth, setSelectedMonth] = useState("2026-07");
+  const [selectedMonth, setSelectedMonth] = useState(
+    () => toDateValue(new Date()).slice(0, 7),
+  );
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const [isCalendarOpen, setIsCalendarOpen] = useState(false);
+  const [isYearMonthPickerOpen, setIsYearMonthPickerOpen] =
+    useState(false);
+  const hasInitializedMonthRef = useRef(false);
 
   const loadChildren = useCallback(async () => {
     if (status !== "authenticated" || !user) return;
@@ -97,39 +117,107 @@ export function DiaryPage() {
     void loadChildren();
   }, [loadChildren]);
 
-  const registeredChildIds = useMemo(
-    () => new Set(children.map((child) => child.id)),
-    [children],
-  );
+  useEffect(() => {
+    if (status !== "authenticated" || !user) return;
 
-  const registeredDiaries = useMemo(
-    () => mockDiaries.filter((diary) => registeredChildIds.has(diary.childId)),
-    [registeredChildIds],
-  );
+    const controller = new AbortController();
+    const childId =
+      selectedChildId === "all" ? undefined : Number(selectedChildId);
 
-  const childDiaries = useMemo(
-    () => selectedChildId === "all"
-      ? registeredDiaries
-      : registeredDiaries.filter(
-          (diary) => String(diary.childId) === selectedChildId,
-        ),
-    [registeredDiaries, selectedChildId],
-  );
+    setIsLoadingDiaries(true);
+    setDiariesError(null);
+
+    void getAllDiaries({ childId }, controller.signal)
+      .then((result) => {
+        setDiaryItems(result);
+        if (!hasInitializedMonthRef.current && result.length > 0) {
+          const newestDiary = [...result].sort((first, second) =>
+            second.diaryDate.localeCompare(first.diaryDate))[0];
+          setSelectedMonth(newestDiary.diaryDate.slice(0, 7));
+          hasInitializedMonthRef.current = true;
+        }
+      })
+      .catch((error: unknown) => {
+        if (error instanceof DOMException && error.name === "AbortError") {
+          return;
+        }
+        if (error instanceof DiaryApiError && error.status === 401) {
+          void reloadUser();
+          return;
+        }
+        setDiariesError(
+          error instanceof Error
+            ? error.message
+            : "그림일기를 불러오지 못했습니다.",
+        );
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setIsLoadingDiaries(false);
+      });
+
+    return () => controller.abort();
+  }, [
+    diaryReloadKey,
+    reloadUser,
+    selectedChildId,
+    status,
+    user,
+  ]);
 
   const availableDates = useMemo(
-    () => new Set(childDiaries.map((diary) => diary.date)),
-    [childDiaries],
+    () => new Set(diaryItems.map((diary) => diary.diaryDate)),
+    [diaryItems],
+  );
+  const today = toDateValue(new Date());
+  const currentYear = Number(today.slice(0, 4));
+  const firstSelectableYear = currentYear - 30;
+  const yearOptions = useMemo(() => {
+    return Array.from(
+      { length: 31 },
+      (_, index) => firstSelectableYear + index,
+    );
+  }, [firstSelectableYear]);
+
+  const diaries = useMemo(
+    () => diaryItems
+      .filter((diary) =>
+        selectedDate
+          ? diary.diaryDate === selectedDate
+          : diary.diaryDate.startsWith(selectedMonth))
+      .sort((first, second) => {
+        const dateOrder = second.diaryDate.localeCompare(first.diaryDate);
+        if (dateOrder !== 0) return dateOrder;
+        return second.id - first.id;
+      }),
+    [diaryItems, selectedDate, selectedMonth],
   );
 
-  const diaries = childDiaries
-    .filter((diary) => selectedDate ? diary.date === selectedDate : diary.date.startsWith(selectedMonth))
-    .sort((first, second) => `${second.date}${second.time}`.localeCompare(`${first.date}${first.time}`));
-
   const calendarDays = createCalendarDays(selectedMonth);
+  const firstSelectableMonth = `${firstSelectableYear}-01`;
+  const lastSelectableMonth = `${currentYear}-12`;
+  const canMoveToPreviousMonth = selectedMonth > firstSelectableMonth;
+  const canMoveToNextMonth = selectedMonth < lastSelectableMonth;
 
   const changeMonth = (amount: number) => {
-    setSelectedMonth((current) => moveMonth(current, amount));
+    setSelectedMonth((current) => {
+      const target = moveMonth(current, amount);
+      if (target < firstSelectableMonth) return firstSelectableMonth;
+      if (target > lastSelectableMonth) return lastSelectableMonth;
+      return target;
+    });
     setSelectedDate(null);
+    setIsYearMonthPickerOpen(false);
+  };
+
+  const selectYearMonth = (year: number, month: number) => {
+    setSelectedMonth(`${year}-${String(month).padStart(2, "0")}`);
+    setSelectedDate(null);
+  };
+
+  const moveToToday = () => {
+    setSelectedMonth(today.slice(0, 7));
+    setSelectedDate(null);
+    setIsYearMonthPickerOpen(false);
   };
 
   const selectDate = (date: string) => {
@@ -170,7 +258,10 @@ export function DiaryPage() {
               type="button"
               className={selectedChildId === "all" ? "is-selected" : ""}
               aria-pressed={selectedChildId === "all"}
-              onClick={() => setSelectedChildId("all")}
+              onClick={() => {
+                setSelectedChildId("all");
+                setSelectedDate(null);
+              }}
             >
               <span aria-hidden="true">모두</span>
               <small>전체</small>
@@ -181,7 +272,10 @@ export function DiaryPage() {
                 type="button"
                 className={selectedChildId === String(child.id) ? "is-selected" : ""}
                 aria-pressed={selectedChildId === String(child.id)}
-                onClick={() => setSelectedChildId(String(child.id))}
+                onClick={() => {
+                  setSelectedChildId(String(child.id));
+                  setSelectedDate(null);
+                }}
               >
                 <span aria-hidden="true">
                   {child.profileImage ? (
@@ -200,10 +294,16 @@ export function DiaryPage() {
               type="button"
               className="diary-month-button"
               aria-expanded={isCalendarOpen}
-              onClick={() => setIsCalendarOpen((current) => !current)}
+              onClick={() => {
+                setIsCalendarOpen((current) => !current);
+                setIsYearMonthPickerOpen(false);
+              }}
             >
               <span>{selectedDate ? formatSelectedDate(selectedDate) : formatMonth(selectedMonth)}</span>
-              <span aria-hidden="true">{isCalendarOpen ? "⌃" : "⌄"}</span>
+              <span
+                className={`diary-month-chevron ${isCalendarOpen ? "is-open" : ""}`}
+                aria-hidden="true"
+              />
             </button>
 
             {selectedDate && (
@@ -219,10 +319,86 @@ export function DiaryPage() {
             {isCalendarOpen && (
               <div className="diary-calendar" role="dialog" aria-label="그림일기 날짜 선택">
                 <div className="diary-calendar-heading">
-                  <button type="button" onClick={() => changeMonth(-1)} aria-label="이전 달">‹</button>
-                  <strong>{formatMonth(selectedMonth)}</strong>
-                  <button type="button" onClick={() => changeMonth(1)} aria-label="다음 달">›</button>
+                  <button
+                    type="button"
+                    disabled={!canMoveToPreviousMonth}
+                    onClick={() => changeMonth(-1)}
+                    aria-label="이전 달"
+                  >
+                    ‹
+                  </button>
+                  <button
+                    type="button"
+                    className="diary-calendar-month-picker-button"
+                    aria-expanded={isYearMonthPickerOpen}
+                    onClick={() =>
+                      setIsYearMonthPickerOpen((current) => !current)}
+                  >
+                    <strong>{formatMonth(selectedMonth)}</strong>
+                    <span aria-hidden="true">▾</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={!canMoveToNextMonth}
+                    onClick={() => changeMonth(1)}
+                    aria-label="다음 달"
+                  >
+                    ›
+                  </button>
+                  <button
+                    type="button"
+                    className="diary-calendar-today-button"
+                    onClick={moveToToday}
+                  >
+                    오늘
+                  </button>
                 </div>
+                {isYearMonthPickerOpen && (
+                  <div className="diary-year-month-picker">
+                    <label>
+                      <span>년도</span>
+                      <select
+                        aria-label="년도 선택"
+                        value={selectedMonth.slice(0, 4)}
+                        onChange={(event) =>
+                          selectYearMonth(
+                            Number(event.target.value),
+                            Number(selectedMonth.slice(5, 7)),
+                          )}
+                      >
+                        {yearOptions.map((year) => (
+                          <option key={year} value={year}>
+                            {year}년
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label>
+                      <span>월</span>
+                      <select
+                        aria-label="월 선택"
+                        value={Number(selectedMonth.slice(5, 7))}
+                        onChange={(event) =>
+                          selectYearMonth(
+                            Number(selectedMonth.slice(0, 4)),
+                            Number(event.target.value),
+                          )}
+                      >
+                        {monthOptions.map((month) => (
+                          <option key={month} value={month}>
+                            {month}월
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => setIsYearMonthPickerOpen(false)}
+                    >
+                      선택 완료
+                    </button>
+                  </div>
+                )}
                 <div className="diary-calendar-grid diary-calendar-weekdays" aria-hidden="true">
                   {weekDays.map((day) => <span key={day}>{day}</span>)}
                 </div>
@@ -234,6 +410,7 @@ export function DiaryPage() {
                       className={[
                         calendarDay.isCurrentMonth ? "" : "is-outside",
                         selectedDate === calendarDay.date ? "is-selected" : "",
+                        calendarDay.date === today ? "is-today" : "",
                         availableDates.has(calendarDay.date) ? "has-diary" : "",
                       ].join(" ")}
                       onClick={() => selectDate(calendarDay.date)}
@@ -248,7 +425,15 @@ export function DiaryPage() {
           </div>
         </div>
 
-        {diaries.length > 0 ? (
+        {isLoadingDiaries ? (
+          <Loading label="그림일기를 불러오는 중이에요." />
+        ) : diariesError ? (
+          <ErrorState
+            title="그림일기를 불러오지 못했어요."
+            description={diariesError}
+            onRetry={() => setDiaryReloadKey((current) => current + 1)}
+          />
+        ) : diaries.length > 0 ? (
           <div className="diary-collection-grid">
             {diaries.map((diary) => (
               <DiaryCard
@@ -260,8 +445,16 @@ export function DiaryPage() {
           </div>
         ) : (
           <EmptyState
-            title="선택한 날짜에는 그림일기가 없어요."
-            description="다른 아이나 날짜를 선택해보세요."
+            title={
+              diaryItems.length === 0
+                ? "아직 저장된 그림일기가 없어요."
+                : "선택한 날짜에는 그림일기가 없어요."
+            }
+            description={
+              diaryItems.length === 0
+                ? "영상통화를 하고 첫 그림일기를 만들어보세요!"
+                : "다른 아이나 날짜를 선택해보세요."
+            }
           />
         )}
       </section>

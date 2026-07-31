@@ -10,6 +10,8 @@ import com.callmebaby.callroom.repository.CallRoomRepository;
 import com.callmebaby.callroom.service.CallRoomRedisService;
 import com.callmebaby.child.entity.Child;
 import com.callmebaby.child.repository.ChildRepository;
+import com.callmebaby.common.exception.BusinessException;
+import com.callmebaby.common.exception.ErrorCode;
 import com.callmebaby.parent.entity.Parent;
 import com.callmebaby.parent.repository.ParentRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -24,10 +26,14 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -82,6 +88,10 @@ class ConversationSuggestionControllerTest {
     void storesEligibleTopicOnceAndLetsOwnerSelectIt() throws Exception {
         TestCall testCall = saveCall("Suggestion Owner");
         AiTopicClient.AnalyzeEventResult analysis = analysis("stt-001");
+        when(aiTopicClient.generateQuestions(
+                eq(testCall.callRoom().getId()),
+                any(AiTopicClient.QuestionGenerationRequest.class)
+        )).thenAnswer(invocation -> questions(invocation.getArgument(1)));
 
         suggestionService.saveTopicConfirmations(testCall.callRoom().getId(), testCall.child().getId(), analysis);
         suggestionService.saveTopicConfirmations(testCall.callRoom().getId(), testCall.child().getId(), analysis);
@@ -123,6 +133,16 @@ class ConversationSuggestionControllerTest {
                                 && prompt.sourceEventId().equals("stt-001"))
         );
 
+        MvcResult questionEvents = mockMvc.perform(get(
+                                "/api/call-rooms/{callRoomId}/events",
+                                testCall.callRoom().getId()
+                        )
+                        .accept(MediaType.TEXT_EVENT_STREAM)
+                        .with(jwt().jwt(token -> token.subject(testCall.parent().getId().toString()))))
+                .andExpect(status().isOk())
+                .andExpect(request().asyncStarted())
+                .andReturn();
+
         mockMvc.perform(patch(
                                 "/api/call-rooms/{callRoomId}/conversation-suggestions/{suggestionId}",
                                 testCall.callRoom().getId(),
@@ -141,6 +161,135 @@ class ConversationSuggestionControllerTest {
                         decision.promptId().equals(suggestionId)
                                 && decision.decision() == AiTopicClient.RealtimeDecision.CONTINUE)
         );
+        verify(aiTopicClient).generateQuestions(
+                eq(testCall.callRoom().getId()),
+                org.mockito.ArgumentMatchers.argThat(request ->
+                        request.promptId().equals(suggestionId)
+                                && request.questionSetId().startsWith("qset_")
+                                && request.count() == 3)
+        );
+        assertThat(storedPayload.get())
+                .contains("\"questionSetId\":\"qset_")
+                .contains("\"sourceQuestionId\":\"qset_")
+                .contains("\"templateId\":\"nature_observe\"")
+                .contains("\"generatorVersion\":\"1.0.0\"");
+        assertThat(questionEvents.getResponse().getContentAsString())
+                .contains("event:CONVERSATION_SUGGESTION_CREATED")
+                .contains("\"suggestionType\":\"QUESTION\"")
+                .contains("\"topicKey\":\"DINOSAURS\"");
+
+        String availableQuestions = mockMvc.perform(get(
+                                "/api/call-rooms/{callRoomId}/conversation-suggestions",
+                                testCall.callRoom().getId()
+                        )
+                        .with(jwt().jwt(token -> token.subject(testCall.parent().getId().toString()))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.items.length()").value(3))
+                .andExpect(jsonPath("$.data.items[0].suggestionType").value("QUESTION"))
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+
+        mockMvc.perform(patch(
+                                "/api/call-rooms/{callRoomId}/conversation-suggestions/{suggestionId}",
+                                testCall.callRoom().getId(),
+                                suggestionId
+                        )
+                        .with(jwt().jwt(token -> token.subject(testCall.parent().getId().toString())))
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\":\"SELECTED\"}"))
+                .andExpect(status().isOk());
+        verify(aiTopicClient, times(2)).generateQuestions(
+                eq(testCall.callRoom().getId()),
+                org.mockito.ArgumentMatchers.argThat(request ->
+                        request.promptId().equals(suggestionId)
+                                && request.questionSetId().startsWith("qset_"))
+        );
+
+        mockMvc.perform(get(
+                                "/api/call-rooms/{callRoomId}/conversation-suggestions",
+                                testCall.callRoom().getId()
+                        )
+                        .with(jwt().jwt(token -> token.subject(testCall.parent().getId().toString()))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.items.length()").value(3));
+
+        String questionSuggestionId = tools.jackson.databind.json.JsonMapper.builder().build()
+                .readTree(availableQuestions)
+                .get("data")
+                .get("items")
+                .get(0)
+                .get("suggestionId")
+                .asText();
+        mockMvc.perform(post(
+                                "/api/call-rooms/{callRoomId}/conversation-suggestions/{suggestionId}/exposure",
+                                testCall.callRoom().getId(),
+                                questionSuggestionId
+                        )
+                        .with(jwt().jwt(token -> token.subject(testCall.parent().getId().toString())))
+                        .with(csrf()))
+                .andExpect(status().isOk());
+        mockMvc.perform(patch(
+                                "/api/call-rooms/{callRoomId}/conversation-suggestions/{suggestionId}",
+                                testCall.callRoom().getId(),
+                                questionSuggestionId
+                        )
+                        .with(jwt().jwt(token -> token.subject(testCall.parent().getId().toString())))
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\":\"SELECTED\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("SELECTED"));
+
+        verify(aiTopicClient, times(1)).markPromptExposed(anyInt(), any());
+        verify(aiTopicClient, times(1)).recordDecision(anyInt(), any());
+
+        mockMvc.perform(get(
+                                "/api/call-rooms/{callRoomId}/used-suggestions",
+                                testCall.callRoom().getId()
+                        )
+                        .with(jwt().jwt(token -> token.subject(testCall.parent().getId().toString()))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.items.length()").value(1))
+                .andExpect(jsonPath("$.data.items[0].suggestionType").value("QUESTION"));
+        questionEvents.getRequest().getAsyncContext().complete();
+    }
+
+    @Test
+    void keepsTopicSelectionWhenQuestionGenerationFails() throws Exception {
+        TestCall testCall = saveCall("Suggestion AI Failure");
+        ConversationSuggestionService.SuggestionResponse suggestion = suggestionService
+                .saveTopicConfirmations(
+                        testCall.callRoom().getId(),
+                        testCall.child().getId(),
+                        analysis("stt-ai-failure")
+                )
+                .getFirst();
+        when(aiTopicClient.generateQuestions(
+                eq(testCall.callRoom().getId()),
+                any(AiTopicClient.QuestionGenerationRequest.class)
+        )).thenThrow(new BusinessException(ErrorCode.AI_SERVICE_UNAVAILABLE));
+
+        mockMvc.perform(post(
+                                "/api/call-rooms/{callRoomId}/conversation-suggestions/{suggestionId}/exposure",
+                                testCall.callRoom().getId(),
+                                suggestion.suggestionId()
+                        )
+                        .with(jwt().jwt(token -> token.subject(testCall.parent().getId().toString())))
+                        .with(csrf()))
+                .andExpect(status().isOk());
+        mockMvc.perform(patch(
+                                "/api/call-rooms/{callRoomId}/conversation-suggestions/{suggestionId}",
+                                testCall.callRoom().getId(),
+                                suggestion.suggestionId()
+                        )
+                        .with(jwt().jwt(token -> token.subject(testCall.parent().getId().toString())))
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\":\"SELECTED\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("SELECTED"));
 
         mockMvc.perform(get(
                                 "/api/call-rooms/{callRoomId}/conversation-suggestions",
@@ -149,14 +298,7 @@ class ConversationSuggestionControllerTest {
                         .with(jwt().jwt(token -> token.subject(testCall.parent().getId().toString()))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.items.length()").value(0));
-
-        mockMvc.perform(get(
-                                "/api/call-rooms/{callRoomId}/used-suggestions",
-                                testCall.callRoom().getId()
-                        )
-                        .with(jwt().jwt(token -> token.subject(testCall.parent().getId().toString()))))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.items.length()").value(0));
+        assertThat(storedPayload.get()).contains("\"status\":\"SELECTED\"");
     }
 
     @Test
@@ -270,6 +412,43 @@ class ConversationSuggestionControllerTest {
                                 null
                         )
                 )
+        );
+    }
+
+    private AiTopicClient.QuestionGenerationResult questions(
+            AiTopicClient.QuestionGenerationRequest request
+    ) {
+        return new AiTopicClient.QuestionGenerationResult(
+                false,
+                request.questionSetId(),
+                request.promptId(),
+                "DINOSAURS",
+                request.count(),
+                java.time.Instant.parse("2026-07-30T12:00:00Z"),
+                "TEMPLATE_ONLY",
+                "TEMPLATE",
+                "1.0.0",
+                List.of(
+                        new AiTopicClient.GeneratedQuestion(
+                                request.questionSetId() + ":1",
+                                "nature_observe",
+                                "OBSERVE",
+                                "공룡을 가까이에서 본다면 무엇부터 보고 싶어?"
+                        ),
+                        new AiTopicClient.GeneratedQuestion(
+                                request.questionSetId() + ":2",
+                                "common_curiosity",
+                                "CURIOSITY",
+                                "공룡에 대해 가장 궁금한 건 뭐야?"
+                        ),
+                        new AiTopicClient.GeneratedQuestion(
+                                request.questionSetId() + ":3",
+                                "common_preference",
+                                "PREFERENCE",
+                                "공룡 이야기에서 어떤 점이 제일 좋아?"
+                        )
+                ),
+                new AiTopicClient.QuestionSafetyResult(true, List.of("LENGTH"))
         );
     }
 
