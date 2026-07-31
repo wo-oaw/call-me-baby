@@ -42,6 +42,7 @@ pipeline {
     parameters {
         string(name: 'DOCKER_IMAGE', defaultValue: 'wooaw/callmebaby-backend', description: 'Docker Hub image name without tag')
         string(name: 'INTEREST_AI_IMAGE', defaultValue: 'wooaw/callmebaby-interest-ai', description: 'Docker Hub interest AI image name without tag')
+        string(name: 'DIARY_AI_IMAGE', defaultValue: 'wooaw/callmebaby-diary-ai', description: 'Docker Hub diary AI image name without tag')
         string(name: 'EC2_HOST', defaultValue: 'i15B101.p.ssafy.io', description: 'EC2 host or domain')
         string(name: 'DEPLOY_DIR', defaultValue: '/opt/callmebaby/backend', description: 'Deployment directory on EC2')
         string(name: 'HEALTH_URL', defaultValue: 'http://localhost:8080/actuator/health', description: 'Health check URL from EC2')
@@ -169,10 +170,13 @@ pipeline {
                     env.LATEST_TAG = "${params.DOCKER_IMAGE}:latest"
                     env.INTEREST_AI_IMAGE_TAG = "${params.INTEREST_AI_IMAGE}:${env.BUILD_NUMBER}"
                     env.INTEREST_AI_LATEST_TAG = "${params.INTEREST_AI_IMAGE}:latest"
+                    env.DIARY_AI_IMAGE_TAG = "${params.DIARY_AI_IMAGE}:${env.BUILD_NUMBER}"
+                    env.DIARY_AI_LATEST_TAG = "${params.DIARY_AI_IMAGE}:latest"
                 }
                 sh '''
                     docker build -t "$IMAGE_TAG" -t "$LATEST_TAG" Backend
                     docker build -f AI/interest/Dockerfile -t "$INTEREST_AI_IMAGE_TAG" -t "$INTEREST_AI_LATEST_TAG" .
+                    docker build -f AI/diary/Dockerfile -t "$DIARY_AI_IMAGE_TAG" -t "$DIARY_AI_LATEST_TAG" .
                 '''
             }
         }
@@ -189,6 +193,8 @@ pipeline {
                         docker push "$LATEST_TAG"
                         docker push "$INTEREST_AI_IMAGE_TAG"
                         docker push "$INTEREST_AI_LATEST_TAG"
+                        docker push "$DIARY_AI_IMAGE_TAG"
+                        docker push "$DIARY_AI_LATEST_TAG"
                     '''
                 }
             }
@@ -202,7 +208,7 @@ pipeline {
                 withCredentials([sshUserPrivateKey(credentialsId: env.EC2_SSH_CREDENTIALS_ID, keyFileVariable: 'SSH_KEY', usernameVariable: 'SSH_USER')]) {
                     sh '''
                         scp -i "$SSH_KEY" -o StrictHostKeyChecking=no infra/backend/compose.yml "$SSH_USER@$EC2_HOST:$DEPLOY_DIR/compose.yml"
-                        ssh -i "$SSH_KEY" -o StrictHostKeyChecking=no "$SSH_USER@$EC2_HOST" "cd '$DEPLOY_DIR' && INTEREST_AI_IMAGE='$INTEREST_AI_LATEST_TAG' docker compose pull && INTEREST_AI_IMAGE='$INTEREST_AI_LATEST_TAG' docker compose up -d"
+                        ssh -i "$SSH_KEY" -o StrictHostKeyChecking=no "$SSH_USER@$EC2_HOST" "cd '$DEPLOY_DIR' && INTEREST_AI_IMAGE='$INTEREST_AI_LATEST_TAG' DIARY_AI_IMAGE='$DIARY_AI_LATEST_TAG' docker compose pull && INTEREST_AI_IMAGE='$INTEREST_AI_LATEST_TAG' DIARY_AI_IMAGE='$DIARY_AI_LATEST_TAG' docker compose up -d"
                     '''
                 }
             }
@@ -241,7 +247,7 @@ pipeline {
                 failure {
                     withCredentials([sshUserPrivateKey(credentialsId: env.EC2_SSH_CREDENTIALS_ID, keyFileVariable: 'SSH_KEY', usernameVariable: 'SSH_USER')]) {
                         sh '''
-                            ssh -i "$SSH_KEY" -o StrictHostKeyChecking=no "$SSH_USER@$EC2_HOST" "docker compose -f '$DEPLOY_DIR/compose.yml' --env-file '$DEPLOY_DIR/.env' ps && docker compose -f '$DEPLOY_DIR/compose.yml' --env-file '$DEPLOY_DIR/.env' logs backend interest-ai --tail=100"
+                            ssh -i "$SSH_KEY" -o StrictHostKeyChecking=no "$SSH_USER@$EC2_HOST" "docker compose -f '$DEPLOY_DIR/compose.yml' --env-file '$DEPLOY_DIR/.env' ps && docker compose -f '$DEPLOY_DIR/compose.yml' --env-file '$DEPLOY_DIR/.env' logs backend interest-ai diary-ai --tail=100"
                         '''
                     }
                 }
@@ -292,7 +298,7 @@ pipeline {
                 def commit = env.GIT_COMMIT ? env.GIT_COMMIT.take(8) : ''
                 def targets = []
                 if (env.BACKEND_CHANGED == 'true') {
-                    targets << 'backend + interest-ai'
+                    targets << 'backend + interest-ai + diary-ai'
                 }
                 if (env.FRONTEND_CHANGED == 'true') {
                     targets << 'frontend'

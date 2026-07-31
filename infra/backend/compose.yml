@@ -30,7 +30,7 @@ services:
       APP_LIVEKIT_VERIFICATION_ENABLED: ${APP_LIVEKIT_VERIFICATION_ENABLED:-true}
       AI_TOPIC_BASE_URL: ${AI_TOPIC_BASE_URL:?AI_TOPIC_BASE_URL is required}
       AI_DIARY_ENABLED: ${AI_DIARY_ENABLED:-false}
-      AI_DIARY_BASE_URL: ${AI_DIARY_BASE_URL:-http://localhost:8002}
+      AI_DIARY_BASE_URL: ${AI_DIARY_BASE_URL:-http://diary-ai:8002}
       AI_DIARY_READ_TIMEOUT: ${AI_DIARY_READ_TIMEOUT:-30s}
       AI_INTERNAL_API_KEY: ${AI_INTERNAL_API_KEY:?AI_INTERNAL_API_KEY is required}
       REALTIME_AGENT_INTERNAL_API_KEY: ${REALTIME_AGENT_INTERNAL_API_KEY:?REALTIME_AGENT_INTERNAL_API_KEY is required}
@@ -112,6 +112,32 @@ services:
       AI_LOG_LEVEL: ${AI_LOG_LEVEL:-INFO}
     healthcheck:
       test: ["CMD", "curl", "--fail", "http://127.0.0.1:8001/health/ready"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 60s
+    networks:
+      - callmebaby
+
+  diary-ai:
+    image: ${DIARY_AI_IMAGE:?DIARY_AI_IMAGE is required}
+    container_name: callmebaby-diary-ai
+    restart: unless-stopped
+    environment:
+      AI_INTERNAL_API_KEY: ${AI_INTERNAL_API_KEY:?AI_INTERNAL_API_KEY is required}
+      DIARY_LLM_PROVIDER_MODE: ${DIARY_LLM_PROVIDER_MODE:-local}
+      DIARY_LLM_BASE_URL: ${DIARY_LLM_BASE_URL:-http://host.docker.internal:8080/v1}
+      DIARY_LLM_API_KEY: ${DIARY_LLM_API_KEY:-local-no-key}
+      DIARY_LLM_MODEL: ${DIARY_LLM_MODEL:-qwen3-4b-instruct-2507-q4_k_m}
+      DIARY_LLM_MODEL_REVISION: ${DIARY_LLM_MODEL_REVISION:-Q4_K_M}
+      DIARY_LLM_TIMEOUT_SECONDS: ${DIARY_LLM_TIMEOUT_SECONDS:-45}
+      DIARY_LLM_WARMUP_TIMEOUT_SECONDS: ${DIARY_LLM_WARMUP_TIMEOUT_SECONDS:-90}
+      DIARY_LLM_WARMUP_ON_START: ${DIARY_LLM_WARMUP_ON_START:-true}
+      DIARY_LLM_TEMPERATURE: ${DIARY_LLM_TEMPERATURE:-0.1}
+      DIARY_LLM_MAX_TOKENS: ${DIARY_LLM_MAX_TOKENS:-256}
+      DIARY_LLM_JSON_SCHEMA_MODE: ${DIARY_LLM_JSON_SCHEMA_MODE:-json_schema}
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "http://127.0.0.1:8002/health/ready"]
       interval: 30s
       timeout: 5s
       retries: 5
