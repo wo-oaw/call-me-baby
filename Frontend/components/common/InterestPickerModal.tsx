@@ -35,15 +35,20 @@ export function InterestPickerModal({
     );
   }, [categories, initialSelected, open]);
 
-  const categoryOptions = interests.filter(
-    (interest) => interest.category === activeCategory,
+  const categoryOptions = useMemo(
+    () =>
+      interests.filter((interest) => interest.category === activeCategory),
+    [activeCategory, interests],
   );
   const filteredOptions = useMemo(
-    () =>
-      categoryOptions.filter((interest) =>
-        interest.name.toLowerCase().includes(query.trim().toLowerCase()),
-      ),
-    [categoryOptions, query],
+    () => {
+      const normalizedQuery = query.trim().toLowerCase();
+      if (!normalizedQuery) return categoryOptions;
+      return interests.filter((interest) =>
+        interest.name.toLowerCase().includes(normalizedQuery),
+      );
+    },
+    [categoryOptions, interests, query],
   );
 
   if (!open) return null;
@@ -109,7 +114,10 @@ export function InterestPickerModal({
                 type="button"
                 role="tab"
                 aria-selected={category === activeCategory}
-                onClick={() => setActiveCategory(category)}
+                onClick={() => {
+                  setActiveCategory(category);
+                  setQuery("");
+                }}
               >
                 {category}
               </button>
@@ -119,7 +127,7 @@ export function InterestPickerModal({
           <div className="interest-picker-detail">
             <div className="interest-picker-detail-header">
               <div>
-                <h3>{activeCategory}</h3>
+                <h3>{query ? "검색 결과" : activeCategory}</h3>
                 <p>평소 좋아하거나 자주 이야기하는 것을 골라주세요.</p>
               </div>
               <span>{selected.filter((id) => categoryOptions.some((item) => item.id === id)).length}개 선택</span>
@@ -137,7 +145,11 @@ export function InterestPickerModal({
                   {interest.name}
                 </button>
               ))}
-              {!filteredOptions.length && <p className="interest-empty">검색 결과가 없어요.</p>}
+              {!filteredOptions.length && (
+                <p className="interest-empty">
+                  {interests.length ? "검색 결과가 없어요." : "등록 가능한 관심사가 없어요."}
+                </p>
+              )}
             </div>
           </div>
         </div>
@@ -160,7 +172,7 @@ export function InterestPickerModal({
           <button className="interest-picker-reset" type="button" onClick={() => setSelected([])}>
             초기화
           </button>
-          <button className="interest-picker-complete" type="button" disabled={!selected.length} onClick={() => onComplete(selected)}>
+          <button className="interest-picker-complete" type="button" onClick={() => onComplete(selected)}>
             선택 완료
           </button>
         </div>
