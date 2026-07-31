@@ -2790,7 +2790,7 @@ button:disabled { cursor: not-allowed; }
     max-width: none;
     position: absolute;
     right: 0;
-    bottom: 48px;
+    bottom: 132px;
     margin: 0;
   }
 
@@ -3198,9 +3198,20 @@ body,
   font-size: 14px;
 }
 
+.app-shell-children {
+  --app-background: #fbfbfb;
+  --header-background: var(--app-background);
+}
+
+.app-shell-children,
+.app-shell-children .app-body,
+.app-shell-children .main-content {
+  background-color: var(--app-background);
+}
+
 .children-page-registered {
   width: min(100%, 456px);
-  margin: 70px auto 0;
+  margin: clamp(18px, 3vh, 32px) auto 0;
 }
 
 .children-page-registered .child-grid {
@@ -3210,70 +3221,71 @@ body,
 .children-page-registered .child-card {
   min-height: 87px;
   gap: 10px;
-  padding: 10px 14px;
+  padding: 8px 15px;
 }
 
 .children-page-registered .child-card-main {
-  gap: 14px;
+  gap: 13px;
 }
 
 .children-page-registered .child-card-avatar {
-  width: 64px;
-  height: 64px;
+  width: 71px;
+  height: 71px;
 }
 
 .children-page-registered .child-card-content {
-  gap: 6px;
+  gap: 8px;
 }
 
 .children-page-registered .child-card-heading {
-  gap: 7px;
+  gap: 5px;
 }
 
 .children-page-registered .child-card h2 {
-  font-size: 18px;
-  line-height: 22px;
+  font-size: 17px;
+  line-height: 20px;
 }
 
 .children-page-registered .child-card-age {
   padding: 1px 6px;
-  font-size: 11px;
-  line-height: 16px;
+  font-size: 12px;
+  line-height: 15px;
 }
 
 .children-page-registered .child-card-tags {
-  gap: 5px;
+  gap: 4px;
 }
 
 .children-page-registered .child-card-tags span {
-  padding: 3px 5px;
-  font-size: 11px;
-  line-height: 16px;
+  padding: 4px;
+  border-radius: 5px;
+  font-size: 12px;
+  line-height: 15px;
 }
 
 .children-page-registered .child-card-edit {
-  min-height: 24px;
-  padding: 4px 9px;
-  font-size: 11px;
-  line-height: 16px;
+  min-height: 20px;
+  padding: 4px 8px;
+  font-size: 10px;
+  line-height: 12px;
 }
 
 .child-add-card {
-  min-height: 59px;
+  min-height: 60px;
   gap: 10px;
   margin-top: 20px;
-  padding: 14px;
-  font-size: 18px;
-  line-height: 24px;
+  padding: 20px;
+  font-size: 17px;
+  line-height: 20px;
 }
 
 .child-add-card img {
-  width: 22px;
-  height: 22px;
+  width: 20px;
+  height: 20px;
 }
 
 .children-limit-note {
-  margin-top: 28px;
+  margin-top: clamp(20px, 3vh, 28px);
   font-size: 11px;
   line-height: 16px;
 }
@@ -3621,13 +3633,13 @@ body,
  * Keep the public landing page and tablet/mobile layouts unchanged.
  */
 @media (min-width: 1280px) {
-  .app-shell-member:not(:has(.call-connecting-root)) {
+  .app-shell-member:not(.app-shell-children):not(:has(.call-connecting-root)):not(:has(.call-target-page)) {
     --member-viewport-height: 66.666667dvh;
     min-height: var(--member-viewport-height);
     zoom: 1.5;
   }
 
-  .app-shell-member .site-header-figma {
+  .app-shell-member:not(.app-shell-children):not(:has(.call-connecting-root)):not(:has(.call-target-page)) .site-header-figma {
     width: 100%;
     zoom: 0.666666667;
   }
@@ -3789,6 +3801,19 @@ body {
 .figma-nav-icon-wrapper img {
   width: var(--cmb-gnb-icon-size);
   height: var(--cmb-gnb-icon-size);
+}
+
+/* Wide and narrow silhouettes need a slightly larger canvas to carry the
+   same visual weight as the square diary and account icons. */
+.figma-nav-icon-video img {
+  width: min(42px, 100%);
+  height: min(42px, 100%);
+}
+
+.figma-nav-icon-child img {
+  width: min(44px, 100%);
+  height: min(44px, 100%);
+  transform: translate(-50%, calc(-50% + 3px));
 }
 
 .figma-nav-icon-base,

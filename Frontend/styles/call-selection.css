@@ -12,6 +12,16 @@
   min-height: calc(100svh - var(--cmb-gnb-height));
 }
 
+.app-shell:has(.call-target-page) {
+  --app-background: #fbfbfb;
+  --header-background: var(--app-background);
+}
+
+.app-shell:has(.call-target-page) .app-body,
+.app-shell:has(.call-target-page) .main-content {
+  background: var(--app-background);
+}
+
 .call-target-page {
   --call-side-padding: clamp(16px, min(3.125vw, 5.5556vh), 60px);
   --call-card-width: clamp(177.6px, min(19.2708vw, 34.2593vh), 370px);
@@ -67,9 +77,10 @@
 }
 
 .call-target-list {
-  width: min(100%, var(--call-list-width));
-  display: grid;
-  grid-template-columns: repeat(3, var(--call-card-width));
+  width: 100%;
+  max-width: var(--call-list-width);
+  display: flex;
+  flex-wrap: wrap;
   justify-content: center;
   gap: var(--call-card-gap);
   margin: var(--call-title-offset) auto 0;
@@ -217,10 +228,9 @@
   }
 
   .call-target-list {
-    grid-template-columns: repeat(2, var(--call-card-width));
-    width: min(100%, calc(
+    max-width: calc(
       var(--call-card-width) + var(--call-card-width) + var(--call-card-gap)
-    ));
+    );
   }
 }
 
@@ -238,8 +248,7 @@
   }
 
   .call-target-list {
-    grid-template-columns: var(--call-card-width);
-    width: min(100%, var(--call-card-width));
+    max-width: var(--call-card-width);
     margin-top: clamp(13.44px, min(1.4583vw, 2.5926vh), 28px);
   }
 }
