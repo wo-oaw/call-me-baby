@@ -1,5 +1,5 @@
 .parent-video-call-page {
-  --call-bg: #fef8ef;
+  --call-bg: var(--onboarding-ivory);
   --call-surface: #ffffff;
   --call-ink: #242629;
   --call-muted: #7b7d81;

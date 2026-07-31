@@ -193,8 +193,8 @@ button:disabled { cursor: not-allowed; }
 .child-register-submit:disabled { background: #f0f0f2; color: #a3a3a7; }
 .child-register-submit:not(:disabled) { background: var(--color-primary); color: var(--color-text-primary); box-shadow: 0 8px 16px rgba(255, 216, 77, .2); }
 .children-page { max-width: 1000px; }
-.app-shell-children { background: #fbfbfb; }
-.app-shell-children .main-content { background: #fbfbfb; }
+.app-shell-children { background: var(--onboarding-ivory); }
+.app-shell-children .main-content { background: var(--onboarding-ivory); }
 .children-page-empty { width: min(100%, 840px); margin: 32px auto 0; }
 .children-empty-card { min-height: 540px; display: flex; flex-direction: column; align-items: center; overflow: hidden; padding: 32px 24px 36px; border-radius: 20px; background: #fff; text-align: center; }
 .children-empty-illustration { width: min(100%, 450px); height: auto; aspect-ratio: 523 / 297; flex: 0 0 auto; object-fit: contain; }
@@ -3199,7 +3199,7 @@ body,
 }
 
 .app-shell-children {
-  --app-background: #fbfbfb;
+  --app-background: var(--onboarding-ivory);
   --header-background: var(--app-background);
 }
 

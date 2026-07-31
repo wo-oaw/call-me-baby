@@ -4,7 +4,7 @@
 }
 
 .app-shell-call-selected {
-  --app-background: #fff5d9;
+  --app-background: var(--onboarding-ivory);
   background: var(--app-background);
 }
 
@@ -279,7 +279,7 @@
   min-height: calc(100vh - var(--cmb-gnb-height));
   margin: -48px -60px -80px;
   padding: 97px 60px 80px;
-  background: #fff5d9;
+  background: var(--onboarding-ivory);
 }
 
 .call-waiting-page {
@@ -293,13 +293,13 @@
 }
 
 .app-shell:has(.call-connecting-root) {
-  --app-background: #fbfbfb;
-  --header-background: #fbfbfb;
+  --app-background: var(--onboarding-ivory);
+  --header-background: var(--app-background);
 }
 
 .app-shell:has(.call-connecting-root) .app-body,
 .app-shell:has(.call-connecting-root) .main-content {
-  background: #fbfbfb;
+  background: var(--app-background);
 }
 
 .app-shell:has(.call-connecting-root) .main-content {

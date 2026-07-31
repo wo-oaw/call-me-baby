@@ -13,7 +13,7 @@
 }
 
 .app-shell:has(.call-target-page) {
-  --app-background: #fbfbfb;
+  --app-background: var(--onboarding-ivory);
   --header-background: var(--app-background);
 }
 
@@ -54,7 +54,7 @@
   padding: var(--call-title-offset) var(--call-side-padding)
     clamp(29.76px, min(3.2292vw, 5.7407vh), 62px);
   overflow-x: clip;
-  background: #fbfbfb;
+  background: var(--onboarding-ivory);
   color: #000;
 }
 
