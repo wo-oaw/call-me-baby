@@ -24,6 +24,7 @@ public class AiTopicClient {
     private static final String PROMPT_PATH = "/internal/ai/topic-sessions/{callRoomId}/prompts";
     private static final String DECISION_PATH = "/internal/ai/topic-sessions/{callRoomId}/decisions";
     private static final String QUESTION_PATH = "/internal/ai/topic-sessions/{callRoomId}/questions";
+    private static final String SESSION_PATH = "/internal/ai/topic-sessions/{callRoomId}";
     private static final String INTEREST_CANDIDATES_PATH =
             "/internal/ai/topic-sessions/{callRoomId}/interest-candidates";
 
@@ -169,6 +170,26 @@ public class AiTopicClient {
                     elapsedMillis(startedAt),
                     exception.getClass().getSimpleName()
             );
+            throw unavailable();
+        }
+    }
+
+    /** 통화 종료 후 그림일기에 전달할 토픽 세션 스냅샷 조회 */
+    public TopicSessionSnapshot getSnapshot(Integer callRoomId, Integer childId) {
+        try {
+            TopicSessionSnapshotResponse response = restClient.get()
+                    .uri(uriBuilder -> uriBuilder
+                            .path(SESSION_PATH)
+                            .queryParam("childId", childId)
+                            .build(callRoomId))
+                    .retrieve()
+                    .body(TopicSessionSnapshotResponse.class);
+
+            if (response == null || !response.success() || response.data() == null) {
+                throw unavailable();
+            }
+            return response.data();
+        } catch (RestClientException exception) {
             throw unavailable();
         }
     }
@@ -379,6 +400,24 @@ public class AiTopicClient {
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
+    public record TopicSessionSnapshot(
+            String schemaVersion,
+            Integer callRoomId,
+            Integer childId,
+            List<TopicSessionTopic> topics
+    ) {
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record TopicSessionTopic(
+            String topicKey,
+            String topicName,
+            List<Integer> evidenceUtteranceIndexes,
+            Map<String, Integer> realtimeDecisionCounts
+    ) {
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
     public record PostCallInterestCandidate(
             String topicKey,
             String catalogInterestName,
@@ -473,6 +512,14 @@ public class AiTopicClient {
     private record PostCallInterestCandidatesResponse(
             boolean success,
             PostCallInterestCandidatesData data,
+            AiError error
+    ) {
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    private record TopicSessionSnapshotResponse(
+            boolean success,
+            TopicSessionSnapshot data,
             AiError error
     ) {
     }

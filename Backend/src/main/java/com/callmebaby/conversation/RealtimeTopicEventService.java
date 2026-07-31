@@ -28,6 +28,7 @@ public class RealtimeTopicEventService {
     private final ConversationSuggestionService suggestionService;
     private final ConversationSuggestionEventBroker eventBroker;
     private final TopicIntegrationProperties properties;
+    private final SttTranscriptStore sttTranscriptStore;
 
     public RealtimeTopicEventService(
             CallRoomRepository callRoomRepository,
@@ -35,7 +36,8 @@ public class RealtimeTopicEventService {
             AiTopicClient aiTopicClient,
             ConversationSuggestionService suggestionService,
             ConversationSuggestionEventBroker eventBroker,
-            TopicIntegrationProperties properties
+            TopicIntegrationProperties properties,
+            SttTranscriptStore sttTranscriptStore
     ) {
         this.callRoomRepository = callRoomRepository;
         this.childInterestRepository = childInterestRepository;
@@ -43,6 +45,7 @@ public class RealtimeTopicEventService {
         this.suggestionService = suggestionService;
         this.eventBroker = eventBroker;
         this.properties = properties;
+        this.sttTranscriptStore = sttTranscriptStore;
     }
 
     public AiTopicClient.AnalyzeEventResult process(
@@ -55,6 +58,18 @@ public class RealtimeTopicEventService {
                 .orElseThrow(() -> new BusinessException(ErrorCode.RESOURCE_NOT_FOUND));
         if (!ANALYZABLE_STATUSES.contains(callRoom.getRoomStatus())) {
             throw new BusinessException(ErrorCode.INVALID_STATUS_TRANSITION);
+        }
+
+        sttTranscriptStore.save(callRoomId, new SttTranscriptStore.SttTranscriptEvent(
+                event.eventId(),
+                event.childId(),
+                event.utteranceIndex(),
+                event.speaker(),
+                event.text()
+        ));
+
+        if (!"CHILD".equals(event.speaker())) {
+            return new AiTopicClient.AnalyzeEventResult(false, event.eventId(), List.of());
         }
 
         List<AiTopicClient.ActiveInterest> activeInterests = childInterestRepository
