@@ -2,6 +2,8 @@ import type { AuthProvider } from "./types";
 
 export const ACCESS_TOKEN_STORAGE_KEY = "accessToken";
 export const AUTH_PROVIDER_STORAGE_KEY = "authProvider";
+export const AUTH_SESSION_EXPIRED_EVENT =
+  "callmebaby:auth-session-expired";
 
 export function getAccessToken() {
   localStorage.removeItem(ACCESS_TOKEN_STORAGE_KEY);
@@ -17,6 +19,14 @@ export function setAccessToken(accessToken: string) {
 export function removeAccessToken() {
   localStorage.removeItem(ACCESS_TOKEN_STORAGE_KEY);
   sessionStorage.removeItem(ACCESS_TOKEN_STORAGE_KEY);
+}
+
+export function expireAuthSession() {
+  removeAccessToken();
+
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new Event(AUTH_SESSION_EXPIRED_EVENT));
+  }
 }
 
 export function getAuthProvider(): AuthProvider | null {

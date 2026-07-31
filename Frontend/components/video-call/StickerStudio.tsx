@@ -12,6 +12,7 @@ import {
   CameraOffPlaceholder,
   MediaStatusBadge,
 } from "./ParentMediaStatus";
+import { FloatingPanel } from "./FloatingPanel";
 import { LocalVideo } from "./LocalVideo";
 import { RemoteVideo } from "./RemoteVideo";
 import {
@@ -113,6 +114,20 @@ const FACE_ANCHOR_POSITIONS: Record<FaceAnchor, { x: number; y: number }> = {
   cheek: { x: 66, y: 55 },
 };
 
+const STICKER_SYNC_INTERVAL_MS = 32;
+let activeStickerInteractionCount = 0;
+
+function beginStickerInteraction() {
+  activeStickerInteractionCount += 1;
+}
+
+function endStickerInteraction() {
+  activeStickerInteractionCount = Math.max(
+    0,
+    activeStickerInteractionCount - 1,
+  );
+}
+
 function isTrackedAnchor(value: unknown): value is FaceAnchor {
   return (
     value === "forehead" ||
@@ -159,8 +174,8 @@ export function normalizePlacedSticker(
       sticker.target === "child" || sticker.target === "parent"
         ? sticker.target
         : fallbackTarget,
-    x: sticker.x,
-    y: sticker.y,
+    x: wasFree ? fallbackAnchor.x : sticker.x,
+    y: wasFree ? fallbackAnchor.y : sticker.y,
     anchor,
     offsetX:
       wasFree
@@ -193,6 +208,11 @@ export function StickerStudio({
   onChange,
 }: StickerStudioProps) {
   const stickersRef = useRef(stickers);
+  const onBroadcastRef = useRef(onBroadcast);
+  const pendingStickerBroadcastsRef = useRef(
+    new Map<string, PlacedSticker>(),
+  );
+  const stickerBroadcastTimerRef = useRef<number | null>(null);
   const [selectedOption, setSelectedOption] = useState<StickerOption>(STICKER_OPTIONS[0]);
   const [selectedStickerId, setSelectedStickerId] = useState<string | null>(
     stickers[stickers.length - 1]?.id ?? null,
@@ -205,6 +225,7 @@ export function StickerStudio({
     remoteTarget === "child" ? childName : parentName.trim() || "부모님";
   const localProfileImage = localTarget === "child" ? childProfileImage : null;
   const remoteProfileImage = remoteTarget === "child" ? childProfileImage : null;
+  onBroadcastRef.current = onBroadcast;
 
   useEffect(() => {
     stickersRef.current = stickers;
@@ -219,6 +240,38 @@ export function StickerStudio({
     const timeout = window.setTimeout(() => setHintVisible(false), 3000);
     return () => window.clearTimeout(timeout);
   }, []);
+
+  useEffect(
+    () => () => {
+      if (stickerBroadcastTimerRef.current !== null) {
+        window.clearTimeout(stickerBroadcastTimerRef.current);
+      }
+      pendingStickerBroadcastsRef.current.clear();
+    },
+    [],
+  );
+
+  const flushPendingStickerBroadcasts = () => {
+    stickerBroadcastTimerRef.current = null;
+    const pending = [...pendingStickerBroadcastsRef.current.values()];
+    pendingStickerBroadcastsRef.current.clear();
+    pending.forEach((sticker) => {
+      onBroadcastRef.current(
+        { type: "sticker", sticker, committed: false },
+        false,
+      );
+    });
+  };
+
+  const queueStickerBroadcast = (sticker: PlacedSticker) => {
+    pendingStickerBroadcastsRef.current.set(sticker.id, sticker);
+    if (stickerBroadcastTimerRef.current !== null) return;
+
+    stickerBroadcastTimerRef.current = window.setTimeout(
+      flushPendingStickerBroadcasts,
+      STICKER_SYNC_INTERVAL_MS,
+    );
+  };
 
   const addSticker = (target: StickerTarget) => {
     const position = FACE_ANCHOR_POSITIONS[selectedOption.anchor];
@@ -238,7 +291,7 @@ export function StickerStudio({
       size: 1,
     };
 
-    const next = [...stickers, sticker];
+    const next = [...stickersRef.current, sticker];
     stickersRef.current = next;
     onChange(next);
     setSelectedStickerId(sticker.id);
@@ -260,7 +313,7 @@ export function StickerStudio({
     committed = false,
   ) => {
     let updated: PlacedSticker | null = null;
-    const next = stickers.map((sticker) => {
+    const next = stickersRef.current.map((sticker) => {
       if (sticker.id !== id) return sticker;
       updated = { ...sticker, ...patch };
       return updated;
@@ -269,13 +322,16 @@ export function StickerStudio({
     onChange(next);
     if (!updated) return;
 
-    onBroadcast(
-      { type: "sticker", sticker: updated, committed },
-      committed,
-    );
+    if (committed) {
+      pendingStickerBroadcastsRef.current.delete(id);
+      onBroadcast({ type: "sticker", sticker: updated, committed: true }, true);
+    } else {
+      queueStickerBroadcast(updated);
+    }
   };
 
   const commitSticker = (id: string) => {
+    pendingStickerBroadcastsRef.current.delete(id);
     const sticker = stickersRef.current.find((current) => current.id === id);
     if (sticker) {
       onBroadcast({ type: "sticker", sticker, committed: true });
@@ -283,7 +339,8 @@ export function StickerStudio({
   };
 
   const deleteSticker = (id: string) => {
-    const next = stickers.filter((sticker) => sticker.id !== id);
+    pendingStickerBroadcastsRef.current.delete(id);
+    const next = stickersRef.current.filter((sticker) => sticker.id !== id);
     stickersRef.current = next;
     onChange(next);
     setSelectedStickerId(null);
@@ -343,7 +400,15 @@ export function StickerStudio({
         </StickerVideoTile>
       </div>
 
-      <div className="call-sticker-bottom">
+      <FloatingPanel
+        className="call-sticker-palette-panel"
+        defaultBottom={96}
+        defaultSize={{ height: 112, width: 980 }}
+        label="스티커 팔레트"
+        minSize={{ height: 96, width: 420 }}
+        resizable
+        storageKey="callmebaby-sticker-palette"
+      >
         <div aria-label="스티커 팔레트" className="call-sticker-palette" role="toolbar">
           {STICKER_OPTIONS.map((option) => (
             <button
@@ -360,7 +425,7 @@ export function StickerStudio({
             </button>
           ))}
         </div>
-      </div>
+      </FloatingPanel>
       <div className="call-mode-pet-overlay">{conversationPet}</div>
     </div>
   );
@@ -454,6 +519,8 @@ export function StickerLayer({
   onUpdate,
 }: StickerLayerProps) {
   const layerRef = useRef<HTMLDivElement>(null);
+  const layerStickersRef = useRef(stickers);
+  const onUpdateRef = useRef(onUpdate);
   const [trackedFace, setTrackedFace] = useState<TrackedFace | null>(null);
   const dragRef = useRef<{
     id: string;
@@ -470,6 +537,13 @@ export function StickerLayer({
     startX: number;
     startY: number;
   } | null>(null);
+  const pendingInteractionUpdateRef = useRef<{
+    id: string;
+    patch: Partial<PlacedSticker>;
+  } | null>(null);
+  const interactionFrameRef = useRef<number | null>(null);
+  layerStickersRef.current = stickers;
+  onUpdateRef.current = onUpdate;
 
   useEffect(() => {
     let active = true;
@@ -487,6 +561,10 @@ export function StickerLayer({
         layer &&
         videoTile &&
         video &&
+        layerStickersRef.current.length > 0 &&
+        activeStickerInteractionCount === 0 &&
+        !dragRef.current &&
+        !resizeRef.current &&
         now - lastRun >= 90 &&
         video.currentTime !== lastVideoTime
       ) {
@@ -494,9 +572,23 @@ export function StickerLayer({
         lastVideoTime = video.currentTime;
         try {
           const face = await detectTrackedFace(video, videoTile);
-          if (active) setTrackedFace(face);
+          if (
+            active &&
+            activeStickerInteractionCount === 0 &&
+            !dragRef.current &&
+            !resizeRef.current
+          ) {
+            setTrackedFace(face);
+          }
         } catch {
-          if (active) setTrackedFace(null);
+          if (
+            active &&
+            activeStickerInteractionCount === 0 &&
+            !dragRef.current &&
+            !resizeRef.current
+          ) {
+            setTrackedFace(null);
+          }
         }
       }
 
@@ -510,15 +602,71 @@ export function StickerLayer({
     };
   }, []);
 
+  useEffect(
+    () => () => {
+      if (interactionFrameRef.current !== null) {
+        window.cancelAnimationFrame(interactionFrameRef.current);
+      }
+      pendingInteractionUpdateRef.current = null;
+      if (dragRef.current) {
+        dragRef.current = null;
+        endStickerInteraction();
+      }
+      if (resizeRef.current) {
+        resizeRef.current = null;
+        endStickerInteraction();
+      }
+    },
+    [],
+  );
+
+  const flushInteractionUpdate = () => {
+    if (interactionFrameRef.current !== null) {
+      window.cancelAnimationFrame(interactionFrameRef.current);
+      interactionFrameRef.current = null;
+    }
+    const pending = pendingInteractionUpdateRef.current;
+    pendingInteractionUpdateRef.current = null;
+    if (pending) {
+      onUpdateRef.current?.(pending.id, pending.patch);
+    }
+  };
+
+  const queueInteractionUpdate = (
+    id: string,
+    patch: Partial<PlacedSticker>,
+  ) => {
+    const pending = pendingInteractionUpdateRef.current;
+    pendingInteractionUpdateRef.current = {
+      id,
+      patch:
+        pending?.id === id
+          ? { ...pending.patch, ...patch }
+          : patch,
+    };
+    if (interactionFrameRef.current !== null) return;
+
+    interactionFrameRef.current = window.requestAnimationFrame(() => {
+      interactionFrameRef.current = null;
+      const next = pendingInteractionUpdateRef.current;
+      pendingInteractionUpdateRef.current = null;
+      if (next) {
+        onUpdateRef.current?.(next.id, next.patch);
+      }
+    });
+  };
+
   const startDrag = (
     event: ReactPointerEvent<HTMLDivElement>,
     sticker: PlacedSticker,
   ) => {
-    if (!interactive || !onUpdate) return;
+    if (!interactive || !onUpdate || dragRef.current || resizeRef.current) {
+      return;
+    }
     event.stopPropagation();
-    event.currentTarget.setPointerCapture(event.pointerId);
     const layer = event.currentTarget.parentElement?.getBoundingClientRect();
     if (!layer) return;
+    event.currentTarget.setPointerCapture(event.pointerId);
     dragRef.current = {
       id: sticker.id,
       startX: event.clientX,
@@ -528,6 +676,7 @@ export function StickerLayer({
       width: layer.width,
       height: layer.height,
     };
+    beginStickerInteraction();
     onSelect?.(sticker.id);
   };
 
@@ -537,7 +686,7 @@ export function StickerLayer({
     event.stopPropagation();
     const deltaX = ((event.clientX - drag.startX) / drag.width) * 100;
     const deltaY = ((event.clientY - drag.startY) / drag.height) * 100;
-    onUpdate(drag.id, {
+    queueInteractionUpdate(drag.id, {
       offsetX: Math.min(36, Math.max(-36, drag.initialOffsetX + deltaX)),
       offsetY: Math.min(36, Math.max(-36, drag.initialOffsetY + deltaY)),
     });
@@ -547,10 +696,12 @@ export function StickerLayer({
     const drag = dragRef.current;
     if (!drag) return;
     event.stopPropagation();
+    dragRef.current = null;
+    endStickerInteraction();
     if (event.currentTarget.hasPointerCapture(event.pointerId)) {
       event.currentTarget.releasePointerCapture(event.pointerId);
     }
-    dragRef.current = null;
+    flushInteractionUpdate();
     onCommit?.(drag.id);
   };
 
@@ -558,7 +709,9 @@ export function StickerLayer({
     event: ReactPointerEvent<HTMLButtonElement>,
     sticker: PlacedSticker,
   ) => {
-    if (!interactive || !onUpdate) return;
+    if (!interactive || !onUpdate || dragRef.current || resizeRef.current) {
+      return;
+    }
     event.stopPropagation();
     event.currentTarget.setPointerCapture(event.pointerId);
     resizeRef.current = {
@@ -567,6 +720,7 @@ export function StickerLayer({
       startX: event.clientX,
       startY: event.clientY,
     };
+    beginStickerInteraction();
     onSelect?.(sticker.id);
   };
 
@@ -576,7 +730,7 @@ export function StickerLayer({
     event.stopPropagation();
     const delta =
       (event.clientX - resize.startX + event.clientY - resize.startY) / 180;
-    onUpdate(resize.id, {
+    queueInteractionUpdate(resize.id, {
       size: Math.min(2.2, Math.max(0.5, resize.initialSize + delta)),
     });
   };
@@ -585,10 +739,12 @@ export function StickerLayer({
     const resize = resizeRef.current;
     if (!resize) return;
     event.stopPropagation();
+    resizeRef.current = null;
+    endStickerInteraction();
     if (event.currentTarget.hasPointerCapture(event.pointerId)) {
       event.currentTarget.releasePointerCapture(event.pointerId);
     }
-    resizeRef.current = null;
+    flushInteractionUpdate();
     onCommit?.(resize.id);
   };
 
@@ -599,8 +755,8 @@ export function StickerLayer({
         const canDelete = selected && Boolean(onDelete);
         const canResize = selected && Boolean(onUpdate);
         const faceAnchor = trackedFace?.[sticker.anchor];
-        const x = faceAnchor ? faceAnchor.x + sticker.offsetX : sticker.x;
-        const y = faceAnchor ? faceAnchor.y + sticker.offsetY : sticker.y;
+        const x = (faceAnchor?.x ?? sticker.x) + sticker.offsetX;
+        const y = (faceAnchor?.y ?? sticker.y) + sticker.offsetY;
         const faceScale = faceAnchor ? trackedFace?.scale ?? 1 : 1;
         const rotation = faceAnchor ? trackedFace?.rotation ?? 0 : 0;
         return (
@@ -627,6 +783,7 @@ export function StickerLayer({
             }}
             onPointerCancel={stopDrag}
             onPointerDown={(event) => startDrag(event, sticker)}
+            onLostPointerCapture={stopDrag}
             onPointerMove={moveSticker}
             onPointerUp={stopDrag}
             style={{
@@ -683,6 +840,7 @@ export function StickerLayer({
                 }}
                 onPointerCancel={stopResize}
                 onPointerDown={(event) => startResize(event, sticker)}
+                onLostPointerCapture={stopResize}
                 onPointerMove={resizeSticker}
                 onPointerUp={stopResize}
                 title="드래그해서 스티커 크기 조절"

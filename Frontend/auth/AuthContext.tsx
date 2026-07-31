@@ -15,6 +15,7 @@ import {
   requestLogout,
 } from "../api/auth";
 import {
+  AUTH_SESSION_EXPIRED_EVENT,
   getAccessToken,
   removeAuthProvider,
   removeAccessToken,
@@ -142,6 +143,21 @@ export function AuthProvider({ children }: AuthProviderProps) {
     hydratedTokenRef.current = accessToken;
     void loadUser(accessToken);
   }, [clearAuthState, loadUser]);
+
+  useEffect(() => {
+    const handleSessionExpired = () => clearAuthState(true);
+    window.addEventListener(
+      AUTH_SESSION_EXPIRED_EVENT,
+      handleSessionExpired,
+    );
+
+    return () => {
+      window.removeEventListener(
+        AUTH_SESSION_EXPIRED_EVENT,
+        handleSessionExpired,
+      );
+    };
+  }, [clearAuthState]);
 
   const completeLogin = useCallback(async (accessToken: string) => {
     setAccessToken(accessToken);

@@ -43,21 +43,21 @@
   --radius-lg: 20px;
   --header-height: 96px;
 
-  /* The shared GNB follows the 1920x1080 Figma frame and scales with the
-     viewport's shorter axis so high-DPI/short browser viewports stay usable. */
-  --cmb-gnb-height: clamp(96px, min(9.7917vw, 17.4074vh), 188px);
+  /* Jira S15P11B101-297: keep the onboarding GNB dimensions fixed so the
+     signed-out and signed-in headers share one visual contract. */
+  --cmb-gnb-height: 130px;
   --cmb-page-gutter: 40px;
   --cmb-page-max-width: 960px;
   --cmb-content-max-width: 880px;
-  --cmb-gnb-max-width: 1920px;
-  --cmb-gnb-logo-width: clamp(180px, min(20.5208vw, 36.4815vh), 394px);
-  --cmb-gnb-slot-size: clamp(44px, min(4.1667vw, 7.4074vh), 80px);
-  --cmb-gnb-icon-size: clamp(29px, min(2.5vw, 4.4444vh), 48px);
-  --cmb-gnb-gap: clamp(16px, min(4.1667vw, 7.4074vh), 80px);
-  --cmb-gnb-icon-label-gap: 6px;
-  --cmb-gnb-label-size: clamp(11px, min(1.0417vw, 1.8519vh), 20px);
+  --cmb-gnb-max-width: 1440px;
+  --cmb-gnb-logo-width: 230px;
+  --cmb-gnb-slot-size: 46px;
+  --cmb-gnb-icon-size: 36px;
+  --cmb-gnb-gap: 44px;
+  --cmb-gnb-icon-label-gap: 4px;
+  --cmb-gnb-label-size: 12px;
   --cmb-gnb-label-line-height: 1.2;
-  --cmb-gnb-padding-inline: clamp(20px, min(3.125vw, 5.5556vh), 60px);
+  --cmb-gnb-padding-inline: 44px;
   --cmb-gnb-icon-muted: #dcdcdc;
   --cmb-gnb-label-muted: #888888;
   --cmb-gnb-icon-active: var(--cmb-brand-primary);

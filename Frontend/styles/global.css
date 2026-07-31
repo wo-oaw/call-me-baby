@@ -3691,6 +3691,10 @@ body,
   background-color: var(--app-background);
 }
 
+html {
+  scrollbar-gutter: stable;
+}
+
 body {
   overflow-x: clip;
 }
@@ -3704,7 +3708,7 @@ body {
 
 .site-header-figma {
   box-sizing: border-box;
-  width: min(100%, var(--cmb-gnb-max-width));
+  width: 100%;
   height: var(--cmb-gnb-height);
   min-height: var(--cmb-gnb-height);
   margin-inline: auto;
@@ -3780,23 +3784,11 @@ body {
   pointer-events: none;
 }
 
-/* The exported viewBoxes are intentionally different; these are visual-size
-   corrections inside the shared slot, not per-page layout exceptions. */
-.figma-nav-icon-video img {
-  width: calc(var(--cmb-gnb-slot-size) * .676);
-  height: calc(var(--cmb-gnb-slot-size) * .473);
-}
-
-.figma-nav-icon-diary img,
-.figma-nav-icon-mypage img,
-.figma-nav-icon-login img {
-  width: var(--cmb-gnb-slot-size);
-  height: var(--cmb-gnb-slot-size);
-}
-
-.figma-nav-icon-child img {
-  width: calc(var(--cmb-gnb-slot-size) * .65);
-  height: calc(var(--cmb-gnb-slot-size) * .817);
+/* Each exported SVG is cropped to its visible artwork. Keeping one fixed
+   height aligns every GNB glyph while preserving each icon's natural shape. */
+.figma-nav-icon-wrapper img {
+  width: var(--cmb-gnb-icon-size);
+  height: var(--cmb-gnb-icon-size);
 }
 
 .figma-nav-icon-base,

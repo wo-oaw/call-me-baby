@@ -8,6 +8,8 @@ type ApiErrorBody = {
   message?: string;
 };
 
+let refreshRequest: Promise<string> | null = null;
+
 export class AuthApiError extends Error {
   readonly status: number;
   readonly code?: string;
@@ -200,7 +202,7 @@ export async function requestCurrentUser(
   };
 }
 
-export async function refreshAccessToken() {
+async function requestRefreshedAccessToken() {
   const response = await fetch(`${API_BASE_URL}/api/auth/refresh`, {
     method: "POST",
     credentials: "include",
@@ -221,6 +223,16 @@ export async function refreshAccessToken() {
   }
 
   return data.accessToken;
+}
+
+export function refreshAccessToken() {
+  if (!refreshRequest) {
+    refreshRequest = requestRefreshedAccessToken().finally(() => {
+      refreshRequest = null;
+    });
+  }
+
+  return refreshRequest;
 }
 
 export async function requestLogout(accessToken?: string) {
