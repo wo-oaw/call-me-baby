@@ -10,10 +10,17 @@ import postCallCharacter from "../../assets/video-call/post-call/character.webp"
 import closeIcon from "../../assets/video-call/post-call/close.svg";
 import memoSavedImage from "../../assets/video-call/post-call/memo-saved.webp";
 import searchIcon from "../../assets/video-call/post-call/search.svg";
+import {
+  DiaryApiError,
+  getAllDiaries,
+  requestDiaryGeneration,
+  saveDiaryMemo,
+} from "../../api/diaries";
 
 type PostCallFlowProps = {
   childId?: number;
   childName: string;
+  diaryId?: number | null;
   onComplete: () => void;
 };
 
@@ -151,7 +158,10 @@ export function PostCallFlow({ childId, childName, onComplete }: PostCallFlowPro
               aria-describedby="post-call-memo-count"
               aria-label="통화 메모"
               maxLength={MAX_MEMO_LENGTH}
-              onChange={(event) => setMemo(event.target.value.slice(0, MAX_MEMO_LENGTH))}
+              onChange={(event) => {
+                setMemo(event.target.value.slice(0, MAX_MEMO_LENGTH));
+                if (saveError) setSaveError(null);
+              }}
               value={memo}
             />
             <span aria-live="polite" className="post-call-memo-count" id="post-call-memo-count">
@@ -165,7 +175,6 @@ export function PostCallFlow({ childId, childName, onComplete }: PostCallFlowPro
                 <span>오늘 발견한 관심사</span>
                 <small>통화 분석으로 제안된 관심사 중 프로필에 추가할 항목을 골라주세요.</small>
               </div>
-              <span className="post-call-ai-badge">SST 추천</span>
             </div>
 
             <div className="post-call-interest-row">

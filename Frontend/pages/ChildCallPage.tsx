@@ -1,6 +1,12 @@
-import { useState } from "react";
+import { useRoomContext } from "@livekit/components-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { RoomEvent } from "livekit-client";
 import type { GuestCallSession } from "../api/callRooms";
 import { LiveKitRoomProvider } from "../components/video-call/LiveKitRoomProvider";
+import {
+  CALL_LIFECYCLE_DATA_TOPIC,
+  isCallEndedPayload,
+} from "../components/video-call/callLifecycleChannel";
 import { ParentVideoCallExperience } from "./ParentVideoCallPage";
 
 type ChildCallPageProps = {
@@ -36,15 +42,94 @@ export function ChildCallPage({
         onError={(livekitError) => setError(livekitError.message)}
         role="CHILD"
       >
-        <ParentVideoCallExperience
+        <ChildCallExperience
           childName={childName}
           onEnd={onEnd}
           onError={(livekitError) => setError(livekitError.message)}
           parentName={parentName}
-          viewerRole="CHILD"
         />
       </LiveKitRoomProvider>
       {error && <p className="role-call-toast" role="status">{error}</p>}
     </>
+  );
+}
+
+function ChildCallExperience({
+  childName,
+  parentName,
+  onEnd,
+  onError,
+}: Omit<ChildCallPageProps, "session"> & {
+  onError: (error: Error) => void;
+}) {
+  const room = useRoomContext();
+  const endedRef = useRef(false);
+  const disconnectTimerRef = useRef<number | null>(null);
+  const cancelDisconnectTimer = useCallback(() => {
+    if (disconnectTimerRef.current === null) return;
+    window.clearTimeout(disconnectTimerRef.current);
+    disconnectTimerRef.current = null;
+  }, []);
+  const finishCall = useCallback(() => {
+    if (endedRef.current) return;
+    cancelDisconnectTimer();
+    endedRef.current = true;
+    onEnd();
+  }, [cancelDisconnectTimer, onEnd]);
+
+  useEffect(() => {
+    const handleParticipantDisconnected = () => {
+      if (room.remoteParticipants.size > 0) return;
+      cancelDisconnectTimer();
+      disconnectTimerRef.current = window.setTimeout(
+        finishCall,
+        4000,
+      );
+    };
+    const handleParticipantConnected = () => cancelDisconnectTimer();
+    const handleReconnected = () => {
+      if (room.remoteParticipants.size > 0) cancelDisconnectTimer();
+    };
+    const handleData = (
+      payload: Uint8Array,
+      _participant?: unknown,
+      _kind?: unknown,
+      topic?: string,
+    ) => {
+      if (
+        topic === CALL_LIFECYCLE_DATA_TOPIC &&
+        isCallEndedPayload(payload)
+      ) {
+        finishCall();
+      }
+    };
+
+    room.on(RoomEvent.Disconnected, finishCall);
+    room.on(RoomEvent.DataReceived, handleData);
+    room.on(RoomEvent.ParticipantConnected, handleParticipantConnected);
+    room.on(RoomEvent.ParticipantDisconnected, handleParticipantDisconnected);
+    room.on(RoomEvent.Reconnected, handleReconnected);
+
+    return () => {
+      cancelDisconnectTimer();
+      room.off(RoomEvent.Disconnected, finishCall);
+      room.off(RoomEvent.DataReceived, handleData);
+      room.off(RoomEvent.ParticipantConnected, handleParticipantConnected);
+      room.off(
+        RoomEvent.ParticipantDisconnected,
+        handleParticipantDisconnected,
+      );
+      room.off(RoomEvent.Reconnected, handleReconnected);
+    };
+  }, [cancelDisconnectTimer, finishCall, room]);
+
+  return (
+    <ParentVideoCallExperience
+      childName={childName}
+      onEnd={finishCall}
+      onError={onError}
+      parentName={parentName}
+      viewerRole="CHILD"
+    />
   );
 }

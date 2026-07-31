@@ -62,7 +62,13 @@ export function DiaryDetailPage() {
     void getDiaryDetail(numericDiaryId, controller.signal)
       .then((result) => {
         setDiary(result);
-        setActivePage("diary");
+        setActivePage(
+          result.memoContent?.trim() &&
+              !result.drawingUrl?.trim() &&
+              !result.body?.trim()
+            ? "memo"
+            : "diary",
+        );
       })
       .catch((requestError: unknown) => {
         if (
@@ -131,9 +137,19 @@ export function DiaryDetailPage() {
     );
   }
 
+  const storyContent = diary.body?.trim() ?? "";
   const story = diaryBody(diary.body);
   const memo = diary.memoContent?.trim() ?? "";
+  const hasDrawing = Boolean(diary.drawingUrl?.trim());
+  const isDrawingOnly = hasDrawing && !storyContent && !memo;
+  const isMemoOnly = !hasDrawing && Boolean(memo) && !storyContent;
+  const isMemoFirst = isMemoOnly;
   const manuscriptCells = createManuscriptCells(story);
+  const bookClassName = [
+    "diary-detail-book-new",
+    isDrawingOnly ? "is-drawing-only" : "",
+    isMemoOnly ? "is-memo-only" : "",
+  ].filter(Boolean).join(" ");
 
   return (
     <div className="diary-detail-page">
@@ -155,19 +171,21 @@ export function DiaryDetailPage() {
         </div>
       </header>
 
-      <article className="diary-detail-book-new">
-        <button
-          type="button"
-          className={`diary-memo-index ${activePage === "memo" ? "is-active" : ""}`}
-          aria-controls="diary-writing-page"
-          aria-expanded={activePage === "memo"}
-          onClick={() =>
-            setActivePage((current) =>
-              current === "memo" ? "diary" : "memo")}
-        >
-          <span aria-hidden="true">♥</span>
-          메모
-        </button>
+      <article className={bookClassName}>
+        {!isDrawingOnly && !isMemoFirst && (
+          <button
+            type="button"
+            className={`diary-memo-index ${activePage === "memo" ? "is-active" : ""}`}
+            aria-controls="diary-writing-page"
+            aria-expanded={activePage === "memo"}
+            onClick={() =>
+              setActivePage((current) =>
+                current === "memo" ? "diary" : "memo")}
+          >
+            <span aria-hidden="true">♥</span>
+            메모
+          </button>
+        )}
 
         <section className="diary-detail-art-side">
           <div className="diary-detail-polaroid">
@@ -187,39 +205,41 @@ export function DiaryDetailPage() {
           </span>
         </section>
 
-        <section
-          id="diary-writing-page"
-          className="diary-detail-writing"
-          aria-live="polite"
-        >
-          {activePage === "memo" ? (
-            <div className="diary-memo-paper">
-              <img
-                className="diary-memo-image"
-                src="/images/parent-memo-note.png"
-                alt=""
-                aria-hidden="true"
-              />
-              <div className="diary-memo-writing">
-                <span className="diary-page-label">부모님이 남긴 메모</span>
-                <p className={memo ? "" : "is-empty"}>
-                  {memo || "아직 남겨진 메모가 없어요."}
-                </p>
+        {!isDrawingOnly && (
+          <section
+            id="diary-writing-page"
+            className="diary-detail-writing"
+            aria-live="polite"
+          >
+            {isMemoFirst || activePage === "memo" ? (
+              <div className="diary-memo-paper">
+                <img
+                  className="diary-memo-image"
+                  src="/images/parent-memo-note.png"
+                  alt=""
+                  aria-hidden="true"
+                />
+                <div className="diary-memo-writing">
+                  <span className="diary-page-label">부모님이 남긴 메모</span>
+                  <p className={memo ? "" : "is-empty"}>
+                    {memo || "아직 남겨진 메모가 없어요."}
+                  </p>
+                </div>
               </div>
-            </div>
-          ) : (
-            <div className="diary-story-paper">
-              <p className="diary-story-accessible">{story}</p>
-              <div className="diary-manuscript-grid" aria-hidden="true">
-                {manuscriptCells.map((character, index) => (
-                  <span key={index}>
-                    {character === " " ? "\u00a0" : character}
-                  </span>
-                ))}
+            ) : (
+              <div className="diary-story-paper">
+                <p className="diary-story-accessible">{story}</p>
+                <div className="diary-manuscript-grid" aria-hidden="true">
+                  {manuscriptCells.map((character, index) => (
+                    <span key={index}>
+                      {character === " " ? "\u00a0" : character}
+                    </span>
+                  ))}
+                </div>
               </div>
-            </div>
-          )}
-        </section>
+            )}
+          </section>
+        )}
 
         <div className="diary-book-rings" aria-hidden="true">
           <span /><span /><span /><span />

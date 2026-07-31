@@ -8,6 +8,8 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+      interest-ai:
+        condition: service_healthy
     environment:
       SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-prod}
       DB_HOST: mysql
@@ -87,6 +89,30 @@ services:
       interval: 10s
       timeout: 5s
       retries: 10
+    networks:
+      - callmebaby
+
+  interest-ai:
+    image: ${INTEREST_AI_IMAGE:?INTEREST_AI_IMAGE is required}
+    container_name: callmebaby-interest-ai
+    restart: unless-stopped
+    depends_on:
+      redis:
+        condition: service_healthy
+    environment:
+      AI_REDIS_URL: redis://redis:6379/0
+      AI_INTERNAL_API_KEY: ${AI_INTERNAL_API_KEY:?AI_INTERNAL_API_KEY is required}
+      AI_TOPIC_SESSION_TTL_SECONDS: ${AI_TOPIC_SESSION_TTL_SECONDS:-7200}
+      AI_TOPIC_COOLDOWN_SECONDS: ${AI_TOPIC_COOLDOWN_SECONDS:-120}
+      AI_MODEL_DEVICE: ${AI_MODEL_DEVICE:-cpu}
+      AI_ENABLE_DOCS: ${AI_ENABLE_DOCS:-false}
+      AI_LOG_LEVEL: ${AI_LOG_LEVEL:-INFO}
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "http://127.0.0.1:8001/health/ready"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 60s
     networks:
       - callmebaby
 

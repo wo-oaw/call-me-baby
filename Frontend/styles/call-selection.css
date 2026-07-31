@@ -1,8 +1,61 @@
+/* `/call` is laid out from the 1920x1080 Figma frame. The scale is a
+   viewport-relative number, so the same relationships remain intact on
+   shorter laptop viewports and high-DPI browser windows. */
+.app-shell-call .main-content {
+  width: 100%;
+  max-width: none;
+  min-height: 0;
+  padding: 0;
+}
+
+.app-shell-call .app-body {
+  min-height: calc(100svh - var(--cmb-gnb-height));
+}
+
+.app-shell:has(.call-target-page) {
+  --app-background: var(--onboarding-ivory);
+  --header-background: var(--app-background);
+}
+
+.app-shell:has(.call-target-page) .app-body,
+.app-shell:has(.call-target-page) .main-content {
+  background: var(--app-background);
+}
+
 .call-target-page {
-  min-height: calc(100vh - var(--cmb-gnb-height));
-  margin: -48px -60px -80px;
-  padding: 45px 60px 80px;
-  background: #fbfbfb;
+  --call-side-padding: clamp(16px, min(3.125vw, 5.5556vh), 60px);
+  --call-card-width: clamp(177.6px, min(19.2708vw, 34.2593vh), 370px);
+  --call-card-height: clamp(264.96px, min(28.75vw, 51.1111vh), 552px);
+  --call-card-gap: clamp(16.32px, min(1.7708vw, 3.1481vh), 34px);
+  --call-avatar-size: clamp(130.56px, min(14.1667vw, 25.1852vh), 272px);
+  --call-title-offset: clamp(21.6px, min(2.3438vw, 4.1667vh), 45px);
+  --call-title-size: clamp(22.08px, min(2.3958vw, 4.2593vh), 46px);
+  --call-title-line: clamp(33.6px, min(3.6458vw, 6.4815vh), 70px);
+  --call-card-padding-top: clamp(25.44px, min(2.7604vw, 4.9074vh), 53px);
+  --call-card-padding-x: clamp(19.68px, min(2.1354vw, 3.7963vh), 41px);
+  --call-card-padding-bottom: clamp(15.36px, min(1.6667vw, 2.963vh), 32px);
+  --call-card-border: clamp(3.84px, min(.4167vw, .7407vh), 8px);
+  --call-card-radius: clamp(9.6px, min(1.0417vw, 1.8519vh), 20px);
+  --call-avatar-border: clamp(.96px, min(.1042vw, .1852vh), 2px);
+  --call-name-margin: clamp(23.52px, min(2.5521vw, 4.537vh), 49px);
+  --call-name-size: clamp(24px, min(2.6042vw, 4.6296vh), 50px);
+  --call-name-line: clamp(33.6px, min(3.6458vw, 6.4815vh), 70px);
+  --call-action-height: clamp(56.64px, min(6.1458vw, 10.9259vh), 118px);
+  --call-action-gap: clamp(5.76px, min(.625vw, 1.1111vh), 12px);
+  --call-action-padding: clamp(26.4px, min(2.8646vw, 5.0926vh), 55px);
+  --call-list-width: calc(
+    var(--call-card-width) + var(--call-card-width) + var(--call-card-width) +
+    var(--call-card-gap) + var(--call-card-gap)
+  );
+
+  width: 100%;
+  min-height: calc(100svh - var(--cmb-gnb-height));
+  margin: 0;
+  padding: var(--call-title-offset) var(--call-side-padding)
+    clamp(29.76px, min(3.2292vw, 5.7407vh), 62px);
+  overflow-x: clip;
+  background: var(--onboarding-ivory);
+  color: #000;
 }
 
 .call-target-heading {
@@ -15,46 +68,49 @@
 .call-target-heading h1 {
   margin: 0;
   color: #000;
-  font-size: clamp(32px, 3.2vw, 46px);
+  font-family: var(--cmb-font-family);
+  font-size: var(--call-title-size);
   font-weight: 700;
-  line-height: 70px;
+  line-height: var(--call-title-line);
   letter-spacing: -.02em;
+  white-space: nowrap;
 }
 
 .call-target-list {
-  width: min(100%, 1178px);
+  width: 100%;
+  max-width: var(--call-list-width);
   display: flex;
-  justify-content: center;
   flex-wrap: wrap;
-  gap: 34px;
-  margin: 45px auto 0;
+  justify-content: center;
+  gap: var(--call-card-gap);
+  margin: var(--call-title-offset) auto 0;
 }
 
 .call-target-card {
-  width: 370px;
-  height: 552px;
+  width: var(--call-card-width);
+  height: var(--call-card-height);
   display: flex;
-  flex: 0 1 370px;
+  flex: 0 0 var(--call-card-width);
   flex-direction: column;
   align-items: center;
-  padding: 53px 41px 32px;
+  padding: var(--call-card-padding-top) var(--call-card-padding-x)
+    var(--call-card-padding-bottom);
   overflow: hidden;
-  border: 8px solid #fff5d9;
-  border-radius: 20px;
+  border: var(--call-card-border) solid #fff5d9;
+  border-radius: var(--call-card-radius);
   background: #fff5d9;
   color: #000;
   text-align: center;
   animation: call-target-reveal 560ms cubic-bezier(.22, 1, .36, 1) both;
   animation-delay: calc(80ms + var(--call-card-index, 0) * 90ms);
-  transition:
-    border-color 180ms ease,
-    box-shadow 180ms ease,
+  transition: border-color 180ms ease, box-shadow 180ms ease,
     transform 180ms ease;
 }
 
 .call-target-card:hover {
-  box-shadow: 0 16px 30px rgba(190, 154, 45, .16);
-  transform: translateY(-6px);
+  box-shadow: 0 clamp(8.96px, min(.8333vw, 1.4815vh), 16px)
+    clamp(16.8px, min(1.5625vw, 2.7778vh), 30px) rgba(190, 154, 45, .16);
+  transform: translateY(-clamp(3.36px, min(.3125vw, .5556vh), 6px));
 }
 
 .call-target-card.is-selected {
@@ -62,18 +118,18 @@
 }
 
 .call-target-card:focus-visible {
-  outline: 3px solid #2b2b2b;
-  outline-offset: 4px;
-  transform: translateY(-6px);
+  outline: clamp(1.44px, min(.1563vw, .2778vh), 3px) solid #2b2b2b;
+  outline-offset: clamp(1.92px, min(.2083vw, .3704vh), 4px);
+  transform: translateY(-clamp(3.36px, min(.3125vw, .5556vh), 6px));
 }
 
 .call-target-avatar {
-  width: 272px;
-  height: 272px;
+  width: var(--call-avatar-size);
+  height: var(--call-avatar-size);
   display: block;
-  flex: 0 0 272px;
+  flex: 0 0 var(--call-avatar-size);
   overflow: hidden;
-  border: 2px solid #fff;
+  border: var(--call-avatar-border) solid #fff;
   border-radius: 50%;
   background: #fff;
 }
@@ -87,30 +143,34 @@
 
 .call-target-card strong {
   display: block;
-  margin-top: 49px;
-  font-size: 50px;
+  margin-top: var(--call-name-margin);
+  font-family: var(--cmb-font-family);
+  font-size: var(--call-name-size);
   font-weight: 500;
-  line-height: 1.4;
+  line-height: var(--call-name-line);
   letter-spacing: -.02em;
+  white-space: nowrap;
 }
 
 .call-target-action {
-  min-height: 118px;
+  min-height: var(--call-action-height);
   display: grid;
   justify-items: center;
   align-content: start;
-  gap: 12px;
-  padding-top: 55px;
+  gap: var(--call-action-gap);
+  padding-top: var(--call-action-padding);
 }
 
 .call-target-action > button {
-  width: min(396px, 100%);
-  min-height: 48px;
-  padding: 10px 40px;
-  border-radius: 16px;
+  width: min(100%, clamp(190.08px, min(20.625vw, 36.6667vh), 396px));
+  min-height: clamp(23.04px, min(2.5vw, 4.4444vh), 48px);
+  padding: clamp(5.76px, min(.625vw, 1.1111vh), 12px)
+    clamp(19.2px, min(2.0833vw, 3.7037vh), 40px);
+  border-radius: clamp(7.68px, min(.8333vw, 1.4815vh), 16px);
   background: #ffc505;
   color: rgba(0, 0, 0, .64);
-  font-size: 23px;
+  font-family: var(--cmb-font-family);
+  font-size: clamp(11.04px, min(1.1979vw, 2.1296vh), 23px);
   font-weight: 500;
   line-height: 1.2;
   animation: call-target-reveal 360ms cubic-bezier(.22, 1, .36, 1) both;
@@ -119,12 +179,12 @@
 
 .call-target-action > button:hover:not(:disabled) {
   background: #f5bf00;
-  transform: translateY(-2px);
+  transform: translateY(-clamp(1.12px, min(.1042vw, .1852vh), 2px));
 }
 
 .call-target-action > button:focus-visible {
-  outline: 3px solid #222;
-  outline-offset: 4px;
+  outline: clamp(1.44px, min(.1563vw, .2778vh), 3px) solid #222;
+  outline-offset: clamp(1.92px, min(.2083vw, .3704vh), 4px);
 }
 
 .call-target-action > button:disabled {
@@ -133,32 +193,75 @@
 }
 
 .call-target-error {
-  max-width: 520px;
+  max-width: clamp(249.6px, min(27.0833vw, 48.1481vh), 520px);
   color: #c83e3e;
-  font-size: 14px;
+  font-size: clamp(6.72px, min(.7292vw, 1.2963vh), 14px);
   font-weight: 600;
   line-height: 1.5;
   text-align: center;
 }
 
 .call-target-state {
-  min-height: 420px;
+  min-height: clamp(201.6px, min(21.875vw, 38.8889vh), 420px);
   display: grid;
   place-items: center;
   color: #777;
-  font-size: 18px;
+  font-size: clamp(8.64px, min(.9375vw, 1.6667vh), 18px);
   text-align: center;
 }
 
 @keyframes call-target-reveal {
   from {
     opacity: 0;
-    transform: translateY(22px);
+    transform: translateY(clamp(10.56px, min(1.1458vw, 2.037vh), 22px));
   }
 
   to {
     opacity: 1;
     transform: translateY(0);
+  }
+}
+
+@media (max-width: 820px) {
+  .call-target-page {
+    --call-side-padding: max(16px, min(3.125vw, 5.5556vh));
+  }
+
+  .call-target-list {
+    max-width: calc(
+      var(--call-card-width) + var(--call-card-width) + var(--call-card-gap)
+    );
+  }
+}
+
+@media (max-width: 600px) {
+  .call-target-page {
+    --call-side-padding: 16px;
+    padding-top: clamp(13.44px, min(1.4583vw, 2.5926vh), 28px);
+    padding-bottom: clamp(19.2px, min(2.0833vw, 3.7037vh), 40px);
+  }
+
+  .call-target-heading h1 {
+    font-size: max(26px, clamp(22.08px, min(2.3958vw, 4.2593vh), 46px));
+    line-height: 1.4;
+    white-space: normal;
+  }
+
+  .call-target-list {
+    max-width: var(--call-card-width);
+    margin-top: clamp(13.44px, min(1.4583vw, 2.5926vh), 28px);
+  }
+}
+
+/* At the 964x540 CSS viewport commonly produced by 200% Windows display
+   scaling, the GNB's 96px minimum rounds the exact Figma proportions up by
+   a couple of pixels. Keep the no-scroll contract without moving the cards. */
+@media (max-height: 600px) {
+  .call-target-page {
+    padding-bottom: max(
+      0px,
+      calc(clamp(29.76px, min(3.2292vw, 5.7407vh), 62px) - 2px)
+    );
   }
 }
 
@@ -172,168 +275,5 @@
   .call-target-card,
   .call-target-action > button {
     transition: none;
-  }
-}
-
-@media (max-width: 1300px) {
-  .call-target-list {
-    width: min(100%, 1040px);
-  }
-
-  .call-target-card {
-    width: min(31%, 330px);
-    height: auto;
-    min-height: 490px;
-    flex-basis: min(31%, 330px);
-    padding: 48px 32px 34px;
-  }
-
-  .call-target-avatar {
-    width: min(100%, 238px);
-    height: auto;
-    flex-basis: auto;
-    aspect-ratio: 1;
-  }
-
-  .call-target-card strong {
-    margin-top: 42px;
-    font-size: 42px;
-  }
-}
-
-@media (max-width: 1100px) {
-  .call-target-page {
-    margin-right: -40px;
-    margin-left: -40px;
-    padding-right: 40px;
-    padding-left: 40px;
-  }
-
-  .call-target-list {
-    align-items: stretch;
-  }
-}
-
-@media (max-width: 820px) {
-  .call-target-page {
-    margin: -32px -24px -60px;
-    padding: 42px 24px 60px;
-  }
-
-  .call-target-list {
-    gap: 20px;
-    margin-top: 34px;
-  }
-
-  .call-target-card {
-    width: min(47%, 330px);
-    min-height: 430px;
-    flex-basis: min(47%, 330px);
-  }
-
-  .call-target-card strong {
-    font-size: 38px;
-  }
-}
-
-@media (max-width: 600px) {
-  .call-target-page {
-    margin: -24px -16px -48px;
-    padding: 28px 16px 48px;
-  }
-
-  .call-target-heading h1 {
-    font-size: 28px;
-    line-height: 1.4;
-  }
-
-  .call-target-list {
-    margin-top: 28px;
-  }
-
-  .call-target-card {
-    width: min(370px, 100%);
-    min-height: 0;
-    height: auto;
-    flex-basis: min(370px, 100%);
-    padding: 32px 24px 28px;
-  }
-
-  .call-target-avatar {
-    width: min(272px, 100%);
-    height: auto;
-    aspect-ratio: 1;
-  }
-
-  .call-target-card strong {
-    margin-top: 30px;
-    font-size: 36px;
-  }
-
-  .call-target-action {
-    padding-top: 36px;
-  }
-
-  .call-target-action > button {
-    font-size: 20px;
-  }
-}
-
-/* 200% Windows scaling typically exposes a 960×540 CSS viewport on a
-   1920×1080 display. Keep the full selection path visible at that height. */
-@media (max-height: 700px) and (min-width: 601px) {
-  .call-target-page {
-    min-height: calc(100svh - var(--cmb-gnb-height));
-    padding-top: 18px;
-    padding-bottom: 24px;
-  }
-
-  .call-target-heading h1 {
-    font-size: clamp(26px, 4.2vh, 34px);
-    line-height: 1.25;
-  }
-
-  .call-target-list {
-    gap: clamp(14px, 2vw, 24px);
-    margin-top: 16px;
-  }
-
-  .call-target-card {
-    width: min(27vw, 230px);
-    height: min(43vh, 270px);
-    min-height: 220px;
-    flex-basis: min(27vw, 230px);
-    padding: 18px 20px 16px;
-    border-width: 5px;
-    border-radius: 17px;
-  }
-
-  .call-target-avatar {
-    width: min(25vh, 156px);
-    height: min(25vh, 156px);
-    flex-basis: min(25vh, 156px);
-  }
-
-  .call-target-card strong {
-    margin-top: 14px;
-    font-size: clamp(24px, 4.5vh, 31px);
-    line-height: 1.2;
-  }
-
-  .call-target-action {
-    min-height: 58px;
-    gap: 6px;
-    padding-top: 14px;
-  }
-
-  .call-target-action > button {
-    min-height: 44px;
-    padding: 8px 28px;
-    border-radius: 14px;
-    font-size: 18px;
-  }
-
-  .call-target-error {
-    font-size: 12px;
   }
 }

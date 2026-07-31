@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { Track } from "livekit-client";
 import { useLocation, useNavigate } from "react-router-dom";
 import {
+  CallRoomApiError,
   clearCallSessionStorage,
   endCallRoom,
   readParentCallSession,
@@ -61,6 +62,18 @@ export function CallConnectingPage() {
     try {
       await endCallRoom(callData.session.callRoomId);
     } catch (leaveError) {
+      if (
+        leaveError instanceof CallRoomApiError &&
+        leaveError.status === 401
+      ) {
+        clearCallSessionStorage();
+        // requestApiData already tried refresh + retry. If the refresh
+        // session is also expired, do not leave the user stuck in the room
+        // just because the best-effort end request could not be authorized.
+        navigate(ROUTES.call, { replace: true });
+        return;
+      }
+
       setError(
         leaveError instanceof Error
           ? leaveError.message
@@ -166,7 +179,6 @@ function CallConnectingExperience({
           >
             <CallControlButton
               active={microphone.enabled}
-              hideLabel
               icon={
                 <img
                   alt=""
@@ -180,7 +192,6 @@ function CallConnectingExperience({
             />
             <CallControlButton
               active={camera.enabled}
-              hideLabel
               icon={
                 <img
                   alt=""

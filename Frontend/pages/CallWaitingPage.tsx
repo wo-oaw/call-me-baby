@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import {
+  CallRoomApiError,
   clearCallSessionStorage,
   endCallRoom,
   readParentCallSession,
@@ -45,7 +46,18 @@ export function CallWaitingPage() {
     navigate(ROUTES.home, { replace: true });
   };
 
-  const endCall = () => endCallRoom(callData.session.callRoomId);
+  const endCall = async () => {
+    try {
+      await endCallRoom(callData.session.callRoomId);
+    } catch (endError) {
+      if (endError instanceof CallRoomApiError && endError.status === 401) {
+        clearCallSessionStorage();
+        return;
+      }
+
+      throw endError;
+    }
+  };
 
   return (
     <>

@@ -182,14 +182,16 @@ export function ChildFormPage() {
         aria-labelledby="child-edit-title"
         onMouseDown={(event) => event.stopPropagation()}
       >
-        <header className="child-edit-header">
+        <div className="child-edit-content">
+          <div className="child-edit-intro">
+            <header className="child-edit-header">
           <h1 id="child-edit-title">{isEdit ? "아이 수정하기" : "아이 등록하기"}</h1>
           {isEdit && (
             <button className="child-edit-delete" type="button" onClick={() => setIsDeleteConfirmOpen(true)}>
               삭제
             </button>
           )}
-        </header>
+            </header>
 
         <button className="child-edit-profile-button" type="button" onClick={() => setIsCharacterPickerOpen(true)}>
           <span className="child-edit-profile-image">
@@ -202,9 +204,10 @@ export function ChildFormPage() {
           <span className="child-edit-profile-edit" aria-hidden="true">
             <img src={FIGMA_ASSETS.registerAvatarEdit} alt="" />
           </span>
-        </button>
+            </button>
+          </div>
 
-        <form className="child-edit-form" onSubmit={submit}>
+          <form className="child-edit-form" onSubmit={submit}>
           <label className="child-edit-field">
             <span>아이 이름</span>
             <input
@@ -270,7 +273,8 @@ export function ChildFormPage() {
           <button className="child-edit-submit" type="submit" disabled={!isFormComplete || isSubmitting}>
             {isSubmitting ? "저장 중..." : isEdit ? "수정 완료" : "등록 완료"}
           </button>
-        </form>
+          </form>
+        </div>
       </section>
 
       <CharacterPickerModal
