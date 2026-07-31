@@ -93,7 +93,7 @@ services:
       - callmebaby
 
   interest-ai:
-    image: ${INTEREST_AI_IMAGE:-callmebaby-interest-ai:dev}
+    image: ${INTEREST_AI_IMAGE:?INTEREST_AI_IMAGE is required}
     container_name: callmebaby-interest-ai
     restart: unless-stopped
     depends_on:
