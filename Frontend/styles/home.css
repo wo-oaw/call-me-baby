@@ -1,5 +1,5 @@
 .app-shell.app-shell-home {
-  min-height: 100dvh;
+  min-height: var(--member-viewport-height, 100dvh);
   overflow-x: clip;
   background: var(--onboarding-ivory);
 }
@@ -36,13 +36,17 @@
   display: grid;
   align-items: center;
   width: 100%;
-  min-height: calc(100dvh - var(--figma-header-height));
+  min-height: calc(
+    var(--member-viewport-height, 100dvh) - var(--figma-header-height)
+  );
   padding: clamp(20px, 3vh, 48px) clamp(24px, 3.125vw, 60px);
   background: var(--onboarding-ivory);
 }
 
 .app-shell-home .app-body {
-  min-height: calc(100dvh - var(--figma-header-height));
+  min-height: calc(
+    var(--member-viewport-height, 100dvh) - var(--figma-header-height)
+  );
   background: var(--onboarding-ivory);
 }
 
