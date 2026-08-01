@@ -1017,7 +1017,10 @@ export const DrawingBoard = forwardRef<DrawingBoardHandle, DrawingBoardProps>(
   useImperativeHandle(ref, () => ({ saveIfNeeded }), [saveIfNeeded]);
 
   return (
-    <div className="call-drawing-layout" hidden={hidden}>
+    <div
+      className={`call-drawing-layout${conversationPetOpen ? " is-pet-open" : " is-pet-closed"}`}
+      hidden={hidden}
+    >
       <aside aria-label="통화 참가자와 그림판 작업" className="call-drawing-sidebar">
         <div className="call-drawing-participants">
           <MiniVideoTile
@@ -1035,32 +1038,12 @@ export const DrawingBoard = forwardRef<DrawingBoardHandle, DrawingBoardProps>(
           />
         </div>
 
-        {viewerRole === "PARENT" && (
-          <div className="call-drawing-side-actions">
-            <button
-              aria-label="그림 저장"
-              className="call-drawing-side-button"
-              disabled={saveStatus === "saving"}
-              onClick={() => {
-                void saveDrawing().catch(() => undefined);
-              }}
-              title="그림 저장"
-              type="button"
-            >
-              <img alt="" src={saveIcon} />
-              <span className="call-drawing-save-label">
-                {saveStatus === "saving" ? "저장 중" : "그림 저장"}
-              </span>
-            </button>
-          </div>
-        )}
       </aside>
 
       <section
         aria-label="함께 그리는 그림판"
-        className={`call-drawing-board${conversationPetOpen ? " is-pet-open" : " is-pet-closed"}`}
+        className="call-drawing-board"
       >
-        <div className="call-mode-pet-overlay">{conversationPet}</div>
         <FloatingPanel
           className="call-drawing-toolbar"
           contained
@@ -1132,6 +1115,20 @@ export const DrawingBoard = forwardRef<DrawingBoardHandle, DrawingBoardProps>(
                   onClick={redo}
                 />
                 <ToolButton icon={clearIcon} label="전체 지우기" onClick={clearCanvas} />
+                {viewerRole === "PARENT" && (
+                  <button
+                    aria-label={saveStatus === "saving" ? "그림 저장 중" : "그림 저장"}
+                    className="call-drawing-tool call-drawing-save-tool"
+                    disabled={saveStatus === "saving"}
+                    onClick={() => {
+                      void saveDrawing().catch(() => undefined);
+                    }}
+                    title={saveStatus === "saving" ? "그림 저장 중" : "그림 저장"}
+                    type="button"
+                  >
+                    <img alt="" src={saveIcon} />
+                  </button>
+                )}
               </div>
             </div>
           </div>
@@ -1186,6 +1183,14 @@ export const DrawingBoard = forwardRef<DrawingBoardHandle, DrawingBoardProps>(
           </div>
         </div>
       </section>
+
+      <aside
+        aria-hidden={!conversationPetOpen}
+        aria-label="대화 주제 추천"
+        className="call-drawing-pet-rail"
+      >
+        <div className="call-mode-pet-overlay">{conversationPet}</div>
+      </aside>
     </div>
   );
   },
