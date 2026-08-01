@@ -835,15 +835,16 @@
 }
 
 .diary-drawing-baby {
-  width: clamp(250px, 21vw, 300px);
+  width: clamp(170px, 14vw, 200px);
   height: auto;
   display: block;
   position: absolute;
-  left: 8px;
-  bottom: -58px;
+  left: 50%;
+  bottom: -76px;
   z-index: 4;
   pointer-events: none;
   filter: drop-shadow(0 10px 12px rgba(92, 70, 40, .13));
+  transform: translateX(-50%);
 }
 
 .diary-detail-writing {
@@ -1151,7 +1152,7 @@
   }
 
   .diary-drawing-baby {
-    left: 16px;
+    width: 190px;
   }
 
   .diary-memo-index {
