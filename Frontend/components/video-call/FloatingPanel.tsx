@@ -27,6 +27,7 @@ type StoredPanelState = {
 type FloatingPanelProps = {
   children: ReactNode;
   className?: string;
+  contained?: boolean;
   defaultBottom?: number;
   defaultSize?: PanelSize;
   label: string;
@@ -93,6 +94,7 @@ function isInteractiveTarget(target: EventTarget | null) {
 export function FloatingPanel({
   children,
   className = "",
+  contained = false,
   defaultBottom = 20,
   defaultSize,
   label,
@@ -144,6 +146,8 @@ export function FloatingPanel({
   }, [getDefaultPosition, getRenderedSize, setPosition]);
 
   useLayoutEffect(() => {
+    if (contained) return;
+
     const stored = readStoredState(storageKey);
     const measured = getRenderedSize();
     const useNarrowPlacement =
@@ -159,9 +163,12 @@ export function FloatingPanel({
     narrowTop,
     setPosition,
     storageKey,
+    contained,
   ]);
 
   useEffect(() => {
+    if (contained) return;
+
     if (!position) return;
     try {
       window.sessionStorage.setItem(
@@ -171,7 +178,7 @@ export function FloatingPanel({
     } catch {
       // 저장 공간을 사용할 수 없어도 현재 통화의 드래그는 계속 동작합니다.
     }
-  }, [position, storageKey]);
+  }, [contained, position, storageKey]);
 
   useEffect(() => {
     const keepInsideViewport = () => {
@@ -190,7 +197,7 @@ export function FloatingPanel({
 
     window.addEventListener("resize", keepInsideViewport);
     return () => window.removeEventListener("resize", keepInsideViewport);
-  }, [getDefaultPosition, getRenderedSize, narrowTop, setPosition]);
+  }, [contained, getDefaultPosition, getRenderedSize, narrowTop, setPosition]);
 
   const startDrag = (event: PointerEvent<HTMLDivElement>) => {
     if (
@@ -256,20 +263,22 @@ export function FloatingPanel({
   };
 
   const style: CSSProperties = {
-    ...(position
+    ...(!contained && position
       ? { left: position.x, top: position.y }
-      : {
-          bottom: defaultBottom,
-          left: "50%",
-          transform: "translateX(-50%)",
-        }),
-    ...(defaultSize ? clampSize(defaultSize) : {}),
+      : !contained
+        ? {
+            bottom: defaultBottom,
+            left: "50%",
+            transform: "translateX(-50%)",
+          }
+        : {}),
+    ...(!contained && defaultSize ? clampSize(defaultSize) : {}),
   };
 
   return (
     <div
       aria-label={`${label} 위치 이동 영역`}
-      className={`call-floating-panel${position ? " is-ready" : ""}${dragging ? " is-dragging" : ""}${className ? ` ${className}` : ""}`}
+      className={`call-floating-panel${position || contained ? " is-ready" : ""}${contained ? " is-contained" : ""}${dragging ? " is-dragging" : ""}${className ? ` ${className}` : ""}`}
       data-floating-panel={storageKey}
       onDoubleClick={(event) => {
         if (!isInteractiveTarget(event.target)) resetPlacement();
