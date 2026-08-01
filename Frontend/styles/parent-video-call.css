@@ -1069,9 +1069,8 @@
   overflow: hidden;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: minmax(0, 1fr) auto;
-  row-gap: 8px;
-  padding: clamp(8px, 0.8vw, 14px);
+  grid-template-rows: minmax(0, 1fr);
+  padding: clamp(5px, 0.5vw, 8px);
   border: 2px solid rgba(255, 197, 5, 0.22);
   border-radius: 22px;
   background: #f6f2eb;
@@ -1079,20 +1078,20 @@
 }
 
 .call-drawing-toolbar {
-  width: min(760px, calc(100% - 24px));
+  width: max-content;
+  max-width: calc(100% - 16px);
   height: auto;
   min-width: 0;
   min-height: 0;
-  position: relative;
+  position: absolute;
   top: auto;
   right: auto;
-  bottom: auto;
-  left: auto;
+  bottom: clamp(10px, 1.2vw, 18px);
+  left: 50%;
   grid-column: 1;
-  grid-row: 2;
   justify-self: center;
   z-index: 71;
-  padding: 8px 10px;
+  padding: 4px 6px;
   border: 1px solid #e7e3dc;
   border-radius: 16px;
   background: rgba(255, 255, 255, 0.94);
@@ -1100,35 +1099,36 @@
     0 0 0 1px rgba(36, 38, 41, 0.03),
     0 10px 30px rgba(32, 30, 28, 0.18);
   backdrop-filter: blur(12px);
-  transform: none;
+  transform: translateX(-50%);
 }
 
 .call-drawing-toolbar > .call-floating-panel-content {
-  overflow: auto;
-  border-radius: 12px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  border-radius: 10px;
   scrollbar-width: thin;
 }
 
 .call-drawing-toolbar-content {
-  min-width: max-content;
-  min-height: 100%;
-  display: grid;
-  grid-template-rows: minmax(36px, auto) minmax(42px, auto);
-  align-content: center;
-  gap: 4px;
+  width: max-content;
+  min-width: 100%;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
 
 .call-drawing-tool {
-  width: 40px;
-  min-width: 40px;
-  height: 40px;
-  min-height: 40px;
+  width: 32px;
+  min-width: 32px;
+  height: 32px;
+  min-height: 32px;
   display: grid;
   place-items: center;
   align-content: center;
   padding: 4px;
   border: 1px solid transparent;
-  border-radius: 10px;
+  border-radius: 8px;
   color: #5e5c58;
   transition-property: background, border-color, opacity, transform;
   transition-duration: 140ms;
@@ -1152,8 +1152,8 @@
 }
 
 .call-drawing-tool img {
-  width: 24px;
-  height: 24px;
+  width: 20px;
+  height: 20px;
   object-fit: contain;
 }
 
@@ -1168,8 +1168,8 @@
 }
 
 .call-drawing-save-tool img {
-  width: 22px;
-  height: 22px;
+  width: 20px;
+  height: 20px;
 }
 
 .call-drawing-bottom-controls,
@@ -1181,10 +1181,10 @@
 
 .call-drawing-bottom-controls {
   max-width: 100%;
-  gap: 5px;
-  padding: 5px 2px 0;
-  overflow-x: auto;
-  border-top: 1px solid #e5e0d8;
+  gap: 4px;
+  padding: 0;
+  overflow: visible;
+  border-top: 0;
   scrollbar-width: thin;
 }
 
@@ -1200,13 +1200,13 @@
 }
 
 .call-drawing-widths button {
-  width: 40px;
-  min-width: 40px;
-  height: 40px;
+  width: 30px;
+  min-width: 30px;
+  height: 30px;
   display: grid;
   place-items: center;
   border: 2px solid transparent;
-  border-radius: 9px;
+  border-radius: 8px;
   transition-property: background, border-color, box-shadow, transform;
   transition-duration: 140ms;
 }
@@ -1230,11 +1230,11 @@
 
 .call-drawing-colors button {
   --drawing-color: #242629;
-  width: 36px;
-  height: 36px;
+  width: 26px;
+  height: 26px;
   position: relative;
   flex: 0 0 auto;
-  border: 3px solid #fff;
+  border: 2px solid #fff;
   border-radius: 50%;
   background: var(--drawing-color);
   box-shadow: 0 0 0 1px #dedbd5;
@@ -1242,8 +1242,9 @@
 
 .call-drawing-colors {
   justify-content: center;
-  padding: 2px;
-  overflow-x: auto;
+  flex: 0 1 auto;
+  padding: 1px;
+  overflow: visible;
   scrollbar-width: thin;
 }
 
@@ -1254,23 +1255,73 @@
 
 .call-drawing-toolbar-divider {
   width: 1px;
-  height: 30px;
+  height: 24px;
   flex: 0 0 auto;
-  margin: 0 4px;
+  margin: 0 2px;
   background: #e5e0d8;
 }
 
 .call-drawing-canvas-stage {
   width: 100%;
-  height: auto;
+  height: 100%;
   min-height: 0;
   container-type: size;
   display: grid;
   place-items: center;
   overflow: hidden;
-  padding: 8px;
+  padding: clamp(4px, 0.4vw, 8px);
   background: #eee8dd;
   border-radius: 14px;
+}
+
+@media (max-width: 1080px) {
+  .call-drawing-toolbar {
+    padding: 3px 4px;
+  }
+
+  .call-drawing-toolbar-content {
+    gap: 3px;
+  }
+
+  .call-drawing-colors,
+  .call-drawing-widths,
+  .call-drawing-actions {
+    gap: 2px;
+  }
+
+  .call-drawing-colors button {
+    width: 20px;
+    height: 20px;
+    border-width: 1px;
+  }
+
+  .call-drawing-widths button,
+  .call-drawing-tool {
+    width: 26px;
+    min-width: 26px;
+    height: 26px;
+    min-height: 26px;
+    border-radius: 7px;
+  }
+
+  .call-drawing-tool img {
+    width: 17px;
+    height: 17px;
+  }
+
+  .call-drawing-save-tool {
+    margin-left: 2px;
+  }
+
+  .call-drawing-save-tool img {
+    width: 17px;
+    height: 17px;
+  }
+
+  .call-drawing-toolbar-divider {
+    height: 20px;
+    margin: 0 1px;
+  }
 }
 
 .call-drawing-canvas-wrap {
