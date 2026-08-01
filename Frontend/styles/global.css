@@ -783,7 +783,7 @@ html:has(.child-register-backdrop) {
   display: block;
   object-fit: contain;
   object-position: center bottom;
-  transform: translateX(-46%);
+  transform: translateX(-60%);
 }
 .login-panel { display: flex; flex-direction: column; justify-content: center; width: min(100%, 420px); padding: 60px 40px; margin: 0 auto; }
 .login-brand { display: block; cursor: pointer; }
@@ -3942,9 +3942,9 @@ body,
 
 .legal-modal-introduction {
   margin-bottom: 26px;
-  padding: 18px 20px;
-  border-radius: 14px;
-  background: var(--color-vanilla-cream);
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
   font-weight: 600;
   line-height: 1.6;
   white-space: pre-line;
