@@ -840,7 +840,7 @@
   display: block;
   position: absolute;
   left: 50%;
-  bottom: 14px;
+  bottom: -18px;
   z-index: 4;
   pointer-events: none;
   filter: drop-shadow(0 10px 12px rgba(92, 70, 40, .13));
