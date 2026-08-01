@@ -12,6 +12,7 @@ import { ErrorState } from "../components/common/ErrorState";
 import { Loading } from "../components/common/Loading";
 import { DiaryImage } from "../components/diary/DiaryImage";
 import { ROUTES } from "../constants/routes";
+import diaryPencilCharacters from "../assets/video-call/post-call/character-v2.png";
 import {
   diaryBody,
   formatCallDuration,
@@ -234,10 +235,17 @@ export function DiaryDetailPage() {
               </div>
             )}
             {!isMemoFirst && activePage === "diary" && (
-              <span className="diary-pencil-cluster" aria-hidden="true">
-                <i className="diary-color-pencil diary-color-pencil-yellow" />
-                <i className="diary-color-pencil diary-color-pencil-pink" />
-                <i className="diary-color-pencil diary-color-pencil-blue" />
+              <span className="diary-pencil-decoration" aria-hidden="true">
+                <span className="diary-pencil-cluster">
+                  <i className="diary-color-pencil diary-color-pencil-yellow" />
+                  <i className="diary-color-pencil diary-color-pencil-pink" />
+                  <i className="diary-color-pencil diary-color-pencil-blue" />
+                </span>
+                <img
+                  className="diary-pencil-character"
+                  src={diaryPencilCharacters}
+                  alt=""
+                />
               </span>
             )}
           </section>
