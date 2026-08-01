@@ -6,7 +6,7 @@ import {
   replaceChildInterests,
   type InterestOption,
 } from "../../api/children";
-import postCallCharacter from "../../assets/video-call/post-call/character-v2.png";
+import postCallCharacter from "../../assets/video-call/post-call/character-v3.png";
 import closeIcon from "../../assets/video-call/post-call/close.svg";
 import memoSavedImage from "../../assets/video-call/post-call/memo-saved.webp";
 import searchIcon from "../../assets/video-call/post-call/search.svg";
