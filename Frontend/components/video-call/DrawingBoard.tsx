@@ -1063,8 +1063,8 @@ export const DrawingBoard = forwardRef<DrawingBoardHandle, DrawingBoardProps>(
         <div className="call-mode-pet-overlay">{conversationPet}</div>
         <FloatingPanel
           className="call-drawing-toolbar"
-          defaultBottom={96}
-          defaultSize={{ height: 154, width: 760 }}
+          contained
+          defaultSize={{ height: 112, width: 760 }}
           label="그림 팔레트"
           storageKey="callmebaby-drawing-palette"
         >
