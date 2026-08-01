@@ -13,10 +13,12 @@ import {
   type DiarySummary,
 } from "../api/diaries";
 import { useAuth } from "../auth/AuthContext";
+import { Button } from "../components/common/Button";
 import { DiaryCard } from "../components/common/DiaryCard";
 import { EmptyState } from "../components/common/EmptyState";
 import { ErrorState } from "../components/common/ErrorState";
 import { Loading } from "../components/common/Loading";
+import { FIGMA_ASSETS } from "../constants/figmaAssets";
 import { ROUTES } from "../constants/routes";
 
 const weekDays = ["일", "월", "화", "수", "목", "금", "토"];
@@ -443,18 +445,30 @@ export function DiaryPage() {
               />
             ))}
           </div>
+        ) : diaryItems.length === 0 ? (
+          <section
+            className="diary-empty-card"
+            aria-labelledby="diary-empty-title"
+          >
+            <img
+              className="diary-empty-illustration"
+              src={FIGMA_ASSETS.childrenEmptyIllustration}
+              alt="영상통화 화면에서 함께 그림을 그리고 있는 여우와 토끼"
+            />
+            <h2 id="diary-empty-title">아직 저장된 그림일기가 없어요</h2>
+            <p>영상통화를 하고 첫 그림일기를 만들어보세요!</p>
+            <Button
+              className="diary-empty-action"
+              to={ROUTES.call}
+              size="large"
+            >
+              영상통화 하기
+            </Button>
+          </section>
         ) : (
           <EmptyState
-            title={
-              diaryItems.length === 0
-                ? "아직 저장된 그림일기가 없어요."
-                : "선택한 날짜에는 그림일기가 없어요."
-            }
-            description={
-              diaryItems.length === 0
-                ? "영상통화를 하고 첫 그림일기를 만들어보세요!"
-                : "다른 아이나 날짜를 선택해보세요."
-            }
+            title="선택한 날짜에는 그림일기가 없어요."
+            description="다른 아이나 날짜를 선택해보세요."
           />
         )}
       </section>
