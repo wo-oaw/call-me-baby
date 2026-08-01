@@ -300,7 +300,7 @@ export function ParentVideoCallExperience({
   const [duration, setDuration] = useState(0);
   const [isSpeakerEnabled, setIsSpeakerEnabled] = useState(true);
   const [mode, setMode] = useState<CallMode>("call");
-  const [petOpen, setPetOpen] = useState(isParentViewer);
+  const [petOpen, setPetOpen] = useState(false);
   const [topicIndex, setTopicIndex] = useState(0);
   const [stickers, setStickers] = useState<PlacedSticker[]>([]);
   const [endCallPending, setEndCallPending] = useState(false);
