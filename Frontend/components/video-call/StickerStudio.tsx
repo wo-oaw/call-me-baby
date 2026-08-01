@@ -217,7 +217,7 @@ export function StickerStudio({
   const stickerBroadcastTimerRef = useRef<number | null>(null);
   const [selectedOption, setSelectedOption] = useState<StickerOption>(STICKER_OPTIONS[0]);
   const [selectedStickerId, setSelectedStickerId] = useState<string | null>(
-    stickers[stickers.length - 1]?.id ?? null,
+    null,
   );
   const [hintVisible, setHintVisible] = useState(true);
   const hasPlacedSticker = stickers.length > 0;
@@ -298,7 +298,7 @@ export function StickerStudio({
     const next = [...stickersRef.current, sticker];
     stickersRef.current = next;
     onChange(next);
-    setSelectedStickerId(sticker.id);
+    setSelectedStickerId(null);
     onBroadcast({ type: "sticker", sticker, committed: true });
   };
 
