@@ -834,92 +834,16 @@
   font-size: clamp(16px, 1.3vw, 20px);
 }
 
-.diary-pencil-decoration {
-  width: 270px;
-  height: 86px;
-  position: absolute;
-  left: 18px;
-  bottom: -8px;
-  z-index: 4;
-  pointer-events: none;
-}
-
-.diary-pencil-cluster {
-  width: 132px;
-  height: 60px;
-  position: absolute;
-  left: 0;
-  bottom: 0;
-  opacity: 1;
-  filter: drop-shadow(0 8px 8px rgba(92, 70, 40, .12));
-  transform: rotate(4deg) scaleX(-1);
-  transform-origin: center;
-}
-
-.diary-pencil-character {
-  width: 108px;
+.diary-drawing-baby {
+  width: clamp(250px, 21vw, 300px);
   height: auto;
   display: block;
   position: absolute;
-  left: 136px;
-  bottom: -3px;
-  filter: drop-shadow(0 8px 10px rgba(92, 70, 40, .14));
-}
-
-.diary-color-pencil {
-  --pencil-color: var(--cmb-brand-primary);
-  width: 104px;
-  height: 11px;
-  position: absolute;
-  left: 12px;
-  border: 1px solid rgba(112, 87, 44, .18);
-  border-radius: 4px 2px 2px 4px;
-  background:
-    linear-gradient(180deg, rgba(255,255,255,.62) 0 28%, transparent 30% 72%, rgba(91,66,36,.08) 74%),
-    var(--pencil-color);
-  box-shadow: 0 2px 4px rgba(92, 70, 40, .12);
-  transform-origin: left center;
-}
-
-.diary-color-pencil::before {
-  content: "";
-  position: absolute;
-  top: -1px;
-  right: -22px;
-  border-top: 6px solid transparent;
-  border-bottom: 6px solid transparent;
-  border-left: 22px solid #e8cfaa;
-}
-
-.diary-color-pencil::after {
-  content: "";
-  position: absolute;
-  top: 3px;
-  right: -23px;
-  z-index: 1;
-  border-top: 3px solid transparent;
-  border-bottom: 3px solid transparent;
-  border-left: 9px solid #6d5b49;
-}
-
-.diary-color-pencil-yellow {
-  top: 3px;
-  --pencil-color: #f3c83b;
-  transform: rotate(7deg);
-}
-
-.diary-color-pencil-pink {
-  top: 21px;
-  left: 0;
-  --pencil-color: #efa3ae;
-  transform: rotate(-3deg);
-}
-
-.diary-color-pencil-blue {
-  top: 39px;
-  left: 18px;
-  --pencil-color: #91c9d9;
-  transform: rotate(4deg);
+  left: 8px;
+  bottom: -58px;
+  z-index: 4;
+  pointer-events: none;
+  filter: drop-shadow(0 10px 12px rgba(92, 70, 40, .13));
 }
 
 .diary-detail-writing {
@@ -1226,7 +1150,7 @@
     justify-self: center;
   }
 
-  .diary-pencil-decoration {
+  .diary-drawing-baby {
     left: 16px;
   }
 
@@ -1306,7 +1230,7 @@
     min-height: 0;
   }
 
-  .diary-pencil-decoration {
+  .diary-drawing-baby {
     display: none;
   }
 
