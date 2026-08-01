@@ -198,11 +198,6 @@ export function DiaryDetailPage() {
               {formatDiaryDate(diary.diaryDate, diary.callStartedAt)}
             </strong>
           </div>
-          <span className="diary-pencil-cluster" aria-hidden="true">
-            <i className="diary-color-pencil diary-color-pencil-yellow" />
-            <i className="diary-color-pencil diary-color-pencil-pink" />
-            <i className="diary-color-pencil diary-color-pencil-blue" />
-          </span>
         </section>
 
         {!isDrawingOnly && (
@@ -237,6 +232,13 @@ export function DiaryDetailPage() {
                   ))}
                 </div>
               </div>
+            )}
+            {!isMemoFirst && activePage === "diary" && (
+              <span className="diary-pencil-cluster" aria-hidden="true">
+                <i className="diary-color-pencil diary-color-pencil-yellow" />
+                <i className="diary-color-pencil diary-color-pencil-pink" />
+                <i className="diary-color-pencil diary-color-pencil-blue" />
+              </span>
             )}
           </section>
         )}
