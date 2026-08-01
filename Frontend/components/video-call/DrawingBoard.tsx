@@ -1047,7 +1047,7 @@ export const DrawingBoard = forwardRef<DrawingBoardHandle, DrawingBoardProps>(
         <FloatingPanel
           className="call-drawing-toolbar"
           contained
-          defaultSize={{ height: 112, width: 760 }}
+          defaultSize={{ height: 48, width: 640 }}
           label="그림 팔레트"
           storageKey="callmebaby-drawing-palette"
         >
