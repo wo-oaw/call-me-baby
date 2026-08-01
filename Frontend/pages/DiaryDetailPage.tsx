@@ -12,7 +12,7 @@ import { ErrorState } from "../components/common/ErrorState";
 import { Loading } from "../components/common/Loading";
 import { DiaryImage } from "../components/diary/DiaryImage";
 import { ROUTES } from "../constants/routes";
-import diaryDrawingBaby from "../src/assets/drawing/drawing-baby.png";
+import diaryDrawingBaby from "../src/assets/drawing/drawing-baby-size.png";
 import {
   diaryBody,
   formatCallDuration,
