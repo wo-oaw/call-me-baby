@@ -79,6 +79,12 @@ type CallModeMessage =
     };
 
 const CALL_MODE_DATA_TOPIC = "callmebaby-call-mode";
+const CALL_PROFILE_DATA_TOPIC = "callmebaby-call-profile";
+
+type CallProfileMessage = {
+  type: "child-profile";
+  profileImage: string | null;
+};
 
 function isCallMode(value: unknown): value is CallMode {
   return value === "call" || value === "drawing" || value === "stickers";
@@ -291,12 +297,15 @@ export function ParentVideoCallExperience({
   const remoteName = isParentViewer ? activeChildName : parentName.trim() || "부모님";
   const remoteTarget: StickerTarget = isParentViewer ? "child" : "parent";
   const localTarget: StickerTarget = isParentViewer ? "parent" : "child";
+  const [sharedChildProfileImage, setSharedChildProfileImage] = useState(
+    childProfileImage,
+  );
   const remoteProfileImage = isParentViewer
-    ? childProfileImage
+    ? sharedChildProfileImage
     : parentProfileImage;
   const localProfileImage = isParentViewer
     ? parentProfileImage
-    : childProfileImage;
+    : sharedChildProfileImage;
   const [duration, setDuration] = useState(0);
   const [isSpeakerEnabled, setIsSpeakerEnabled] = useState(true);
   const [mode, setMode] = useState<CallMode>("call");
@@ -335,6 +344,72 @@ export function ParentVideoCallExperience({
         : quality === LiveKitConnectionQuality.Good
         ? "good"
         : "excellent";
+
+  useEffect(() => {
+    setSharedChildProfileImage(childProfileImage);
+  }, [childProfileImage]);
+
+  useEffect(() => {
+    const sendChildProfile = () => {
+      if (!isParentViewer || !childProfileImage) return;
+
+      const message: CallProfileMessage = {
+        type: "child-profile",
+        profileImage: childProfileImage,
+      };
+      const payload = new TextEncoder().encode(JSON.stringify(message));
+      void room.localParticipant
+        .publishData(payload, {
+          reliable: true,
+          topic: CALL_PROFILE_DATA_TOPIC,
+        })
+        .catch(() => {
+          // 아이가 다시 연결되면 아래 동기화 이벤트에서 프로필을 재전송합니다.
+        });
+    };
+
+    const handleProfileData = (
+      payload: Uint8Array,
+      _participant?: unknown,
+      _kind?: unknown,
+      topic?: string,
+    ) => {
+      if (isParentViewer || topic !== CALL_PROFILE_DATA_TOPIC) return;
+
+      try {
+        const message = JSON.parse(
+          new TextDecoder().decode(payload),
+        ) as Partial<CallProfileMessage>;
+        if (
+          message.type === "child-profile" &&
+          typeof message.profileImage === "string" &&
+          message.profileImage.length > 0
+        ) {
+          setSharedChildProfileImage(message.profileImage);
+        }
+      } catch {
+        // 알 수 없는 프로필 메시지는 무시합니다.
+      }
+    };
+
+    room.on(RoomEvent.DataReceived, handleProfileData);
+    room.on(RoomEvent.Connected, sendChildProfile);
+    room.on(RoomEvent.ParticipantConnected, sendChildProfile);
+    room.on(RoomEvent.Reconnected, sendChildProfile);
+    const retryTimers = isParentViewer
+      ? [0, 400, 1200].map((delay) =>
+          window.setTimeout(sendChildProfile, delay),
+        )
+      : [];
+
+    return () => {
+      retryTimers.forEach((timer) => window.clearTimeout(timer));
+      room.off(RoomEvent.DataReceived, handleProfileData);
+      room.off(RoomEvent.Connected, sendChildProfile);
+      room.off(RoomEvent.ParticipantConnected, sendChildProfile);
+      room.off(RoomEvent.Reconnected, sendChildProfile);
+    };
+  }, [childProfileImage, isParentViewer, room]);
 
   const sendModeMessage = useCallback(
     (message: CallModeMessage) => {
