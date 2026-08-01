@@ -18,8 +18,8 @@ import {
   formatDiaryDate,
 } from "../utils/diaryFormat";
 
-const MANUSCRIPT_COLUMNS = 20;
-const MANUSCRIPT_MIN_ROWS = 16;
+const MANUSCRIPT_COLUMNS = 14;
+const MANUSCRIPT_MIN_ROWS = 9;
 
 function createManuscriptCells(story: string) {
   const characters = Array.from(story.replace(/\r?\n/g, " "));
