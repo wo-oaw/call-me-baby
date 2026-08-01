@@ -12,6 +12,7 @@ import { ParentVideoCallExperience } from "./ParentVideoCallPage";
 type ChildCallPageProps = {
   session: GuestCallSession;
   childName: string;
+  childProfileImage?: string | null;
   parentName?: string;
   onEnd: () => void;
 };
@@ -19,6 +20,7 @@ type ChildCallPageProps = {
 export function ChildCallPage({
   session,
   childName,
+  childProfileImage = null,
   parentName,
   onEnd,
 }: ChildCallPageProps) {
@@ -44,6 +46,7 @@ export function ChildCallPage({
       >
         <ChildCallExperience
           childName={childName}
+          childProfileImage={childProfileImage}
           onEnd={onEnd}
           onError={(livekitError) => setError(livekitError.message)}
           parentName={parentName}
@@ -56,6 +59,7 @@ export function ChildCallPage({
 
 function ChildCallExperience({
   childName,
+  childProfileImage,
   parentName,
   onEnd,
   onError,
@@ -126,6 +130,7 @@ function ChildCallExperience({
   return (
     <ParentVideoCallExperience
       childName={childName}
+      childProfileImage={childProfileImage}
       onEnd={finishCall}
       onError={onError}
       parentName={parentName}

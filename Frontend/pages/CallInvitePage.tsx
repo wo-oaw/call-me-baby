@@ -113,6 +113,7 @@ export function CallInvitePage() {
     return (
       <ChildCallPage
         childName={invite.childName ?? "아이"}
+        childProfileImage={invite.childProfileImage ?? null}
         onEnd={() => {
           clearCallSessionStorage();
           setSession(null);
