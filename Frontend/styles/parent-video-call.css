@@ -200,6 +200,26 @@
   --parent-call-video-aspect: 16 / 9;
 }
 
+/* Keep every feature surface on the same motion language as the compact
+   camera/pet layout: a short, interruptible-feeling scale and fade. */
+.parent-video-call-page.is-call-mode > .parent-call-main-layout,
+.parent-video-call-page.is-drawing-mode > .call-drawing-layout,
+.parent-video-call-page.is-stickers-mode > .call-sticker-layout {
+  animation: call-feature-surface-enter 300ms cubic-bezier(0.2, 0, 0, 1) both;
+  transform-origin: right bottom;
+}
+
+@keyframes call-feature-surface-enter {
+  from {
+    opacity: 0;
+    transform: translate(10px, 8px) scale(0.975);
+  }
+  to {
+    opacity: 1;
+    transform: translate(0, 0) scale(1);
+  }
+}
+
 .parent-call-side-column {
   width: 31%;
   height: 100%;
@@ -275,6 +295,24 @@
 .parent-call-livekit-slot {
   position: absolute;
   inset: 0;
+}
+
+.livekit-video-surface > video,
+.livekit-video-surface > .livekit-video-fallback {
+  animation: call-media-surface-enter 220ms cubic-bezier(0.2, 0, 0, 1) both;
+}
+
+@keyframes call-media-surface-enter {
+  from {
+    opacity: 0;
+    filter: blur(4px);
+    transform: scale(0.985);
+  }
+  to {
+    opacity: 1;
+    filter: blur(0);
+    transform: scale(1);
+  }
 }
 
 .parent-call-video-placeholder,
@@ -875,11 +913,15 @@
   min-height: 0;
   position: relative;
   display: grid;
+  --call-drawing-layout-gap: clamp(10px, 1.1vw, 20px);
   grid-template-columns:
     clamp(208px, 22vw, 250px)
     minmax(0, 1fr)
     clamp(220px, 22vw, 300px);
-  gap: clamp(10px, 1.1vw, 20px);
+  gap: var(--call-drawing-layout-gap);
+  transition-property: grid-template-columns;
+  transition-duration: 300ms;
+  transition-timing-function: cubic-bezier(0.2, 0, 0, 1);
 }
 
 .call-drawing-layout[hidden] {
@@ -889,7 +931,8 @@
 .call-drawing-layout.is-pet-closed {
   grid-template-columns:
     clamp(208px, 22vw, 250px)
-    minmax(0, 1fr);
+    minmax(0, 1fr)
+    minmax(0, 0px);
 }
 
 .call-mode-pet-overlay {
@@ -940,10 +983,25 @@
   min-height: 0;
   position: relative;
   z-index: 10;
+  overflow: hidden;
+  opacity: 1;
+  filter: blur(0);
+  transform: translate(0, 0) scale(1);
+  transform-origin: right bottom;
+  margin-left: 0;
+  transition-property: margin-left, opacity, filter, transform, visibility;
+  transition-duration: 180ms;
+  transition-timing-function: ease-out;
 }
 
 .call-drawing-layout.is-pet-closed .call-drawing-pet-rail {
-  display: none;
+  visibility: hidden;
+  opacity: 0;
+  filter: blur(4px);
+  margin-left: calc(-1 * var(--call-drawing-layout-gap));
+  transform: translate(8px, 6px) scale(0.98);
+  pointer-events: none;
+  transition-duration: 120ms;
 }
 
 .call-drawing-pet-rail > .call-mode-pet-overlay {
@@ -1477,14 +1535,23 @@
   grid-template-rows: minmax(0, 1fr) 84px;
   align-content: stretch;
   gap: 12px;
+  transition-property: grid-template-columns;
+  transition-duration: 300ms;
+  transition-timing-function: cubic-bezier(0.2, 0, 0, 1);
 }
 
 .call-sticker-layout.is-pet-closed {
-  grid-template-columns: minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 0px);
 }
 
 .call-sticker-layout.is-pet-closed > .call-mode-pet-overlay {
-  display: none;
+  visibility: hidden;
+  opacity: 0;
+  filter: blur(4px);
+  margin-left: -12px;
+  transform: translate(8px, 6px) scale(0.98);
+  pointer-events: none;
+  transition-duration: 120ms;
 }
 
 .call-sticker-hint {
@@ -1592,6 +1659,15 @@
   grid-row: 1;
   align-self: stretch;
   pointer-events: none;
+  overflow: hidden;
+  opacity: 1;
+  filter: blur(0);
+  transform: translate(0, 0) scale(1);
+  transform-origin: right bottom;
+  margin-left: 0;
+  transition-property: margin-left, opacity, filter, transform, visibility;
+  transition-duration: 180ms;
+  transition-timing-function: ease-out;
 }
 
 .call-sticker-layout > .call-mode-pet-overlay > .conversation-pet-panel {
@@ -2680,6 +2756,15 @@
     grid-template-rows: auto;
   }
 
+  .call-sticker-layout.is-pet-closed {
+    grid-template-columns: 1fr;
+  }
+
+  .call-drawing-layout.is-pet-closed .call-drawing-pet-rail,
+  .call-sticker-layout.is-pet-closed > .call-mode-pet-overlay {
+    margin-left: 0;
+  }
+
   .call-sticker-layout.is-pet-open .call-sticker-video-grid {
     grid-column: 1 / -1;
   }
@@ -2969,6 +3054,10 @@
   .call-drawing-side-button,
   .call-drawing-save-toast,
   .call-sticker-palette button,
+  .call-drawing-layout,
+  .call-drawing-pet-rail,
+  .call-sticker-layout,
+  .call-sticker-layout > .call-mode-pet-overlay,
   .post-call-actions button,
   .interest-picker footer button,
   .post-call-saved-content button {
@@ -2977,7 +3066,12 @@
 
   .post-call-dialog,
   .interest-picker,
-  .post-call-saved-content {
+  .post-call-saved-content,
+  .parent-video-call-page.is-call-mode > .parent-call-main-layout,
+  .parent-video-call-page.is-drawing-mode > .call-drawing-layout,
+  .parent-video-call-page.is-stickers-mode > .call-sticker-layout,
+  .livekit-video-surface > video,
+  .livekit-video-surface > .livekit-video-fallback {
     animation: none;
   }
 
