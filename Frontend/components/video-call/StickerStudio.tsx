@@ -535,10 +535,13 @@ function blendTrackedFace(
   const smoothPoint = (
     from: { x: number; y: number },
     to: { x: number; y: number },
-  ) => ({
-    x: from.x + (to.x - from.x) * alpha,
-    y: from.y + (to.y - from.y) * alpha,
-  });
+  ) => {
+    if (Math.hypot(to.x - from.x, to.y - from.y) < 0.12) return from;
+    return {
+      x: from.x + (to.x - from.x) * alpha,
+      y: from.y + (to.y - from.y) * alpha,
+    };
+  };
   return {
     cheek: smoothPoint(previous.cheek, next.cheek),
     eyes: smoothPoint(previous.eyes, next.eyes),
@@ -550,19 +553,46 @@ function blendTrackedFace(
 }
 
 function predictTrackedFace(
+  beforePrevious: TrackedFace | null,
   previous: TrackedFace | null,
   current: TrackedFace,
   sampleDeltaMs: number,
   predictionMs: number,
 ): TrackedFace {
-  if (!previous || sampleDeltaMs <= 0 || predictionMs <= 0) return current;
-  const ratio = Math.min(0.9, predictionMs / sampleDeltaMs);
+  if (
+    !beforePrevious ||
+    !previous ||
+    sampleDeltaMs <= 0 ||
+    predictionMs <= 0
+  ) {
+    return current;
+  }
+  const previousVelocity = {
+    x: previous.nose.x - beforePrevious.nose.x,
+    y: previous.nose.y - beforePrevious.nose.y,
+  };
+  const currentVelocity = {
+    x: current.nose.x - previous.nose.x,
+    y: current.nose.y - previous.nose.y,
+  };
+  const previousSpeed = Math.hypot(previousVelocity.x, previousVelocity.y);
+  const currentSpeed = Math.hypot(currentVelocity.x, currentVelocity.y);
+  const directionAgreement =
+    previousSpeed > 0 && currentSpeed > 0
+      ? (previousVelocity.x * currentVelocity.x +
+          previousVelocity.y * currentVelocity.y) /
+        (previousSpeed * currentSpeed)
+      : 0;
+  const speedPerSecond = (currentSpeed / sampleDeltaMs) * 1000;
+  if (directionAgreement < 0.72 || speedPerSecond < 6) return current;
+
+  const ratio = Math.min(0.35, predictionMs / sampleDeltaMs);
   const predictPoint = (
     from: { x: number; y: number },
     to: { x: number; y: number },
   ) => ({
-    x: to.x + Math.max(-4, Math.min(4, (to.x - from.x) * ratio)),
-    y: to.y + Math.max(-4, Math.min(4, (to.y - from.y) * ratio)),
+    x: to.x + Math.max(-1.25, Math.min(1.25, (to.x - from.x) * ratio)),
+    y: to.y + Math.max(-1.25, Math.min(1.25, (to.y - from.y) * ratio)),
   });
   return {
     cheek: predictPoint(previous.cheek, current.cheek),
@@ -572,12 +602,12 @@ function predictTrackedFace(
     rotation:
       current.rotation +
       Math.max(
-        -10,
-        Math.min(10, (current.rotation - previous.rotation) * ratio),
+        -3,
+        Math.min(3, (current.rotation - previous.rotation) * ratio),
       ),
     scale:
       current.scale +
-      Math.max(-0.12, Math.min(0.12, (current.scale - previous.scale) * ratio)),
+      Math.max(-0.04, Math.min(0.04, (current.scale - previous.scale) * ratio)),
   };
 }
 
@@ -634,6 +664,7 @@ export function StickerLayer({
     let lastObservedVideoTime = -1;
     let latestFace: { face: TrackedFace; completedAt: number } | null = null;
     let previousFace: { face: TrackedFace; completedAt: number } | null = null;
+    let beforePreviousFace: TrackedFace | null = null;
     let renderedFace: TrackedFace | null = null;
     let lastRenderAt = performance.now();
     let lastMetricAt = lastRenderAt;
@@ -661,7 +692,7 @@ export function StickerLayer({
       ].map((element) => [element.dataset.placedSticker, element]),
     );
     const coarsePointer = window.matchMedia("(pointer: coarse)").matches;
-    const maxPredictionMs = coarsePointer ? 55 : 80;
+    const maxPredictionMs = coarsePointer ? 12 : 20;
     const faceHoldMs = coarsePointer ? 240 : 280;
     const devMetricsEnabled =
       import.meta.env.DEV &&
@@ -719,6 +750,7 @@ export function StickerLayer({
             delegate = result.delegate;
             if (!result.face) return;
 
+            if (previousFace) beforePreviousFace = previousFace.face;
             if (latestFace) previousFace = latestFace;
             latestFace = {
               completedAt: result.completedAt,
@@ -777,6 +809,7 @@ export function StickerLayer({
           Math.max(0, latestAge + averageInferenceMs * 0.35),
         );
         const target = predictTrackedFace(
+          beforePreviousFace,
           previousFace?.face ?? null,
           latestFace.face,
           sampleDelta,
@@ -790,7 +823,7 @@ export function StickerLayer({
               Math.max(1, sampleDelta)) *
             1000
           : 0;
-        const smoothingTimeMs = speed > 24 ? 20 : speed > 8 ? 34 : 62;
+        const smoothingTimeMs = speed > 24 ? 28 : speed > 8 ? 44 : 72;
         const alpha = 1 - Math.exp(-(now - lastRenderAt) / smoothingTimeMs);
         renderedFace = renderedFace
           ? blendTrackedFace(renderedFace, target, alpha)
