@@ -23,6 +23,7 @@ import {
   isFaceStickerEffect,
   playStickerEffectSound,
   StickerEffectVisual,
+  StickerPalettePreview,
 } from "./StickerEffectVisual";
 
 export type StickerTarget = "child" | "parent";
@@ -73,17 +74,17 @@ type StickerOption = {
 
 const STICKER_OPTIONS: StickerOption[] = [
   { id: "pig-nose", emoji: "🐽", label: "꿀꿀 돼지코", anchor: "nose" },
-  { id: "butterfly-flight", emoji: "🦋", label: "팔랑 나비", anchor: "free" },
+  { id: "butterfly-flight", emoji: "🦋", label: "노랑 나비 떼", anchor: "free" },
   { id: "fish-lips", emoji: "👄", label: "뻐끔 붕어입술", anchor: "mouth" },
   { id: "donkey-ears", emoji: "🫏", label: "쫑긋 당나귀 귀", anchor: "forehead" },
   { id: "shinchan-brows", emoji: "〰️", label: "꿈틀 짱구 눈썹", anchor: "brows" },
   { id: "bunny-ears", emoji: "🐰", label: "깡충 토끼 귀", anchor: "forehead" },
   { id: "cat-whiskers", emoji: "😺", label: "야옹 고양이 수염", anchor: "nose" },
-  { id: "frog-cheeks", emoji: "🐸", label: "메롱 개구리", anchor: "mouth" },
+  { id: "duck-bill", emoji: "🦆", label: "쭉쭉 오리입", anchor: "mouth" },
   { id: "sparkle-crown", emoji: "👑", label: "반짝 왕관", anchor: "forehead" },
-  { id: "star-orbit", emoji: "⭐", label: "빙글 별", anchor: "free" },
-  { id: "heart-pop", emoji: "💖", label: "두근 하트 팡", anchor: "free" },
-  { id: "rainbow-wiggle", emoji: "🌈", label: "흔들 무지개", anchor: "free" },
+  { id: "floating-clouds", emoji: "☁️", label: "둥실 구름", anchor: "free" },
+  { id: "sunshine-glow", emoji: "☀️", label: "방긋 햇살", anchor: "free" },
+  { id: "rainbow-wiggle", emoji: "🌈", label: "촤르륵 무지개", anchor: "free" },
   { id: "confetti-pop", emoji: "🎉", label: "팡팡 폭죽", anchor: "free" },
   { id: "bubble-float", emoji: "🫧", label: "둥실 비눗방울", anchor: "free" },
 ] as const;
@@ -240,6 +241,7 @@ export function StickerStudio({
   );
   const [hintVisible, setHintVisible] = useState(true);
   const hasPlacedSticker = stickers.length > 0;
+  const hasPigNose = stickers.some((sticker) => sticker.optionId === "pig-nose");
   const localTarget: StickerTarget = viewerRole === "PARENT" ? "parent" : "child";
   const remoteTarget: StickerTarget = localTarget === "parent" ? "child" : "parent";
   const remoteName =
@@ -263,6 +265,16 @@ export function StickerStudio({
     const timeout = window.setTimeout(() => setHintVisible(false), 3000);
     return () => window.clearTimeout(timeout);
   }, []);
+
+  useEffect(() => {
+    if (!hasPigNose) return;
+    const interval = window.setInterval(() => {
+      if (document.visibilityState === "visible") {
+        void playStickerEffectSound("pig-nose");
+      }
+    }, 3000);
+    return () => window.clearInterval(interval);
+  }, [hasPigNose]);
 
   useEffect(
     () => () => {
@@ -452,7 +464,7 @@ export function StickerStudio({
               }
               type="button"
             >
-              <span aria-hidden="true">{option.emoji}</span>
+              <StickerPalettePreview emoji={option.emoji} optionId={option.id} />
             </button>
           ))}
         </div>
@@ -549,18 +561,26 @@ function smoothTrackedFace(
   const smoothPoint = (
     from: { x: number; y: number },
     to: { x: number; y: number },
+    pointAlpha = alpha,
   ) => ({
-    x: from.x + (to.x - from.x) * alpha,
-    y: from.y + (to.y - from.y) * alpha,
+    x: from.x + (to.x - from.x) * pointAlpha,
+    y: from.y + (to.y - from.y) * pointAlpha,
   });
   return {
-    brows: smoothPoint(previous.brows, next.brows),
+    browScale:
+      previous.browScale + (next.browScale - previous.browScale) * 0.52,
+    brows: smoothPoint(previous.brows, next.brows, 0.54),
     cheek: smoothPoint(previous.cheek, next.cheek),
     eyes: smoothPoint(previous.eyes, next.eyes),
     forehead: smoothPoint(previous.forehead, next.forehead),
-    mouth: smoothPoint(previous.mouth, next.mouth),
+    mouth: smoothPoint(previous.mouth, next.mouth, 0.64),
     mouthOpen:
-      previous.mouthOpen + (next.mouthOpen - previous.mouthOpen) * alpha,
+      previous.mouthOpen + (next.mouthOpen - previous.mouthOpen) * 0.68,
+    mouthRotation:
+      previous.mouthRotation +
+      (next.mouthRotation - previous.mouthRotation) * 0.62,
+    mouthScale:
+      previous.mouthScale + (next.mouthScale - previous.mouthScale) * 0.58,
     nose: smoothPoint(previous.nose, next.nose),
     rotation: previous.rotation + (next.rotation - previous.rotation) * alpha,
     scale: previous.scale + (next.scale - previous.scale) * alpha,
@@ -666,7 +686,7 @@ export function StickerLayer({
               const smoothedFace = smoothTrackedFace(
                 trackedFaceRef.current,
                 face,
-                0.38,
+                0.46,
               );
               trackedFaceRef.current = smoothedFace;
               setTrackedFace(smoothedFace);
@@ -874,10 +894,23 @@ export function StickerLayer({
             : null;
         const x = (faceAnchor?.x ?? sticker.x) + sticker.offsetX;
         const y = (faceAnchor?.y ?? sticker.y) + sticker.offsetY;
+        const mouthEffect =
+          sticker.optionId === "fish-lips" || sticker.optionId === "duck-bill";
+        const featureScale = mouthEffect
+          ? trackedFace?.mouthScale ?? 1
+          : sticker.optionId === "shinchan-brows"
+            ? trackedFace?.browScale ?? 1
+            : 1;
         const faceScale = faceAnchor
-          ? (trackedFace?.scale ?? 1) * getFaceStickerScale(sticker.optionId)
+          ? (trackedFace?.scale ?? 1) *
+            featureScale *
+            getFaceStickerScale(sticker.optionId)
           : 1;
-        const rotation = faceAnchor ? trackedFace?.rotation ?? 0 : 0;
+        const rotation = faceAnchor
+          ? mouthEffect
+            ? trackedFace?.mouthRotation ?? 0
+            : trackedFace?.rotation ?? 0
+          : 0;
         const hidden = faceEffect && !faceAnchor;
         return (
           <div
