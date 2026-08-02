@@ -1944,8 +1944,8 @@
 }
 
 .post-call-pet {
-  width: 218px;
-  height: 190px;
+  width: 210px;
+  height: 182px;
   position: absolute;
   z-index: 2;
   right: 14px;
@@ -1955,8 +1955,8 @@
 }
 
 .post-call-pet img {
-  width: 190px;
-  height: 190px;
+  width: 182px;
+  height: 182px;
   max-width: none;
   position: absolute;
   right: 4px;
@@ -1973,14 +1973,14 @@
   }
 
   .post-call-pet {
-    width: 194px;
-    height: 176px;
+    width: 186px;
+    height: 168px;
     right: 8px;
   }
 
   .post-call-pet img {
-    width: 176px;
-    height: 176px;
+    width: 168px;
+    height: 168px;
     right: 0;
   }
 }
