@@ -29,6 +29,10 @@ import {
   getAnimalFilterConfig,
 } from "./animalFilterConfig";
 import {
+  BACKGROUND_STICKER_CONFIGS,
+  isBackgroundStickerEffect,
+} from "./backgroundStickerConfig";
+import {
   AnimalPawVisual,
   getFaceStickerScale,
   isAnimalFilter,
@@ -85,15 +89,27 @@ type StickerOption = {
   label: string;
   name: string;
   anchor: StickerAnchor;
+  category: "animal" | "background";
+  defaultSize?: number;
 };
 
-const STICKER_OPTIONS: StickerOption[] = ANIMAL_FILTER_CONFIGS.map((filter) => ({
-  id: filter.id,
-  emoji: filter.emoji,
-  label: filter.label,
-  name: filter.name,
-  anchor: filter.anchor,
-}));
+const STICKER_OPTIONS: StickerOption[] = [
+  ...ANIMAL_FILTER_CONFIGS.map((filter): StickerOption => ({
+    id: filter.id,
+    emoji: filter.emoji,
+    label: filter.label,
+    name: filter.name,
+    anchor: filter.anchor,
+    category: "animal",
+  })),
+  ...BACKGROUND_STICKER_CONFIGS.map((effect): StickerOption => ({
+    ...effect,
+    anchor: "free",
+    category: "background",
+  })),
+];
+
+const MAX_BACKGROUND_EFFECTS_PER_TARGET = 3;
 
 type StickerStudioProps = {
   cameraOn: boolean;
@@ -328,23 +344,44 @@ export function StickerStudio({
       anchor: selectedOption.anchor,
       offsetX: 0,
       offsetY: 0,
-      size: 1,
+      size: selectedOption.defaultSize ?? 1,
     };
 
-    const replacedAnimalFilters = stickersRef.current.filter(
-      (current) => current.target === target && isAnimalFilter(current.optionId),
+    const replacedAnimalFilters =
+      selectedOption.category === "animal"
+        ? stickersRef.current.filter(
+            (current) =>
+              current.target === target && isAnimalFilter(current.optionId),
+          )
+        : [];
+    const backgroundEffects = stickersRef.current.filter(
+      (current) =>
+        current.target === target && isBackgroundStickerEffect(current.optionId),
     );
+    const replacedBackgroundEffects =
+      selectedOption.category === "background"
+        ? backgroundEffects.slice(
+            0,
+            Math.max(
+              0,
+              backgroundEffects.length - MAX_BACKGROUND_EFFECTS_PER_TARGET + 1,
+            ),
+          )
+        : [];
+    const replacedIds = new Set([
+      ...replacedAnimalFilters.map(({ id }) => id),
+      ...replacedBackgroundEffects.map(({ id }) => id),
+    ]);
     const next = [
       ...stickersRef.current.filter(
-        (current) =>
-          current.target !== target || !isAnimalFilter(current.optionId),
+        (current) => !replacedIds.has(current.id),
       ),
       sticker,
     ];
     stickersRef.current = next;
     onChange(next);
     setSelectedStickerId(null);
-    replacedAnimalFilters.forEach((current) => {
+    [...replacedAnimalFilters, ...replacedBackgroundEffects].forEach((current) => {
       pendingStickerBroadcastsRef.current.delete(current.id);
       onBroadcast({ type: "sticker-delete", stickerId: current.id });
     });
@@ -412,7 +449,7 @@ export function StickerStudio({
         className={`call-sticker-hint${!hintVisible || hasPlacedSticker ? " is-hidden" : ""}`}
       >
         <span aria-hidden="true">✨</span>
-        동물을 고른 뒤 변신할 화면을 눌러주세요
+        동물로 변신하거나 반짝이는 배경을 꾸며보세요
       </div>
 
       <div className="call-sticker-video-grid">
@@ -459,12 +496,13 @@ export function StickerStudio({
       </div>
 
       <div className="call-sticker-palette-panel">
-        <div aria-label="동물 변신 필터" className="call-sticker-palette is-animal-filters" role="toolbar">
-          {STICKER_OPTIONS.map((option) => (
+        <div aria-label="동물 변신과 배경 꾸미기 스티커" className="call-sticker-palette is-sticker-effects" role="toolbar">
+          {STICKER_OPTIONS.map((option, index) => (
             <button
               aria-label={option.label}
               aria-pressed={selectedOption?.id === option.id}
-              className={selectedOption?.id === option.id ? "is-selected" : ""}
+              className={`${selectedOption?.id === option.id ? "is-selected" : ""}${index === ANIMAL_FILTER_CONFIGS.length ? " is-background-start" : ""}`}
+              data-sticker-category={option.category}
               data-sticker-option={option.id}
               key={option.id}
               onClick={() => {
@@ -519,7 +557,7 @@ function StickerVideoTile({
   return (
     <div
       aria-keyshortcuts="Enter Space"
-      aria-label={`${label} 화면에 동물 필터 적용하기. 엔터 또는 스페이스를 누르면 선택한 동물로 변신합니다.`}
+      aria-label={`${label} 화면에 선택한 스티커 적용하기. 엔터 또는 스페이스를 누르면 선택한 효과가 나타납니다.`}
       className="call-sticker-video"
       data-livekit-video-slot={isLocal ? "local" : "remote"}
       onKeyDown={placeWithKeyboard}
@@ -539,7 +577,7 @@ function StickerVideoTile({
       <span className="call-video-name">{label}</span>
       <MediaStatusBadge enabled={microphoneOn} kind="microphone" label={`${label} 마이크`} />
       <div
-        aria-label={`${label} 동물 얼굴 필터 오버레이`}
+        aria-label={`${label} 동물 변신과 배경 효과 오버레이`}
         className="call-mediapipe-layer"
         data-mediapipe-overlay={target}
       >

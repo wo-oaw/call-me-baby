@@ -1755,6 +1755,52 @@
   place-items: center;
 }
 
+.call-palette-background {
+  width: 52px;
+  height: 52px;
+  position: relative;
+  display: grid;
+  place-items: center;
+  filter: drop-shadow(0 3px 3px rgba(64, 53, 40, 0.14));
+}
+
+.call-palette-background > b {
+  z-index: 2;
+  font-size: 34px;
+  font-weight: 400;
+  line-height: 1;
+  animation: call-palette-background-bob 2.2s ease-in-out infinite;
+}
+
+.call-palette-background > i {
+  width: 7px;
+  aspect-ratio: 1;
+  position: absolute;
+  top: 8px;
+  right: 5px;
+  border-radius: 50%;
+  background: #ffd340;
+  box-shadow: 0 0 8px rgba(255, 205, 46, 0.78);
+  animation: call-palette-spark 1.5s ease-in-out infinite;
+}
+.call-palette-background > i:nth-of-type(2) { top: 32px; right: 39px; animation-delay: -0.52s; }
+.call-palette-background > i:nth-of-type(3) { width: 5px; top: 38px; right: 6px; animation-delay: -0.9s; }
+.call-palette-background.is-bubbles > i { border: 1px solid #82cfe8; background: rgba(217, 249, 255, 0.48); box-shadow: inset -2px -2px 3px rgba(95, 123, 220, 0.22); }
+.call-palette-background.is-hearts > i { background: #ff7195; box-shadow: 0 0 8px rgba(255, 104, 144, 0.6); }
+.call-palette-background.is-clouds > i,
+.call-palette-background.is-snow > i { background: #dceff7; box-shadow: 0 0 7px rgba(108, 174, 210, 0.4); }
+.call-palette-background.is-fireflies > i { background: #fff47a; box-shadow: 0 0 10px #fff16a; }
+
+@keyframes call-palette-background-bob {
+  0%, 100% { transform: translateY(1px) rotate(-3deg); }
+  50% { transform: translateY(-3px) rotate(3deg); }
+}
+
+@keyframes call-palette-spark {
+  0%, 100% { opacity: 0.2; transform: scale(0.45); }
+  50% { opacity: 1; transform: scale(1.15); }
+}
+
 .call-palette-butterfly,
 .call-palette-lips,
 .call-palette-ears,
@@ -1874,15 +1920,17 @@
   box-shadow: 0 0 0 6px rgba(255, 203, 44, 0.22), 0 0 18px #ffd651;
 }
 
-.call-sticker-palette.is-animal-filters {
-  grid-template-columns: repeat(14, 64px);
+.call-sticker-palette.is-sticker-effects {
+  grid-template-columns: none;
+  grid-auto-flow: column;
+  grid-auto-columns: 64px;
   justify-content: start;
   gap: 8px;
   padding: 8px 8px 14px;
   scroll-snap-type: x proximity;
 }
 
-.call-sticker-palette.is-animal-filters button {
+.call-sticker-palette.is-sticker-effects button {
   width: 64px;
   min-width: 64px;
   height: 64px;
@@ -1894,9 +1942,20 @@
   scroll-snap-align: start;
 }
 
-.call-sticker-palette.is-animal-filters::-webkit-scrollbar { height: 8px; }
-.call-sticker-palette.is-animal-filters::-webkit-scrollbar-track { margin-inline: 8px; }
-.call-sticker-palette.is-animal-filters::-webkit-scrollbar-thumb {
+.call-sticker-palette.is-sticker-effects button.is-background-start::before {
+  width: 2px;
+  height: 42px;
+  position: absolute;
+  top: 9px;
+  left: -6px;
+  border-radius: 999px;
+  background: #ddd8cf;
+  content: "";
+}
+
+.call-sticker-palette.is-sticker-effects::-webkit-scrollbar { height: 8px; }
+.call-sticker-palette.is-sticker-effects::-webkit-scrollbar-track { margin-inline: 8px; }
+.call-sticker-palette.is-sticker-effects::-webkit-scrollbar-thumb {
   border: 2px solid transparent;
   border-radius: 999px;
   background: rgba(80, 74, 68, 0.38);
@@ -3699,6 +3758,139 @@
   to { opacity: 0; transform: translateY(-92px) translateX(12px) scale(1.08); }
 }
 
+.call-placed-sticker[class*="is-background-"] {
+  width: clamp(96px, 12vw, 170px);
+}
+
+.call-placed-sticker.is-background-bubbles,
+.call-placed-sticker.is-background-butterflies {
+  width: clamp(112px, 14vw, 190px);
+}
+
+.call-placed-sticker.is-background-clouds {
+  width: clamp(96px, 10vw, 156px);
+}
+
+.call-placed-sticker.is-background-rainbow {
+  width: clamp(128px, 17vw, 235px);
+}
+
+.call-effect-particles > i {
+  --particle-delay: 0s;
+  --particle-size: 1;
+  --particle-x: 50%;
+  --particle-y: 50%;
+  width: 21%;
+  aspect-ratio: 1;
+  position: absolute;
+  top: var(--particle-y);
+  left: var(--particle-x);
+  display: grid;
+  place-items: center;
+  font-style: normal;
+  animation-delay: var(--particle-delay);
+  animation-duration: 3.4s;
+  animation-iteration-count: infinite;
+  animation-timing-function: ease-in-out;
+}
+
+.call-effect-particles > i > b {
+  display: block;
+  font-size: clamp(24px, 4.2vw, 56px);
+  font-weight: 400;
+  line-height: 1;
+  filter: drop-shadow(0 5px 4px rgba(50, 40, 31, 0.16));
+  transform: scale(var(--particle-size));
+}
+
+.call-effect-particles > i:nth-child(1) { --particle-x: 4%; --particle-y: 56%; --particle-size: 0.72; --particle-delay: -0.25s; }
+.call-effect-particles > i:nth-child(2) { --particle-x: 24%; --particle-y: 8%; --particle-size: 0.54; --particle-delay: -1.4s; }
+.call-effect-particles > i:nth-child(3) { --particle-x: 49%; --particle-y: 42%; --particle-size: 1; --particle-delay: -2.25s; }
+.call-effect-particles > i:nth-child(4) { --particle-x: 76%; --particle-y: 14%; --particle-size: 0.66; --particle-delay: -0.8s; }
+.call-effect-particles > i:nth-child(5) { --particle-x: 81%; --particle-y: 68%; --particle-size: 0.8; --particle-delay: -2.7s; }
+.call-effect-particles > i:nth-child(6) { --particle-x: 9%; --particle-y: 16%; --particle-size: 0.46; --particle-delay: -1.85s; }
+.call-effect-particles > i:nth-child(7) { --particle-x: 57%; --particle-y: 78%; --particle-size: 0.58; --particle-delay: -3.05s; }
+.call-effect-particles > i:nth-child(8) { --particle-x: 36%; --particle-y: 69%; --particle-size: 0.42; --particle-delay: -1s; }
+
+.call-effect-particles.is-stars > i {
+  animation-name: call-star-twinkle;
+}
+.call-effect-particles.is-stars > i > b {
+  filter: drop-shadow(0 0 8px rgba(255, 224, 70, 0.8));
+}
+
+.call-effect-particles.is-hearts > i {
+  top: auto;
+  bottom: -18%;
+  animation-name: call-heart-float;
+  animation-duration: 3.8s;
+}
+
+.call-effect-particles.is-petals > i {
+  top: -18%;
+  animation-name: call-petal-fall;
+  animation-duration: 4.6s;
+  animation-timing-function: linear;
+}
+
+.call-effect-particles.is-fireflies > i {
+  animation-name: call-firefly-wander;
+  animation-duration: 4.4s;
+}
+.call-effect-particles.is-fireflies > i > b {
+  filter: drop-shadow(0 0 5px #fff378) drop-shadow(0 0 12px #e9e74d);
+}
+
+.call-effect-particles.is-snow > i {
+  top: -18%;
+  animation-name: call-snow-fall;
+  animation-duration: 4.8s;
+  animation-timing-function: linear;
+}
+
+.call-effect-particles.is-balloons > i {
+  top: auto;
+  bottom: -22%;
+  animation-name: call-balloon-rise;
+  animation-duration: 5.2s;
+  animation-timing-function: ease-in;
+}
+
+@keyframes call-star-twinkle {
+  0%, 100% { opacity: 0.25; transform: translate(-50%, -50%) rotate(-12deg) scale(0.48); }
+  48% { opacity: 1; transform: translate(-50%, -65%) rotate(10deg) scale(1.12); }
+}
+
+@keyframes call-heart-float {
+  from { opacity: 0; transform: translate(-50%, 22px) rotate(-10deg) scale(0.45); }
+  18% { opacity: 1; }
+  to { opacity: 0; transform: translate(calc(-50% + 18px), -190px) rotate(12deg) scale(1.06); }
+}
+
+@keyframes call-petal-fall {
+  from { opacity: 0; transform: translate(-50%, -16px) rotate(0deg); }
+  12% { opacity: 1; }
+  to { opacity: 0; transform: translate(calc(-50% + 72px), 210px) rotate(420deg); }
+}
+
+@keyframes call-firefly-wander {
+  0%, 100% { opacity: 0.15; transform: translate(-65%, -45%) scale(0.4); }
+  30% { opacity: 1; transform: translate(-15%, -90%) scale(1); }
+  66% { opacity: 0.55; transform: translate(-95%, -10%) scale(0.68); }
+}
+
+@keyframes call-snow-fall {
+  from { opacity: 0; transform: translate(-50%, -18px) rotate(0deg); }
+  14% { opacity: 0.95; }
+  to { opacity: 0; transform: translate(calc(-50% - 28px), 210px) rotate(180deg); }
+}
+
+@keyframes call-balloon-rise {
+  from { opacity: 0; transform: translate(-50%, 25px) rotate(-5deg) scale(0.62); }
+  16% { opacity: 1; }
+  to { opacity: 0; transform: translate(calc(-50% + 26px), -225px) rotate(7deg) scale(1.06); }
+}
+
 @keyframes call-sparkle-pop {
   0%, 100% { opacity: 0; transform: scale(0.25); filter: blur(4px); }
   45% { opacity: 1; transform: scale(1); filter: blur(0); }
@@ -4945,10 +5137,11 @@
   }
 }
 
-/* Animal filters always stay available; narrow screens scroll the single row. */
-.call-sticker-palette.is-animal-filters button,
-.call-sticker-palette.is-animal-filters button:nth-child(n + 8),
-.call-sticker-palette.is-animal-filters button:nth-child(n + 11) {
+/* All transformation and background stickers stay available; narrow screens scroll. */
+.call-sticker-palette.is-sticker-effects button,
+.call-sticker-palette.is-sticker-effects button:nth-child(n + 8),
+.call-sticker-palette.is-sticker-effects button:nth-child(n + 11),
+.call-sticker-palette.is-sticker-effects button:nth-child(n + 15) {
   width: 64px;
   min-width: 64px;
   height: 64px;
