@@ -920,7 +920,7 @@
     clamp(220px, 22vw, 300px);
   gap: var(--call-drawing-layout-gap);
   transition-property: grid-template-columns;
-  transition-duration: 300ms;
+  transition-duration: 420ms;
   transition-timing-function: cubic-bezier(0.2, 0, 0, 1);
 }
 
@@ -990,8 +990,8 @@
   transform-origin: right bottom;
   margin-left: 0;
   transition-property: margin-left, opacity, filter, transform, visibility;
-  transition-duration: 180ms;
-  transition-timing-function: ease-out;
+  transition-duration: 360ms;
+  transition-timing-function: cubic-bezier(0.2, 0, 0, 1);
 }
 
 .call-drawing-layout.is-pet-closed .call-drawing-pet-rail {
@@ -1001,7 +1001,18 @@
   margin-left: calc(-1 * var(--call-drawing-layout-gap));
   transform: translate(8px, 6px) scale(0.98);
   pointer-events: none;
-  transition-duration: 120ms;
+  transition-duration: 320ms;
+}
+
+.call-drawing-pet-rail .conversation-pet-panel,
+.call-sticker-layout > .call-mode-pet-overlay > .conversation-pet-panel {
+  transition-duration: 360ms;
+  transition-timing-function: cubic-bezier(0.2, 0, 0, 1);
+}
+
+.call-drawing-pet-rail .conversation-pet-panel.is-hidden,
+.call-sticker-layout > .call-mode-pet-overlay > .conversation-pet-panel.is-hidden {
+  transition-duration: 320ms;
 }
 
 .call-drawing-pet-rail > .call-mode-pet-overlay {
@@ -1536,7 +1547,7 @@
   align-content: stretch;
   gap: 12px;
   transition-property: grid-template-columns;
-  transition-duration: 300ms;
+  transition-duration: 420ms;
   transition-timing-function: cubic-bezier(0.2, 0, 0, 1);
 }
 
@@ -1551,7 +1562,7 @@
   margin-left: -12px;
   transform: translate(8px, 6px) scale(0.98);
   pointer-events: none;
-  transition-duration: 120ms;
+  transition-duration: 320ms;
 }
 
 .call-sticker-hint {
@@ -1666,8 +1677,8 @@
   transform-origin: right bottom;
   margin-left: 0;
   transition-property: margin-left, opacity, filter, transform, visibility;
-  transition-duration: 180ms;
-  transition-timing-function: ease-out;
+  transition-duration: 360ms;
+  transition-timing-function: cubic-bezier(0.2, 0, 0, 1);
 }
 
 .call-sticker-layout > .call-mode-pet-overlay > .conversation-pet-panel {
