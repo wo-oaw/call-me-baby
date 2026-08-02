@@ -8,7 +8,31 @@ export type FaceAnchorPoint = {
   y: number;
 };
 
-export type TrackedFace = {
+export type OverlayGeometry = {
+  cropOffsetX: number;
+  cropOffsetY: number;
+  devicePixelRatio: number;
+  mirrored: boolean;
+  objectFit: string;
+  overlayHeight: number;
+  overlayWidth: number;
+  renderedHeight: number;
+  renderedWidth: number;
+};
+
+export type FacePose = {
+  centerX: number;
+  centerY: number;
+  confidence: number;
+  height: number;
+  pitch: number;
+  roll: number;
+  scale: number;
+  width: number;
+  yaw: number;
+};
+
+export type TrackedFace = FacePose & {
   browScale: number;
   brows: FaceAnchorPoint;
   center: FaceAnchorPoint;
@@ -31,6 +55,8 @@ export type TrackedFace = {
   rotation: number;
   scale: number;
   upperLip: FaceAnchorPoint;
+  debugLandmarks?: FaceAnchorPoint[];
+  geometry: OverlayGeometry;
 };
 
 const MEDIAPIPE_VERSION = "1.0.0";
@@ -41,6 +67,13 @@ const FACE_LANDMARKER_MODEL =
 
 let faceLandmarkerPromise: Promise<FaceLandmarker> | null = null;
 let lastDetectionTimestamp = 0;
+let faceLandmarkerConsumers = 0;
+
+export const FACE_TRACKING_CONFIDENCE = {
+  detection: 0.55,
+  presence: 0.55,
+  tracking: 0.5,
+} as const;
 
 async function createFaceLandmarker() {
   const { FaceLandmarker, FilesetResolver } = await import(
@@ -53,9 +86,9 @@ async function createFaceLandmarker() {
       delegate: "GPU",
       modelAssetPath: FACE_LANDMARKER_MODEL,
     },
-    minFaceDetectionConfidence: 0.55,
-    minFacePresenceConfidence: 0.55,
-    minTrackingConfidence: 0.5,
+    minFaceDetectionConfidence: FACE_TRACKING_CONFIDENCE.detection,
+    minFacePresenceConfidence: FACE_TRACKING_CONFIDENCE.presence,
+    minTrackingConfidence: FACE_TRACKING_CONFIDENCE.tracking,
     numFaces: 1,
     outputFaceBlendshapes: true,
     outputFacialTransformationMatrixes: true,
@@ -66,9 +99,9 @@ async function createFaceLandmarker() {
         delegate: "CPU",
         modelAssetPath: FACE_LANDMARKER_MODEL,
       },
-      minFaceDetectionConfidence: 0.55,
-      minFacePresenceConfidence: 0.55,
-      minTrackingConfidence: 0.5,
+      minFaceDetectionConfidence: FACE_TRACKING_CONFIDENCE.detection,
+      minFacePresenceConfidence: FACE_TRACKING_CONFIDENCE.presence,
+      minTrackingConfidence: FACE_TRACKING_CONFIDENCE.tracking,
       numFaces: 1,
       outputFaceBlendshapes: true,
       outputFacialTransformationMatrixes: true,
@@ -85,6 +118,24 @@ export function getFaceLandmarker() {
     });
   }
   return faceLandmarkerPromise;
+}
+
+export function retainFaceLandmarker() {
+  faceLandmarkerConsumers += 1;
+  let released = false;
+  return () => {
+    if (released) return;
+    released = true;
+    faceLandmarkerConsumers = Math.max(0, faceLandmarkerConsumers - 1);
+    const current = faceLandmarkerPromise;
+    if (!current || faceLandmarkerConsumers > 0) return;
+    void current.then((landmarker) => {
+      if (faceLandmarkerConsumers === 0 && faceLandmarkerPromise === current) {
+        landmarker.close();
+        faceLandmarkerPromise = null;
+      }
+    }).catch(() => undefined);
+  };
 }
 
 function averageLandmarks(
@@ -114,40 +165,83 @@ export function isVideoMirrored(video: HTMLVideoElement) {
   }
 }
 
+export function getOverlayGeometry(
+  video: HTMLVideoElement,
+  overlay: HTMLElement,
+): OverlayGeometry {
+  const overlayRect = overlay.getBoundingClientRect();
+  const videoRect = video.getBoundingClientRect();
+  const overlayWidth = overlayRect.width || overlay.clientWidth;
+  const overlayHeight = overlayRect.height || overlay.clientHeight;
+  const videoBoxWidth = videoRect.width || overlayWidth;
+  const videoBoxHeight = videoRect.height || overlayHeight;
+  const sourceWidth = video.videoWidth || videoBoxWidth;
+  const sourceHeight = video.videoHeight || videoBoxHeight;
+  const objectFit = window.getComputedStyle(video).objectFit || "cover";
+  const fitScale = objectFit === "contain"
+    ? Math.min(videoBoxWidth / sourceWidth, videoBoxHeight / sourceHeight)
+    : objectFit === "fill"
+      ? 1
+      : Math.max(videoBoxWidth / sourceWidth, videoBoxHeight / sourceHeight);
+  const renderedWidth = objectFit === "fill" ? videoBoxWidth : sourceWidth * fitScale;
+  const renderedHeight = objectFit === "fill" ? videoBoxHeight : sourceHeight * fitScale;
+  const cropOffsetX =
+    videoRect.left - overlayRect.left + (videoBoxWidth - renderedWidth) / 2;
+  const cropOffsetY =
+    videoRect.top - overlayRect.top + (videoBoxHeight - renderedHeight) / 2;
+
+  return {
+    cropOffsetX,
+    cropOffsetY,
+    devicePixelRatio: window.devicePixelRatio || 1,
+    mirrored: isVideoMirrored(video),
+    objectFit,
+    overlayHeight,
+    overlayWidth,
+    renderedHeight,
+    renderedWidth,
+  };
+}
+
+function mapWithGeometry(
+  point: FaceAnchorPoint,
+  geometry: OverlayGeometry,
+): FaceAnchorPoint {
+  if (!geometry.overlayWidth || !geometry.overlayHeight) {
+    return { x: point.x * 100, y: point.y * 100 };
+  }
+  const sourceX = geometry.mirrored ? 1 - point.x : point.x;
+  return {
+    x: ((sourceX * geometry.renderedWidth + geometry.cropOffsetX) / geometry.overlayWidth) * 100,
+    y: ((point.y * geometry.renderedHeight + geometry.cropOffsetY) / geometry.overlayHeight) * 100,
+  };
+}
+
+export function mapNormalizedLandmarkToOverlay(
+  landmark: FaceAnchorPoint,
+  video: HTMLVideoElement,
+  overlay: HTMLElement,
+  mirrored = isVideoMirrored(video),
+) {
+  return mapWithGeometry(landmark, {
+    ...getOverlayGeometry(video, overlay),
+    mirrored,
+  });
+}
+
 export function createCoverPointMapper(
   video: HTMLVideoElement,
-  container: HTMLElement,
+  overlay: HTMLElement,
 ): (point: FaceAnchorPoint) => FaceAnchorPoint {
-  const videoWidth = video.videoWidth || container.clientWidth;
-  const videoHeight = video.videoHeight || container.clientHeight;
-  const containerWidth = container.clientWidth;
-  const containerHeight = container.clientHeight;
-  if (!videoWidth || !videoHeight || !containerWidth || !containerHeight) {
-    return (point) => ({ x: point.x * 100, y: point.y * 100 });
-  }
+  const geometry = getOverlayGeometry(video, overlay);
 
-  const mirrored = isVideoMirrored(video);
-  const coverScale = Math.max(
-    containerWidth / videoWidth,
-    containerHeight / videoHeight,
-  );
-  const renderedWidth = videoWidth * coverScale;
-  const renderedHeight = videoHeight * coverScale;
-  const cropX = (renderedWidth - containerWidth) / 2;
-  const cropY = (renderedHeight - containerHeight) / 2;
-
-  return (point) => {
-    const sourceX = mirrored ? 1 - point.x : point.x;
-    return {
-      x: ((sourceX * renderedWidth - cropX) / containerWidth) * 100,
-      y: ((point.y * renderedHeight - cropY) / containerHeight) * 100,
-    };
-  };
+  return (point) => mapWithGeometry(point, geometry);
 }
 
 export async function detectTrackedFace(
   video: HTMLVideoElement,
-  container: HTMLElement,
+  overlay: HTMLElement,
+  includeDebugLandmarks = false,
 ): Promise<TrackedFace | null> {
   if (video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) return null;
 
@@ -188,7 +282,8 @@ export async function detectTrackedFace(
     },
     nose: averageLandmarks(landmarks, [1, 4]),
   };
-  const mapPointToCover = createCoverPointMapper(video, container);
+  const geometry = getOverlayGeometry(video, overlay);
+  const mapPointToCover = createCoverPointMapper(video, overlay);
   const mappedLeftEye = mapPointToCover(leftEye);
   const mappedRightEye = mapPointToCover(rightEye);
   const mappedFaceLeft = mapPointToCover(faceLeft);
@@ -203,6 +298,14 @@ export async function detectTrackedFace(
     mappedFaceBottom.x - mappedFaceTop.x,
     mappedFaceBottom.y - mappedFaceTop.y,
   );
+  const faceWidthPixels = Math.hypot(
+    ((mappedFaceRight.x - mappedFaceLeft.x) / 100) * overlay.clientWidth,
+    ((mappedFaceRight.y - mappedFaceLeft.y) / 100) * overlay.clientHeight,
+  );
+  const faceHeightPixels = Math.hypot(
+    ((mappedFaceBottom.x - mappedFaceTop.x) / 100) * overlay.clientWidth,
+    ((mappedFaceBottom.y - mappedFaceTop.y) / 100) * overlay.clientHeight,
+  );
   const faceCenter = {
     x: (mappedFaceLeft.x + mappedFaceRight.x) / 2,
     y: (mappedFaceTop.y + mappedFaceBottom.y) / 2,
@@ -214,12 +317,12 @@ export async function detectTrackedFace(
   const mappedUpperLip = mapPointToCover(upperLip);
   const mappedLowerLip = mapPointToCover(lowerLip);
   const mouthWidth = Math.hypot(
-    ((mappedRightMouth.x - mappedLeftMouth.x) / 100) * container.clientWidth,
-    ((mappedRightMouth.y - mappedLeftMouth.y) / 100) * container.clientHeight,
+    ((mappedRightMouth.x - mappedLeftMouth.x) / 100) * overlay.clientWidth,
+    ((mappedRightMouth.y - mappedLeftMouth.y) / 100) * overlay.clientHeight,
   );
   const mouthHeight = Math.hypot(
-    ((mappedLowerLip.x - mappedUpperLip.x) / 100) * container.clientWidth,
-    ((mappedLowerLip.y - mappedUpperLip.y) / 100) * container.clientHeight,
+    ((mappedLowerLip.x - mappedUpperLip.x) / 100) * overlay.clientWidth,
+    ((mappedLowerLip.y - mappedUpperLip.y) / 100) * overlay.clientHeight,
   );
   const landmarkMouthOpen = Math.min(
     1,
@@ -240,12 +343,12 @@ export async function detectTrackedFace(
     Math.max(landmarkMouthOpen, jawOpen * 0.92) * (1 - mouthClose * 0.2),
   );
   const eyeDistancePixels = Math.hypot(
-    ((mappedRightEye.x - mappedLeftEye.x) / 100) * container.clientWidth,
-    ((mappedRightEye.y - mappedLeftEye.y) / 100) * container.clientHeight,
+    ((mappedRightEye.x - mappedLeftEye.x) / 100) * overlay.clientWidth,
+    ((mappedRightEye.y - mappedLeftEye.y) / 100) * overlay.clientHeight,
   );
   const browDistancePixels = Math.hypot(
-    ((mappedRightBrow.x - mappedLeftBrow.x) / 100) * container.clientWidth,
-    ((mappedRightBrow.y - mappedLeftBrow.y) / 100) * container.clientHeight,
+    ((mappedRightBrow.x - mappedLeftBrow.x) / 100) * overlay.clientWidth,
+    ((mappedRightBrow.y - mappedLeftBrow.y) / 100) * overlay.clientHeight,
   );
   let rotation =
     Math.atan2(
@@ -264,11 +367,21 @@ export async function detectTrackedFace(
   if (mouthRotation > 90) mouthRotation -= 180;
   if (mouthRotation < -90) mouthRotation += 180;
   const matrix = result.facialTransformationMatrixes[0]?.data;
-  const yaw = matrix && matrix.length >= 11
+  const rawYawRadians = matrix && matrix.length >= 11
     ? Math.atan2(matrix[8], matrix[10])
     : 0;
-  const mouthYawScale = Math.min(1, Math.max(0.72, Math.cos(yaw)));
-  const mouthShift = Math.min(2.4, Math.max(-2.4, Math.sin(yaw) * 1.8));
+  const rawPitchRadians = matrix && matrix.length >= 11
+    ? Math.atan2(-matrix[9], Math.hypot(matrix[8], matrix[10]))
+    : 0;
+  // 화면이 mirror면 좌표와 yaw 부호를 함께 한 번만 반전합니다.
+  const yaw = rawYawRadians * (180 / Math.PI) * (geometry.mirrored ? -1 : 1);
+  const pitch = rawPitchRadians * (180 / Math.PI);
+  const mouthYawScale = Math.min(1, Math.max(0.74, Math.cos(rawYawRadians)));
+  const mouthShift = Math.min(4, Math.max(-4, (yaw / 35) * 3.4));
+  const faceScale = Math.min(
+    2,
+    Math.max(0.55, (faceWidthPixels / 165 + faceHeightPixels / 215) / 2),
+  );
 
   return {
     browScale: Math.min(
@@ -277,11 +390,19 @@ export async function detectTrackedFace(
     ),
     brows: mapPointToCover(rawAnchors.brows),
     center: faceCenter,
+    centerX: faceCenter.x,
+    centerY: faceCenter.y,
     cheek: mapPointToCover(rawAnchors.cheek),
+    confidence: 1,
+    debugLandmarks: includeDebugLandmarks
+      ? landmarks.map(mapPointToCover)
+      : undefined,
     eyes: mapPointToCover(rawAnchors.eyes),
     faceHeight,
     faceWidth,
     forehead: mapPointToCover(rawAnchors.forehead),
+    geometry,
+    height: faceHeight,
     leftEye: mappedLeftEye,
     lowerLip: mappedLowerLip,
     mouth: mapPointToCover(rawAnchors.mouth),
@@ -295,9 +416,13 @@ export async function detectTrackedFace(
     mouthShift,
     mouthYawScale,
     nose: mapPointToCover(rawAnchors.nose),
+    pitch,
     rightEye: mappedRightEye,
+    roll: rotation,
     rotation,
-    scale: Math.min(2, Math.max(0.6, faceWidth / 32)),
+    scale: faceScale,
     upperLip: mappedUpperLip,
+    width: faceWidth,
+    yaw,
   };
 }

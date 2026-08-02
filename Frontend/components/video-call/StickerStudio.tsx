@@ -16,15 +16,25 @@ import { LocalVideo } from "./LocalVideo";
 import { RemoteVideo } from "./RemoteVideo";
 import {
   detectTrackedFace,
+  retainFaceLandmarker,
   type TrackedFace,
 } from "./faceLandmarker";
-import { detectTrackedHands, type TrackedHand } from "./handLandmarker";
+import {
+  detectTrackedHands,
+  retainHandLandmarker,
+  type TrackedHand,
+} from "./handLandmarker";
+import {
+  ANIMAL_FILTER_CONFIGS,
+  getAnimalFilterConfig,
+} from "./animalFilterConfig";
 import {
   AnimalPawVisual,
   getFaceStickerScale,
   isAnimalFilter,
   isFaceStickerEffect,
   playStickerEffectSound,
+  stopStickerEffectSound,
   StickerEffectVisual,
   StickerPalettePreview,
 } from "./StickerEffectVisual";
@@ -77,22 +87,13 @@ type StickerOption = {
   anchor: StickerAnchor;
 };
 
-const STICKER_OPTIONS: StickerOption[] = [
-  { id: "animal-pig", emoji: "🐷", label: "돼지로 변신", name: "돼지", anchor: "center" },
-  { id: "animal-rabbit", emoji: "🐰", label: "토끼로 변신", name: "토끼", anchor: "center" },
-  { id: "animal-cat", emoji: "🐱", label: "고양이로 변신", name: "고양이", anchor: "center" },
-  { id: "animal-lion", emoji: "🦁", label: "사자로 변신", name: "사자", anchor: "center" },
-  { id: "animal-duck", emoji: "🦆", label: "오리로 변신", name: "오리", anchor: "mouth" },
-  { id: "animal-chicken", emoji: "🐔", label: "닭으로 변신", name: "닭", anchor: "center" },
-  { id: "animal-chick", emoji: "🐤", label: "병아리로 변신", name: "병아리", anchor: "center" },
-  { id: "animal-donkey", emoji: "🫏", label: "당나귀로 변신", name: "당나귀", anchor: "center" },
-  { id: "animal-dog", emoji: "🐶", label: "강아지로 변신", name: "강아지", anchor: "center" },
-  { id: "animal-frog", emoji: "🐸", label: "개구리로 변신", name: "개구리", anchor: "center" },
-  { id: "animal-bear", emoji: "🐻", label: "곰으로 변신", name: "곰", anchor: "center" },
-  { id: "animal-fox", emoji: "🦊", label: "여우로 변신", name: "여우", anchor: "center" },
-  { id: "animal-panda", emoji: "🐼", label: "판다로 변신", name: "판다", anchor: "center" },
-  { id: "animal-tiger", emoji: "🐯", label: "호랑이로 변신", name: "호랑이", anchor: "center" },
-] as const;
+const STICKER_OPTIONS: StickerOption[] = ANIMAL_FILTER_CONFIGS.map((filter) => ({
+  id: filter.id,
+  emoji: filter.emoji,
+  label: filter.label,
+  name: filter.name,
+  anchor: filter.anchor,
+}));
 
 type StickerStudioProps = {
   cameraOn: boolean;
@@ -248,9 +249,6 @@ export function StickerStudio({
   );
   const [hintVisible, setHintVisible] = useState(true);
   const hasPlacedSticker = stickers.length > 0;
-  const activeAnimalSoundKey = [...new Set(
-    stickers.filter((sticker) => isAnimalFilter(sticker.optionId)).map((sticker) => sticker.optionId),
-  )].sort().join("|");
   const localTarget: StickerTarget = viewerRole === "PARENT" ? "parent" : "child";
   const remoteTarget: StickerTarget = localTarget === "parent" ? "child" : "parent";
   const remoteName =
@@ -275,25 +273,13 @@ export function StickerStudio({
     return () => window.clearTimeout(timeout);
   }, []);
 
-  useEffect(() => {
-    const activeAnimalIds = activeAnimalSoundKey.split("|").filter(Boolean);
-    if (activeAnimalIds.length === 0) return;
-    const interval = window.setInterval(() => {
-      if (document.visibilityState === "visible") {
-        activeAnimalIds.forEach((optionId, index) => {
-          window.setTimeout(() => void playStickerEffectSound(optionId), index * 420);
-        });
-      }
-    }, 6500);
-    return () => window.clearInterval(interval);
-  }, [activeAnimalSoundKey]);
-
   useEffect(
     () => () => {
       if (stickerBroadcastTimerRef.current !== null) {
         window.clearTimeout(stickerBroadcastTimerRef.current);
       }
       pendingStickerBroadcastsRef.current.clear();
+      stopStickerEffectSound();
     },
     [],
   );
@@ -363,7 +349,6 @@ export function StickerStudio({
       onBroadcast({ type: "sticker-delete", stickerId: current.id });
     });
     onBroadcast({ type: "sticker", sticker, committed: true });
-    void playStickerEffectSound(sticker.optionId);
   };
 
   const placeSticker = (
@@ -418,31 +403,6 @@ export function StickerStudio({
     onChange(next);
     setSelectedStickerId(null);
     onBroadcast({ type: "sticker-delete", stickerId: id });
-  };
-
-  const toggleAnimalOption = (option: StickerOption) => {
-    if (selectedOption?.id !== option.id) {
-      setSelectedOption(option);
-      return;
-    }
-
-    const matchingFilters = stickersRef.current.filter(
-      (sticker) => sticker.optionId === option.id,
-    );
-    if (matchingFilters.length > 0) {
-      const matchingIds = new Set(matchingFilters.map((sticker) => sticker.id));
-      const next = stickersRef.current.filter(
-        (sticker) => !matchingIds.has(sticker.id),
-      );
-      stickersRef.current = next;
-      onChange(next);
-      matchingFilters.forEach((sticker) => {
-        pendingStickerBroadcastsRef.current.delete(sticker.id);
-        onBroadcast({ type: "sticker-delete", stickerId: sticker.id });
-      });
-    }
-    setSelectedOption(null);
-    setSelectedStickerId(null);
   };
 
   return (
@@ -507,12 +467,15 @@ export function StickerStudio({
               className={selectedOption?.id === option.id ? "is-selected" : ""}
               data-sticker-option={option.id}
               key={option.id}
-              onClick={() => toggleAnimalOption(option)}
-              title={`${option.label} · 다시 누르면 해제`}
+              onClick={() => {
+                void playStickerEffectSound(option.id);
+                setSelectedOption(option);
+                setSelectedStickerId(null);
+              }}
+              title={`${option.name} · ${ANIMAL_FILTER_CONFIGS.find((filter) => filter.id === option.id)?.soundLabel ?? option.label}`}
               type="button"
             >
               <StickerPalettePreview emoji={option.emoji} optionId={option.id} />
-              <span className="call-animal-filter-name">{option.name}</span>
             </button>
           ))}
         </div>
@@ -600,12 +563,29 @@ type StickerLayerProps = {
   ) => void;
 };
 
+const FACE_INFERENCE_INTERVAL_MS = { coarse: 120, fine: 88 } as const;
+const HAND_INFERENCE_INTERVAL_MS = { coarse: 160, fine: 112 } as const;
+const TRACKING_HOLD_MS = 180;
+const TRACKING_CLEAR_MS = 320;
+
+function isFilterDebugEnabled() {
+  if (!import.meta.env.DEV || typeof window === "undefined") return false;
+  return (
+    import.meta.env.VITE_FILTER_DEBUG === "true" ||
+    new URLSearchParams(window.location.search).get("filterDebug") === "1"
+  );
+}
+
 function smoothTrackedFace(
   previous: TrackedFace | null,
   next: TrackedFace,
   alpha: number,
 ): TrackedFace {
   if (!previous) return next;
+  const lerpAngle = (from: number, to: number, amount: number) => {
+    const delta = ((to - from + 540) % 360) - 180;
+    return from + delta * amount;
+  };
   const movement = Math.hypot(
     next.center.x - previous.center.x,
     next.center.y - previous.center.y,
@@ -624,13 +604,19 @@ function smoothTrackedFace(
       previous.browScale + (next.browScale - previous.browScale) * 0.52,
     brows: smoothPoint(previous.brows, next.brows, 0.54),
     center: smoothPoint(previous.center, next.center, positionAlpha),
+    centerX: previous.centerX + (next.centerX - previous.centerX) * positionAlpha,
+    centerY: previous.centerY + (next.centerY - previous.centerY) * positionAlpha,
     cheek: smoothPoint(previous.cheek, next.cheek),
+    confidence: next.confidence,
+    debugLandmarks: next.debugLandmarks,
     eyes: smoothPoint(previous.eyes, next.eyes),
     faceHeight:
       previous.faceHeight + (next.faceHeight - previous.faceHeight) * 0.42,
     faceWidth:
       previous.faceWidth + (next.faceWidth - previous.faceWidth) * 0.42,
     forehead: smoothPoint(previous.forehead, next.forehead),
+    geometry: next.geometry,
+    height: previous.height + (next.height - previous.height) * 0.42,
     leftEye: smoothPoint(previous.leftEye, next.leftEye),
     lowerLip: smoothPoint(previous.lowerLip, next.lowerLip, Math.max(0.7, positionAlpha)),
     mouth: smoothPoint(previous.mouth, next.mouth, 0.64),
@@ -638,9 +624,7 @@ function smoothTrackedFace(
       previous.mouthOpen + (next.mouthOpen - previous.mouthOpen) * 0.76,
     mouthPucker:
       previous.mouthPucker + (next.mouthPucker - previous.mouthPucker) * 0.62,
-    mouthRotation:
-      previous.mouthRotation +
-      (next.mouthRotation - previous.mouthRotation) * 0.62,
+    mouthRotation: lerpAngle(previous.mouthRotation, next.mouthRotation, 0.62),
     mouthScale:
       previous.mouthScale + (next.mouthScale - previous.mouthScale) * 0.58,
     mouthShift:
@@ -648,27 +632,133 @@ function smoothTrackedFace(
     mouthYawScale:
       previous.mouthYawScale + (next.mouthYawScale - previous.mouthYawScale) * 0.5,
     nose: smoothPoint(previous.nose, next.nose),
+    pitch: previous.pitch + (next.pitch - previous.pitch) * 0.42,
     rightEye: smoothPoint(previous.rightEye, next.rightEye),
-    rotation: previous.rotation + (next.rotation - previous.rotation) * alpha,
+    roll: lerpAngle(previous.roll, next.roll, alpha),
+    rotation: lerpAngle(previous.rotation, next.rotation, alpha),
     scale: previous.scale + (next.scale - previous.scale) * alpha,
     upperLip: smoothPoint(previous.upperLip, next.upperLip, Math.max(0.7, positionAlpha)),
+    width: previous.width + (next.width - previous.width) * 0.42,
+    yaw: previous.yaw + (next.yaw - previous.yaw) * 0.46,
   };
 }
 
 function smoothTrackedHands(previous: TrackedHand[], next: TrackedHand[]) {
-  return next.map((hand) => {
-    const prior = previous.find((candidate) => candidate.id === hand.id);
-    if (!prior) return hand;
+  const unmatched = new Set(previous);
+  const lerpAngle = (from: number, to: number, amount: number) => {
+    const delta = ((to - from + 540) % 360) - 180;
+    return from + delta * amount;
+  };
+  return next.map((hand, index) => {
+    const candidates = [...unmatched].filter(
+      (candidate) => candidate.handedness === hand.handedness,
+    );
+    const pool = candidates.length > 0 ? candidates : [...unmatched];
+    const prior = pool.sort(
+      (a, b) =>
+        Math.hypot(hand.x - a.x, hand.y - a.y) -
+        Math.hypot(hand.x - b.x, hand.y - b.y),
+    )[0];
+    if (!prior) return { ...hand, id: `${hand.id}-${index}` };
+    unmatched.delete(prior);
     const movement = Math.hypot(hand.x - prior.x, hand.y - prior.y);
     const alpha = Math.min(0.86, Math.max(0.42, 0.42 + movement * 0.11));
     return {
       ...hand,
-      rotation: prior.rotation + (hand.rotation - prior.rotation) * 0.56,
+      id: prior.id || `${hand.id}-${index}`,
+      rotation: lerpAngle(prior.rotation, hand.rotation, 0.56),
       scale: prior.scale + (hand.scale - prior.scale) * 0.48,
+      worldZ: prior.worldZ + (hand.worldZ - prior.worldZ) * 0.4,
       x: prior.x + (hand.x - prior.x) * alpha,
       y: prior.y + (hand.y - prior.y) * alpha,
     };
   });
+}
+
+function FilterDebugOverlay({
+  face,
+  hands,
+  inferenceFps,
+}: {
+  face: TrackedFace | null;
+  hands: TrackedHand[];
+  inferenceFps: number;
+}) {
+  const geometry = face?.geometry ?? hands[0]?.geometry;
+  return (
+    <div aria-hidden="true" className="call-filter-debug">
+      {geometry && (
+        <div
+          className="call-filter-debug-video-bounds"
+          style={{
+            height: `${(geometry.renderedHeight / Math.max(1, geometry.overlayHeight)) * 100}%`,
+            left: `${(geometry.cropOffsetX / Math.max(1, geometry.overlayWidth)) * 100}%`,
+            top: `${(geometry.cropOffsetY / Math.max(1, geometry.overlayHeight)) * 100}%`,
+            width: `${(geometry.renderedWidth / Math.max(1, geometry.overlayWidth)) * 100}%`,
+          }}
+        />
+      )}
+      {face && (
+        <>
+          <div
+            className="call-filter-debug-face-box"
+            style={{
+              height: `${face.faceHeight}%`,
+              left: `${face.center.x}%`,
+              top: `${face.center.y}%`,
+              transform: `translate(-50%, -50%) rotate(${face.roll}deg)`,
+              width: `${face.faceWidth}%`,
+            }}
+          />
+          {face.debugLandmarks?.filter((_, index) => index % 4 === 0).map((point, index) => (
+            <i
+              className="call-filter-debug-point is-face"
+              key={`face-${index}`}
+              style={{ left: `${point.x}%`, top: `${point.y}%` }}
+            />
+          ))}
+          {[face.center, face.leftEye, face.rightEye].map((point, index) => (
+            <i
+              className={`call-filter-debug-anchor is-${index}`}
+              key={`anchor-${index}`}
+              style={{ left: `${point.x}%`, top: `${point.y}%` }}
+            />
+          ))}
+        </>
+      )}
+      {hands.flatMap((hand) =>
+        (hand.landmarks ?? []).map((point, index) => (
+          <i
+            className="call-filter-debug-point is-hand"
+            key={`${hand.id}-${index}`}
+            style={{ left: `${point.x}%`, top: `${point.y}%` }}
+          />
+        )),
+      )}
+      {hands.map((hand) => (
+        <span
+          className="call-filter-debug-hand-label"
+          key={`label-${hand.id}`}
+          style={{ left: `${hand.x}%`, top: `${hand.y}%` }}
+        >
+          {hand.handedness} {hand.scale.toFixed(2)}×
+        </span>
+      ))}
+      <output className="call-filter-debug-readout">
+        <b>FILTER DEBUG</b>
+        <span>inference {inferenceFps} fps</span>
+        <span>face {face ? `${face.faceWidth.toFixed(1)}×${face.faceHeight.toFixed(1)}` : "—"}</span>
+        <span>roll {face?.roll.toFixed(1) ?? "—"}°</span>
+        <span>yaw {face?.yaw.toFixed(1) ?? "—"}°</span>
+        <span>pitch {face?.pitch.toFixed(1) ?? "—"}°</span>
+        <span>hands {hands.length}</span>
+        <span>fit {geometry?.objectFit ?? "—"}</span>
+        <span>crop {geometry ? `${geometry.cropOffsetX.toFixed(0)}, ${geometry.cropOffsetY.toFixed(0)}` : "—"}</span>
+        <span>overlay {geometry ? `${geometry.overlayWidth.toFixed(0)}×${geometry.overlayHeight.toFixed(0)}` : "—"}</span>
+        <span>mirror {geometry?.mirrored ? "yes" : "no"} · dpr {geometry?.devicePixelRatio ?? "—"}</span>
+      </output>
+    </div>
+  );
 }
 
 export function StickerLayer({
@@ -685,8 +775,12 @@ export function StickerLayer({
   const onUpdateRef = useRef(onUpdate);
   const [trackedFace, setTrackedFace] = useState<TrackedFace | null>(null);
   const trackedFaceRef = useRef<TrackedFace | null>(null);
+  const [faceTrackingVisible, setFaceTrackingVisible] = useState(false);
   const [trackedHands, setTrackedHands] = useState<TrackedHand[]>([]);
   const trackedHandsRef = useRef<TrackedHand[]>([]);
+  const [handsTrackingVisible, setHandsTrackingVisible] = useState(false);
+  const [inferenceFps, setInferenceFps] = useState(0);
+  const [filterDebugEnabled] = useState(isFilterDebugEnabled);
   const [interactingStickerId, setInteractingStickerId] = useState<
     string | null
   >(null);
@@ -716,17 +810,36 @@ export function StickerLayer({
   onUpdateRef.current = onUpdate;
 
   useEffect(() => {
+    const releaseFaceLandmarker = retainFaceLandmarker();
+    const releaseHandLandmarker = retainHandLandmarker();
     let active = true;
     let animationFrame = 0;
-    let lastRun = 0;
-    let lastVideoTime = -1;
-    let consecutiveMisses = 0;
-    let consecutiveHandMisses = 0;
-    const inferenceInterval = window.matchMedia("(pointer: coarse)").matches
-      ? 125
-      : 90;
+    let lastFaceRun = 0;
+    let lastHandRun = 0;
+    let lastFaceVideoTime = -1;
+    let lastHandVideoTime = -1;
+    let lastFaceSeenAt = 0;
+    const handLastSeenAt = new Map<string, number>();
+    let fpsSampleStartedAt = performance.now();
+    let inferenceCount = 0;
+    const coarsePointer = window.matchMedia("(pointer: coarse)").matches;
+    const faceInferenceInterval = coarsePointer
+      ? FACE_INFERENCE_INTERVAL_MS.coarse
+      : FACE_INFERENCE_INTERVAL_MS.fine;
+    const handInferenceInterval = coarsePointer
+      ? HAND_INFERENCE_INTERVAL_MS.coarse
+      : HAND_INFERENCE_INTERVAL_MS.fine;
+    const resizeObserver = typeof ResizeObserver === "undefined"
+      ? null
+      : new ResizeObserver(() => {
+        lastFaceRun = 0;
+        lastHandRun = 0;
+        lastFaceVideoTime = -1;
+        lastHandVideoTime = -1;
+      });
+    if (layerRef.current) resizeObserver?.observe(layerRef.current);
 
-    const trackFace = async (now: number) => {
+    const trackFilters = async (now: number) => {
       if (!active) return;
 
       const layer = layerRef.current;
@@ -744,7 +857,8 @@ export function StickerLayer({
       ) {
         trackedFaceRef.current = null;
         setTrackedFace(null);
-        consecutiveMisses = 0;
+        setFaceTrackingVisible(false);
+        lastFaceSeenAt = 0;
       }
       if (
         trackedHandsRef.current.length > 0 &&
@@ -752,94 +866,126 @@ export function StickerLayer({
       ) {
         trackedHandsRef.current = [];
         setTrackedHands([]);
-        consecutiveHandMisses = 0;
+        setHandsTrackingVisible(false);
+        handLastSeenAt.clear();
       }
-      if (
+      const canInfer = Boolean(
         layer &&
-        videoTile &&
         video &&
         document.visibilityState === "visible" &&
         hasFaceEffects &&
         activeStickerInteractionCount === 0 &&
         !dragRef.current &&
-        !resizeRef.current &&
-        now - lastRun >= inferenceInterval &&
-        video.currentTime !== lastVideoTime
+        !resizeRef.current,
+      );
+      const shouldDetectFace = Boolean(
+        canInfer &&
+        video &&
+        now - lastFaceRun >= faceInferenceInterval &&
+        video.currentTime !== lastFaceVideoTime,
+      );
+      const shouldDetectHands = Boolean(
+        canInfer &&
+        video &&
+        now - lastHandRun >= handInferenceInterval &&
+        video.currentTime !== lastHandVideoTime,
+      );
+      if (
+        layer &&
+        video &&
+        (shouldDetectFace || shouldDetectHands)
       ) {
-        lastRun = now;
-        lastVideoTime = video.currentTime;
-        try {
-          const [faceResult, handsResult] = await Promise.allSettled([
-            detectTrackedFace(video, videoTile),
-            detectTrackedHands(video, videoTile),
-          ]);
-          const face = faceResult.status === "fulfilled" ? faceResult.value : null;
-          const hands = handsResult.status === "fulfilled" ? handsResult.value : [];
-          if (
-            active &&
-            activeStickerInteractionCount === 0 &&
-            !dragRef.current &&
-            !resizeRef.current
-          ) {
-            if (face) {
-              consecutiveMisses = 0;
-              const smoothedFace = smoothTrackedFace(
-                trackedFaceRef.current,
-                face,
-                0.46,
-              );
+        if (shouldDetectFace) {
+          lastFaceRun = now;
+          lastFaceVideoTime = video.currentTime;
+        }
+        if (shouldDetectHands) {
+          lastHandRun = now;
+          lastHandVideoTime = video.currentTime;
+        }
+        const [faceResult, handsResult] = await Promise.allSettled([
+          shouldDetectFace
+            ? detectTrackedFace(video, layer, filterDebugEnabled)
+            : Promise.resolve(undefined),
+          shouldDetectHands
+            ? detectTrackedHands(video, layer, filterDebugEnabled)
+            : Promise.resolve(undefined),
+        ]);
+        inferenceCount += 1;
+        if (
+          active &&
+          activeStickerInteractionCount === 0 &&
+          !dragRef.current &&
+          !resizeRef.current
+        ) {
+          const detectedAt = performance.now();
+          if (shouldDetectFace) {
+            const face = faceResult.status === "fulfilled" ? faceResult.value : null;
+            if (face && face.confidence >= 0.5) {
+              lastFaceSeenAt = detectedAt;
+              const smoothedFace = smoothTrackedFace(trackedFaceRef.current, face, 0.46);
               trackedFaceRef.current = smoothedFace;
               setTrackedFace(smoothedFace);
-            } else {
-              consecutiveMisses += 1;
-              if (consecutiveMisses >= 3) {
+              setFaceTrackingVisible(true);
+            } else if (lastFaceSeenAt > 0) {
+              const missingFor = detectedAt - lastFaceSeenAt;
+              if (missingFor >= TRACKING_HOLD_MS) setFaceTrackingVisible(false);
+              if (missingFor >= TRACKING_CLEAR_MS) {
                 trackedFaceRef.current = null;
                 setTrackedFace(null);
               }
             }
-            if (hands.length > 0) {
-              consecutiveHandMisses = 0;
-              const smoothedHands = smoothTrackedHands(
-                trackedHandsRef.current,
-                hands,
-              );
-              trackedHandsRef.current = smoothedHands;
-              setTrackedHands(smoothedHands);
-            } else {
-              consecutiveHandMisses += 1;
-              if (consecutiveHandMisses >= 3) {
-                trackedHandsRef.current = [];
-                setTrackedHands([]);
-              }
-            }
           }
-        } catch {
-          if (
-            active &&
-            activeStickerInteractionCount === 0 &&
-            !dragRef.current &&
-            !resizeRef.current
-          ) {
-            consecutiveMisses += 1;
-            if (consecutiveMisses >= 3) {
-              trackedFaceRef.current = null;
-              setTrackedFace(null);
-            }
+          if (shouldDetectHands) {
+            const hands = handsResult.status === "fulfilled"
+              ? (handsResult.value ?? []).filter((hand) => hand.confidence >= 0.45)
+              : [];
+            const smoothedHands = smoothTrackedHands(trackedHandsRef.current, hands);
+            smoothedHands.forEach((hand) => handLastSeenAt.set(hand.id, detectedAt));
+            const retainedHands = trackedHandsRef.current
+              .filter(
+                (previousHand) =>
+                  !smoothedHands.some((hand) => hand.id === previousHand.id) &&
+                  detectedAt - (handLastSeenAt.get(previousHand.id) ?? 0) < TRACKING_CLEAR_MS,
+              )
+              .map((hand) => ({
+                ...hand,
+                trackingVisible:
+                  detectedAt - (handLastSeenAt.get(hand.id) ?? 0) < TRACKING_HOLD_MS,
+              }));
+            const nextHands = [...smoothedHands, ...retainedHands];
+            trackedHandsRef.current = nextHands;
+            setTrackedHands(nextHands);
+            const newestHandSeenAt = Math.max(0, ...handLastSeenAt.values());
+            setHandsTrackingVisible(
+              nextHands.length > 0 && detectedAt - newestHandSeenAt < TRACKING_HOLD_MS,
+            );
+          }
+          if (detectedAt - fpsSampleStartedAt >= 1000) {
+            setInferenceFps(
+              Math.round((inferenceCount * 1000) / (detectedAt - fpsSampleStartedAt)),
+            );
+            fpsSampleStartedAt = detectedAt;
+            inferenceCount = 0;
           }
         }
       }
 
-      if (active) animationFrame = window.requestAnimationFrame(trackFace);
+      if (active) animationFrame = window.requestAnimationFrame(trackFilters);
     };
 
-    animationFrame = window.requestAnimationFrame(trackFace);
+    animationFrame = window.requestAnimationFrame(trackFilters);
     return () => {
       active = false;
       window.cancelAnimationFrame(animationFrame);
+      resizeObserver?.disconnect();
       trackedFaceRef.current = null;
       trackedHandsRef.current = [];
+      handLastSeenAt.clear();
+      releaseFaceLandmarker();
+      releaseHandLandmarker();
     };
-  }, []);
+  }, [filterDebugEnabled]);
 
   useEffect(
     () => () => {
@@ -1005,7 +1151,7 @@ export function StickerLayer({
     <div className="call-sticker-layer" ref={layerRef}>
       {activeAnimalSticker && trackedHands.map((hand) => (
         <div
-          className="call-animal-paw-anchor"
+          className={`call-animal-paw-anchor${handsTrackingVisible && hand.trackingVisible ? " is-tracking-visible" : ""}${hand.handedness === "Left" ? " is-left-hand" : " is-right-hand"}`}
           key={hand.id}
           style={{
             "--paw-rotation": `${hand.rotation}deg`,
@@ -1017,8 +1163,16 @@ export function StickerLayer({
           <AnimalPawVisual optionId={activeAnimalSticker.optionId} />
         </div>
       ))}
+      {filterDebugEnabled && (
+        <FilterDebugOverlay
+          face={trackedFace}
+          hands={trackedHands}
+          inferenceFps={inferenceFps}
+        />
+      )}
       {stickers.map((sticker) => {
         const animalFilter = isAnimalFilter(sticker.optionId);
+        const filterConfig = getAnimalFilterConfig(sticker.optionId);
         const selected = interactive && !animalFilter && sticker.id === selectedId;
         const canDelete = selected && Boolean(onDelete) && !animalFilter;
         const canResize = selected && Boolean(onUpdate) && !animalFilter;
@@ -1031,8 +1185,12 @@ export function StickerLayer({
         const x =
           (faceAnchor?.x ?? sticker.x) +
           sticker.offsetX +
+          (filterConfig?.offsetX ?? 0) +
           (duckFilter ? trackedFace?.mouthShift ?? 0 : 0);
-        const y = (faceAnchor?.y ?? sticker.y) + sticker.offsetY;
+        const y =
+          (faceAnchor?.y ?? sticker.y) +
+          sticker.offsetY +
+          (filterConfig?.offsetY ?? 0);
         const faceScale = faceAnchor
           ? (duckFilter
               ? trackedFace?.mouthScale ?? 1
@@ -1042,7 +1200,7 @@ export function StickerLayer({
         const rotation = faceAnchor
           ? duckFilter
             ? trackedFace?.mouthRotation ?? 0
-            : trackedFace?.rotation ?? 0
+            : (trackedFace?.rotation ?? 0) + (filterConfig?.rotationOffset ?? 0)
           : 0;
         const hidden = faceEffect && !faceAnchor;
         return (
@@ -1077,6 +1235,7 @@ export function StickerLayer({
               "--sticker-scale": sticker.size * faceScale,
               "--sticker-rotation": `${rotation}deg`,
               left: `${x}%`,
+              opacity: faceEffect ? (faceTrackingVisible ? 1 : 0) : undefined,
               pointerEvents: hidden ? "none" : undefined,
               top: `${y}%`,
               visibility: hidden ? "hidden" : undefined,
@@ -1090,6 +1249,8 @@ export function StickerLayer({
               mouthPucker={trackedFace?.mouthPucker}
               mouthYawScale={trackedFace?.mouthYawScale}
               optionId={sticker.optionId}
+              pitch={trackedFace?.pitch}
+              yaw={trackedFace?.yaw}
             />
 
             {canDelete && (
