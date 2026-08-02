@@ -10,11 +10,11 @@ export type FaceAnchorPoint = {
 
 export type TrackedFace = {
   cheek: FaceAnchorPoint;
-  eyeDistance: number;
   eyes: FaceAnchorPoint;
   forehead: FaceAnchorPoint;
   nose: FaceAnchorPoint;
   rotation: number;
+  scale: number;
 };
 
 const MEDIAPIPE_VERSION = "1.0.0";
@@ -151,22 +151,25 @@ export async function detectTrackedFace(
   const mapPointToCover = createCoverPointMapper(video, container);
   const mappedLeftEye = mapPointToCover(leftEye);
   const mappedRightEye = mapPointToCover(rightEye);
-  const eyeDeltaX =
-    ((mappedRightEye.x - mappedLeftEye.x) / 100) * container.clientWidth;
-  const eyeDeltaY =
-    ((mappedRightEye.y - mappedLeftEye.y) / 100) * container.clientHeight;
-  const eyeDistance = Math.hypot(eyeDeltaX, eyeDeltaY);
+  const eyeDistance = Math.hypot(
+    mappedRightEye.x - mappedLeftEye.x,
+    mappedRightEye.y - mappedLeftEye.y,
+  );
   let rotation =
-    Math.atan2(eyeDeltaY, eyeDeltaX) * (180 / Math.PI);
+    Math.atan2(
+      mappedRightEye.y - mappedLeftEye.y,
+      mappedRightEye.x - mappedLeftEye.x,
+    ) *
+    (180 / Math.PI);
   if (rotation > 90) rotation -= 180;
   if (rotation < -90) rotation += 180;
 
   return {
     cheek: mapPointToCover(rawAnchors.cheek),
-    eyeDistance,
     eyes: mapPointToCover(rawAnchors.eyes),
     forehead: mapPointToCover(rawAnchors.forehead),
     nose: mapPointToCover(rawAnchors.nose),
     rotation,
+    scale: Math.min(1.75, Math.max(0.68, eyeDistance / 20)),
   };
 }
