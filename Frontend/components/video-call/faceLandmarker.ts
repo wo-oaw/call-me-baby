@@ -9,9 +9,12 @@ export type FaceAnchorPoint = {
 };
 
 export type TrackedFace = {
+  brows: FaceAnchorPoint;
   cheek: FaceAnchorPoint;
   eyes: FaceAnchorPoint;
   forehead: FaceAnchorPoint;
+  mouth: FaceAnchorPoint;
+  mouthOpen: number;
   nose: FaceAnchorPoint;
   rotation: number;
   scale: number;
@@ -139,13 +142,27 @@ export async function detectTrackedFace(
 
   const leftEye = averageLandmarks(landmarks, [33, 133, 468]);
   const rightEye = averageLandmarks(landmarks, [263, 362, 473]);
+  const leftBrow = averageLandmarks(landmarks, [70, 63, 105, 66, 107]);
+  const rightBrow = averageLandmarks(landmarks, [336, 296, 334, 293, 300]);
+  const leftMouth = averageLandmarks(landmarks, [61, 78]);
+  const rightMouth = averageLandmarks(landmarks, [291, 308]);
+  const upperLip = averageLandmarks(landmarks, [0, 13]);
+  const lowerLip = averageLandmarks(landmarks, [14, 17]);
   const rawAnchors = {
+    brows: {
+      x: (leftBrow.x + rightBrow.x) / 2,
+      y: (leftBrow.y + rightBrow.y) / 2,
+    },
     cheek: averageLandmarks(landmarks, [50, 101, 118]),
     eyes: {
       x: (leftEye.x + rightEye.x) / 2,
       y: (leftEye.y + rightEye.y) / 2,
     },
     forehead: averageLandmarks(landmarks, [10, 109, 338]),
+    mouth: {
+      x: (leftMouth.x + rightMouth.x + upperLip.x + lowerLip.x) / 4,
+      y: (leftMouth.y + rightMouth.y + upperLip.y + lowerLip.y) / 4,
+    },
     nose: averageLandmarks(landmarks, [1, 4]),
   };
   const mapPointToCover = createCoverPointMapper(video, container);
@@ -154,6 +171,22 @@ export async function detectTrackedFace(
   const eyeDistance = Math.hypot(
     mappedRightEye.x - mappedLeftEye.x,
     mappedRightEye.y - mappedLeftEye.y,
+  );
+  const mappedLeftMouth = mapPointToCover(leftMouth);
+  const mappedRightMouth = mapPointToCover(rightMouth);
+  const mappedUpperLip = mapPointToCover(upperLip);
+  const mappedLowerLip = mapPointToCover(lowerLip);
+  const mouthWidth = Math.hypot(
+    ((mappedRightMouth.x - mappedLeftMouth.x) / 100) * container.clientWidth,
+    ((mappedRightMouth.y - mappedLeftMouth.y) / 100) * container.clientHeight,
+  );
+  const mouthHeight = Math.hypot(
+    ((mappedLowerLip.x - mappedUpperLip.x) / 100) * container.clientWidth,
+    ((mappedLowerLip.y - mappedUpperLip.y) / 100) * container.clientHeight,
+  );
+  const mouthOpen = Math.min(
+    1,
+    Math.max(0, (mouthHeight / Math.max(1, mouthWidth) - 0.08) / 0.34),
   );
   let rotation =
     Math.atan2(
@@ -165,9 +198,12 @@ export async function detectTrackedFace(
   if (rotation < -90) rotation += 180;
 
   return {
+    brows: mapPointToCover(rawAnchors.brows),
     cheek: mapPointToCover(rawAnchors.cheek),
     eyes: mapPointToCover(rawAnchors.eyes),
     forehead: mapPointToCover(rawAnchors.forehead),
+    mouth: mapPointToCover(rawAnchors.mouth),
+    mouthOpen,
     nose: mapPointToCover(rawAnchors.nose),
     rotation,
     scale: Math.min(1.75, Math.max(0.68, eyeDistance / 20)),

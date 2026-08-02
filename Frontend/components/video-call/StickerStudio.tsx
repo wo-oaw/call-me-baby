@@ -18,9 +18,22 @@ import {
   detectTrackedFace,
   type TrackedFace,
 } from "./faceLandmarker";
+import {
+  getFaceStickerScale,
+  isFaceStickerEffect,
+  playStickerEffectSound,
+  StickerEffectVisual,
+} from "./StickerEffectVisual";
 
 export type StickerTarget = "child" | "parent";
-export type FaceAnchor = "forehead" | "eyes" | "nose" | "cheek";
+export type FaceAnchor =
+  | "forehead"
+  | "eyes"
+  | "nose"
+  | "mouth"
+  | "brows"
+  | "cheek";
+export type StickerAnchor = FaceAnchor | "free";
 
 export type PlacedSticker = {
   id: string;
@@ -29,7 +42,7 @@ export type PlacedSticker = {
   target: StickerTarget;
   x: number;
   y: number;
-  anchor: FaceAnchor;
+  anchor: StickerAnchor;
   offsetX: number;
   offsetY: number;
   size: number;
@@ -55,40 +68,24 @@ type StickerOption = {
   id: string;
   emoji: string;
   label: string;
-  anchor: FaceAnchor;
+  anchor: StickerAnchor;
 };
 
 const STICKER_OPTIONS: StickerOption[] = [
-  { id: "star", emoji: "⭐", label: "별", anchor: "forehead" },
-  { id: "heart", emoji: "❤️", label: "하트", anchor: "cheek" },
-  { id: "pig-nose", emoji: "🐽", label: "돼지 코", anchor: "nose" },
-  { id: "crown", emoji: "👑", label: "왕관", anchor: "forehead" },
-  { id: "glasses", emoji: "👓", label: "안경", anchor: "eyes" },
-  { id: "ribbon", emoji: "🎀", label: "리본", anchor: "forehead" },
-  { id: "smile", emoji: "😊", label: "미소", anchor: "cheek" },
-  { id: "butterfly", emoji: "🦋", label: "나비", anchor: "cheek" },
-  { id: "candy", emoji: "🍬", label: "사탕", anchor: "cheek" },
-  { id: "angel", emoji: "😇", label: "천사", anchor: "forehead" },
-  { id: "heart-eyes", emoji: "😍", label: "하트 눈", anchor: "eyes" },
-  { id: "sunglasses", emoji: "🕶️", label: "선글라스", anchor: "eyes" },
-  { id: "flower", emoji: "🌸", label: "꽃", anchor: "forehead" },
-  { id: "rainbow", emoji: "🌈", label: "무지개", anchor: "forehead" },
-  { id: "cloud", emoji: "☁️", label: "구름", anchor: "forehead" },
-  { id: "moon", emoji: "🌙", label: "달", anchor: "forehead" },
-  { id: "sun", emoji: "☀️", label: "해", anchor: "forehead" },
-  { id: "cat", emoji: "🐱", label: "고양이 귀", anchor: "forehead" },
-  { id: "dog", emoji: "🐶", label: "강아지 귀", anchor: "forehead" },
-  { id: "bunny-ears", emoji: "🐰", label: "토끼 귀", anchor: "forehead" },
-  { id: "mustache", emoji: "🥸", label: "콧수염", anchor: "nose" },
-  { id: "blush", emoji: "☺️", label: "볼터치", anchor: "cheek" },
-  { id: "dinosaur", emoji: "🦖", label: "공룡", anchor: "cheek" },
-  { id: "bear", emoji: "🐻", label: "곰", anchor: "forehead" },
-  { id: "rabbit", emoji: "🐇", label: "토끼", anchor: "forehead" },
-  { id: "balloon", emoji: "🎈", label: "풍선", anchor: "cheek" },
-  { id: "cake", emoji: "🎂", label: "케이크", anchor: "cheek" },
-  { id: "sparkles", emoji: "✨", label: "반짝이", anchor: "forehead" },
-  { id: "music", emoji: "🎵", label: "음표", anchor: "cheek" },
-  { id: "magic-wand", emoji: "🪄", label: "마법봉", anchor: "cheek" },
+  { id: "pig-nose", emoji: "🐽", label: "꿀꿀 돼지코", anchor: "nose" },
+  { id: "butterfly-flight", emoji: "🦋", label: "팔랑 나비", anchor: "free" },
+  { id: "fish-lips", emoji: "👄", label: "뻐끔 붕어입술", anchor: "mouth" },
+  { id: "donkey-ears", emoji: "🫏", label: "쫑긋 당나귀 귀", anchor: "forehead" },
+  { id: "shinchan-brows", emoji: "〰️", label: "꿈틀 짱구 눈썹", anchor: "brows" },
+  { id: "bunny-ears", emoji: "🐰", label: "깡충 토끼 귀", anchor: "forehead" },
+  { id: "cat-whiskers", emoji: "😺", label: "야옹 고양이 수염", anchor: "nose" },
+  { id: "frog-cheeks", emoji: "🐸", label: "메롱 개구리", anchor: "mouth" },
+  { id: "sparkle-crown", emoji: "👑", label: "반짝 왕관", anchor: "forehead" },
+  { id: "star-orbit", emoji: "⭐", label: "빙글 별", anchor: "free" },
+  { id: "heart-pop", emoji: "💖", label: "두근 하트 팡", anchor: "free" },
+  { id: "rainbow-wiggle", emoji: "🌈", label: "흔들 무지개", anchor: "free" },
+  { id: "confetti-pop", emoji: "🎉", label: "팡팡 폭죽", anchor: "free" },
+  { id: "bubble-float", emoji: "🫧", label: "둥실 비눗방울", anchor: "free" },
 ] as const;
 
 type StickerStudioProps = {
@@ -111,6 +108,8 @@ const FACE_ANCHOR_POSITIONS: Record<FaceAnchor, { x: number; y: number }> = {
   forehead: { x: 50, y: 19 },
   eyes: { x: 50, y: 39 },
   nose: { x: 50, y: 52 },
+  mouth: { x: 50, y: 65 },
+  brows: { x: 50, y: 31 },
   cheek: { x: 66, y: 55 },
 };
 
@@ -133,6 +132,8 @@ function isTrackedAnchor(value: unknown): value is FaceAnchor {
     value === "forehead" ||
     value === "eyes" ||
     value === "nose" ||
+    value === "mouth" ||
+    value === "brows" ||
     value === "cheek"
   );
 }
@@ -158,13 +159,32 @@ export function normalizePlacedSticker(
   const optionAnchor = STICKER_OPTIONS.find(
     (option) => option.id === sticker.optionId,
   )?.anchor;
-  const anchor = isTrackedAnchor(sticker.anchor)
-    ? sticker.anchor
-    : isTrackedAnchor(optionAnchor)
-      ? optionAnchor
-      : "cheek";
+  const anchor: StickerAnchor =
+    sticker.anchor === "free"
+      ? "free"
+      : isTrackedAnchor(sticker.anchor)
+        ? sticker.anchor
+        : optionAnchor === "free" || isTrackedAnchor(optionAnchor)
+          ? optionAnchor
+          : "free";
+  if (anchor === "free") {
+    return {
+      id: sticker.id,
+      optionId: sticker.optionId ?? `remote-${sticker.id}`,
+      emoji: sticker.emoji,
+      target:
+        sticker.target === "child" || sticker.target === "parent"
+          ? sticker.target
+          : fallbackTarget,
+      x: sticker.x,
+      y: sticker.y,
+      anchor,
+      offsetX: typeof sticker.offsetX === "number" ? sticker.offsetX : 0,
+      offsetY: typeof sticker.offsetY === "number" ? sticker.offsetY : 0,
+      size: Math.min(2.2, Math.max(0.5, sticker.size ?? 1)),
+    };
+  }
   const fallbackAnchor = FACE_ANCHOR_POSITIONS[anchor];
-  const wasFree = sticker.anchor === "free";
 
   return {
     id: sticker.id,
@@ -174,17 +194,17 @@ export function normalizePlacedSticker(
       sticker.target === "child" || sticker.target === "parent"
         ? sticker.target
         : fallbackTarget,
-    x: wasFree ? fallbackAnchor.x : sticker.x,
-    y: wasFree ? fallbackAnchor.y : sticker.y,
+    x: sticker.anchor === "free" ? fallbackAnchor.x : sticker.x,
+    y: sticker.anchor === "free" ? fallbackAnchor.y : sticker.y,
     anchor,
     offsetX:
-      wasFree
+      sticker.anchor === "free"
         ? sticker.x - fallbackAnchor.x + (sticker.offsetX ?? 0)
         : typeof sticker.offsetX === "number"
         ? sticker.offsetX
         : 0,
     offsetY:
-      wasFree
+      sticker.anchor === "free"
         ? sticker.y - fallbackAnchor.y + (sticker.offsetY ?? 0)
         : typeof sticker.offsetY === "number"
         ? sticker.offsetY
@@ -276,8 +296,14 @@ export function StickerStudio({
     );
   };
 
-  const addSticker = (target: StickerTarget) => {
-    const position = FACE_ANCHOR_POSITIONS[selectedOption.anchor];
+  const addSticker = (
+    target: StickerTarget,
+    pointerPosition: { x: number; y: number } = { x: 50, y: 50 },
+  ) => {
+    const position =
+      selectedOption.anchor === "free"
+        ? pointerPosition
+        : FACE_ANCHOR_POSITIONS[selectedOption.anchor];
     const sticker: PlacedSticker = {
       id:
         typeof crypto !== "undefined" && "randomUUID" in crypto
@@ -299,6 +325,7 @@ export function StickerStudio({
     onChange(next);
     setSelectedStickerId(null);
     onBroadcast({ type: "sticker", sticker, committed: true });
+    void playStickerEffectSound(sticker.optionId);
   };
 
   const placeSticker = (
@@ -307,7 +334,12 @@ export function StickerStudio({
   ) => {
     if ((event.target as HTMLElement).closest("[data-placed-sticker]")) return;
 
-    addSticker(target);
+    const rect = event.currentTarget.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    addSticker(target, {
+      x: ((event.clientX - rect.left) / rect.width) * 100,
+      y: ((event.clientY - rect.top) / rect.height) * 100,
+    });
   };
 
   const updateSticker = (
@@ -413,7 +445,11 @@ export function StickerStudio({
               data-sticker-option={option.id}
               key={option.id}
               onClick={() => setSelectedOption(option)}
-              title={`${option.label} · 얼굴 포인트 추적`}
+              title={
+                isFaceStickerEffect(option.id)
+                  ? `${option.label} · 얼굴 반응 스티커`
+                  : `${option.label} · 움직이는 스티커`
+              }
               type="button"
             >
               <span aria-hidden="true">{option.emoji}</span>
@@ -518,9 +554,13 @@ function smoothTrackedFace(
     y: from.y + (to.y - from.y) * alpha,
   });
   return {
+    brows: smoothPoint(previous.brows, next.brows),
     cheek: smoothPoint(previous.cheek, next.cheek),
     eyes: smoothPoint(previous.eyes, next.eyes),
     forehead: smoothPoint(previous.forehead, next.forehead),
+    mouth: smoothPoint(previous.mouth, next.mouth),
+    mouthOpen:
+      previous.mouthOpen + (next.mouthOpen - previous.mouthOpen) * alpha,
     nose: smoothPoint(previous.nose, next.nose),
     rotation: previous.rotation + (next.rotation - previous.rotation) * alpha,
     scale: previous.scale + (next.scale - previous.scale) * alpha,
@@ -540,6 +580,7 @@ export function StickerLayer({
   const layerStickersRef = useRef(stickers);
   const onUpdateRef = useRef(onUpdate);
   const [trackedFace, setTrackedFace] = useState<TrackedFace | null>(null);
+  const trackedFaceRef = useRef<TrackedFace | null>(null);
   const [interactingStickerId, setInteractingStickerId] = useState<
     string | null
   >(null);
@@ -584,12 +625,26 @@ export function StickerLayer({
       const layer = layerRef.current;
       const videoTile = layer?.closest<HTMLElement>(".call-sticker-video");
       const video = videoTile?.querySelector("video");
+      const hasFaceEffects = layerStickersRef.current.some((sticker) =>
+        isFaceStickerEffect(sticker.optionId),
+      );
+      if (
+        trackedFaceRef.current &&
+        (!hasFaceEffects ||
+          !video ||
+          video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA ||
+          document.visibilityState !== "visible")
+      ) {
+        trackedFaceRef.current = null;
+        setTrackedFace(null);
+        consecutiveMisses = 0;
+      }
       if (
         layer &&
         videoTile &&
         video &&
         document.visibilityState === "visible" &&
-        layerStickersRef.current.length > 0 &&
+        hasFaceEffects &&
         activeStickerInteractionCount === 0 &&
         !dragRef.current &&
         !resizeRef.current &&
@@ -608,10 +663,19 @@ export function StickerLayer({
           ) {
             if (face) {
               consecutiveMisses = 0;
-              setTrackedFace((current) => smoothTrackedFace(current, face, 0.38));
+              const smoothedFace = smoothTrackedFace(
+                trackedFaceRef.current,
+                face,
+                0.38,
+              );
+              trackedFaceRef.current = smoothedFace;
+              setTrackedFace(smoothedFace);
             } else {
               consecutiveMisses += 1;
-              if (consecutiveMisses >= 3) setTrackedFace(null);
+              if (consecutiveMisses >= 3) {
+                trackedFaceRef.current = null;
+                setTrackedFace(null);
+              }
             }
           }
         } catch {
@@ -622,7 +686,10 @@ export function StickerLayer({
             !resizeRef.current
           ) {
             consecutiveMisses += 1;
-            if (consecutiveMisses >= 3) setTrackedFace(null);
+            if (consecutiveMisses >= 3) {
+              trackedFaceRef.current = null;
+              setTrackedFace(null);
+            }
           }
         }
       }
@@ -634,6 +701,7 @@ export function StickerLayer({
     return () => {
       active = false;
       window.cancelAnimationFrame(animationFrame);
+      trackedFaceRef.current = null;
     };
   }, []);
 
@@ -799,17 +867,25 @@ export function StickerLayer({
         const selected = interactive && sticker.id === selectedId;
         const canDelete = selected && Boolean(onDelete);
         const canResize = selected && Boolean(onUpdate);
-        const faceAnchor = trackedFace?.[sticker.anchor];
+        const faceEffect = isFaceStickerEffect(sticker.optionId);
+        const faceAnchor =
+          faceEffect && sticker.anchor !== "free"
+            ? trackedFace?.[sticker.anchor]
+            : null;
         const x = (faceAnchor?.x ?? sticker.x) + sticker.offsetX;
         const y = (faceAnchor?.y ?? sticker.y) + sticker.offsetY;
-        const faceScale = faceAnchor ? trackedFace?.scale ?? 1 : 1;
+        const faceScale = faceAnchor
+          ? (trackedFace?.scale ?? 1) * getFaceStickerScale(sticker.optionId)
+          : 1;
         const rotation = faceAnchor ? trackedFace?.rotation ?? 0 : 0;
+        const hidden = faceEffect && !faceAnchor;
         return (
           <div
             aria-label={`${sticker.emoji} 스티커${selected ? ", 선택됨" : ""}`}
             aria-pressed={selected}
-            className={`call-placed-sticker${selected ? " is-selected" : ""}${interactingStickerId === sticker.id ? " is-interacting" : ""}`}
+            className={`call-placed-sticker has-effect is-${sticker.optionId}${selected ? " is-selected" : ""}${interactingStickerId === sticker.id ? " is-interacting" : ""}`}
             data-face-anchor={sticker.anchor}
+            data-sticker-effect={sticker.optionId}
             data-placed-sticker={sticker.id}
             key={sticker.id}
             onKeyDown={(event) => {
@@ -835,14 +911,18 @@ export function StickerLayer({
               "--sticker-scale": sticker.size * faceScale,
               "--sticker-rotation": `${rotation}deg`,
               left: `${x}%`,
+              pointerEvents: hidden ? "none" : undefined,
               top: `${y}%`,
+              visibility: hidden ? "hidden" : undefined,
             } as CSSProperties}
             role={interactive ? "button" : undefined}
-            tabIndex={interactive ? 0 : undefined}
+            tabIndex={interactive && !hidden ? 0 : -1}
           >
-            <span aria-label={sticker.emoji} className="call-placed-sticker-emoji" role="img">
-              {sticker.emoji}
-            </span>
+            <StickerEffectVisual
+              emoji={sticker.emoji}
+              mouthOpen={trackedFace?.mouthOpen}
+              optionId={sticker.optionId}
+            />
 
             {canDelete && (
               <button
