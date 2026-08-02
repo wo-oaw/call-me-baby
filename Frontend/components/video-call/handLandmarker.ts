@@ -2,12 +2,25 @@ import type {
   HandLandmarker,
   NormalizedLandmark,
 } from "@mediapipe/tasks-vision";
-import { createCoverPointMapper } from "./faceLandmarker";
+import {
+  createCoverPointMapper,
+  getOverlayGeometry,
+  type FaceAnchorPoint,
+  type OverlayGeometry,
+} from "./faceLandmarker";
+
+export type TrackedHandedness = "Left" | "Right" | "Unknown";
 
 export type TrackedHand = {
+  confidence: number;
+  geometry: OverlayGeometry;
+  handedness: TrackedHandedness;
   id: string;
+  landmarks?: FaceAnchorPoint[];
   rotation: number;
   scale: number;
+  trackingVisible: boolean;
+  worldZ: number;
   x: number;
   y: number;
 };
@@ -20,6 +33,13 @@ const HAND_LANDMARKER_MODEL =
 
 let handLandmarkerPromise: Promise<HandLandmarker> | null = null;
 let lastHandDetectionTimestamp = 0;
+let handLandmarkerConsumers = 0;
+
+export const HAND_TRACKING_CONFIDENCE = {
+  detection: 0.55,
+  presence: 0.5,
+  tracking: 0.5,
+} as const;
 
 async function createHandLandmarker() {
   const { FilesetResolver, HandLandmarker } = await import(
@@ -31,9 +51,9 @@ async function createHandLandmarker() {
       delegate: "GPU" as const,
       modelAssetPath: HAND_LANDMARKER_MODEL,
     },
-    minHandDetectionConfidence: 0.55,
-    minHandPresenceConfidence: 0.5,
-    minTrackingConfidence: 0.5,
+    minHandDetectionConfidence: HAND_TRACKING_CONFIDENCE.detection,
+    minHandPresenceConfidence: HAND_TRACKING_CONFIDENCE.presence,
+    minTrackingConfidence: HAND_TRACKING_CONFIDENCE.tracking,
     numHands: 2,
     runningMode: "VIDEO" as const,
   };
@@ -56,16 +76,36 @@ function getHandLandmarker() {
   return handLandmarkerPromise;
 }
 
+export function retainHandLandmarker() {
+  handLandmarkerConsumers += 1;
+  let released = false;
+  return () => {
+    if (released) return;
+    released = true;
+    handLandmarkerConsumers = Math.max(0, handLandmarkerConsumers - 1);
+    const current = handLandmarkerPromise;
+    if (!current || handLandmarkerConsumers > 0) return;
+    void current.then((landmarker) => {
+      if (handLandmarkerConsumers === 0 && handLandmarkerPromise === current) {
+        landmarker.close();
+        handLandmarkerPromise = null;
+      }
+    }).catch(() => undefined);
+  };
+}
+
 function averagePoints(points: NormalizedLandmark[]) {
   return {
     x: points.reduce((sum, point) => sum + point.x, 0) / points.length,
     y: points.reduce((sum, point) => sum + point.y, 0) / points.length,
+    z: points.reduce((sum, point) => sum + (point.z ?? 0), 0) / points.length,
   };
 }
 
 export async function detectTrackedHands(
   video: HTMLVideoElement,
-  container: HTMLElement,
+  overlay: HTMLElement,
+  includeDebugLandmarks = false,
 ): Promise<TrackedHand[]> {
   if (video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) return [];
 
@@ -73,7 +113,8 @@ export async function detectTrackedHands(
   const timestamp = Math.max(performance.now(), lastHandDetectionTimestamp + 1);
   lastHandDetectionTimestamp = timestamp;
   const result = landmarker.detectForVideo(video, timestamp);
-  const mapPointToCover = createCoverPointMapper(video, container);
+  const geometry = getOverlayGeometry(video, overlay);
+  const mapPointToCover = createCoverPointMapper(video, overlay);
 
   return result.landmarks.map((landmarks, index) => {
     const palmCenter = averagePoints(
@@ -87,18 +128,47 @@ export async function detectTrackedHands(
     const pinkyMcp = mapPointToCover(landmarks[17]);
     const center = mapPointToCover(palmCenter);
     const palmWidthPixels = Math.hypot(
-      ((pinkyMcp.x - indexMcp.x) / 100) * container.clientWidth,
-      ((pinkyMcp.y - indexMcp.y) / 100) * container.clientHeight,
+      ((pinkyMcp.x - indexMcp.x) / 100) * overlay.clientWidth,
+      ((pinkyMcp.y - indexMcp.y) / 100) * overlay.clientHeight,
     );
-    const handedness = result.handedness[index]?.[0]?.categoryName ?? "hand";
+    const handednessCategory = result.handedness[index]?.[0];
+    const modelHandedness = handednessCategory?.categoryName;
+    // HandLandmarker의 handedness는 selfie 입력을 가정합니다. 실제 video bitmap은
+    // CSS mirror 전의 원본이므로 물리적인 왼손/오른손으로 한 번 교환합니다.
+    const handedness: TrackedHandedness = modelHandedness === "Left"
+      ? "Right"
+      : modelHandedness === "Right"
+        ? "Left"
+        : "Unknown";
+    const palmDepth = averagePoints(
+      [0, 5, 9, 13, 17]
+        .map((landmarkIndex) => landmarks[landmarkIndex])
+        .filter((point): point is NormalizedLandmark => Boolean(point)),
+    ).z ?? 0;
+    const depthScale = Math.min(1.22, Math.max(0.9, 1 - palmDepth * 0.7));
+    const worldLandmarks = result.worldLandmarks[index] ?? [];
+    const worldZ = worldLandmarks.length > 0
+      ? [0, 5, 9, 13, 17].reduce(
+        (sum, landmarkIndex) => sum + (worldLandmarks[landmarkIndex]?.z ?? 0),
+        0,
+      ) / 5
+      : 0;
 
     return {
-      id: `${handedness}-${index}`,
+      confidence: handednessCategory?.score ?? 1,
+      geometry,
+      handedness,
+      id: `hand-${handedness.toLowerCase()}`,
+      landmarks: includeDebugLandmarks
+        ? landmarks.map(mapPointToCover)
+        : undefined,
       rotation:
         Math.atan2(middleMcp.y - wrist.y, middleMcp.x - wrist.x) *
           (180 / Math.PI) +
         90,
-      scale: Math.min(1.75, Math.max(0.62, palmWidthPixels / 72)),
+      scale: Math.min(1.85, Math.max(0.58, (palmWidthPixels / 72) * depthScale)),
+      trackingVisible: true,
+      worldZ,
       x: center.x,
       y: center.y,
     };

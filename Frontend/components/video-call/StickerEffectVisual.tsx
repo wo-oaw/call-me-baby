@@ -1,24 +1,14 @@
 import type { CSSProperties } from "react";
+import {
+  ANIMAL_FILTER_CONFIGS,
+  getAnimalFilterConfig,
+  LEGACY_ANIMAL_FILTER_IDS,
+} from "./animalFilterConfig";
 
-const ANIMAL_FILTER_IDS = new Set([
-  "animal-pig",
-  "animal-rabbit",
-  "animal-cat",
-  "animal-lion",
-  "animal-duck",
-  "animal-chicken",
-  "animal-chick",
-  "animal-donkey",
-  "animal-dog",
-  "animal-frog",
-  "animal-bear",
-  "animal-fox",
-  "animal-panda",
-  "animal-tiger",
-]);
+const ANIMAL_FILTER_IDS = new Set(ANIMAL_FILTER_CONFIGS.map(({ id }) => id));
 
 export function isAnimalFilter(optionId: string) {
-  return ANIMAL_FILTER_IDS.has(optionId);
+  return ANIMAL_FILTER_IDS.has(optionId) || LEGACY_ANIMAL_FILTER_IDS.has(optionId);
 }
 
 export function isFaceStickerEffect(optionId: string) {
@@ -26,17 +16,7 @@ export function isFaceStickerEffect(optionId: string) {
 }
 
 export function getFaceStickerScale(optionId: string) {
-  switch (optionId) {
-    case "animal-duck":
-      return 0.82;
-    case "animal-rabbit":
-    case "animal-donkey":
-      return 1.08;
-    case "animal-lion":
-      return 1.16;
-    default:
-      return 1;
-  }
+  return getAnimalFilterConfig(optionId)?.baseScale ?? 1;
 }
 
 type AnimalSound = {
@@ -52,10 +32,10 @@ type AnimalSound = {
 const ANIMAL_SOUNDS: Record<string, AnimalSound> = {
   "animal-pig": { frequencies: [165, 130], interval: 0.23, length: 0.2, phrase: "꿀꿀!", pitch: 0.85, ramp: 0.58, type: "sawtooth" },
   "animal-rabbit": { frequencies: [520, 690], interval: 0.14, length: 0.12, phrase: "깡총 깡총!", pitch: 1.45, ramp: 1.18, type: "sine" },
-  "animal-cat": { frequencies: [410, 530, 470], interval: 0.17, length: 0.2, phrase: "야옹!", pitch: 1.35, ramp: 1.25, type: "triangle" },
+  "animal-cat": { frequencies: [410, 530, 470], interval: 0.17, length: 0.2, phrase: "미야아아아오!", pitch: 1.35, ramp: 1.25, type: "triangle" },
   "animal-lion": { frequencies: [105, 82], interval: 0.26, length: 0.42, phrase: "어흥!", pitch: 0.65, ramp: 0.62, type: "sawtooth" },
   "animal-duck": { frequencies: [230, 190], interval: 0.2, length: 0.16, phrase: "꽥꽥!", pitch: 1.15, ramp: 0.68, type: "square" },
-  "animal-chicken": { frequencies: [360, 300, 410], interval: 0.14, length: 0.12, phrase: "꼬꼬댁!", pitch: 1.15, ramp: 0.82, type: "square" },
+  "animal-chicken": { frequencies: [360, 300, 410], interval: 0.14, length: 0.12, phrase: "꼬끼오!", pitch: 1.15, ramp: 0.82, type: "square" },
   "animal-chick": { frequencies: [760, 880, 760], interval: 0.12, length: 0.1, phrase: "삐약 삐약!", pitch: 1.7, ramp: 1.08, type: "sine" },
   "animal-donkey": { frequencies: [190, 330, 160], interval: 0.2, length: 0.24, phrase: "히이잉!", pitch: 0.85, ramp: 1.3, type: "sawtooth" },
   "animal-dog": { frequencies: [180, 145], interval: 0.22, length: 0.16, phrase: "멍멍!", pitch: 0.95, ramp: 0.72, type: "square" },
@@ -64,13 +44,67 @@ const ANIMAL_SOUNDS: Record<string, AnimalSound> = {
   "animal-fox": { frequencies: [520, 680], interval: 0.15, length: 0.14, phrase: "캥캥!", pitch: 1.35, ramp: 1.2, type: "triangle" },
   "animal-panda": { frequencies: [300, 390], interval: 0.2, length: 0.18, phrase: "냠냠!", pitch: 1.15, ramp: 0.9, type: "sine" },
   "animal-tiger": { frequencies: [125, 86], interval: 0.24, length: 0.38, phrase: "어흥!", pitch: 0.72, ramp: 0.64, type: "sawtooth" },
+  "animal-cow": { frequencies: [145, 105], interval: 0.26, length: 0.36, phrase: "음메!", pitch: 0.72, ramp: 0.68, type: "sawtooth" },
 };
 
 let stickerAudioContext: AudioContext | null = null;
+let activeAnimalAudio: HTMLAudioElement | null = null;
+let activeOscillators: OscillatorNode[] = [];
+let lastSoundStartedAt = 0;
+
+export function stopStickerEffectSound() {
+  if (activeAnimalAudio) {
+    activeAnimalAudio.pause();
+    activeAnimalAudio.currentTime = 0;
+    activeAnimalAudio = null;
+  }
+  activeOscillators.forEach((oscillator) => {
+    try {
+      oscillator.stop();
+    } catch {
+      // 이미 끝난 짧은 효과음은 정리만 하면 됩니다.
+    }
+  });
+  activeOscillators = [];
+}
 
 export async function playStickerEffectSound(optionId: string) {
   const sound = ANIMAL_SOUNDS[optionId];
   if (!sound) return;
+  const now = performance.now();
+  if (now - lastSoundStartedAt < 120) return;
+  lastSoundStartedAt = now;
+  stopStickerEffectSound();
+
+  const config = getAnimalFilterConfig(optionId);
+  if (config?.soundAsset && config.soundAssetReady) {
+    const audio = new Audio(config.soundAsset);
+    activeAnimalAudio = audio;
+    audio.preload = "auto";
+    let fallbackStarted = false;
+    const playFallbackOnce = () => {
+      if (fallbackStarted || activeAnimalAudio !== audio) return;
+      fallbackStarted = true;
+      activeAnimalAudio = null;
+      void playSynthesizedAnimalSound(optionId, sound);
+    };
+    audio.addEventListener("ended", () => {
+      if (activeAnimalAudio === audio) activeAnimalAudio = null;
+    }, { once: true });
+    audio.addEventListener("error", playFallbackOnce, { once: true });
+    try {
+      await audio.play();
+      return;
+    } catch {
+      playFallbackOnce();
+      return;
+    }
+  }
+
+  await playSynthesizedAnimalSound(optionId, sound);
+}
+
+async function playSynthesizedAnimalSound(optionId: string, sound: AnimalSound) {
   const AudioContextClass =
     window.AudioContext ??
     (window as typeof window & { webkitAudioContext?: typeof AudioContext })
@@ -112,6 +146,10 @@ export async function playStickerEffectSound(optionId: string) {
       gain.gain.exponentialRampToValueAtTime(0.13, at + 0.018);
       gain.gain.exponentialRampToValueAtTime(0.0001, at + sound.length);
       oscillator.connect(filter).connect(gain).connect(context.destination);
+      activeOscillators.push(oscillator);
+      oscillator.addEventListener("ended", () => {
+        activeOscillators = activeOscillators.filter((node) => node !== oscillator);
+      }, { once: true });
       oscillator.start(at);
       oscillator.stop(at + sound.length + 0.02);
     });
@@ -148,6 +186,8 @@ type StickerEffectVisualProps = {
   mouthPucker?: number;
   mouthYawScale?: number;
   optionId: string;
+  pitch?: number;
+  yaw?: number;
 };
 
 export function StickerEffectVisual({
@@ -156,8 +196,15 @@ export function StickerEffectVisual({
   mouthPucker = 0,
   mouthYawScale = 1,
   optionId,
+  pitch = 0,
+  yaw = 0,
 }: StickerEffectVisualProps) {
   if (optionId === "animal-duck") {
+    // 전용 PNG 에셋이 들어오기 전까지 정면 부리와 별도 CSS 측면 부리를
+    // 연속 교차시켜 한 장을 과도하게 scaleX 하는 현상을 피합니다.
+    const sideBlend = Math.min(1, Math.max(0, (Math.abs(yaw) - 8) / 24));
+    const leftBlend = yaw < 0 ? sideBlend : 0;
+    const rightBlend = yaw > 0 ? sideBlend : 0;
     return (
       <span
         aria-hidden="true"
@@ -166,11 +213,16 @@ export function StickerEffectVisual({
           "--mouth-open": mouthOpen,
           "--mouth-pucker": mouthPucker,
           "--mouth-yaw-scale": mouthYawScale,
+          "--duck-front-opacity": 1 - sideBlend,
+          "--duck-left-opacity": leftBlend,
+          "--duck-right-opacity": rightBlend,
         } as CSSProperties}
       >
         <i className="is-upper"><b /></i>
         <i className="is-mouth" />
         <i className="is-lower"><b /></i>
+        <i className="is-profile is-left"><b /></i>
+        <i className="is-profile is-right"><b /></i>
       </span>
     );
   }
@@ -179,8 +231,19 @@ export function StickerEffectVisual({
   }
 
   const animalKind = getAnimalKind(optionId);
+  const faceYawScale = Math.min(1, Math.max(0.8, Math.cos((yaw * Math.PI) / 180)));
+  const faceYawShift = Math.min(3, Math.max(-3, (yaw / 35) * 2.2));
+  const facePitchShift = Math.min(2.2, Math.max(-2.2, pitch * 0.07));
   return (
-    <span aria-hidden="true" className={`call-effect-animal is-${animalKind}`}>
+    <span
+      aria-hidden="true"
+      className={`call-effect-animal is-${animalKind}`}
+      style={{
+        "--face-pitch-shift": `${facePitchShift}%`,
+        "--face-yaw-scale": faceYawScale,
+        "--face-yaw-shift": `${faceYawShift}%`,
+      } as CSSProperties}
+    >
       <span className="animal-mane" />
       <span className="animal-comb" />
       <span className="animal-marks"><i /><b /><em /></span>
