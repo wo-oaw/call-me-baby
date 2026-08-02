@@ -1843,12 +1843,16 @@
 }
 
 .post-call-interest-panel {
-  width: min(55%, 380px);
+  width: min(62%, 440px);
+  min-height: 182px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
   position: absolute;
   z-index: 3;
   bottom: 18px;
   left: 42px;
-  padding: 11px 13px;
+  padding: 18px 20px;
   overflow: hidden;
   border: 1px solid #f0e1c7;
   border-radius: 13px;
@@ -1867,46 +1871,46 @@
 
 .post-call-interest-heading > div {
   display: grid;
-  gap: 3px;
+  gap: 5px;
 }
 
 .post-call-interest-heading span:first-child {
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 900;
 }
 
 .post-call-interest-heading small {
   color: #918b80;
-  font-size: 8px;
+  font-size: 10px;
 }
 
 .post-call-interest-row {
-  margin-top: 7px;
+  margin-top: 12px;
 }
 
 .post-call-interest-chips {
   display: flex;
   flex-wrap: wrap;
-  gap: 5px;
+  gap: 7px;
 }
 
 .post-call-interest-chips > span {
-  min-height: 24px;
+  min-height: 28px;
   display: inline-flex;
   align-items: center;
   color: #7d776d;
-  font-size: 9px;
+  font-size: 11px;
   font-weight: 700;
 }
 
 .post-call-interest-chips button {
-  min-height: 24px;
-  padding: 0 9px;
+  min-height: 28px;
+  padding: 0 11px;
   border: 1px solid #ded9d0;
   border-radius: 999px;
   background: #fff;
   color: #6f6a62;
-  font-size: 9px;
+  font-size: 11px;
   font-weight: 800;
   transition-property: background-color, border-color, color, transform;
   transition-duration: 120ms;
@@ -1938,9 +1942,9 @@
 }
 
 .post-call-interest-panel > p {
-  margin-top: 6px;
+  margin-top: 10px;
   color: #a09a90;
-  font-size: 7px;
+  font-size: 9px;
 }
 
 .post-call-pet {
@@ -1968,7 +1972,8 @@
 
 @media (max-width: 760px) {
   .post-call-interest-panel {
-    width: 52%;
+    width: 60%;
+    min-height: 168px;
     left: 28px;
   }
 
