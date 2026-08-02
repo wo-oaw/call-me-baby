@@ -23,6 +23,7 @@ import { LiveKitRoomProvider } from "../components/video-call/LiveKitRoomProvide
 import { LocalVideo } from "../components/video-call/LocalVideo";
 import { FIGMA_ASSETS } from "../constants/figmaAssets";
 import { ROUTES } from "../constants/routes";
+import { ParentVideoCallExperience } from "./ParentVideoCallPage";
 
 type ParentCallLocationState = {
   session?: CallRoomSession;
@@ -40,6 +41,7 @@ export function CallConnectingPage() {
   const location = useLocation();
   const navigate = useNavigate();
   const [error, setError] = useState<string | null>(null);
+  const [childJoined, setChildJoined] = useState(false);
   const [callData] = useState<CallData | null>(() => {
     const state = location.state as ParentCallLocationState | null;
     if (state?.session && state.childName) {
@@ -87,9 +89,27 @@ export function CallConnectingPage() {
     navigate(ROUTES.call, { replace: true });
   };
 
+  const endCall = async () => {
+    try {
+      await endCallRoom(callData.session.callRoomId);
+    } catch (endError) {
+      if (endError instanceof CallRoomApiError && endError.status === 401) {
+        clearCallSessionStorage();
+        return;
+      }
+
+      throw endError;
+    }
+  };
+
+  const finishCall = () => {
+    clearCallSessionStorage();
+    navigate(ROUTES.home, { replace: true });
+  };
+
   return (
     <LiveKitRoomProvider
-      className="call-connecting-root"
+      className={`call-connecting-root${childJoined ? " is-call-active" : ""}`}
       livekitToken={callData.session.livekitToken}
       livekitUrl={callData.session.livekitUrl}
       onError={(livekitError) => setError(livekitError.message)}
@@ -97,8 +117,13 @@ export function CallConnectingPage() {
     >
       <CallConnectingExperience
         callData={callData}
+        childJoined={childJoined}
         error={error}
+        onBeforeEnd={endCall}
+        onChildJoined={() => setChildJoined(true)}
+        onEnd={finishCall}
         onLeave={() => void leaveCall()}
+        onError={(livekitError) => setError(livekitError.message)}
       />
     </LiveKitRoomProvider>
   );
@@ -106,14 +131,23 @@ export function CallConnectingPage() {
 
 function CallConnectingExperience({
   callData,
+  childJoined,
   error,
+  onBeforeEnd,
+  onChildJoined,
+  onEnd,
   onLeave,
+  onError,
 }: {
   callData: CallData;
+  childJoined: boolean;
   error: string | null;
+  onBeforeEnd: () => Promise<void>;
+  onChildJoined: () => void;
+  onEnd: () => void;
   onLeave: () => void;
+  onError: (error: Error) => void;
 }) {
-  const navigate = useNavigate();
   const microphone = useTrackToggle({ source: Track.Source.Microphone });
   const camera = useTrackToggle({ source: Track.Source.Camera });
   const remoteParticipants = useRemoteParticipants();
@@ -124,13 +158,8 @@ function CallConnectingExperience({
     callData.childProfileImage || FIGMA_ASSETS.registerAvatar;
 
   useEffect(() => {
-    if (remoteParticipants.length === 0) return;
-
-    navigate(ROUTES.callWaiting, {
-      replace: true,
-      state: callData,
-    });
-  }, [callData, navigate, remoteParticipants.length]);
+    if (remoteParticipants.length > 0) onChildJoined();
+  }, [onChildJoined, remoteParticipants.length]);
 
   const copyInviteLink = async () => {
     try {
@@ -143,6 +172,21 @@ function CallConnectingExperience({
 
   const toggleMicrophone = () => void microphone.toggle();
   const toggleCamera = () => void camera.toggle();
+
+  if (childJoined) {
+    return (
+      <ParentVideoCallExperience
+        callRoomId={callData.session.callRoomId}
+        childId={callData.session.childId}
+        childName={callData.childName}
+        childProfileImage={callData.childProfileImage}
+        onBeforeEnd={onBeforeEnd}
+        onEnd={onEnd}
+        onError={onError}
+        viewerRole="PARENT"
+      />
+    );
+  }
 
   return (
     <div className="call-page call-waiting-page">
