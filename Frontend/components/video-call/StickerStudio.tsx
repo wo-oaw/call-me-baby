@@ -15,7 +15,7 @@ import {
 import { LocalVideo } from "./LocalVideo";
 import { RemoteVideo } from "./RemoteVideo";
 import {
-  detectTrackedFaceFrame,
+  detectTrackedFace,
   type TrackedFace,
 } from "./faceLandmarker";
 
@@ -42,9 +42,8 @@ export type StickerSyncMessage =
       type: "sticker";
       sticker: PlacedSticker;
       committed?: boolean;
-      sentAt?: number;
     }
-  | { type: "sticker-delete"; stickerId: string; sentAt?: number }
+  | { type: "sticker-delete"; stickerId: string }
   | { type: "sticker-state-request"; participant: StickerTarget }
   | {
       type: "sticker-state";
@@ -261,7 +260,7 @@ export function StickerStudio({
     pendingStickerBroadcastsRef.current.clear();
     pending.forEach((sticker) => {
       onBroadcastRef.current(
-        { type: "sticker", sticker, committed: false, sentAt: Date.now() },
+        { type: "sticker", sticker, committed: false },
         false,
       );
     });
@@ -299,12 +298,7 @@ export function StickerStudio({
     stickersRef.current = next;
     onChange(next);
     setSelectedStickerId(null);
-    onBroadcast({
-      type: "sticker",
-      sticker,
-      committed: true,
-      sentAt: Date.now(),
-    });
+    onBroadcast({ type: "sticker", sticker, committed: true });
   };
 
   const placeSticker = (
@@ -333,15 +327,7 @@ export function StickerStudio({
 
     if (committed) {
       pendingStickerBroadcastsRef.current.delete(id);
-      onBroadcast(
-        {
-          type: "sticker",
-          sticker: updated,
-          committed: true,
-          sentAt: Date.now(),
-        },
-        true,
-      );
+      onBroadcast({ type: "sticker", sticker: updated, committed: true }, true);
     } else {
       queueStickerBroadcast(updated);
     }
@@ -351,12 +337,7 @@ export function StickerStudio({
     pendingStickerBroadcastsRef.current.delete(id);
     const sticker = stickersRef.current.find((current) => current.id === id);
     if (sticker) {
-      onBroadcast({
-        type: "sticker",
-        sticker,
-        committed: true,
-        sentAt: Date.now(),
-      });
+      onBroadcast({ type: "sticker", sticker, committed: true });
     }
   };
 
@@ -366,11 +347,7 @@ export function StickerStudio({
     stickersRef.current = next;
     onChange(next);
     setSelectedStickerId(null);
-    onBroadcast({
-      type: "sticker-delete",
-      stickerId: id,
-      sentAt: Date.now(),
-    });
+    onBroadcast({ type: "sticker-delete", stickerId: id });
   };
 
   return (
@@ -527,21 +504,19 @@ type StickerLayerProps = {
   ) => void;
 };
 
-function blendTrackedFace(
-  previous: TrackedFace,
+function smoothTrackedFace(
+  previous: TrackedFace | null,
   next: TrackedFace,
   alpha: number,
 ): TrackedFace {
+  if (!previous) return next;
   const smoothPoint = (
     from: { x: number; y: number },
     to: { x: number; y: number },
-  ) => {
-    if (Math.hypot(to.x - from.x, to.y - from.y) < 0.12) return from;
-    return {
-      x: from.x + (to.x - from.x) * alpha,
-      y: from.y + (to.y - from.y) * alpha,
-    };
-  };
+  ) => ({
+    x: from.x + (to.x - from.x) * alpha,
+    y: from.y + (to.y - from.y) * alpha,
+  });
   return {
     cheek: smoothPoint(previous.cheek, next.cheek),
     eyes: smoothPoint(previous.eyes, next.eyes),
@@ -549,65 +524,6 @@ function blendTrackedFace(
     nose: smoothPoint(previous.nose, next.nose),
     rotation: previous.rotation + (next.rotation - previous.rotation) * alpha,
     scale: previous.scale + (next.scale - previous.scale) * alpha,
-  };
-}
-
-function predictTrackedFace(
-  beforePrevious: TrackedFace | null,
-  previous: TrackedFace | null,
-  current: TrackedFace,
-  sampleDeltaMs: number,
-  predictionMs: number,
-): TrackedFace {
-  if (
-    !beforePrevious ||
-    !previous ||
-    sampleDeltaMs <= 0 ||
-    predictionMs <= 0
-  ) {
-    return current;
-  }
-  const previousVelocity = {
-    x: previous.nose.x - beforePrevious.nose.x,
-    y: previous.nose.y - beforePrevious.nose.y,
-  };
-  const currentVelocity = {
-    x: current.nose.x - previous.nose.x,
-    y: current.nose.y - previous.nose.y,
-  };
-  const previousSpeed = Math.hypot(previousVelocity.x, previousVelocity.y);
-  const currentSpeed = Math.hypot(currentVelocity.x, currentVelocity.y);
-  const directionAgreement =
-    previousSpeed > 0 && currentSpeed > 0
-      ? (previousVelocity.x * currentVelocity.x +
-          previousVelocity.y * currentVelocity.y) /
-        (previousSpeed * currentSpeed)
-      : 0;
-  const speedPerSecond = (currentSpeed / sampleDeltaMs) * 1000;
-  if (directionAgreement < 0.72 || speedPerSecond < 6) return current;
-
-  const ratio = Math.min(0.35, predictionMs / sampleDeltaMs);
-  const predictPoint = (
-    from: { x: number; y: number },
-    to: { x: number; y: number },
-  ) => ({
-    x: to.x + Math.max(-1.25, Math.min(1.25, (to.x - from.x) * ratio)),
-    y: to.y + Math.max(-1.25, Math.min(1.25, (to.y - from.y) * ratio)),
-  });
-  return {
-    cheek: predictPoint(previous.cheek, current.cheek),
-    eyes: predictPoint(previous.eyes, current.eyes),
-    forehead: predictPoint(previous.forehead, current.forehead),
-    nose: predictPoint(previous.nose, current.nose),
-    rotation:
-      current.rotation +
-      Math.max(
-        -3,
-        Math.min(3, (current.rotation - previous.rotation) * ratio),
-      ),
-    scale:
-      current.scale +
-      Math.max(-0.04, Math.min(0.04, (current.scale - previous.scale) * ratio)),
   };
 }
 
@@ -623,6 +539,7 @@ export function StickerLayer({
   const layerRef = useRef<HTMLDivElement>(null);
   const layerStickersRef = useRef(stickers);
   const onUpdateRef = useRef(onUpdate);
+  const [trackedFace, setTrackedFace] = useState<TrackedFace | null>(null);
   const [interactingStickerId, setInteractingStickerId] = useState<
     string | null
   >(null);
@@ -648,74 +565,25 @@ export function StickerLayer({
     patch: Partial<PlacedSticker>;
   } | null>(null);
   const interactionFrameRef = useRef<number | null>(null);
-  const stickerIdentity = stickers.map((sticker) => sticker.id).join("\u001f");
   layerStickersRef.current = stickers;
   onUpdateRef.current = onUpdate;
 
   useEffect(() => {
-    if (!stickerIdentity) return;
-
     let active = true;
-    let inferenceFrame = 0;
-    let renderFrame = 0;
-    let inferenceInFlight = false;
-    let lastInferenceAt = 0;
+    let animationFrame = 0;
+    let lastRun = 0;
     let lastVideoTime = -1;
-    let lastObservedVideoTime = -1;
-    let latestFace: { face: TrackedFace; completedAt: number } | null = null;
-    let previousFace: { face: TrackedFace; completedAt: number } | null = null;
-    let beforePreviousFace: TrackedFace | null = null;
-    let renderedFace: TrackedFace | null = null;
-    let lastRenderAt = performance.now();
-    let lastMetricAt = lastRenderAt;
-    let inferenceCount = 0;
-    let cameraFrameCount = 0;
-    let renderCount = 0;
-    let averageInferenceMs = 16;
-    let averageJitterPx = 0;
-    let delegate = "unknown";
-    let appliedRequest = 0;
-    let requestSequence = 0;
-    let layerWidth = layerRef.current?.clientWidth ?? 0;
-    let layerHeight = layerRef.current?.clientHeight ?? 0;
-    const resizeObserver = new ResizeObserver(([entry]) => {
-      if (!entry) return;
-      layerWidth = entry.contentRect.width;
-      layerHeight = entry.contentRect.height;
-    });
-    if (layerRef.current) resizeObserver.observe(layerRef.current);
-    const stickerElements = new Map(
-      [
-        ...(layerRef.current?.querySelectorAll<HTMLElement>(
-          "[data-placed-sticker]",
-        ) ?? []),
-      ].map((element) => [element.dataset.placedSticker, element]),
-    );
-    const coarsePointer = window.matchMedia("(pointer: coarse)").matches;
-    const maxPredictionMs = coarsePointer ? 12 : 20;
-    const faceHoldMs = coarsePointer ? 240 : 280;
-    const devMetricsEnabled =
-      import.meta.env.DEV &&
-      new URLSearchParams(window.location.search).get("facePerf") === "1";
+    let consecutiveMisses = 0;
+    const inferenceInterval = window.matchMedia("(pointer: coarse)").matches
+      ? 125
+      : 90;
 
-    const getInferenceInterval = () => {
-      const minimum = coarsePointer ? 70 : 45;
-      const maximum = coarsePointer ? 135 : 95;
-      return Math.min(
-        maximum,
-        Math.max(minimum, averageInferenceMs * 1.65 + 8),
-      );
-    };
-
-    const scheduleInference = (now: number) => {
+    const trackFace = async (now: number) => {
       if (!active) return;
+
       const layer = layerRef.current;
       const videoTile = layer?.closest<HTMLElement>(".call-sticker-video");
       const video = videoTile?.querySelector("video");
-      if (video && video.currentTime !== lastObservedVideoTime) {
-        lastObservedVideoTime = video.currentTime;
-        cameraFrameCount += 1;
-      }
       if (
         layer &&
         videoTile &&
@@ -725,183 +593,49 @@ export function StickerLayer({
         activeStickerInteractionCount === 0 &&
         !dragRef.current &&
         !resizeRef.current &&
-        !inferenceInFlight &&
-        now - lastInferenceAt >= getInferenceInterval() &&
+        now - lastRun >= inferenceInterval &&
         video.currentTime !== lastVideoTime
       ) {
-        lastInferenceAt = now;
+        lastRun = now;
         lastVideoTime = video.currentTime;
-        inferenceInFlight = true;
-        const request = ++requestSequence;
-        void detectTrackedFaceFrame(video, videoTile)
-          .then((result) => {
-            if (
-              !active ||
-              !result ||
-              request < appliedRequest ||
-              video.currentTime - result.videoTime > (coarsePointer ? 0.18 : 0.13)
-            ) {
-              return;
+        try {
+          const face = await detectTrackedFace(video, videoTile);
+          if (
+            active &&
+            activeStickerInteractionCount === 0 &&
+            !dragRef.current &&
+            !resizeRef.current
+          ) {
+            if (face) {
+              consecutiveMisses = 0;
+              setTrackedFace((current) => smoothTrackedFace(current, face, 0.38));
+            } else {
+              consecutiveMisses += 1;
+              if (consecutiveMisses >= 3) setTrackedFace(null);
             }
-            appliedRequest = request;
-            inferenceCount += 1;
-            averageInferenceMs +=
-              (result.inferenceMs - averageInferenceMs) * 0.16;
-            delegate = result.delegate;
-            if (!result.face) return;
-
-            if (previousFace) beforePreviousFace = previousFace.face;
-            if (latestFace) previousFace = latestFace;
-            latestFace = {
-              completedAt: result.completedAt,
-              face: result.face,
-            };
-            if (previousFace) {
-              const elapsed = Math.max(
-                1,
-                latestFace.completedAt - previousFace.completedAt,
-              );
-              const speed =
-                (Math.hypot(
-                  latestFace.face.nose.x - previousFace.face.nose.x,
-                  latestFace.face.nose.y - previousFace.face.nose.y,
-                ) /
-                  elapsed) *
-                1000;
-              if (speed < 3 && layer) {
-                const jitter =
-                  (Math.hypot(
-                    latestFace.face.nose.x - previousFace.face.nose.x,
-                    latestFace.face.nose.y - previousFace.face.nose.y,
-                  ) /
-                    100) *
-                  layer.clientWidth;
-                averageJitterPx += (jitter - averageJitterPx) * 0.2;
-              }
-            }
-          })
-          .catch(() => undefined)
-          .finally(() => {
-            inferenceInFlight = false;
-          });
+          }
+        } catch {
+          if (
+            active &&
+            activeStickerInteractionCount === 0 &&
+            !dragRef.current &&
+            !resizeRef.current
+          ) {
+            consecutiveMisses += 1;
+            if (consecutiveMisses >= 3) setTrackedFace(null);
+          }
+        }
       }
 
-      inferenceFrame = window.requestAnimationFrame(scheduleInference);
+      if (active) animationFrame = window.requestAnimationFrame(trackFace);
     };
 
-    const renderTrackedFace = (now: number) => {
-      const layer = layerRef.current;
-      const latestAge = latestFace ? now - latestFace.completedAt : Infinity;
-      const canRender =
-        layer &&
-        latestFace &&
-        latestAge <= faceHoldMs &&
-        activeStickerInteractionCount === 0 &&
-        !dragRef.current &&
-        !resizeRef.current;
-
-      if (canRender && latestFace) {
-        const sampleDelta = previousFace
-          ? latestFace.completedAt - previousFace.completedAt
-          : 0;
-        const predictionMs = Math.min(
-          maxPredictionMs,
-          Math.max(0, latestAge + averageInferenceMs * 0.35),
-        );
-        const target = predictTrackedFace(
-          beforePreviousFace,
-          previousFace?.face ?? null,
-          latestFace.face,
-          sampleDelta,
-          predictionMs,
-        );
-        const speed = previousFace
-          ? (Math.hypot(
-              latestFace.face.nose.x - previousFace.face.nose.x,
-              latestFace.face.nose.y - previousFace.face.nose.y,
-            ) /
-              Math.max(1, sampleDelta)) *
-            1000
-          : 0;
-        const smoothingTimeMs = speed > 24 ? 28 : speed > 8 ? 44 : 72;
-        const alpha = 1 - Math.exp(-(now - lastRenderAt) / smoothingTimeMs);
-        renderedFace = renderedFace
-          ? blendTrackedFace(renderedFace, target, alpha)
-          : target;
-
-        layerStickersRef.current.forEach((sticker) => {
-          const element = stickerElements.get(sticker.id);
-          if (!element || !renderedFace) return;
-          const anchor = renderedFace[sticker.anchor];
-          element.style.setProperty(
-            "--sticker-x",
-            `${((anchor.x + sticker.offsetX) / 100) * layerWidth}px`,
-          );
-          element.style.setProperty(
-            "--sticker-y",
-            `${((anchor.y + sticker.offsetY) / 100) * layerHeight}px`,
-          );
-          element.style.setProperty(
-            "--sticker-scale",
-            `${sticker.size * renderedFace.scale}`,
-          );
-          element.style.setProperty(
-            "--sticker-rotation",
-            `${renderedFace.rotation}deg`,
-          );
-          element.classList.add("is-face-tracked");
-        });
-      } else if (
-        layer &&
-        (latestAge > faceHoldMs ||
-          activeStickerInteractionCount > 0 ||
-          Boolean(dragRef.current) ||
-          Boolean(resizeRef.current))
-      ) {
-        renderedFace = null;
-        layer
-          .querySelectorAll<HTMLElement>("[data-placed-sticker]")
-          .forEach((element) => {
-            element.classList.remove("is-face-tracked");
-            element.style.removeProperty("--sticker-x");
-            element.style.removeProperty("--sticker-y");
-          });
-      }
-
-      renderCount += 1;
-      if (devMetricsEnabled && layer && now - lastMetricAt >= 1000) {
-        const elapsedSeconds = (now - lastMetricAt) / 1000;
-        layer.dataset.faceInferenceMs = averageInferenceMs.toFixed(1);
-        layer.dataset.faceInferenceFps = (
-          inferenceCount / elapsedSeconds
-        ).toFixed(1);
-        layer.dataset.faceCameraFps = (cameraFrameCount / elapsedSeconds).toFixed(1);
-        layer.dataset.faceRenderFps = (renderCount / elapsedSeconds).toFixed(1);
-        layer.dataset.faceResultAgeMs = Number.isFinite(latestAge)
-          ? latestAge.toFixed(1)
-          : "n/a";
-        layer.dataset.faceJitterPx = averageJitterPx.toFixed(2);
-        layer.dataset.faceDelegate = delegate;
-        layer.dataset.faceInferenceIntervalMs = getInferenceInterval().toFixed(1);
-        console.debug("[face-perf]", { ...layer.dataset });
-        inferenceCount = 0;
-        cameraFrameCount = 0;
-        renderCount = 0;
-        lastMetricAt = now;
-      }
-      lastRenderAt = now;
-      renderFrame = window.requestAnimationFrame(renderTrackedFace);
-    };
-
-    inferenceFrame = window.requestAnimationFrame(scheduleInference);
-    renderFrame = window.requestAnimationFrame(renderTrackedFace);
+    animationFrame = window.requestAnimationFrame(trackFace);
     return () => {
       active = false;
-      resizeObserver.disconnect();
-      window.cancelAnimationFrame(inferenceFrame);
-      window.cancelAnimationFrame(renderFrame);
+      window.cancelAnimationFrame(animationFrame);
     };
-  }, [stickerIdentity]);
+  }, []);
 
   useEffect(
     () => () => {
@@ -1065,8 +799,11 @@ export function StickerLayer({
         const selected = interactive && sticker.id === selectedId;
         const canDelete = selected && Boolean(onDelete);
         const canResize = selected && Boolean(onUpdate);
-        const x = sticker.x + sticker.offsetX;
-        const y = sticker.y + sticker.offsetY;
+        const faceAnchor = trackedFace?.[sticker.anchor];
+        const x = (faceAnchor?.x ?? sticker.x) + sticker.offsetX;
+        const y = (faceAnchor?.y ?? sticker.y) + sticker.offsetY;
+        const faceScale = faceAnchor ? trackedFace?.scale ?? 1 : 1;
+        const rotation = faceAnchor ? trackedFace?.rotation ?? 0 : 0;
         return (
           <div
             aria-label={`${sticker.emoji} 스티커${selected ? ", 선택됨" : ""}`}
@@ -1095,8 +832,8 @@ export function StickerLayer({
             onPointerMove={moveSticker}
             onPointerUp={stopDrag}
             style={{
-              "--sticker-scale": sticker.size,
-              "--sticker-rotation": "0deg",
+              "--sticker-scale": sticker.size * faceScale,
+              "--sticker-rotation": `${rotation}deg`,
               left: `${x}%`,
               top: `${y}%`,
             } as CSSProperties}

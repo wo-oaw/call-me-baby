@@ -17,26 +17,13 @@ export type TrackedFace = {
   scale: number;
 };
 
-export type FaceDetectionFrame = {
-  completedAt: number;
-  delegate: "CPU" | "GPU";
-  face: TrackedFace | null;
-  inferenceMs: number;
-  videoTime: number;
-};
-
 const MEDIAPIPE_VERSION = "1.0.0";
 const WASM_ROOT =
   `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${MEDIAPIPE_VERSION}/wasm`;
 const FACE_LANDMARKER_MODEL =
   "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task";
 
-type FaceLandmarkerRuntime = {
-  delegate: "CPU" | "GPU";
-  landmarker: FaceLandmarker;
-};
-
-let faceLandmarkerPromise: Promise<FaceLandmarkerRuntime> | null = null;
+let faceLandmarkerPromise: Promise<FaceLandmarker> | null = null;
 let lastDetectionTimestamp = 0;
 
 async function createFaceLandmarker() {
@@ -55,34 +42,22 @@ async function createFaceLandmarker() {
     minTrackingConfidence: 0.5,
     numFaces: 1,
     runningMode: "VIDEO",
-  })
-    .then((landmarker) => ({ delegate: "GPU" as const, landmarker }))
-    .catch(() =>
-      FaceLandmarker.createFromOptions(vision, {
-        baseOptions: {
-          delegate: "CPU",
-          modelAssetPath: FACE_LANDMARKER_MODEL,
-        },
-        minFaceDetectionConfidence: 0.55,
-        minFacePresenceConfidence: 0.55,
-        minTrackingConfidence: 0.5,
-        numFaces: 1,
-        runningMode: "VIDEO",
-      }).then((landmarker) => ({ delegate: "CPU" as const, landmarker })),
-    );
+  }).catch(() =>
+    FaceLandmarker.createFromOptions(vision, {
+      baseOptions: {
+        delegate: "CPU",
+        modelAssetPath: FACE_LANDMARKER_MODEL,
+      },
+      minFaceDetectionConfidence: 0.55,
+      minFacePresenceConfidence: 0.55,
+      minTrackingConfidence: 0.5,
+      numFaces: 1,
+      runningMode: "VIDEO",
+    }),
+  );
 }
 
 export function getFaceLandmarker() {
-  if (!faceLandmarkerPromise) {
-    faceLandmarkerPromise = createFaceLandmarker().catch((error) => {
-      faceLandmarkerPromise = null;
-      throw error;
-    });
-  }
-  return faceLandmarkerPromise.then(({ landmarker }) => landmarker);
-}
-
-function getFaceLandmarkerRuntime() {
   if (!faceLandmarkerPromise) {
     faceLandmarkerPromise = createFaceLandmarker().catch((error) => {
       faceLandmarkerPromise = null;
@@ -150,27 +125,17 @@ function createCoverPointMapper(
   };
 }
 
-export async function detectTrackedFaceFrame(
+export async function detectTrackedFace(
   video: HTMLVideoElement,
   container: HTMLElement,
-): Promise<FaceDetectionFrame | null> {
+): Promise<TrackedFace | null> {
   if (video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) return null;
 
-  const { delegate, landmarker } = await getFaceLandmarkerRuntime();
-  const videoTime = video.currentTime;
-  const startedAt = performance.now();
+  const landmarker = await getFaceLandmarker();
   const timestamp = Math.max(performance.now(), lastDetectionTimestamp + 1);
   lastDetectionTimestamp = timestamp;
   const landmarks = landmarker.detectForVideo(video, timestamp).faceLandmarks[0];
-  const completedAt = performance.now();
-  const frame = (face: TrackedFace | null): FaceDetectionFrame => ({
-    completedAt,
-    delegate,
-    face,
-    inferenceMs: completedAt - startedAt,
-    videoTime,
-  });
-  if (!landmarks) return frame(null);
+  if (!landmarks) return null;
 
   const leftEye = averageLandmarks(landmarks, [33, 133, 468]);
   const rightEye = averageLandmarks(landmarks, [263, 362, 473]);
@@ -199,19 +164,12 @@ export async function detectTrackedFaceFrame(
   if (rotation > 90) rotation -= 180;
   if (rotation < -90) rotation += 180;
 
-  return frame({
+  return {
     cheek: mapPointToCover(rawAnchors.cheek),
     eyes: mapPointToCover(rawAnchors.eyes),
     forehead: mapPointToCover(rawAnchors.forehead),
     nose: mapPointToCover(rawAnchors.nose),
     rotation,
     scale: Math.min(1.75, Math.max(0.68, eyeDistance / 20)),
-  });
-}
-
-export async function detectTrackedFace(
-  video: HTMLVideoElement,
-  container: HTMLElement,
-): Promise<TrackedFace | null> {
-  return (await detectTrackedFaceFrame(video, container))?.face ?? null;
+  };
 }

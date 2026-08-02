@@ -1423,7 +1423,7 @@
   position: absolute;
   z-index: 8;
   right: 18px;
-  bottom: clamp(74px, 6vw, 86px);
+  bottom: 18px;
   display: inline-flex;
   align-items: center;
   gap: 7px;
@@ -1673,8 +1673,6 @@
 .call-placed-sticker {
   --sticker-rotation: 0deg;
   --sticker-scale: 1;
-  --sticker-x: 0px;
-  --sticker-y: 0px;
   width: clamp(62px, 9vw, 120px);
   aspect-ratio: 1;
   position: absolute;
@@ -1689,18 +1687,9 @@
     rotate(var(--sticker-rotation))
     scale(var(--sticker-scale));
   transform-origin: center;
-  transition: filter 90ms linear;
-}
-
-.call-placed-sticker.is-face-tracked {
-  top: 0;
-  left: 0;
-  transform:
-    translate3d(var(--sticker-x), var(--sticker-y), 0)
-    translate(-50%, -50%)
-    rotate(var(--sticker-rotation))
-    scale(var(--sticker-scale));
-  will-change: transform;
+  transition-property: left, top, filter;
+  transition-duration: 90ms;
+  transition-timing-function: linear;
 }
 
 .call-placed-sticker:active {
@@ -1709,7 +1698,8 @@
 
 .call-placed-sticker.is-interacting {
   cursor: grabbing;
-  transition: none;
+  transition-property: filter;
+  transition-duration: 0ms;
 }
 
 .call-placed-sticker.is-selected {
