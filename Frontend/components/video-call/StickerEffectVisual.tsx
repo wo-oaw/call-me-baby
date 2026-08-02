@@ -20,36 +20,39 @@ export function getFaceStickerScale(optionId: string) {
 }
 
 type AnimalSound = {
+  attack: number;
+  filterFrequency: number;
   frequencies: number[];
+  gain?: number;
   interval: number;
   length: number;
-  phrase: string;
-  pitch: number;
+  modulationDepth: number;
+  modulationRate: number;
+  noiseAmount: number;
   ramp: number;
   type: OscillatorType;
 };
 
 const ANIMAL_SOUNDS: Record<string, AnimalSound> = {
-  "animal-pig": { frequencies: [165, 130], interval: 0.23, length: 0.2, phrase: "꿀꿀!", pitch: 0.85, ramp: 0.58, type: "sawtooth" },
-  "animal-rabbit": { frequencies: [520, 690], interval: 0.14, length: 0.12, phrase: "깡총 깡총!", pitch: 1.45, ramp: 1.18, type: "sine" },
-  "animal-cat": { frequencies: [410, 530, 470], interval: 0.17, length: 0.2, phrase: "미야아아아오!", pitch: 1.35, ramp: 1.25, type: "triangle" },
-  "animal-lion": { frequencies: [105, 82], interval: 0.26, length: 0.42, phrase: "어흥!", pitch: 0.65, ramp: 0.62, type: "sawtooth" },
-  "animal-duck": { frequencies: [230, 190], interval: 0.2, length: 0.16, phrase: "꽥꽥!", pitch: 1.15, ramp: 0.68, type: "square" },
-  "animal-chicken": { frequencies: [360, 300, 410], interval: 0.14, length: 0.12, phrase: "꼬끼오!", pitch: 1.15, ramp: 0.82, type: "square" },
-  "animal-chick": { frequencies: [760, 880, 760], interval: 0.12, length: 0.1, phrase: "삐약 삐약!", pitch: 1.7, ramp: 1.08, type: "sine" },
-  "animal-donkey": { frequencies: [190, 330, 160], interval: 0.2, length: 0.24, phrase: "히이잉!", pitch: 0.85, ramp: 1.3, type: "sawtooth" },
-  "animal-dog": { frequencies: [180, 145], interval: 0.22, length: 0.16, phrase: "멍멍!", pitch: 0.95, ramp: 0.72, type: "square" },
-  "animal-frog": { frequencies: [145, 120], interval: 0.28, length: 0.25, phrase: "개굴 개굴!", pitch: 0.8, ramp: 0.74, type: "sine" },
-  "animal-bear": { frequencies: [115, 92], interval: 0.25, length: 0.34, phrase: "으르렁!", pitch: 0.65, ramp: 0.7, type: "sawtooth" },
-  "animal-fox": { frequencies: [520, 680], interval: 0.15, length: 0.14, phrase: "캥캥!", pitch: 1.35, ramp: 1.2, type: "triangle" },
-  "animal-panda": { frequencies: [300, 390], interval: 0.2, length: 0.18, phrase: "냠냠!", pitch: 1.15, ramp: 0.9, type: "sine" },
-  "animal-tiger": { frequencies: [125, 86], interval: 0.24, length: 0.38, phrase: "어흥!", pitch: 0.72, ramp: 0.64, type: "sawtooth" },
-  "animal-cow": { frequencies: [145, 105], interval: 0.26, length: 0.36, phrase: "음메!", pitch: 0.72, ramp: 0.68, type: "sawtooth" },
+  "animal-pig": { attack: 0.012, filterFrequency: 700, frequencies: [165, 130], interval: 0.2, length: 0.2, modulationDepth: 32, modulationRate: 24, noiseAmount: 0.12, ramp: 0.55, type: "sawtooth" },
+  "animal-rabbit": { attack: 0.005, filterFrequency: 1600, frequencies: [420, 620], interval: 0.1, length: 0.08, modulationDepth: 8, modulationRate: 10, noiseAmount: 0.02, ramp: 1.4, type: "sine" },
+  "animal-cat": { attack: 0.02, filterFrequency: 1400, frequencies: [640, 520, 410], interval: 0.13, length: 0.22, modulationDepth: 35, modulationRate: 5.5, noiseAmount: 0.025, ramp: 0.82, type: "triangle" },
+  "animal-lion": { attack: 0.03, filterFrequency: 520, frequencies: [92, 70, 55], gain: 0.15, interval: 0.16, length: 0.4, modulationDepth: 18, modulationRate: 28, noiseAmount: 0.22, ramp: 0.58, type: "sawtooth" },
+  "animal-duck": { attack: 0.008, filterFrequency: 1100, frequencies: [310, 230], interval: 0.18, length: 0.16, modulationDepth: 25, modulationRate: 22, noiseAmount: 0.16, ramp: 0.65, type: "square" },
+  "animal-chicken": { attack: 0.004, filterFrequency: 1700, frequencies: [520, 390, 610], interval: 0.1, length: 0.1, modulationDepth: 45, modulationRate: 30, noiseAmount: 0.08, ramp: 0.78, type: "square" },
+  "animal-chick": { attack: 0.003, filterFrequency: 2500, frequencies: [980, 1250, 1050], interval: 0.095, length: 0.08, modulationDepth: 25, modulationRate: 18, noiseAmount: 0.015, ramp: 1.08, type: "sine" },
+  "animal-dog": { attack: 0.006, filterFrequency: 900, frequencies: [220, 145], interval: 0.16, length: 0.14, modulationDepth: 18, modulationRate: 36, noiseAmount: 0.2, ramp: 0.6, type: "square" },
+  "animal-frog": { attack: 0.015, filterFrequency: 600, frequencies: [155, 118], interval: 0.24, length: 0.3, modulationDepth: 22, modulationRate: 26, noiseAmount: 0.12, ramp: 0.72, type: "sine" },
+  "animal-cow": { attack: 0.025, filterFrequency: 650, frequencies: [165, 120, 92], interval: 0.17, length: 0.36, modulationDepth: 20, modulationRate: 7, noiseAmount: 0.11, ramp: 0.68, type: "sawtooth" },
+  "animal-elephant": { attack: 0.018, filterFrequency: 1600, frequencies: [420, 610, 820], gain: 0.14, interval: 0.11, length: 0.25, modulationDepth: 60, modulationRate: 8, noiseAmount: 0.09, ramp: 1.25, type: "sawtooth" },
+  "animal-sheep": { attack: 0.018, filterFrequency: 1200, frequencies: [390, 310, 350], interval: 0.16, length: 0.25, modulationDepth: 55, modulationRate: 10, noiseAmount: 0.08, ramp: 0.82, type: "triangle" },
+  "animal-horse": { attack: 0.012, filterFrequency: 2000, frequencies: [720, 520, 830, 610], interval: 0.11, length: 0.16, modulationDepth: 70, modulationRate: 9, noiseAmount: 0.06, ramp: 1.12, type: "sawtooth" },
+  "animal-monkey": { attack: 0.005, filterFrequency: 2200, frequencies: [620, 860, 720, 940], interval: 0.09, length: 0.11, modulationDepth: 45, modulationRate: 16, noiseAmount: 0.04, ramp: 1.18, type: "triangle" },
 };
 
 let stickerAudioContext: AudioContext | null = null;
 let activeAnimalAudio: HTMLAudioElement | null = null;
-let activeOscillators: OscillatorNode[] = [];
+let activeSoundNodes: AudioScheduledSourceNode[] = [];
 let lastSoundStartedAt = 0;
 
 export function stopStickerEffectSound() {
@@ -58,14 +61,14 @@ export function stopStickerEffectSound() {
     activeAnimalAudio.currentTime = 0;
     activeAnimalAudio = null;
   }
-  activeOscillators.forEach((oscillator) => {
+  activeSoundNodes.forEach((source) => {
     try {
-      oscillator.stop();
+      source.stop();
     } catch {
       // 이미 끝난 짧은 효과음은 정리만 하면 됩니다.
     }
   });
-  activeOscillators = [];
+  activeSoundNodes = [];
 }
 
 export async function playStickerEffectSound(optionId: string) {
@@ -86,7 +89,7 @@ export async function playStickerEffectSound(optionId: string) {
       if (fallbackStarted || activeAnimalAudio !== audio) return;
       fallbackStarted = true;
       activeAnimalAudio = null;
-      void playSynthesizedAnimalSound(optionId, sound);
+      void playSynthesizedAnimalSound(sound);
     };
     audio.addEventListener("ended", () => {
       if (activeAnimalAudio === audio) activeAnimalAudio = null;
@@ -101,10 +104,10 @@ export async function playStickerEffectSound(optionId: string) {
     }
   }
 
-  await playSynthesizedAnimalSound(optionId, sound);
+  await playSynthesizedAnimalSound(sound);
 }
 
-async function playSynthesizedAnimalSound(optionId: string, sound: AnimalSound) {
+async function playSynthesizedAnimalSound(sound: AnimalSound) {
   const AudioContextClass =
     window.AudioContext ??
     (window as typeof window & { webkitAudioContext?: typeof AudioContext })
@@ -119,39 +122,78 @@ async function playSynthesizedAnimalSound(optionId: string, sound: AnimalSound) 
     stickerAudioContext = context;
     if (context.state === "suspended") await context.resume();
     const start = context.currentTime;
-
-    if ("speechSynthesis" in window && !window.speechSynthesis.speaking) {
-      const utterance = new SpeechSynthesisUtterance(sound.phrase);
-      utterance.lang = "ko-KR";
-      utterance.pitch = sound.pitch;
-      utterance.rate = 1.18;
-      utterance.volume = 0.42;
-      window.speechSynthesis.speak(utterance);
-    }
+    const masterGain = context.createGain();
+    const compressor = context.createDynamicsCompressor();
+    masterGain.gain.setValueAtTime(0.62, start);
+    compressor.threshold.setValueAtTime(-18, start);
+    compressor.knee.setValueAtTime(12, start);
+    compressor.ratio.setValueAtTime(6, start);
+    masterGain.connect(compressor).connect(context.destination);
+    const rememberSource = (source: AudioScheduledSourceNode) => {
+      activeSoundNodes.push(source);
+      source.addEventListener("ended", () => {
+        activeSoundNodes = activeSoundNodes.filter((node) => node !== source);
+      }, { once: true });
+    };
 
     sound.frequencies.forEach((frequency, index) => {
       const at = start + index * sound.interval;
-      const oscillator = context.createOscillator();
+      const carrier = context.createOscillator();
+      const modulator = context.createOscillator();
+      const modulationGain = context.createGain();
       const gain = context.createGain();
       const filter = context.createBiquadFilter();
-      oscillator.type = sound.type;
-      oscillator.frequency.setValueAtTime(frequency, at);
-      oscillator.frequency.exponentialRampToValueAtTime(
+      carrier.type = sound.type;
+      carrier.frequency.setValueAtTime(frequency, at);
+      carrier.frequency.exponentialRampToValueAtTime(
         Math.max(45, frequency * sound.ramp),
         at + sound.length,
       );
+      modulator.type = "sine";
+      modulator.frequency.setValueAtTime(sound.modulationRate, at);
+      modulationGain.gain.setValueAtTime(sound.modulationDepth, at);
+      modulator.connect(modulationGain).connect(carrier.frequency);
       filter.type = "lowpass";
-      filter.frequency.setValueAtTime(optionId.includes("chick") ? 1800 : 950, at);
+      filter.frequency.setValueAtTime(sound.filterFrequency, at);
+      filter.Q.setValueAtTime(3.5, at);
       gain.gain.setValueAtTime(0.0001, at);
-      gain.gain.exponentialRampToValueAtTime(0.13, at + 0.018);
+      gain.gain.exponentialRampToValueAtTime(
+        sound.gain ?? 0.11,
+        at + sound.attack,
+      );
       gain.gain.exponentialRampToValueAtTime(0.0001, at + sound.length);
-      oscillator.connect(filter).connect(gain).connect(context.destination);
-      activeOscillators.push(oscillator);
-      oscillator.addEventListener("ended", () => {
-        activeOscillators = activeOscillators.filter((node) => node !== oscillator);
-      }, { once: true });
-      oscillator.start(at);
-      oscillator.stop(at + sound.length + 0.02);
+      carrier.connect(filter).connect(gain).connect(masterGain);
+
+      const noiseLength = Math.max(1, Math.ceil(context.sampleRate * sound.length));
+      const noiseBuffer = context.createBuffer(1, noiseLength, context.sampleRate);
+      const noiseData = noiseBuffer.getChannelData(0);
+      for (let sample = 0; sample < noiseData.length; sample += 1) {
+        noiseData[sample] = (Math.random() * 2 - 1) * (1 - sample / noiseData.length * 0.35);
+      }
+      const noise = context.createBufferSource();
+      const noiseFilter = context.createBiquadFilter();
+      const noiseGain = context.createGain();
+      noise.buffer = noiseBuffer;
+      noiseFilter.type = "bandpass";
+      noiseFilter.frequency.setValueAtTime(sound.filterFrequency * 0.8, at);
+      noiseFilter.Q.setValueAtTime(1.4, at);
+      noiseGain.gain.setValueAtTime(0.0001, at);
+      noiseGain.gain.exponentialRampToValueAtTime(
+        Math.max(0.001, sound.noiseAmount),
+        at + sound.attack,
+      );
+      noiseGain.gain.exponentialRampToValueAtTime(0.0001, at + sound.length);
+      noise.connect(noiseFilter).connect(noiseGain).connect(masterGain);
+
+      rememberSource(carrier);
+      rememberSource(modulator);
+      rememberSource(noise);
+      carrier.start(at);
+      modulator.start(at);
+      noise.start(at);
+      carrier.stop(at + sound.length + 0.02);
+      modulator.stop(at + sound.length + 0.02);
+      noise.stop(at + sound.length + 0.02);
     });
   } catch {
     stickerAudioContext = null;

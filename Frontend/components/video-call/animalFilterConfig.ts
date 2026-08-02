@@ -32,6 +32,10 @@ export const ANIMAL_FILTER_CONFIGS: readonly AnimalFilterConfig[] = [
   { id: "animal-dog", emoji: "🐶", label: "강아지로 변신", name: "강아지", anchor: "center", baseScale: 1, offsetX: 0, offsetY: 0, soundAsset: "/sounds/animals/dog.wav", soundLabel: "멍멍" },
   { id: "animal-frog", emoji: "🐸", label: "개구리로 변신", name: "개구리", anchor: "center", baseScale: 1, offsetX: 0, offsetY: 0, soundAsset: "/sounds/animals/frog.wav", soundLabel: "개굴개굴" },
   { id: "animal-cow", emoji: "🐮", label: "소로 변신", name: "소", anchor: "center", baseScale: 1.04, offsetX: 0, offsetY: 0, soundAsset: "/sounds/animals/cow.wav", soundLabel: "음메" },
+  { id: "animal-elephant", emoji: "🐘", label: "코끼리로 변신", name: "코끼리", anchor: "center", baseScale: 1.08, offsetX: 0, offsetY: 1, soundAsset: "/sounds/animals/elephant.wav", soundLabel: "뿌우" },
+  { id: "animal-sheep", emoji: "🐑", label: "양으로 변신", name: "양", anchor: "center", baseScale: 1.08, offsetX: 0, offsetY: -1, soundAsset: "/sounds/animals/sheep.wav", soundLabel: "메에" },
+  { id: "animal-horse", emoji: "🐴", label: "말로 변신", name: "말", anchor: "center", baseScale: 1.08, offsetX: 0, offsetY: -1, soundAsset: "/sounds/animals/horse.wav", soundLabel: "히이잉" },
+  { id: "animal-monkey", emoji: "🐵", label: "원숭이로 변신", name: "원숭이", anchor: "center", baseScale: 1, offsetX: 0, offsetY: 0, soundAsset: "/sounds/animals/monkey.wav", soundLabel: "우끼끼" },
 ] as const;
 
 // 이전 통화 메시지와 저장 상태를 안전하게 읽기 위한 호환 ID입니다.

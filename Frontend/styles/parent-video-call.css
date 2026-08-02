@@ -1875,7 +1875,7 @@
 }
 
 .call-sticker-palette.is-animal-filters {
-  grid-template-columns: repeat(10, 64px);
+  grid-template-columns: repeat(14, 64px);
   justify-content: start;
   gap: 8px;
   padding: 8px 8px 14px;
@@ -2210,6 +2210,78 @@
   top: 14px;
   left: 10px;
   background: #e7a5a0;
+}
+
+.call-palette-animal.is-elephant > .is-face { background: #aeb4bd; }
+.call-palette-animal.is-elephant > .is-left-ear,
+.call-palette-animal.is-elephant > .is-right-ear {
+  width: 25px;
+  height: 30px;
+  top: 9px;
+  border-radius: 50%;
+  background: #9098a5;
+}
+.call-palette-animal.is-elephant > .is-left-ear { left: -2px; transform: rotate(-8deg); }
+.call-palette-animal.is-elephant > .is-right-ear { right: -2px; transform: rotate(8deg); }
+.call-palette-animal.is-elephant .is-nose {
+  width: 10px;
+  height: 23px;
+  top: 15px;
+  left: 14px;
+  border-radius: 45% 45% 70% 70%;
+  background: #858d99;
+  box-shadow: none;
+}
+
+.call-palette-animal.is-sheep > .is-mane {
+  width: 48px;
+  height: 44px;
+  position: absolute;
+  z-index: 1;
+  top: 4px;
+  left: 3px;
+  display: block;
+  border-radius: 48%;
+  background: #fffdf5;
+  box-shadow: -4px 4px 0 #eee8dc, 4px 2px 0 #f6f0e5;
+}
+.call-palette-animal.is-sheep > .is-face { width: 32px; right: 11px; background: #8e735f; }
+.call-palette-animal.is-sheep > .is-left-ear,
+.call-palette-animal.is-sheep > .is-right-ear { top: 13px; background: #765d4f; }
+.call-palette-animal.is-sheep .is-nose { background: #4c3e38; box-shadow: none; }
+
+.call-palette-animal.is-horse > .is-face { background: #b77a4b; }
+.call-palette-animal.is-horse > .is-left-ear,
+.call-palette-animal.is-horse > .is-right-ear {
+  width: 14px;
+  height: 28px;
+  top: -1px;
+  border-radius: 70% 70% 40% 40%;
+  background: #925c3c;
+}
+.call-palette-animal.is-horse > .is-left-ear { left: 8px; transform: rotate(-11deg); }
+.call-palette-animal.is-horse > .is-right-ear { right: 8px; transform: rotate(11deg); }
+.call-palette-animal.is-horse .is-nose { background: #60463b; box-shadow: none; }
+
+.call-palette-animal.is-monkey > .is-face { background: #9b653f; }
+.call-palette-animal.is-monkey > .is-left-ear,
+.call-palette-animal.is-monkey > .is-right-ear {
+  width: 20px;
+  height: 20px;
+  top: 12px;
+  border-radius: 50%;
+  background: #8a573a;
+}
+.call-palette-animal.is-monkey > .is-left-ear { left: 0; transform: none; }
+.call-palette-animal.is-monkey > .is-right-ear { right: 0; transform: none; }
+.call-palette-animal.is-monkey > i > b { background: #d6a779; }
+.call-palette-animal.is-monkey .is-nose {
+  width: 18px;
+  height: 13px;
+  top: 13px;
+  left: 10px;
+  background: #d7ad7f;
+  box-shadow: inset 5px 0 0 -3px #5c4238, inset -5px 0 0 -3px #5c4238;
 }
 
 .call-placed-sticker.is-animal-filter {
@@ -2662,6 +2734,108 @@
   background: linear-gradient(180deg, #efb8b1, #dc918d);
 }
 .call-effect-animal.is-cow .animal-cheeks > i { background: rgba(220, 131, 113, 0.22); }
+
+.call-effect-animal.is-elephant .animal-ears > i {
+  width: 38%;
+  height: 48%;
+  top: 20%;
+  border-color: rgba(66, 72, 82, 0.2);
+  border-radius: 50%;
+  background: linear-gradient(145deg, #b5bbc5, #8b929e);
+}
+.call-effect-animal.is-elephant .animal-ears > i > b { background: #c8a9ad; }
+.call-effect-animal.is-elephant .animal-ears .is-left { left: -10%; transform: rotate(-8deg); }
+.call-effect-animal.is-elephant .animal-ears .is-right { right: -10%; transform: rotate(8deg); }
+.call-effect-animal.is-elephant .animal-nose {
+  width: 16%;
+  height: 42%;
+  top: 49%;
+  left: 42%;
+  border-radius: 45% 45% 70% 70%;
+  background: linear-gradient(90deg, #8f97a3, #b8bec7 50%, #858d99);
+  animation: call-elephant-trunk 2.8s ease-in-out infinite;
+}
+.call-effect-animal.is-elephant .animal-nose > * { display: none; }
+
+.call-effect-animal.is-sheep .animal-mane {
+  width: 112%;
+  height: 112%;
+  position: absolute;
+  z-index: 0;
+  top: -6%;
+  left: -6%;
+  display: block;
+  border-radius: 48%;
+  background:
+    radial-gradient(circle at 18% 22%, #fffdf6 0 18%, transparent 19%),
+    radial-gradient(circle at 82% 22%, #fffdf6 0 18%, transparent 19%),
+    radial-gradient(circle at 20% 78%, #f3eee4 0 19%, transparent 20%),
+    radial-gradient(circle at 80% 78%, #f3eee4 0 19%, transparent 20%),
+    radial-gradient(circle, #fffdf6 0 62%, transparent 63%);
+  filter: drop-shadow(0 4px 5px rgba(72, 58, 48, 0.16));
+}
+.call-effect-animal.is-sheep .animal-ears > i {
+  width: 28%;
+  height: 21%;
+  top: 35%;
+  background: #806453;
+}
+.call-effect-animal.is-sheep .animal-ears > i > b { background: #d2a397; }
+.call-effect-animal.is-sheep .animal-ears .is-left { left: -2%; transform: rotate(-28deg); }
+.call-effect-animal.is-sheep .animal-ears .is-right { right: -2%; transform: rotate(28deg); }
+.call-effect-animal.is-sheep .animal-nose { background: #54423b; }
+
+.call-effect-animal.is-horse .animal-ears > i {
+  width: 20%;
+  height: 50%;
+  top: -24%;
+  border-color: rgba(77, 49, 34, 0.24);
+  background: linear-gradient(90deg, #9b6240, #bd8152 65%, #805035);
+}
+.call-effect-animal.is-horse .animal-ears > i > b { background: #d8a092; }
+.call-effect-animal.is-horse .animal-ears .is-left { left: 18%; transform: rotate(-11deg); }
+.call-effect-animal.is-horse .animal-ears .is-right { right: 18%; transform: rotate(11deg); }
+.call-effect-animal.is-horse .animal-muzzle,
+.call-effect-animal.is-monkey .animal-muzzle {
+  width: 32%;
+  height: 25%;
+  position: absolute;
+  z-index: 2;
+  top: 52%;
+  left: 34%;
+  display: block;
+  border-radius: 50%;
+  background: #d3a374;
+  box-shadow: -12px 0 0 #d3a374, 12px 0 0 #d3a374;
+}
+.call-effect-animal.is-horse .animal-nose,
+.call-effect-animal.is-monkey .animal-nose {
+  width: 15%;
+  height: 11%;
+  top: 55%;
+  left: 42.5%;
+  background: #58433b;
+}
+.call-effect-animal.is-horse .animal-nose > *,
+.call-effect-animal.is-monkey .animal-nose > * { display: none; }
+
+.call-effect-animal.is-monkey .animal-ears > i {
+  width: 30%;
+  height: 30%;
+  top: 31%;
+  border-radius: 50%;
+  background: #8d593b;
+}
+.call-effect-animal.is-monkey .animal-ears > i > b { background: #d4a173; }
+.call-effect-animal.is-monkey .animal-ears .is-left { left: -5%; transform: none; }
+.call-effect-animal.is-monkey .animal-ears .is-right { right: -5%; transform: none; }
+.call-effect-animal.is-monkey .animal-muzzle { background: #d9ad7d; box-shadow: -12px 0 0 #d9ad7d, 12px 0 0 #d9ad7d; }
+
+@keyframes call-elephant-trunk {
+  0%, 72%, 100% { transform: rotate(0deg); }
+  82% { transform: rotate(7deg); }
+  91% { transform: rotate(-5deg); }
+}
 
 @keyframes call-animal-comb-wiggle {
   0%, 70%, 100% { transform: rotate(0deg); }
@@ -3263,6 +3437,10 @@
 .call-animal-paw.is-panda { --paw-color: #333433; --paw-pad: #777873; }
 .call-animal-paw.is-tiger { --paw-color: #e58c36; --paw-pad: #503a31; }
 .call-animal-paw.is-cow { --paw-color: #f6eee2; --paw-pad: #4f403a; }
+.call-animal-paw.is-elephant { --paw-color: #a7aeb9; --paw-pad: #747c88; }
+.call-animal-paw.is-sheep { --paw-color: #faf7ed; --paw-pad: #6d574b; }
+.call-animal-paw.is-horse { --paw-color: #a96e47; --paw-pad: #4e3b34; }
+.call-animal-paw.is-monkey { --paw-color: #9a633f; --paw-pad: #d1a071; }
 .call-animal-paw.is-cow .is-toe { display: none; }
 .call-animal-paw.is-cow .is-palm {
   height: 65%;
