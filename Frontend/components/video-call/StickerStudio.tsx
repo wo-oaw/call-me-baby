@@ -12,7 +12,6 @@ import {
   CameraOffPlaceholder,
   MediaStatusBadge,
 } from "./ParentMediaStatus";
-import { FloatingPanel } from "./FloatingPanel";
 import { LocalVideo } from "./LocalVideo";
 import { RemoteVideo } from "./RemoteVideo";
 import {
@@ -404,13 +403,7 @@ export function StickerStudio({
         </StickerVideoTile>
       </div>
 
-      <FloatingPanel
-        className="call-sticker-palette-panel"
-        defaultBottom={96}
-        defaultSize={{ height: 112, width: 980 }}
-        label="스티커 팔레트"
-        storageKey="callmebaby-sticker-palette"
-      >
+      <div className="call-sticker-palette-panel">
         <div aria-label="스티커 팔레트" className="call-sticker-palette" role="toolbar">
           {STICKER_OPTIONS.map((option) => (
             <button
@@ -427,7 +420,7 @@ export function StickerStudio({
             </button>
           ))}
         </div>
-      </FloatingPanel>
+      </div>
       <div className="call-mode-pet-overlay">{conversationPet}</div>
     </div>
   );

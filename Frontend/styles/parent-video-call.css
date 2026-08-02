@@ -1465,8 +1465,8 @@
   container-type: size;
   --conversation-pet-rail-width: clamp(280px, 23vw, 360px);
   grid-template-columns: minmax(0, 1fr) var(--conversation-pet-rail-width);
-  grid-template-rows: auto;
-  align-content: start;
+  grid-template-rows: minmax(0, 1fr) 84px;
+  align-content: stretch;
   gap: 12px;
 }
 
@@ -1522,24 +1522,24 @@
   grid-row: 1;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
-  width: min(100%, calc(200cqh - 12px));
-  height: auto;
-  align-self: start;
+  width: 100%;
+  height: 100%;
+  align-self: stretch;
 }
 
 .call-sticker-layout.is-pet-closed .call-sticker-video-grid {
-  width: min(100%, calc(200cqh - 12px));
+  width: 100%;
   max-width: none;
   grid-column: 1 / -1;
-  justify-self: center;
+  justify-self: stretch;
 }
 
 .call-sticker-video {
   min-width: 0;
   min-height: 0;
   position: relative;
-  height: auto;
-  aspect-ratio: 1;
+  height: 100%;
+  aspect-ratio: auto;
   overflow: hidden;
   border-radius: 22px;
   background: #e6d2b8;
@@ -1563,7 +1563,13 @@
 }
 
 .call-sticker-palette-panel {
-  z-index: 71;
+  width: 100%;
+  height: 84px;
+  min-width: 0;
+  min-height: 0;
+  z-index: 14;
+  grid-column: 1 / -1;
+  grid-row: 2;
 }
 
 .call-sticker-layout > .call-mode-pet-overlay {
@@ -1593,14 +1599,15 @@
   min-height: 0;
   height: 100%;
   box-sizing: border-box;
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(14, minmax(0, 1fr));
   align-items: stretch;
-  gap: 8px;
-  padding: 12px;
+  gap: 6px;
+  padding: 8px;
   overflow-x: auto;
   overflow-y: hidden;
   border: 1px solid #e8e3db;
-  border-radius: 20px;
+  border-radius: 18px;
   background: rgba(255, 255, 255, 0.95);
   box-shadow:
     0 0 0 1px rgba(36, 38, 41, 0.03),
@@ -1610,16 +1617,15 @@
 }
 
 .call-sticker-palette button {
-  flex: 1 0 58px;
-  width: 58px;
-  min-width: 58px;
-  min-height: 76px;
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
   height: 100%;
   position: relative;
   display: grid;
   place-items: center;
   border: 2px solid transparent;
-  border-radius: 12px;
+  border-radius: 10px;
   background: #f5f6f8;
   transition-property: background, border-color, transform;
   transition-duration: 140ms;
@@ -1644,7 +1650,7 @@
 }
 
 .call-sticker-palette button > span {
-  font-size: clamp(30px, 2.7vw, 42px);
+  font-size: clamp(28px, 2vw, 36px);
   line-height: 1;
 }
 
