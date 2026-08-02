@@ -1874,6 +1874,392 @@
   box-shadow: 0 0 0 6px rgba(255, 203, 44, 0.22), 0 0 18px #ffd651;
 }
 
+.call-sticker-palette.is-animal-filters {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.call-sticker-palette.is-animal-filters button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(5px, 0.8vw, 10px);
+  padding: 4px 10px;
+}
+
+.call-sticker-palette button > .call-animal-filter-name {
+  color: #4c433c;
+  font-size: clamp(13px, 1.1vw, 17px);
+  font-weight: 800;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.call-palette-animal {
+  width: 50px;
+  height: 50px;
+  min-width: 50px;
+  position: relative;
+  display: block;
+  filter: drop-shadow(0 3px 3px rgba(71, 52, 36, 0.16));
+}
+
+.call-palette-animal > .is-face {
+  width: 38px;
+  height: 34px;
+  position: absolute;
+  z-index: 2;
+  right: 6px;
+  bottom: 3px;
+  border-radius: 48% 48% 46% 46%;
+  background: #f7d9cf;
+}
+
+.call-palette-animal > .is-left-ear,
+.call-palette-animal > .is-right-ear {
+  width: 17px;
+  height: 19px;
+  position: absolute;
+  z-index: 1;
+  top: 2px;
+  display: grid;
+  place-items: center;
+  border-radius: 70% 70% 48% 48%;
+  background: #efa99d;
+  transform-origin: center bottom;
+}
+.call-palette-animal > .is-left-ear { left: 5px; transform: rotate(-18deg); }
+.call-palette-animal > .is-right-ear { right: 5px; transform: rotate(18deg); }
+.call-palette-animal > i > b {
+  width: 45%;
+  height: 62%;
+  border-radius: inherit;
+  background: rgba(255, 205, 201, 0.85);
+}
+
+.call-palette-animal .is-nose {
+  width: 15px;
+  height: 10px;
+  position: absolute;
+  top: 13px;
+  left: 12px;
+  border-radius: 50%;
+  background: #dc7f83;
+  box-shadow: inset 4px 0 0 -2px #92565b, inset -4px 0 0 -2px #92565b;
+}
+
+.call-palette-animal .is-cheek {
+  width: 8px;
+  aspect-ratio: 1;
+  position: absolute;
+  top: 22px;
+  border-radius: 50%;
+  background: rgba(242, 135, 143, 0.42);
+}
+.call-palette-animal .is-cheek.is-left { left: 4px; }
+.call-palette-animal .is-cheek.is-right { right: 4px; }
+
+.call-palette-animal.is-rabbit > .is-face { background: #f6eee8; }
+.call-palette-animal.is-rabbit > .is-left-ear,
+.call-palette-animal.is-rabbit > .is-right-ear {
+  width: 13px;
+  height: 35px;
+  top: -3px;
+  border: 2px solid #e5d8d0;
+  background: #fffaf5;
+}
+.call-palette-animal.is-rabbit > .is-left-ear { left: 8px; transform: rotate(-8deg); }
+.call-palette-animal.is-rabbit > .is-right-ear { right: 8px; transform: rotate(8deg); }
+.call-palette-animal.is-rabbit > i > b { background: #efb7b4; }
+.call-palette-animal.is-rabbit .is-nose {
+  width: 9px;
+  height: 7px;
+  top: 14px;
+  left: 15px;
+  border-radius: 60% 60% 80% 80%;
+  background: #d98086;
+  box-shadow: none;
+}
+
+.call-palette-animal.is-cat > .is-face { background: #f4dfc5; }
+.call-palette-animal.is-cat > .is-left-ear,
+.call-palette-animal.is-cat > .is-right-ear {
+  width: 20px;
+  height: 23px;
+  top: 0;
+  border-radius: 3px;
+  background: #d79b68;
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+}
+.call-palette-animal.is-cat > .is-left-ear { left: 3px; transform: rotate(-9deg); }
+.call-palette-animal.is-cat > .is-right-ear { right: 3px; transform: rotate(9deg); }
+.call-palette-animal.is-cat .is-nose {
+  width: 11px;
+  height: 8px;
+  top: 14px;
+  left: 14px;
+  border-radius: 55% 55% 90% 90%;
+  background: #8d5b54;
+  box-shadow: none;
+}
+
+.call-palette-animal.is-lion > .is-mane {
+  width: 48px;
+  aspect-ratio: 1;
+  position: absolute;
+  z-index: 0;
+  top: 1px;
+  left: 1px;
+  border-radius: 45%;
+  background: #d88732;
+  box-shadow: inset 0 0 0 4px rgba(176, 91, 28, 0.3);
+  transform: rotate(10deg);
+}
+.call-palette-animal.is-lion > .is-face {
+  width: 35px;
+  height: 34px;
+  right: 7px;
+  bottom: 4px;
+  background: #f4c36d;
+}
+.call-palette-animal.is-lion > .is-left-ear,
+.call-palette-animal.is-lion > .is-right-ear {
+  width: 15px;
+  height: 15px;
+  z-index: 3;
+  top: 7px;
+  border-radius: 50%;
+  background: #b9652b;
+}
+.call-palette-animal.is-lion .is-nose {
+  width: 11px;
+  height: 8px;
+  top: 14px;
+  left: 12px;
+  background: #68443a;
+  box-shadow: none;
+}
+
+.call-placed-sticker.is-animal-filter {
+  width: clamp(150px, 18vw, 260px);
+  pointer-events: none;
+  cursor: default;
+  transition-duration: 65ms;
+}
+
+.call-effect-animal {
+  filter: drop-shadow(0 5px 5px rgba(69, 45, 31, 0.16));
+}
+
+.call-effect-animal .animal-ears > i {
+  width: 25%;
+  height: 28%;
+  position: absolute;
+  z-index: 2;
+  top: 5%;
+  display: grid;
+  place-items: center;
+  border: 3px solid rgba(133, 77, 70, 0.22);
+  border-radius: 68% 68% 46% 46%;
+  background: linear-gradient(145deg, #fac8bf, #ea998e);
+  box-shadow: 0 4px 7px rgba(93, 52, 44, 0.13);
+  transform-origin: center bottom;
+}
+.call-effect-animal .animal-ears > i > b {
+  width: 48%;
+  height: 65%;
+  border-radius: inherit;
+  background: rgba(255, 215, 211, 0.88);
+}
+.call-effect-animal .animal-ears .is-left { left: 12%; transform: rotate(-20deg); animation: call-animal-ear-left 2.8s ease-in-out infinite; }
+.call-effect-animal .animal-ears .is-right { right: 12%; transform: rotate(20deg); animation: call-animal-ear-right 2.8s ease-in-out -0.55s infinite; }
+
+.call-effect-animal .animal-cheeks > i {
+  width: 17%;
+  height: 10%;
+  position: absolute;
+  z-index: 1;
+  top: 62%;
+  border-radius: 50%;
+  background: rgba(245, 138, 147, 0.34);
+  filter: blur(1px);
+}
+.call-effect-animal .animal-cheeks .is-left { left: 20%; }
+.call-effect-animal .animal-cheeks .is-right { right: 20%; }
+
+.call-effect-animal .animal-nose {
+  width: 28%;
+  height: 17%;
+  position: absolute;
+  z-index: 4;
+  top: 51%;
+  left: 36%;
+  border: 3px solid rgba(133, 63, 70, 0.24);
+  border-radius: 50% 50% 56% 56%;
+  background: linear-gradient(180deg, #f3a8aa, #dc7e84);
+  box-shadow: 0 4px 7px rgba(94, 48, 53, 0.16), inset 0 3px rgba(255, 255, 255, 0.25);
+  animation: call-animal-nose-snuffle 2.4s ease-in-out infinite;
+}
+.call-effect-animal .animal-nose > i,
+.call-effect-animal .animal-nose > b {
+  width: 18%;
+  height: 33%;
+  position: absolute;
+  top: 40%;
+  border-radius: 50%;
+  background: #88545a;
+}
+.call-effect-animal .animal-nose > i { left: 23%; }
+.call-effect-animal .animal-nose > b { right: 23%; }
+
+.call-effect-animal .animal-whiskers,
+.call-effect-animal .animal-muzzle,
+.call-effect-animal .animal-mane {
+  display: none;
+}
+
+.call-effect-animal.is-rabbit .animal-ears > i {
+  width: 19%;
+  height: 66%;
+  top: -39%;
+  border-color: rgba(190, 151, 151, 0.28);
+  border-radius: 72% 72% 46% 46% / 92% 92% 30% 30%;
+  background: linear-gradient(90deg, #fffaf5, #f4e6df 76%, #dfcbc3);
+}
+.call-effect-animal.is-rabbit .animal-ears > i > b {
+  width: 42%;
+  height: 72%;
+  background: linear-gradient(180deg, #f4c2c0, #e6a6aa);
+}
+.call-effect-animal.is-rabbit .animal-ears .is-left { left: 21%; transform: rotate(-8deg); }
+.call-effect-animal.is-rabbit .animal-ears .is-right { right: 21%; transform: rotate(8deg); }
+.call-effect-animal.is-rabbit .animal-nose,
+.call-effect-animal.is-cat .animal-nose,
+.call-effect-animal.is-lion .animal-nose {
+  width: 13%;
+  height: 10%;
+  top: 54%;
+  left: 43.5%;
+  border-width: 2px;
+  border-radius: 60% 60% 88% 88%;
+  background: #d68086;
+  box-shadow: 0 3px 5px rgba(69, 42, 40, 0.2);
+  animation: none;
+}
+.call-effect-animal.is-rabbit .animal-nose > *,
+.call-effect-animal.is-cat .animal-nose > *,
+.call-effect-animal.is-lion .animal-nose > * { display: none; }
+
+.call-effect-animal.is-rabbit .animal-whiskers,
+.call-effect-animal.is-cat .animal-whiskers {
+  width: 31%;
+  height: 2px;
+  position: absolute;
+  z-index: 3;
+  top: 61%;
+  display: block;
+  border-radius: 999px;
+  background: rgba(255, 252, 241, 0.94);
+  box-shadow: 0 -10px 0 rgba(255, 252, 241, 0.94), 0 10px 0 rgba(255, 252, 241, 0.94);
+  filter: drop-shadow(0 1px 1px rgba(57, 42, 36, 0.46));
+}
+.call-effect-animal .animal-whiskers.is-left { left: 3%; transform: rotate(5deg); }
+.call-effect-animal .animal-whiskers.is-right { right: 3%; transform: rotate(-5deg); }
+
+.call-effect-animal.is-cat .animal-ears > i {
+  width: 31%;
+  height: 35%;
+  top: -2%;
+  border-radius: 4px;
+  border-color: rgba(91, 54, 39, 0.23);
+  background: linear-gradient(145deg, #e6ad75, #bc7244);
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+}
+.call-effect-animal.is-cat .animal-ears > i > b {
+  width: 48%;
+  height: 58%;
+  margin-top: 28%;
+  background: #efb2a6;
+  clip-path: inherit;
+}
+.call-effect-animal.is-cat .animal-ears .is-left { left: 8%; transform: rotate(-8deg); }
+.call-effect-animal.is-cat .animal-ears .is-right { right: 8%; transform: rotate(8deg); }
+.call-effect-animal.is-cat .animal-nose { background: #81514d; }
+.call-effect-animal.is-cat .animal-cheeks > i { background: rgba(238, 151, 128, 0.26); }
+
+.call-effect-animal.is-lion .animal-mane {
+  width: 112%;
+  height: 116%;
+  position: absolute;
+  z-index: 0;
+  top: -8%;
+  left: -6%;
+  display: block;
+  border-radius: 48%;
+  background: radial-gradient(ellipse at center,
+    transparent 0 47%,
+    #efad52 48% 56%,
+    #d78332 57% 66%,
+    transparent 67% 100%);
+  filter: drop-shadow(0 5px 7px rgba(109, 55, 23, 0.19));
+  animation: call-lion-mane-breathe 3.4s ease-in-out infinite;
+}
+.call-effect-animal.is-lion .animal-ears > i {
+  width: 22%;
+  height: 22%;
+  top: 7%;
+  z-index: 3;
+  border-color: rgba(120, 66, 34, 0.28);
+  border-radius: 50%;
+  background: linear-gradient(145deg, #d98b3b, #b9652b);
+}
+.call-effect-animal.is-lion .animal-ears > i > b { background: #efb364; }
+.call-effect-animal.is-lion .animal-ears .is-left { left: 13%; }
+.call-effect-animal.is-lion .animal-ears .is-right { right: 13%; }
+.call-effect-animal.is-lion .animal-muzzle {
+  width: 22%;
+  height: 15%;
+  position: absolute;
+  z-index: 2;
+  top: 57%;
+  left: 39%;
+  display: block;
+  border-radius: 50%;
+  background: #f4d69b;
+  box-shadow: -13px 0 0 #f4d69b, 13px 0 0 #f4d69b;
+}
+.call-effect-animal.is-lion .animal-nose {
+  z-index: 4;
+  background: #70483e;
+}
+.call-effect-animal.is-lion .animal-cheeks > i {
+  top: 65%;
+  background: rgba(234, 133, 76, 0.2);
+}
+
+@keyframes call-animal-ear-left {
+  0%, 72%, 100% { rotate: 0deg; }
+  80% { rotate: -9deg; }
+  89% { rotate: 4deg; }
+}
+
+@keyframes call-animal-ear-right {
+  0%, 72%, 100% { rotate: 0deg; }
+  80% { rotate: 9deg; }
+  89% { rotate: -4deg; }
+}
+
+@keyframes call-animal-nose-snuffle {
+  0%, 70%, 100% { scale: 1; }
+  80% { scale: 1.08 0.94; }
+  90% { scale: 0.97 1.04; }
+}
+
+@keyframes call-lion-mane-breathe {
+  0%, 100% { scale: 1; }
+  50% { scale: 1.025; }
+}
+
 .call-sticker-layer {
   position: absolute;
   z-index: 1;

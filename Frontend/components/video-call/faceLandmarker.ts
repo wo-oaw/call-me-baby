@@ -11,14 +11,19 @@ export type FaceAnchorPoint = {
 export type TrackedFace = {
   browScale: number;
   brows: FaceAnchorPoint;
+  center: FaceAnchorPoint;
   cheek: FaceAnchorPoint;
   eyes: FaceAnchorPoint;
+  faceHeight: number;
+  faceWidth: number;
   forehead: FaceAnchorPoint;
+  leftEye: FaceAnchorPoint;
   mouth: FaceAnchorPoint;
   mouthOpen: number;
   mouthRotation: number;
   mouthScale: number;
   nose: FaceAnchorPoint;
+  rightEye: FaceAnchorPoint;
   rotation: number;
   scale: number;
 };
@@ -151,6 +156,10 @@ export async function detectTrackedFace(
   const rightMouth = averageLandmarks(landmarks, [291, 308]);
   const upperLip = averageLandmarks(landmarks, [0, 13]);
   const lowerLip = averageLandmarks(landmarks, [14, 17]);
+  const faceLeft = averageLandmarks(landmarks, [234, 93, 132]);
+  const faceRight = averageLandmarks(landmarks, [454, 323, 361]);
+  const faceTop = averageLandmarks(landmarks, [10, 109, 338]);
+  const faceBottom = averageLandmarks(landmarks, [152, 175, 377]);
   const rawAnchors = {
     brows: {
       x: (leftBrow.x + rightBrow.x) / 2,
@@ -161,7 +170,7 @@ export async function detectTrackedFace(
       x: (leftEye.x + rightEye.x) / 2,
       y: (leftEye.y + rightEye.y) / 2,
     },
-    forehead: averageLandmarks(landmarks, [10, 109, 338]),
+    forehead: faceTop,
     mouth: {
       x: (leftMouth.x + rightMouth.x + upperLip.x + lowerLip.x) / 4,
       y: (leftMouth.y + rightMouth.y + upperLip.y + lowerLip.y) / 4,
@@ -171,10 +180,22 @@ export async function detectTrackedFace(
   const mapPointToCover = createCoverPointMapper(video, container);
   const mappedLeftEye = mapPointToCover(leftEye);
   const mappedRightEye = mapPointToCover(rightEye);
-  const eyeDistance = Math.hypot(
-    mappedRightEye.x - mappedLeftEye.x,
-    mappedRightEye.y - mappedLeftEye.y,
+  const mappedFaceLeft = mapPointToCover(faceLeft);
+  const mappedFaceRight = mapPointToCover(faceRight);
+  const mappedFaceTop = mapPointToCover(faceTop);
+  const mappedFaceBottom = mapPointToCover(faceBottom);
+  const faceWidth = Math.hypot(
+    mappedFaceRight.x - mappedFaceLeft.x,
+    mappedFaceRight.y - mappedFaceLeft.y,
   );
+  const faceHeight = Math.hypot(
+    mappedFaceBottom.x - mappedFaceTop.x,
+    mappedFaceBottom.y - mappedFaceTop.y,
+  );
+  const faceCenter = {
+    x: (mappedFaceLeft.x + mappedFaceRight.x) / 2,
+    y: (mappedFaceTop.y + mappedFaceBottom.y) / 2,
+  };
   const mappedLeftMouth = mapPointToCover(leftMouth);
   const mappedRightMouth = mapPointToCover(rightMouth);
   const mappedLeftBrow = mapPointToCover(leftBrow);
@@ -224,9 +245,13 @@ export async function detectTrackedFace(
       Math.max(0.84, browDistancePixels / Math.max(1, eyeDistancePixels)),
     ),
     brows: mapPointToCover(rawAnchors.brows),
+    center: faceCenter,
     cheek: mapPointToCover(rawAnchors.cheek),
     eyes: mapPointToCover(rawAnchors.eyes),
+    faceHeight,
+    faceWidth,
     forehead: mapPointToCover(rawAnchors.forehead),
+    leftEye: mappedLeftEye,
     mouth: mapPointToCover(rawAnchors.mouth),
     mouthOpen,
     mouthRotation,
@@ -235,7 +260,8 @@ export async function detectTrackedFace(
       Math.max(0.78, mouthWidth / Math.max(1, eyeDistancePixels * 0.72)),
     ),
     nose: mapPointToCover(rawAnchors.nose),
+    rightEye: mappedRightEye,
     rotation,
-    scale: Math.min(1.75, Math.max(0.68, eyeDistance / 20)),
+    scale: Math.min(2, Math.max(0.6, faceWidth / 32)),
   };
 }
