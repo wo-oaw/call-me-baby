@@ -6,7 +6,7 @@ import {
   replaceChildInterests,
   type InterestOption,
 } from "../../api/children";
-import postCallCharacter from "../../assets/video-call/post-call/character-v3.png";
+import postCallCharacter from "../../assets/video-call/post-call/character.png";
 import closeIcon from "../../assets/video-call/post-call/close.svg";
 import memoSavedImage from "../../assets/video-call/post-call/memo-saved.webp";
 import searchIcon from "../../assets/video-call/post-call/search.svg";
@@ -218,7 +218,6 @@ export function PostCallFlow({
                 <span>오늘 발견한 관심사</span>
                 <small>아이 프로필에 추가할 항목을 골라주세요.</small>
               </div>
-              <span className="post-call-ai-badge">AI 추천</span>
             </div>
 
             <div className="post-call-interest-row">

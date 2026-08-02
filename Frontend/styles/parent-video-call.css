@@ -1880,17 +1880,6 @@
   font-size: 8px;
 }
 
-.post-call-ai-badge {
-  flex: 0 0 auto;
-  padding: 4px 7px;
-  border-radius: 999px;
-  background: #ffe47b;
-  color: #755c04;
-  font-size: 9px;
-  font-weight: 900;
-  white-space: nowrap;
-}
-
 .post-call-interest-row {
   margin-top: 7px;
 }
