@@ -20,6 +20,7 @@ import {
 } from "./faceLandmarker";
 import {
   getFaceStickerScale,
+  isAnimalFilter,
   isFaceStickerEffect,
   playStickerEffectSound,
   StickerEffectVisual,
@@ -28,6 +29,7 @@ import {
 
 export type StickerTarget = "child" | "parent";
 export type FaceAnchor =
+  | "center"
   | "forehead"
   | "eyes"
   | "nose"
@@ -69,24 +71,15 @@ type StickerOption = {
   id: string;
   emoji: string;
   label: string;
+  name: string;
   anchor: StickerAnchor;
 };
 
 const STICKER_OPTIONS: StickerOption[] = [
-  { id: "pig-nose", emoji: "🐽", label: "꿀꿀 돼지코", anchor: "nose" },
-  { id: "butterfly-flight", emoji: "🦋", label: "노랑 나비 떼", anchor: "free" },
-  { id: "fish-lips", emoji: "👄", label: "뻐끔 붕어입술", anchor: "mouth" },
-  { id: "donkey-ears", emoji: "🫏", label: "쫑긋 당나귀 귀", anchor: "forehead" },
-  { id: "shinchan-brows", emoji: "〰️", label: "꿈틀 짱구 눈썹", anchor: "brows" },
-  { id: "bunny-ears", emoji: "🐰", label: "깡충 토끼 귀", anchor: "forehead" },
-  { id: "cat-whiskers", emoji: "😺", label: "야옹 고양이 수염", anchor: "nose" },
-  { id: "duck-bill", emoji: "🦆", label: "쭉쭉 오리입", anchor: "mouth" },
-  { id: "sparkle-crown", emoji: "👑", label: "반짝 왕관", anchor: "forehead" },
-  { id: "floating-clouds", emoji: "☁️", label: "둥실 구름", anchor: "free" },
-  { id: "sunshine-glow", emoji: "☀️", label: "방긋 햇살", anchor: "free" },
-  { id: "rainbow-wiggle", emoji: "🌈", label: "촤르륵 무지개", anchor: "free" },
-  { id: "confetti-pop", emoji: "🎉", label: "팡팡 폭죽", anchor: "free" },
-  { id: "bubble-float", emoji: "🫧", label: "둥실 비눗방울", anchor: "free" },
+  { id: "animal-pig", emoji: "🐷", label: "돼지로 변신", name: "돼지", anchor: "center" },
+  { id: "animal-rabbit", emoji: "🐰", label: "토끼로 변신", name: "토끼", anchor: "center" },
+  { id: "animal-cat", emoji: "🐱", label: "고양이로 변신", name: "고양이", anchor: "center" },
+  { id: "animal-lion", emoji: "🦁", label: "사자로 변신", name: "사자", anchor: "center" },
 ] as const;
 
 type StickerStudioProps = {
@@ -106,6 +99,7 @@ type StickerStudioProps = {
 };
 
 const FACE_ANCHOR_POSITIONS: Record<FaceAnchor, { x: number; y: number }> = {
+  center: { x: 50, y: 50 },
   forehead: { x: 50, y: 19 },
   eyes: { x: 50, y: 39 },
   nose: { x: 50, y: 52 },
@@ -130,6 +124,7 @@ function endStickerInteraction() {
 
 function isTrackedAnchor(value: unknown): value is FaceAnchor {
   return (
+    value === "center" ||
     value === "forehead" ||
     value === "eyes" ||
     value === "nose" ||
@@ -235,13 +230,13 @@ export function StickerStudio({
     new Map<string, PlacedSticker>(),
   );
   const stickerBroadcastTimerRef = useRef<number | null>(null);
-  const [selectedOption, setSelectedOption] = useState<StickerOption>(STICKER_OPTIONS[0]);
+  const [selectedOption, setSelectedOption] = useState<StickerOption | null>(null);
   const [selectedStickerId, setSelectedStickerId] = useState<string | null>(
     null,
   );
   const [hintVisible, setHintVisible] = useState(true);
   const hasPlacedSticker = stickers.length > 0;
-  const hasPigNose = stickers.some((sticker) => sticker.optionId === "pig-nose");
+  const hasPigFilter = stickers.some((sticker) => sticker.optionId === "animal-pig");
   const localTarget: StickerTarget = viewerRole === "PARENT" ? "parent" : "child";
   const remoteTarget: StickerTarget = localTarget === "parent" ? "child" : "parent";
   const remoteName =
@@ -267,14 +262,14 @@ export function StickerStudio({
   }, []);
 
   useEffect(() => {
-    if (!hasPigNose) return;
+    if (!hasPigFilter) return;
     const interval = window.setInterval(() => {
       if (document.visibilityState === "visible") {
-        void playStickerEffectSound("pig-nose");
+        void playStickerEffectSound("animal-pig");
       }
     }, 3000);
     return () => window.clearInterval(interval);
-  }, [hasPigNose]);
+  }, [hasPigFilter]);
 
   useEffect(
     () => () => {
@@ -312,6 +307,7 @@ export function StickerStudio({
     target: StickerTarget,
     pointerPosition: { x: number; y: number } = { x: 50, y: 50 },
   ) => {
+    if (!selectedOption) return;
     const position =
       selectedOption.anchor === "free"
         ? pointerPosition
@@ -332,10 +328,23 @@ export function StickerStudio({
       size: 1,
     };
 
-    const next = [...stickersRef.current, sticker];
+    const replacedAnimalFilters = stickersRef.current.filter(
+      (current) => current.target === target && isAnimalFilter(current.optionId),
+    );
+    const next = [
+      ...stickersRef.current.filter(
+        (current) =>
+          current.target !== target || !isAnimalFilter(current.optionId),
+      ),
+      sticker,
+    ];
     stickersRef.current = next;
     onChange(next);
     setSelectedStickerId(null);
+    replacedAnimalFilters.forEach((current) => {
+      pendingStickerBroadcastsRef.current.delete(current.id);
+      onBroadcast({ type: "sticker-delete", stickerId: current.id });
+    });
     onBroadcast({ type: "sticker", sticker, committed: true });
     void playStickerEffectSound(sticker.optionId);
   };
@@ -394,6 +403,31 @@ export function StickerStudio({
     onBroadcast({ type: "sticker-delete", stickerId: id });
   };
 
+  const toggleAnimalOption = (option: StickerOption) => {
+    if (selectedOption?.id !== option.id) {
+      setSelectedOption(option);
+      return;
+    }
+
+    const matchingFilters = stickersRef.current.filter(
+      (sticker) => sticker.optionId === option.id,
+    );
+    if (matchingFilters.length > 0) {
+      const matchingIds = new Set(matchingFilters.map((sticker) => sticker.id));
+      const next = stickersRef.current.filter(
+        (sticker) => !matchingIds.has(sticker.id),
+      );
+      stickersRef.current = next;
+      onChange(next);
+      matchingFilters.forEach((sticker) => {
+        pendingStickerBroadcastsRef.current.delete(sticker.id);
+        onBroadcast({ type: "sticker-delete", stickerId: sticker.id });
+      });
+    }
+    setSelectedOption(null);
+    setSelectedStickerId(null);
+  };
+
   return (
     <div className={`call-sticker-layout${conversationPetOpen ? " is-pet-open" : " is-pet-closed"}`}>
       <div
@@ -401,7 +435,7 @@ export function StickerStudio({
         className={`call-sticker-hint${!hintVisible || hasPlacedSticker ? " is-hidden" : ""}`}
       >
         <span aria-hidden="true">✨</span>
-        스티커를 고른 뒤 붙이고 싶은 화면을 눌러주세요
+        동물을 고른 뒤 변신할 화면을 눌러주세요
       </div>
 
       <div className="call-sticker-video-grid">
@@ -415,7 +449,7 @@ export function StickerStudio({
           target={remoteTarget}
         >
           <StickerLayer
-            interactive
+            interactive={false}
             selectedId={selectedStickerId}
             stickers={stickers.filter((sticker) => sticker.target === remoteTarget)}
             onDelete={deleteSticker}
@@ -436,7 +470,7 @@ export function StickerStudio({
           target={localTarget}
         >
           <StickerLayer
-            interactive
+            interactive={false}
             selectedId={selectedStickerId}
             stickers={stickers.filter((sticker) => sticker.target === localTarget)}
             onDelete={deleteSticker}
@@ -448,23 +482,20 @@ export function StickerStudio({
       </div>
 
       <div className="call-sticker-palette-panel">
-        <div aria-label="스티커 팔레트" className="call-sticker-palette" role="toolbar">
+        <div aria-label="동물 변신 필터" className="call-sticker-palette is-animal-filters" role="toolbar">
           {STICKER_OPTIONS.map((option) => (
             <button
               aria-label={option.label}
-              aria-pressed={selectedOption.id === option.id}
-              className={selectedOption.id === option.id ? "is-selected" : ""}
+              aria-pressed={selectedOption?.id === option.id}
+              className={selectedOption?.id === option.id ? "is-selected" : ""}
               data-sticker-option={option.id}
               key={option.id}
-              onClick={() => setSelectedOption(option)}
-              title={
-                isFaceStickerEffect(option.id)
-                  ? `${option.label} · 얼굴 반응 스티커`
-                  : `${option.label} · 움직이는 스티커`
-              }
+              onClick={() => toggleAnimalOption(option)}
+              title={`${option.label} · 다시 누르면 해제`}
               type="button"
             >
               <StickerPalettePreview emoji={option.emoji} optionId={option.id} />
+              <span className="call-animal-filter-name">{option.name}</span>
             </button>
           ))}
         </div>
@@ -508,7 +539,7 @@ function StickerVideoTile({
   return (
     <div
       aria-keyshortcuts="Enter Space"
-      aria-label={`${label} 카메라에 스티커 붙이기. 엔터 또는 스페이스를 누르면 가운데에 붙습니다.`}
+      aria-label={`${label} 화면에 동물 필터 적용하기. 엔터 또는 스페이스를 누르면 선택한 동물로 변신합니다.`}
       className="call-sticker-video"
       data-livekit-video-slot={isLocal ? "local" : "remote"}
       onKeyDown={placeWithKeyboard}
@@ -528,7 +559,7 @@ function StickerVideoTile({
       <span className="call-video-name">{label}</span>
       <MediaStatusBadge enabled={microphoneOn} kind="microphone" label={`${label} 마이크`} />
       <div
-        aria-label={`${label} 얼굴 추적 오버레이`}
+        aria-label={`${label} 동물 얼굴 필터 오버레이`}
         className="call-mediapipe-layer"
         data-mediapipe-overlay={target}
       >
@@ -570,9 +601,15 @@ function smoothTrackedFace(
     browScale:
       previous.browScale + (next.browScale - previous.browScale) * 0.52,
     brows: smoothPoint(previous.brows, next.brows, 0.54),
+    center: smoothPoint(previous.center, next.center, 0.5),
     cheek: smoothPoint(previous.cheek, next.cheek),
     eyes: smoothPoint(previous.eyes, next.eyes),
+    faceHeight:
+      previous.faceHeight + (next.faceHeight - previous.faceHeight) * 0.42,
+    faceWidth:
+      previous.faceWidth + (next.faceWidth - previous.faceWidth) * 0.42,
     forehead: smoothPoint(previous.forehead, next.forehead),
+    leftEye: smoothPoint(previous.leftEye, next.leftEye),
     mouth: smoothPoint(previous.mouth, next.mouth, 0.64),
     mouthOpen:
       previous.mouthOpen + (next.mouthOpen - previous.mouthOpen) * 0.68,
@@ -582,6 +619,7 @@ function smoothTrackedFace(
     mouthScale:
       previous.mouthScale + (next.mouthScale - previous.mouthScale) * 0.58,
     nose: smoothPoint(previous.nose, next.nose),
+    rightEye: smoothPoint(previous.rightEye, next.rightEye),
     rotation: previous.rotation + (next.rotation - previous.rotation) * alpha,
     scale: previous.scale + (next.scale - previous.scale) * alpha,
   };
@@ -884,9 +922,10 @@ export function StickerLayer({
   return (
     <div className="call-sticker-layer" ref={layerRef}>
       {stickers.map((sticker) => {
-        const selected = interactive && sticker.id === selectedId;
-        const canDelete = selected && Boolean(onDelete);
-        const canResize = selected && Boolean(onUpdate);
+        const animalFilter = isAnimalFilter(sticker.optionId);
+        const selected = interactive && !animalFilter && sticker.id === selectedId;
+        const canDelete = selected && Boolean(onDelete) && !animalFilter;
+        const canResize = selected && Boolean(onUpdate) && !animalFilter;
         const faceEffect = isFaceStickerEffect(sticker.optionId);
         const faceAnchor =
           faceEffect && sticker.anchor !== "free"
@@ -894,29 +933,17 @@ export function StickerLayer({
             : null;
         const x = (faceAnchor?.x ?? sticker.x) + sticker.offsetX;
         const y = (faceAnchor?.y ?? sticker.y) + sticker.offsetY;
-        const mouthEffect =
-          sticker.optionId === "fish-lips" || sticker.optionId === "duck-bill";
-        const featureScale = mouthEffect
-          ? trackedFace?.mouthScale ?? 1
-          : sticker.optionId === "shinchan-brows"
-            ? trackedFace?.browScale ?? 1
-            : 1;
         const faceScale = faceAnchor
           ? (trackedFace?.scale ?? 1) *
-            featureScale *
             getFaceStickerScale(sticker.optionId)
           : 1;
-        const rotation = faceAnchor
-          ? mouthEffect
-            ? trackedFace?.mouthRotation ?? 0
-            : trackedFace?.rotation ?? 0
-          : 0;
+        const rotation = faceAnchor ? trackedFace?.rotation ?? 0 : 0;
         const hidden = faceEffect && !faceAnchor;
         return (
           <div
             aria-label={`${sticker.emoji} 스티커${selected ? ", 선택됨" : ""}`}
             aria-pressed={selected}
-            className={`call-placed-sticker has-effect is-${sticker.optionId}${selected ? " is-selected" : ""}${interactingStickerId === sticker.id ? " is-interacting" : ""}`}
+            className={`call-placed-sticker has-effect is-${sticker.optionId}${animalFilter ? " is-animal-filter" : ""}${selected ? " is-selected" : ""}${interactingStickerId === sticker.id ? " is-interacting" : ""}`}
             data-face-anchor={sticker.anchor}
             data-sticker-effect={sticker.optionId}
             data-placed-sticker={sticker.id}
@@ -931,7 +958,7 @@ export function StickerLayer({
                 onDelete?.(sticker.id);
               }
             }}
-            onClick={(event) => {
+            onClick={animalFilter ? undefined : (event) => {
               event.stopPropagation();
               onSelect?.(sticker.id);
             }}
@@ -948,8 +975,8 @@ export function StickerLayer({
               top: `${y}%`,
               visibility: hidden ? "hidden" : undefined,
             } as CSSProperties}
-            role={interactive ? "button" : undefined}
-            tabIndex={interactive && !hidden ? 0 : -1}
+            role={interactive && !animalFilter ? "button" : undefined}
+            tabIndex={interactive && !animalFilter && !hidden ? 0 : -1}
           >
             <StickerEffectVisual
               emoji={sticker.emoji}
