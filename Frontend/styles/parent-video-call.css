@@ -1843,8 +1843,8 @@
 }
 
 .post-call-interest-panel {
-  width: min(62%, 440px);
-  min-height: 182px;
+  width: min(60%, 420px);
+  min-height: 172px;
   display: flex;
   flex-direction: column;
   justify-content: center;
@@ -1852,7 +1852,7 @@
   z-index: 3;
   bottom: 18px;
   left: 42px;
-  padding: 18px 20px;
+  padding: 16px 18px;
   overflow: hidden;
   border: 1px solid #f0e1c7;
   border-radius: 13px;
@@ -1972,8 +1972,8 @@
 
 @media (max-width: 760px) {
   .post-call-interest-panel {
-    width: 60%;
-    min-height: 168px;
+    width: 58%;
+    min-height: 160px;
     left: 28px;
   }
 
