@@ -945,7 +945,7 @@ export function ParentVideoCallExperience({
         <StickerStudio
           cameraOn={isCameraEnabled}
           childName={activeChildName}
-          childProfileImage={childProfileImage}
+          childProfileImage={sharedChildProfileImage}
           conversationPet={conversationPetPanel}
           conversationPetOpen={petOpen}
           microphoneOn={isMicEnabled}
