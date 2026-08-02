@@ -4,6 +4,7 @@ import {
   getAnimalFilterConfig,
   LEGACY_ANIMAL_FILTER_IDS,
 } from "./animalFilterConfig";
+import { isBackgroundStickerEffect } from "./backgroundStickerConfig";
 
 const ANIMAL_FILTER_IDS = new Set(ANIMAL_FILTER_CONFIGS.map(({ id }) => id));
 
@@ -204,9 +205,28 @@ function getAnimalKind(optionId: string) {
   return optionId.replace("animal-", "");
 }
 
+function getBackgroundKind(optionId: string) {
+  return optionId.replace("background-", "");
+}
+
+const BACKGROUND_PARTICLES = Array.from({ length: 8 }, (_, index) => index);
+
 type StickerPalettePreviewProps = { emoji: string; optionId: string };
 
 export function StickerPalettePreview({ emoji, optionId }: StickerPalettePreviewProps) {
+  if (isBackgroundStickerEffect(optionId)) {
+    return (
+      <span
+        aria-hidden="true"
+        className={`call-palette-background is-${getBackgroundKind(optionId)}`}
+      >
+        <b>{emoji}</b>
+        <i />
+        <i />
+        <i />
+      </span>
+    );
+  }
   if (!isAnimalFilter(optionId)) {
     return <span aria-hidden="true" className="call-palette-emoji">{emoji}</span>;
   }
@@ -241,6 +261,61 @@ export function StickerEffectVisual({
   pitch = 0,
   yaw = 0,
 }: StickerEffectVisualProps) {
+  if (optionId === "background-bubbles") {
+    return (
+      <span aria-hidden="true" className="call-effect-bubbles">
+        {BACKGROUND_PARTICLES.slice(0, 6).map((particle) => <i key={particle} />)}
+      </span>
+    );
+  }
+  if (optionId === "background-butterflies") {
+    return (
+      <span aria-hidden="true" className="call-effect-butterfly-swarm">
+        {BACKGROUND_PARTICLES.slice(0, 6).map((particle) => (
+          <i key={particle}><b /><em /><small /></i>
+        ))}
+      </span>
+    );
+  }
+  if (optionId === "background-clouds") {
+    return (
+      <span aria-hidden="true" className="call-effect-clouds">
+        {BACKGROUND_PARTICLES.slice(0, 4).map((particle) => <i key={particle}><b /></i>)}
+      </span>
+    );
+  }
+  if (optionId === "background-sunshine") {
+    return <span aria-hidden="true" className="call-effect-sunshine"><i /><b /></span>;
+  }
+  if (optionId === "background-rainbow") {
+    return (
+      <span aria-hidden="true" className="call-effect-rainbow-reveal">
+        <i className="is-rainbow" />
+        <i className="is-sun" />
+        <i className="is-ray" />
+      </span>
+    );
+  }
+  if (optionId === "background-confetti") {
+    return (
+      <span aria-hidden="true" className="call-effect-confetti">
+        <span>🎉</span>
+        {BACKGROUND_PARTICLES.slice(0, 6).map((particle) => <i key={particle} />)}
+      </span>
+    );
+  }
+  if (isBackgroundStickerEffect(optionId)) {
+    return (
+      <span
+        aria-hidden="true"
+        className={`call-effect-particles is-${getBackgroundKind(optionId)}`}
+      >
+        {BACKGROUND_PARTICLES.map((particle) => (
+          <i key={particle}><b>{emoji}</b></i>
+        ))}
+      </span>
+    );
+  }
   if (optionId === "animal-duck") {
     // 전용 PNG 에셋이 들어오기 전까지 정면 부리와 별도 CSS 측면 부리를
     // 연속 교차시켜 한 장을 과도하게 scaleX 하는 현상을 피합니다.
