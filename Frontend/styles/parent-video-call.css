@@ -1945,25 +1945,25 @@
 
 .post-call-pet {
   width: 280px;
-  height: 204px;
+  height: 258px;
   position: absolute;
   z-index: 2;
-  right: 12px;
-  bottom: 4px;
+  right: 10px;
+  bottom: 0;
   overflow: hidden;
   pointer-events: none;
 }
 
 .post-call-pet img {
-  width: 320px;
-  height: 213px;
+  width: 258px;
+  height: 258px;
   max-width: none;
   position: absolute;
-  right: -25px;
-  bottom: -4px;
+  right: 5px;
+  bottom: 2px;
   object-fit: contain;
   object-position: right bottom;
-  filter: drop-shadow(0 9px 12px rgba(76, 56, 27, 0.12));
+  filter: drop-shadow(0 8px 10px rgba(76, 56, 27, 0.14));
 }
 
 @media (max-width: 760px) {
@@ -1973,14 +1973,15 @@
   }
 
   .post-call-pet {
-    width: 240px;
+    width: 228px;
+    height: 224px;
     right: 8px;
   }
 
   .post-call-pet img {
-    width: 278px;
-    height: 185px;
-    right: -19px;
+    width: 224px;
+    height: 224px;
+    right: 0;
   }
 }
 
