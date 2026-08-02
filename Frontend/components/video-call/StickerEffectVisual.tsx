@@ -7,7 +7,7 @@ const FACE_EFFECT_IDS = new Set([
   "shinchan-brows",
   "bunny-ears",
   "cat-whiskers",
-  "frog-cheeks",
+  "duck-bill",
   "sparkle-crown",
 ]);
 
@@ -29,14 +29,16 @@ export function getFaceStickerScale(optionId: string) {
       return 1.65;
     case "cat-whiskers":
       return 1.16;
-    case "frog-cheeks":
-      return 1.22;
+    case "duck-bill":
+      return 0.92;
     case "sparkle-crown":
       return 1.32;
     default:
       return 1;
   }
 }
+
+let stickerAudioContext: AudioContext | null = null;
 
 export async function playStickerEffectSound(optionId: string) {
   if (optionId !== "pig-nose") return;
@@ -47,9 +49,12 @@ export async function playStickerEffectSound(optionId: string) {
       .webkitAudioContext;
   if (!AudioContextClass) return;
 
-  let context: AudioContext | null = null;
   try {
-    context = new AudioContextClass();
+    const context =
+      stickerAudioContext && stickerAudioContext.state !== "closed"
+        ? stickerAudioContext
+        : new AudioContextClass();
+    stickerAudioContext = context;
     if (context.state === "suspended") await context.resume();
 
     const now = context.currentTime;
@@ -85,9 +90,8 @@ export async function playStickerEffectSound(optionId: string) {
     wobble.start(now);
     oscillator.stop(now + 0.5);
     wobble.stop(now + 0.5);
-    window.setTimeout(() => void context?.close(), 650);
   } catch {
-    await context?.close().catch(() => undefined);
+    stickerAudioContext = null;
   }
 }
 
@@ -96,6 +100,35 @@ type StickerEffectVisualProps = {
   mouthOpen?: number;
   optionId: string;
 };
+
+type StickerPalettePreviewProps = {
+  emoji: string;
+  optionId: string;
+};
+
+export function StickerPalettePreview({
+  emoji,
+  optionId,
+}: StickerPalettePreviewProps) {
+  switch (optionId) {
+    case "butterfly-flight":
+      return <span aria-hidden="true" className="call-palette-butterfly"><i /><b /></span>;
+    case "fish-lips":
+      return <span aria-hidden="true" className="call-palette-lips"><i /><b /></span>;
+    case "donkey-ears":
+      return <span aria-hidden="true" className="call-palette-ears is-donkey"><i /><b /></span>;
+    case "shinchan-brows":
+      return <span aria-hidden="true" className="call-palette-brows"><i /><b /></span>;
+    case "duck-bill":
+      return <span aria-hidden="true" className="call-palette-duck"><i /><b /></span>;
+    case "floating-clouds":
+      return <span aria-hidden="true" className="call-palette-clouds"><i /><b /></span>;
+    case "sunshine-glow":
+      return <span aria-hidden="true" className="call-palette-sun"><i /></span>;
+    default:
+      return <span aria-hidden="true" className="call-palette-emoji">{emoji}</span>;
+  }
+}
 
 export function StickerEffectVisual({
   emoji,
@@ -144,13 +177,12 @@ export function StickerEffectVisual({
           <i className="is-right" />
         </span>
       );
-    case "frog-cheeks":
+    case "duck-bill":
       return (
-        <span aria-hidden="true" className="call-effect-frog" style={mouthStyle}>
-          <i className="is-left-eye" />
-          <i className="is-right-eye" />
+        <span aria-hidden="true" className="call-effect-duck-bill" style={mouthStyle}>
+          <i className="is-upper" />
           <i className="is-mouth" />
-          <i className="is-tongue" />
+          <i className="is-lower" />
         </span>
       );
     case "sparkle-crown":
@@ -160,21 +192,33 @@ export function StickerEffectVisual({
         </span>
       );
     case "butterfly-flight":
-      return <span aria-hidden="true" className="call-effect-butterfly">🦋</span>;
-    case "star-orbit":
       return (
-        <span aria-hidden="true" className="call-effect-star-orbit">
-          <span>⭐</span><i>✦</i><b>✦</b>
+        <span aria-hidden="true" className="call-effect-butterfly-swarm">
+          {Array.from({ length: 6 }, (_, index) => (
+            <i key={index}><b /><em /><small /></i>
+          ))}
         </span>
       );
-    case "heart-pop":
+    case "floating-clouds":
       return (
-        <span aria-hidden="true" className="call-effect-heart-pop">
-          <span>💖</span><i>♥</i><b>♥</b>
+        <span aria-hidden="true" className="call-effect-clouds">
+          {Array.from({ length: 4 }, (_, index) => <i key={index}><b /></i>)}
+        </span>
+      );
+    case "sunshine-glow":
+      return (
+        <span aria-hidden="true" className="call-effect-sunshine">
+          <i /><b />
         </span>
       );
     case "rainbow-wiggle":
-      return <span aria-hidden="true" className="call-effect-rainbow">🌈</span>;
+      return (
+        <span aria-hidden="true" className="call-effect-rainbow-reveal">
+          <i className="is-rainbow" />
+          <i className="is-sun" />
+          <b className="is-ray" />
+        </span>
+      );
     case "confetti-pop":
       return (
         <span aria-hidden="true" className="call-effect-confetti">

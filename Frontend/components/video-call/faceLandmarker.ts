@@ -9,12 +9,15 @@ export type FaceAnchorPoint = {
 };
 
 export type TrackedFace = {
+  browScale: number;
   brows: FaceAnchorPoint;
   cheek: FaceAnchorPoint;
   eyes: FaceAnchorPoint;
   forehead: FaceAnchorPoint;
   mouth: FaceAnchorPoint;
   mouthOpen: number;
+  mouthRotation: number;
+  mouthScale: number;
   nose: FaceAnchorPoint;
   rotation: number;
   scale: number;
@@ -174,6 +177,8 @@ export async function detectTrackedFace(
   );
   const mappedLeftMouth = mapPointToCover(leftMouth);
   const mappedRightMouth = mapPointToCover(rightMouth);
+  const mappedLeftBrow = mapPointToCover(leftBrow);
+  const mappedRightBrow = mapPointToCover(rightBrow);
   const mappedUpperLip = mapPointToCover(upperLip);
   const mappedLowerLip = mapPointToCover(lowerLip);
   const mouthWidth = Math.hypot(
@@ -188,6 +193,14 @@ export async function detectTrackedFace(
     1,
     Math.max(0, (mouthHeight / Math.max(1, mouthWidth) - 0.08) / 0.34),
   );
+  const eyeDistancePixels = Math.hypot(
+    ((mappedRightEye.x - mappedLeftEye.x) / 100) * container.clientWidth,
+    ((mappedRightEye.y - mappedLeftEye.y) / 100) * container.clientHeight,
+  );
+  const browDistancePixels = Math.hypot(
+    ((mappedRightBrow.x - mappedLeftBrow.x) / 100) * container.clientWidth,
+    ((mappedRightBrow.y - mappedLeftBrow.y) / 100) * container.clientHeight,
+  );
   let rotation =
     Math.atan2(
       mappedRightEye.y - mappedLeftEye.y,
@@ -196,14 +209,31 @@ export async function detectTrackedFace(
     (180 / Math.PI);
   if (rotation > 90) rotation -= 180;
   if (rotation < -90) rotation += 180;
+  let mouthRotation =
+    Math.atan2(
+      mappedRightMouth.y - mappedLeftMouth.y,
+      mappedRightMouth.x - mappedLeftMouth.x,
+    ) *
+    (180 / Math.PI);
+  if (mouthRotation > 90) mouthRotation -= 180;
+  if (mouthRotation < -90) mouthRotation += 180;
 
   return {
+    browScale: Math.min(
+      1.24,
+      Math.max(0.84, browDistancePixels / Math.max(1, eyeDistancePixels)),
+    ),
     brows: mapPointToCover(rawAnchors.brows),
     cheek: mapPointToCover(rawAnchors.cheek),
     eyes: mapPointToCover(rawAnchors.eyes),
     forehead: mapPointToCover(rawAnchors.forehead),
     mouth: mapPointToCover(rawAnchors.mouth),
     mouthOpen,
+    mouthRotation,
+    mouthScale: Math.min(
+      1.32,
+      Math.max(0.78, mouthWidth / Math.max(1, eyeDistancePixels * 0.72)),
+    ),
     nose: mapPointToCover(rawAnchors.nose),
     rotation,
     scale: Math.min(1.75, Math.max(0.68, eyeDistance / 20)),
