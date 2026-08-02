@@ -46,6 +46,7 @@ import { LocalVideo } from "../components/video-call/LocalVideo";
 import { MediaStatusBadge } from "../components/video-call/ParentMediaStatus";
 import { PostCallFlow } from "../components/video-call/PostCallFlow";
 import { RemoteVideo } from "../components/video-call/RemoteVideo";
+import { playStickerEffectSound } from "../components/video-call/StickerEffectVisual";
 import {
   CALL_LIFECYCLE_DATA_TOPIC,
   createCallEndedPayload,
@@ -637,6 +638,7 @@ export function ParentVideoCallExperience({
           const exists = stickersRef.current.some(
             (current) => current.id === sticker.id,
           );
+          if (!exists) void playStickerEffectSound(sticker.optionId);
           replaceStickers(
             exists
               ? stickersRef.current.map((current) =>
