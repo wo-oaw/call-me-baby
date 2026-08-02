@@ -326,6 +326,7 @@ export function ParentVideoCallExperience({
   });
   const callFinishStartedRef = useRef(false);
   const stickersRef = useRef<PlacedSticker[]>([]);
+  const stickerMessageTimeRef = useRef(new Map<string, number>());
   const drawingBoardRef = useRef<DrawingBoardHandle>(null);
   const callLayoutRef = useRef<HTMLElement | null>(null);
   const remoteTileRef = useRef<HTMLDivElement | null>(null);
@@ -581,7 +582,11 @@ export function ParentVideoCallExperience({
         stickersRef.current.filter((sticker) => sticker.target !== target),
       );
       removedStickerIds.forEach((stickerId) => {
-        sendStickerMessage({ type: "sticker-delete", stickerId });
+        sendStickerMessage({
+          type: "sticker-delete",
+          stickerId,
+          sentAt: Date.now(),
+        });
       });
     },
     [replaceStickers, sendStickerMessage],
@@ -608,6 +613,7 @@ export function ParentVideoCallExperience({
 
         if (message.type === "sticker-state") {
           if (isParentViewer || message.participant !== "parent") return;
+          stickerMessageTimeRef.current.clear();
           replaceStickers(
             message.stickers
               .map((sticker) => normalizePlacedSticker(sticker, remoteTarget))
@@ -619,6 +625,13 @@ export function ParentVideoCallExperience({
         }
 
         if (message.type === "sticker-delete") {
+          const previousTime =
+            stickerMessageTimeRef.current.get(message.stickerId) ?? -Infinity;
+          if (message.sentAt && message.sentAt < previousTime) return;
+          stickerMessageTimeRef.current.set(
+            message.stickerId,
+            message.sentAt ?? Date.now(),
+          );
           replaceStickers(
             stickersRef.current.filter(
               (sticker) => sticker.id !== message.stickerId,
@@ -634,6 +647,13 @@ export function ParentVideoCallExperience({
             remoteTarget,
           );
           if (!sticker) return;
+          const previousTime =
+            stickerMessageTimeRef.current.get(sticker.id) ?? -Infinity;
+          if (message.sentAt && message.sentAt < previousTime) return;
+          stickerMessageTimeRef.current.set(
+            sticker.id,
+            message.sentAt ?? Date.now(),
+          );
           const exists = stickersRef.current.some(
             (current) => current.id === sticker.id,
           );
@@ -647,7 +667,7 @@ export function ParentVideoCallExperience({
           if (isParentViewer) {
             const committed = message.committed ?? !exists;
             sendStickerMessage(
-              { type: "sticker", sticker, committed },
+              { ...message, sticker, committed },
               committed,
             );
           }
@@ -945,7 +965,7 @@ export function ParentVideoCallExperience({
         <StickerStudio
           cameraOn={isCameraEnabled}
           childName={activeChildName}
-          childProfileImage={childProfileImage}
+          childProfileImage={sharedChildProfileImage}
           conversationPet={conversationPetPanel}
           conversationPetOpen={petOpen}
           microphoneOn={isMicEnabled}
