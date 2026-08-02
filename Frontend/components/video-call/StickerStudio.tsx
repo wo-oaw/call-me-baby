@@ -504,6 +504,29 @@ type StickerLayerProps = {
   ) => void;
 };
 
+function smoothTrackedFace(
+  previous: TrackedFace | null,
+  next: TrackedFace,
+  alpha: number,
+): TrackedFace {
+  if (!previous) return next;
+  const smoothPoint = (
+    from: { x: number; y: number },
+    to: { x: number; y: number },
+  ) => ({
+    x: from.x + (to.x - from.x) * alpha,
+    y: from.y + (to.y - from.y) * alpha,
+  });
+  return {
+    cheek: smoothPoint(previous.cheek, next.cheek),
+    eyes: smoothPoint(previous.eyes, next.eyes),
+    forehead: smoothPoint(previous.forehead, next.forehead),
+    nose: smoothPoint(previous.nose, next.nose),
+    rotation: previous.rotation + (next.rotation - previous.rotation) * alpha,
+    scale: previous.scale + (next.scale - previous.scale) * alpha,
+  };
+}
+
 export function StickerLayer({
   interactive = false,
   selectedId = null,
@@ -550,6 +573,10 @@ export function StickerLayer({
     let animationFrame = 0;
     let lastRun = 0;
     let lastVideoTime = -1;
+    let consecutiveMisses = 0;
+    const inferenceInterval = window.matchMedia("(pointer: coarse)").matches
+      ? 125
+      : 90;
 
     const trackFace = async (now: number) => {
       if (!active) return;
@@ -561,11 +588,12 @@ export function StickerLayer({
         layer &&
         videoTile &&
         video &&
+        document.visibilityState === "visible" &&
         layerStickersRef.current.length > 0 &&
         activeStickerInteractionCount === 0 &&
         !dragRef.current &&
         !resizeRef.current &&
-        now - lastRun >= 90 &&
+        now - lastRun >= inferenceInterval &&
         video.currentTime !== lastVideoTime
       ) {
         lastRun = now;
@@ -578,7 +606,13 @@ export function StickerLayer({
             !dragRef.current &&
             !resizeRef.current
           ) {
-            setTrackedFace(face);
+            if (face) {
+              consecutiveMisses = 0;
+              setTrackedFace((current) => smoothTrackedFace(current, face, 0.38));
+            } else {
+              consecutiveMisses += 1;
+              if (consecutiveMisses >= 3) setTrackedFace(null);
+            }
           }
         } catch {
           if (
@@ -587,7 +621,8 @@ export function StickerLayer({
             !dragRef.current &&
             !resizeRef.current
           ) {
-            setTrackedFace(null);
+            consecutiveMisses += 1;
+            if (consecutiveMisses >= 3) setTrackedFace(null);
           }
         }
       }
