@@ -1,8 +1,20 @@
+import type { CSSProperties } from "react";
+
 const ANIMAL_FILTER_IDS = new Set([
   "animal-pig",
   "animal-rabbit",
   "animal-cat",
   "animal-lion",
+  "animal-duck",
+  "animal-chicken",
+  "animal-chick",
+  "animal-donkey",
+  "animal-dog",
+  "animal-frog",
+  "animal-bear",
+  "animal-fox",
+  "animal-panda",
+  "animal-tiger",
 ]);
 
 export function isAnimalFilter(optionId: string) {
@@ -15,7 +27,10 @@ export function isFaceStickerEffect(optionId: string) {
 
 export function getFaceStickerScale(optionId: string) {
   switch (optionId) {
+    case "animal-duck":
+      return 0.82;
     case "animal-rabbit":
+    case "animal-donkey":
       return 1.08;
     case "animal-lion":
       return 1.16;
@@ -24,11 +39,38 @@ export function getFaceStickerScale(optionId: string) {
   }
 }
 
+type AnimalSound = {
+  frequencies: number[];
+  interval: number;
+  length: number;
+  phrase: string;
+  pitch: number;
+  ramp: number;
+  type: OscillatorType;
+};
+
+const ANIMAL_SOUNDS: Record<string, AnimalSound> = {
+  "animal-pig": { frequencies: [165, 130], interval: 0.23, length: 0.2, phrase: "꿀꿀!", pitch: 0.85, ramp: 0.58, type: "sawtooth" },
+  "animal-rabbit": { frequencies: [520, 690], interval: 0.14, length: 0.12, phrase: "깡총 깡총!", pitch: 1.45, ramp: 1.18, type: "sine" },
+  "animal-cat": { frequencies: [410, 530, 470], interval: 0.17, length: 0.2, phrase: "야옹!", pitch: 1.35, ramp: 1.25, type: "triangle" },
+  "animal-lion": { frequencies: [105, 82], interval: 0.26, length: 0.42, phrase: "어흥!", pitch: 0.65, ramp: 0.62, type: "sawtooth" },
+  "animal-duck": { frequencies: [230, 190], interval: 0.2, length: 0.16, phrase: "꽥꽥!", pitch: 1.15, ramp: 0.68, type: "square" },
+  "animal-chicken": { frequencies: [360, 300, 410], interval: 0.14, length: 0.12, phrase: "꼬꼬댁!", pitch: 1.15, ramp: 0.82, type: "square" },
+  "animal-chick": { frequencies: [760, 880, 760], interval: 0.12, length: 0.1, phrase: "삐약 삐약!", pitch: 1.7, ramp: 1.08, type: "sine" },
+  "animal-donkey": { frequencies: [190, 330, 160], interval: 0.2, length: 0.24, phrase: "히이잉!", pitch: 0.85, ramp: 1.3, type: "sawtooth" },
+  "animal-dog": { frequencies: [180, 145], interval: 0.22, length: 0.16, phrase: "멍멍!", pitch: 0.95, ramp: 0.72, type: "square" },
+  "animal-frog": { frequencies: [145, 120], interval: 0.28, length: 0.25, phrase: "개굴 개굴!", pitch: 0.8, ramp: 0.74, type: "sine" },
+  "animal-bear": { frequencies: [115, 92], interval: 0.25, length: 0.34, phrase: "으르렁!", pitch: 0.65, ramp: 0.7, type: "sawtooth" },
+  "animal-fox": { frequencies: [520, 680], interval: 0.15, length: 0.14, phrase: "캥캥!", pitch: 1.35, ramp: 1.2, type: "triangle" },
+  "animal-panda": { frequencies: [300, 390], interval: 0.2, length: 0.18, phrase: "냠냠!", pitch: 1.15, ramp: 0.9, type: "sine" },
+  "animal-tiger": { frequencies: [125, 86], interval: 0.24, length: 0.38, phrase: "어흥!", pitch: 0.72, ramp: 0.64, type: "sawtooth" },
+};
+
 let stickerAudioContext: AudioContext | null = null;
 
 export async function playStickerEffectSound(optionId: string) {
-  if (optionId !== "animal-pig") return;
-
+  const sound = ANIMAL_SOUNDS[optionId];
+  if (!sound) return;
   const AudioContextClass =
     window.AudioContext ??
     (window as typeof window & { webkitAudioContext?: typeof AudioContext })
@@ -42,69 +84,60 @@ export async function playStickerEffectSound(optionId: string) {
         : new AudioContextClass();
     stickerAudioContext = context;
     if (context.state === "suspended") await context.resume();
+    const start = context.currentTime;
 
-    const now = context.currentTime;
-    const gain = context.createGain();
-    const filter = context.createBiquadFilter();
-    const oscillator = context.createOscillator();
-    const wobble = context.createOscillator();
-    const wobbleGain = context.createGain();
+    if ("speechSynthesis" in window && !window.speechSynthesis.speaking) {
+      const utterance = new SpeechSynthesisUtterance(sound.phrase);
+      utterance.lang = "ko-KR";
+      utterance.pitch = sound.pitch;
+      utterance.rate = 1.18;
+      utterance.volume = 0.42;
+      window.speechSynthesis.speak(utterance);
+    }
 
-    oscillator.type = "sawtooth";
-    oscillator.frequency.setValueAtTime(165, now);
-    oscillator.frequency.exponentialRampToValueAtTime(92, now + 0.13);
-    oscillator.frequency.exponentialRampToValueAtTime(145, now + 0.26);
-    oscillator.frequency.exponentialRampToValueAtTime(82, now + 0.42);
-    wobble.type = "sine";
-    wobble.frequency.setValueAtTime(18, now);
-    wobbleGain.gain.setValueAtTime(24, now);
-    wobble.connect(wobbleGain).connect(oscillator.frequency);
-    filter.type = "lowpass";
-    filter.frequency.setValueAtTime(780, now);
-    filter.Q.setValueAtTime(5, now);
-    gain.gain.setValueAtTime(0.0001, now);
-    gain.gain.exponentialRampToValueAtTime(0.18, now + 0.025);
-    gain.gain.exponentialRampToValueAtTime(0.035, now + 0.19);
-    gain.gain.exponentialRampToValueAtTime(0.16, now + 0.25);
-    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.48);
-    oscillator.connect(filter).connect(gain).connect(context.destination);
-    oscillator.start(now);
-    wobble.start(now);
-    oscillator.stop(now + 0.5);
-    wobble.stop(now + 0.5);
+    sound.frequencies.forEach((frequency, index) => {
+      const at = start + index * sound.interval;
+      const oscillator = context.createOscillator();
+      const gain = context.createGain();
+      const filter = context.createBiquadFilter();
+      oscillator.type = sound.type;
+      oscillator.frequency.setValueAtTime(frequency, at);
+      oscillator.frequency.exponentialRampToValueAtTime(
+        Math.max(45, frequency * sound.ramp),
+        at + sound.length,
+      );
+      filter.type = "lowpass";
+      filter.frequency.setValueAtTime(optionId.includes("chick") ? 1800 : 950, at);
+      gain.gain.setValueAtTime(0.0001, at);
+      gain.gain.exponentialRampToValueAtTime(0.13, at + 0.018);
+      gain.gain.exponentialRampToValueAtTime(0.0001, at + sound.length);
+      oscillator.connect(filter).connect(gain).connect(context.destination);
+      oscillator.start(at);
+      oscillator.stop(at + sound.length + 0.02);
+    });
   } catch {
     stickerAudioContext = null;
   }
 }
 
-type StickerPalettePreviewProps = {
-  emoji: string;
-  optionId: string;
-};
-
 function getAnimalKind(optionId: string) {
   return optionId.replace("animal-", "");
 }
 
-export function StickerPalettePreview({
-  emoji,
-  optionId,
-}: StickerPalettePreviewProps) {
+type StickerPalettePreviewProps = { emoji: string; optionId: string };
+
+export function StickerPalettePreview({ emoji, optionId }: StickerPalettePreviewProps) {
   if (!isAnimalFilter(optionId)) {
     return <span aria-hidden="true" className="call-palette-emoji">{emoji}</span>;
   }
-
   const animalKind = getAnimalKind(optionId);
   return (
     <span aria-hidden="true" className={`call-palette-animal is-${animalKind}`}>
       <span className="is-mane" />
+      <span className="is-comb" />
       <i className="is-left-ear"><b /></i>
       <i className="is-right-ear"><b /></i>
-      <span className="is-face">
-        <i className="is-nose" />
-        <b className="is-cheek is-left" />
-        <b className="is-cheek is-right" />
-      </span>
+      <span className="is-face"><i className="is-nose" /><b className="is-cheek is-left" /><b className="is-cheek is-right" /></span>
     </span>
   );
 }
@@ -112,37 +145,67 @@ export function StickerPalettePreview({
 type StickerEffectVisualProps = {
   emoji: string;
   mouthOpen?: number;
+  mouthPucker?: number;
+  mouthYawScale?: number;
   optionId: string;
 };
 
 export function StickerEffectVisual({
   emoji,
+  mouthOpen = 0,
+  mouthPucker = 0,
+  mouthYawScale = 1,
   optionId,
 }: StickerEffectVisualProps) {
-  if (!isAnimalFilter(optionId)) {
+  if (optionId === "animal-duck") {
     return (
-      <span aria-label={emoji} className="call-placed-sticker-emoji" role="img">
-        {emoji}
+      <span
+        aria-hidden="true"
+        className="call-effect-duck-beak"
+        style={{
+          "--mouth-open": mouthOpen,
+          "--mouth-pucker": mouthPucker,
+          "--mouth-yaw-scale": mouthYawScale,
+        } as CSSProperties}
+      >
+        <i className="is-upper"><b /></i>
+        <i className="is-mouth" />
+        <i className="is-lower"><b /></i>
       </span>
     );
+  }
+  if (!isAnimalFilter(optionId)) {
+    return <span aria-label={emoji} className="call-placed-sticker-emoji" role="img">{emoji}</span>;
   }
 
   const animalKind = getAnimalKind(optionId);
   return (
     <span aria-hidden="true" className={`call-effect-animal is-${animalKind}`}>
       <span className="animal-mane" />
-      <span className="animal-ears">
-        <i className="is-left"><b /></i>
-        <i className="is-right"><b /></i>
-      </span>
-      <span className="animal-cheeks">
-        <i className="is-left" />
-        <i className="is-right" />
-      </span>
+      <span className="animal-comb" />
+      <span className="animal-marks"><i /><b /><em /></span>
+      <span className="animal-eye-patches"><i /><b /></span>
+      <span className="animal-eye-bumps"><i /><b /></span>
+      <span className="animal-ears"><i className="is-left"><b /></i><i className="is-right"><b /></i></span>
+      <span className="animal-cheeks"><i className="is-left" /><i className="is-right" /></span>
       <span className="animal-muzzle" />
+      <span className="animal-beak"><i /><b /></span>
       <span className="animal-nose"><i /><b /></span>
       <span className="animal-whiskers is-left"><i /><b /><em /></span>
       <span className="animal-whiskers is-right"><i /><b /><em /></span>
+    </span>
+  );
+}
+
+export function AnimalPawVisual({ optionId }: { optionId: string }) {
+  const animalKind = getAnimalKind(optionId);
+  return (
+    <span aria-hidden="true" className={`call-animal-paw is-${animalKind}`}>
+      <i className="is-palm" />
+      <i className="is-toe is-one" />
+      <i className="is-toe is-two" />
+      <i className="is-toe is-three" />
+      <i className="is-toe is-four" />
     </span>
   );
 }

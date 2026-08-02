@@ -19,13 +19,18 @@ export type TrackedFace = {
   forehead: FaceAnchorPoint;
   leftEye: FaceAnchorPoint;
   mouth: FaceAnchorPoint;
+  lowerLip: FaceAnchorPoint;
   mouthOpen: number;
+  mouthPucker: number;
   mouthRotation: number;
   mouthScale: number;
+  mouthShift: number;
+  mouthYawScale: number;
   nose: FaceAnchorPoint;
   rightEye: FaceAnchorPoint;
   rotation: number;
   scale: number;
+  upperLip: FaceAnchorPoint;
 };
 
 const MEDIAPIPE_VERSION = "1.0.0";
@@ -52,6 +57,8 @@ async function createFaceLandmarker() {
     minFacePresenceConfidence: 0.55,
     minTrackingConfidence: 0.5,
     numFaces: 1,
+    outputFaceBlendshapes: true,
+    outputFacialTransformationMatrixes: true,
     runningMode: "VIDEO",
   }).catch(() =>
     FaceLandmarker.createFromOptions(vision, {
@@ -63,6 +70,8 @@ async function createFaceLandmarker() {
       minFacePresenceConfidence: 0.55,
       minTrackingConfidence: 0.5,
       numFaces: 1,
+      outputFaceBlendshapes: true,
+      outputFacialTransformationMatrixes: true,
       runningMode: "VIDEO",
     }),
   );
@@ -94,7 +103,7 @@ function averageLandmarks(
   };
 }
 
-function isVideoMirrored(video: HTMLVideoElement) {
+export function isVideoMirrored(video: HTMLVideoElement) {
   const transform = window.getComputedStyle(video).transform;
   if (!transform || transform === "none") return false;
 
@@ -105,7 +114,7 @@ function isVideoMirrored(video: HTMLVideoElement) {
   }
 }
 
-function createCoverPointMapper(
+export function createCoverPointMapper(
   video: HTMLVideoElement,
   container: HTMLElement,
 ): (point: FaceAnchorPoint) => FaceAnchorPoint {
@@ -145,15 +154,17 @@ export async function detectTrackedFace(
   const landmarker = await getFaceLandmarker();
   const timestamp = Math.max(performance.now(), lastDetectionTimestamp + 1);
   lastDetectionTimestamp = timestamp;
-  const landmarks = landmarker.detectForVideo(video, timestamp).faceLandmarks[0];
+  const result = landmarker.detectForVideo(video, timestamp);
+  const landmarks = result.faceLandmarks[0];
   if (!landmarks) return null;
 
   const leftEye = averageLandmarks(landmarks, [33, 133, 468]);
   const rightEye = averageLandmarks(landmarks, [263, 362, 473]);
   const leftBrow = averageLandmarks(landmarks, [70, 63, 105, 66, 107]);
   const rightBrow = averageLandmarks(landmarks, [336, 296, 334, 293, 300]);
-  const leftMouth = averageLandmarks(landmarks, [61, 78]);
-  const rightMouth = averageLandmarks(landmarks, [291, 308]);
+  // FaceLandmarker.FACE_LANDMARKS_LIPS의 입꼬리/중앙 연결점입니다.
+  const leftMouth = averageLandmarks(landmarks, [61]);
+  const rightMouth = averageLandmarks(landmarks, [291]);
   const upperLip = averageLandmarks(landmarks, [0, 13]);
   const lowerLip = averageLandmarks(landmarks, [14, 17]);
   const faceLeft = averageLandmarks(landmarks, [234, 93, 132]);
@@ -172,8 +183,8 @@ export async function detectTrackedFace(
     },
     forehead: faceTop,
     mouth: {
-      x: (leftMouth.x + rightMouth.x + upperLip.x + lowerLip.x) / 4,
-      y: (leftMouth.y + rightMouth.y + upperLip.y + lowerLip.y) / 4,
+      x: (leftMouth.x + rightMouth.x) / 2,
+      y: (leftMouth.y + rightMouth.y) / 2,
     },
     nose: averageLandmarks(landmarks, [1, 4]),
   };
@@ -210,9 +221,23 @@ export async function detectTrackedFace(
     ((mappedLowerLip.x - mappedUpperLip.x) / 100) * container.clientWidth,
     ((mappedLowerLip.y - mappedUpperLip.y) / 100) * container.clientHeight,
   );
-  const mouthOpen = Math.min(
+  const landmarkMouthOpen = Math.min(
     1,
     Math.max(0, (mouthHeight / Math.max(1, mouthWidth) - 0.08) / 0.34),
+  );
+  const blendshapeCategories = result.faceBlendshapes[0]?.categories ?? [];
+  const blendshapeScore = (name: string) =>
+    blendshapeCategories.find((category) => category.categoryName === name)
+      ?.score ?? 0;
+  const jawOpen = blendshapeScore("jawOpen");
+  const mouthClose = blendshapeScore("mouthClose");
+  const mouthPucker = Math.max(
+    blendshapeScore("mouthPucker"),
+    blendshapeScore("mouthFunnel") * 0.85,
+  );
+  const mouthOpen = Math.min(
+    1,
+    Math.max(landmarkMouthOpen, jawOpen * 0.92) * (1 - mouthClose * 0.2),
   );
   const eyeDistancePixels = Math.hypot(
     ((mappedRightEye.x - mappedLeftEye.x) / 100) * container.clientWidth,
@@ -238,6 +263,12 @@ export async function detectTrackedFace(
     (180 / Math.PI);
   if (mouthRotation > 90) mouthRotation -= 180;
   if (mouthRotation < -90) mouthRotation += 180;
+  const matrix = result.facialTransformationMatrixes[0]?.data;
+  const yaw = matrix && matrix.length >= 11
+    ? Math.atan2(matrix[8], matrix[10])
+    : 0;
+  const mouthYawScale = Math.min(1, Math.max(0.72, Math.cos(yaw)));
+  const mouthShift = Math.min(2.4, Math.max(-2.4, Math.sin(yaw) * 1.8));
 
   return {
     browScale: Math.min(
@@ -252,16 +283,21 @@ export async function detectTrackedFace(
     faceWidth,
     forehead: mapPointToCover(rawAnchors.forehead),
     leftEye: mappedLeftEye,
+    lowerLip: mappedLowerLip,
     mouth: mapPointToCover(rawAnchors.mouth),
     mouthOpen,
+    mouthPucker,
     mouthRotation,
     mouthScale: Math.min(
       1.32,
       Math.max(0.78, mouthWidth / Math.max(1, eyeDistancePixels * 0.72)),
     ),
+    mouthShift,
+    mouthYawScale,
     nose: mapPointToCover(rawAnchors.nose),
     rightEye: mappedRightEye,
     rotation,
     scale: Math.min(2, Math.max(0.6, faceWidth / 32)),
+    upperLip: mappedUpperLip,
   };
 }

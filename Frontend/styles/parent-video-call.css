@@ -1875,16 +1875,19 @@
 }
 
 .call-sticker-palette.is-animal-filters {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(14, minmax(118px, 1fr));
   gap: 10px;
+  scroll-snap-type: x proximity;
 }
 
 .call-sticker-palette.is-animal-filters button {
+  min-width: 118px;
   display: flex;
   align-items: center;
   justify-content: center;
   gap: clamp(5px, 0.8vw, 10px);
   padding: 4px 10px;
+  scroll-snap-align: start;
 }
 
 .call-sticker-palette button > .call-animal-filter-name {
@@ -1913,6 +1916,18 @@
   bottom: 3px;
   border-radius: 48% 48% 46% 46%;
   background: #f7d9cf;
+}
+
+.call-palette-animal > .is-face::before {
+  width: 4px;
+  aspect-ratio: 1;
+  position: absolute;
+  top: 9px;
+  left: 8px;
+  border-radius: 50%;
+  background: #4d403a;
+  box-shadow: 18px 0 0 #4d403a;
+  content: "";
 }
 
 .call-palette-animal > .is-left-ear,
@@ -2040,6 +2055,136 @@
   box-shadow: none;
 }
 
+.call-palette-animal > .is-comb { display: none; }
+
+.call-palette-animal.is-duck > .is-left-ear,
+.call-palette-animal.is-duck > .is-right-ear,
+.call-palette-animal.is-chicken > .is-left-ear,
+.call-palette-animal.is-chicken > .is-right-ear,
+.call-palette-animal.is-chick > .is-left-ear,
+.call-palette-animal.is-chick > .is-right-ear { display: none; }
+.call-palette-animal.is-duck > .is-face,
+.call-palette-animal.is-chick > .is-face { background: #ffe16a; }
+.call-palette-animal.is-duck > .is-face {
+  width: 42px;
+  height: 30px;
+  right: 4px;
+  border-radius: 54% 54% 44% 44%;
+}
+.call-palette-animal.is-chick > .is-face {
+  width: 35px;
+  height: 35px;
+  right: 7px;
+  border-radius: 50%;
+}
+.call-palette-animal.is-chicken > .is-face { background: #fff8e9; }
+.call-palette-animal.is-duck .is-nose,
+.call-palette-animal.is-chicken .is-nose,
+.call-palette-animal.is-chick .is-nose {
+  width: 18px;
+  height: 9px;
+  top: 15px;
+  left: 10px;
+  border-radius: 70% 70% 45% 45%;
+  background: #f2a129;
+  box-shadow: none;
+}
+.call-palette-animal.is-chicken > .is-comb {
+  width: 25px;
+  height: 14px;
+  position: absolute;
+  z-index: 1;
+  top: -1px;
+  left: 13px;
+  display: block;
+  border-radius: 55% 55% 30% 30%;
+  background: #e85c63;
+  box-shadow: 7px 2px 0 #ef7774, 13px -1px 0 #da4a55;
+}
+
+.call-palette-animal.is-donkey > .is-face { background: #b7a59b; }
+.call-palette-animal.is-donkey > .is-left-ear,
+.call-palette-animal.is-donkey > .is-right-ear {
+  width: 14px;
+  height: 34px;
+  top: -4px;
+  border: 2px solid #776b68;
+  background: #a8958c;
+}
+.call-palette-animal.is-donkey > .is-left-ear { left: 6px; transform: rotate(-15deg); }
+.call-palette-animal.is-donkey > .is-right-ear { right: 6px; transform: rotate(15deg); }
+.call-palette-animal.is-donkey > i > b { background: #e3a69c; }
+.call-palette-animal.is-donkey .is-nose { background: #7d6863; }
+
+.call-palette-animal.is-dog > .is-face { background: #ddb078; }
+.call-palette-animal.is-dog > .is-left-ear,
+.call-palette-animal.is-dog > .is-right-ear {
+  width: 19px;
+  height: 28px;
+  top: 3px;
+  border-radius: 64% 64% 76% 76%;
+  background: #9c663f;
+}
+.call-palette-animal.is-dog > .is-left-ear { left: 1px; transform: rotate(18deg); }
+.call-palette-animal.is-dog > .is-right-ear { right: 1px; transform: rotate(-18deg); }
+.call-palette-animal.is-dog .is-nose,
+.call-palette-animal.is-bear .is-nose,
+.call-palette-animal.is-panda .is-nose { background: #4d403a; box-shadow: none; }
+
+.call-palette-animal.is-frog > .is-face { background: #77cf72; }
+.call-palette-animal.is-frog > .is-face::before { display: none; }
+.call-palette-animal.is-frog > .is-left-ear,
+.call-palette-animal.is-frog > .is-right-ear {
+  width: 19px;
+  height: 19px;
+  top: 2px;
+  border: 4px solid #70c967;
+  border-radius: 50%;
+  background: #fff;
+}
+.call-palette-animal.is-frog > .is-left-ear { left: 5px; transform: none; }
+.call-palette-animal.is-frog > .is-right-ear { right: 5px; transform: none; }
+.call-palette-animal.is-frog > i > b { width: 45%; height: 45%; background: #233e2c; }
+.call-palette-animal.is-frog .is-nose { width: 14px; height: 4px; top: 19px; background: #3a8d50; box-shadow: none; }
+
+.call-palette-animal.is-bear > .is-face { background: #b98255; }
+.call-palette-animal.is-bear > .is-left-ear,
+.call-palette-animal.is-bear > .is-right-ear,
+.call-palette-animal.is-panda > .is-left-ear,
+.call-palette-animal.is-panda > .is-right-ear {
+  width: 18px;
+  height: 18px;
+  top: 4px;
+  border-radius: 50%;
+  background: #825334;
+}
+.call-palette-animal.is-panda > .is-face { background: #f7f4ea; box-shadow: inset 10px 3px 0 -6px #393837, inset -10px 3px 0 -6px #393837; }
+.call-palette-animal.is-panda > .is-left-ear,
+.call-palette-animal.is-panda > .is-right-ear { background: #343433; }
+
+.call-palette-animal.is-fox > .is-face { background: #ef9950; }
+.call-palette-animal.is-tiger > .is-face {
+  background: #f0a13d;
+  box-shadow: inset 8px 3px 0 -6px #513a2e, inset -8px 3px 0 -6px #513a2e;
+}
+.call-palette-animal.is-fox > .is-left-ear,
+.call-palette-animal.is-fox > .is-right-ear,
+.call-palette-animal.is-tiger > .is-left-ear,
+.call-palette-animal.is-tiger > .is-right-ear {
+  width: 20px;
+  height: 23px;
+  top: 0;
+  border-radius: 3px;
+  background: #b96536;
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+}
+.call-palette-animal.is-fox > .is-left-ear,
+.call-palette-animal.is-tiger > .is-left-ear { left: 3px; transform: rotate(-9deg); }
+.call-palette-animal.is-fox > .is-right-ear,
+.call-palette-animal.is-tiger > .is-right-ear { right: 3px; transform: rotate(9deg); }
+.call-palette-animal.is-fox .is-nose,
+.call-palette-animal.is-tiger .is-nose { background: #493a34; box-shadow: none; }
+
 .call-placed-sticker.is-animal-filter {
   width: clamp(150px, 18vw, 260px);
   pointer-events: none;
@@ -2114,7 +2259,12 @@
 
 .call-effect-animal .animal-whiskers,
 .call-effect-animal .animal-muzzle,
-.call-effect-animal .animal-mane {
+.call-effect-animal .animal-mane,
+.call-effect-animal .animal-comb,
+.call-effect-animal .animal-marks,
+.call-effect-animal .animal-eye-patches,
+.call-effect-animal .animal-eye-bumps,
+.call-effect-animal .animal-beak {
   display: none;
 }
 
@@ -2235,6 +2385,237 @@
 .call-effect-animal.is-lion .animal-cheeks > i {
   top: 65%;
   background: rgba(234, 133, 76, 0.2);
+}
+
+.call-effect-animal.is-chicken .animal-ears,
+.call-effect-animal.is-chick .animal-ears { display: none; }
+
+.call-effect-animal.is-chicken .animal-comb {
+  width: 32%;
+  height: 24%;
+  position: absolute;
+  z-index: 2;
+  top: -13%;
+  left: 34%;
+  display: block;
+  border-radius: 60% 60% 30% 30%;
+  background: #e64f59;
+  box-shadow: 17px 5px 0 -2px #f07871, -17px 5px 0 -2px #d94451;
+  transform-origin: center bottom;
+  animation: call-animal-comb-wiggle 2s ease-in-out infinite;
+}
+
+.call-effect-animal.is-chicken .animal-beak,
+.call-effect-animal.is-chick .animal-beak {
+  width: 25%;
+  height: 17%;
+  position: absolute;
+  z-index: 4;
+  top: 53%;
+  left: 37.5%;
+  display: block;
+  filter: drop-shadow(0 3px 2px rgba(112, 66, 17, 0.2));
+}
+.call-effect-animal.is-chicken .animal-beak > *,
+.call-effect-animal.is-chick .animal-beak > * {
+  width: 100%;
+  height: 56%;
+  position: absolute;
+  left: 0;
+  border-radius: 70% 70% 32% 32%;
+  background: #f5ad2f;
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+}
+.call-effect-animal.is-chicken .animal-beak > b,
+.call-effect-animal.is-chick .animal-beak > b {
+  top: 45%;
+  background: #de7f21;
+  transform: scaleY(-1);
+}
+.call-effect-animal.is-chicken .animal-nose,
+.call-effect-animal.is-chick .animal-nose { display: none; }
+.call-effect-animal.is-chick .animal-cheeks > i { background: rgba(245, 115, 93, 0.44); }
+
+.call-effect-animal.is-donkey .animal-ears > i {
+  width: 24%;
+  height: 61%;
+  top: -33%;
+  border-color: rgba(76, 65, 61, 0.3);
+  background: linear-gradient(90deg, #a9968d, #c0afa5 62%, #8b7a73);
+}
+.call-effect-animal.is-donkey .animal-ears > i > b { background: #d89d96; }
+.call-effect-animal.is-donkey .animal-ears .is-left { left: 13%; transform: rotate(-16deg); }
+.call-effect-animal.is-donkey .animal-ears .is-right { right: 13%; transform: rotate(16deg); }
+.call-effect-animal.is-donkey .animal-muzzle,
+.call-effect-animal.is-dog .animal-muzzle,
+.call-effect-animal.is-bear .animal-muzzle,
+.call-effect-animal.is-panda .animal-muzzle {
+  width: 31%;
+  height: 23%;
+  position: absolute;
+  z-index: 2;
+  top: 52%;
+  left: 34.5%;
+  display: block;
+  border-radius: 50%;
+  background: rgba(225, 205, 191, 0.94);
+  box-shadow: -12px 0 0 rgba(225, 205, 191, 0.94), 12px 0 0 rgba(225, 205, 191, 0.94);
+}
+.call-effect-animal.is-donkey .animal-nose,
+.call-effect-animal.is-dog .animal-nose,
+.call-effect-animal.is-bear .animal-nose,
+.call-effect-animal.is-panda .animal-nose,
+.call-effect-animal.is-fox .animal-nose,
+.call-effect-animal.is-tiger .animal-nose {
+  width: 15%;
+  height: 11%;
+  top: 52%;
+  left: 42.5%;
+  border-width: 2px;
+  background: #50423e;
+  animation: none;
+}
+.call-effect-animal.is-donkey .animal-nose > *,
+.call-effect-animal.is-dog .animal-nose > *,
+.call-effect-animal.is-bear .animal-nose > *,
+.call-effect-animal.is-panda .animal-nose > *,
+.call-effect-animal.is-fox .animal-nose > *,
+.call-effect-animal.is-tiger .animal-nose > * { display: none; }
+
+.call-effect-animal.is-dog .animal-ears > i {
+  width: 28%;
+  height: 43%;
+  top: 3%;
+  border-color: rgba(77, 48, 32, 0.25);
+  border-radius: 56% 56% 76% 76%;
+  background: linear-gradient(145deg, #b5794c, #7e4f35);
+}
+.call-effect-animal.is-dog .animal-ears > i > b { display: none; }
+.call-effect-animal.is-dog .animal-ears .is-left { left: 3%; transform: rotate(19deg); }
+.call-effect-animal.is-dog .animal-ears .is-right { right: 3%; transform: rotate(-19deg); }
+.call-effect-animal.is-dog .animal-cheeks > i { background: rgba(222, 152, 90, 0.25); }
+
+.call-effect-animal.is-frog .animal-ears,
+.call-effect-animal.is-frog .animal-nose { display: none; }
+.call-effect-animal.is-frog .animal-eye-bumps {
+  display: block;
+}
+.call-effect-animal.is-frog .animal-eye-bumps > i,
+.call-effect-animal.is-frog .animal-eye-bumps > b {
+  width: 25%;
+  aspect-ratio: 1;
+  position: absolute;
+  z-index: 3;
+  top: 1%;
+  border: 9px solid #72c96d;
+  border-radius: 50%;
+  background: radial-gradient(circle, #1f3828 0 27%, #fff 30% 100%);
+  box-shadow: 0 3px 5px rgba(44, 92, 51, 0.18);
+  animation: call-frog-blink 3.5s ease-in-out infinite;
+}
+.call-effect-animal.is-frog .animal-eye-bumps > i { left: 8%; }
+.call-effect-animal.is-frog .animal-eye-bumps > b { right: 8%; animation-delay: -0.1s; }
+.call-effect-animal.is-frog .animal-cheeks > i { top: 64%; background: rgba(245, 132, 115, 0.35); }
+
+.call-effect-animal.is-bear .animal-ears > i,
+.call-effect-animal.is-panda .animal-ears > i {
+  width: 25%;
+  height: 25%;
+  top: 7%;
+  border-radius: 50%;
+  background: linear-gradient(145deg, #a56c46, #70482f);
+}
+.call-effect-animal.is-bear .animal-ears .is-left,
+.call-effect-animal.is-panda .animal-ears .is-left { left: 7%; }
+.call-effect-animal.is-bear .animal-ears .is-right,
+.call-effect-animal.is-panda .animal-ears .is-right { right: 7%; }
+.call-effect-animal.is-bear .animal-ears > i > b { background: #c99667; }
+.call-effect-animal.is-bear .animal-muzzle { background: #d5b080; box-shadow: -12px 0 0 #d5b080, 12px 0 0 #d5b080; }
+
+.call-effect-animal.is-fox .animal-ears > i,
+.call-effect-animal.is-tiger .animal-ears > i {
+  width: 31%;
+  height: 39%;
+  top: -5%;
+  border-radius: 4px;
+  border-color: rgba(91, 54, 39, 0.23);
+  background: linear-gradient(145deg, #ef9e54, #b76231);
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+}
+.call-effect-animal.is-fox .animal-ears > i > b,
+.call-effect-animal.is-tiger .animal-ears > i > b {
+  width: 48%;
+  height: 58%;
+  margin-top: 29%;
+  background: #643e37;
+  clip-path: inherit;
+}
+.call-effect-animal.is-fox .animal-ears .is-left,
+.call-effect-animal.is-tiger .animal-ears .is-left { left: 6%; transform: rotate(-9deg); }
+.call-effect-animal.is-fox .animal-ears .is-right,
+.call-effect-animal.is-tiger .animal-ears .is-right { right: 6%; transform: rotate(9deg); }
+.call-effect-animal.is-fox .animal-whiskers,
+.call-effect-animal.is-tiger .animal-whiskers {
+  width: 28%;
+  height: 2px;
+  position: absolute;
+  z-index: 3;
+  top: 61%;
+  display: block;
+  border-radius: 999px;
+  background: #fff8e8;
+  box-shadow: 0 -9px 0 #fff8e8, 0 9px 0 #fff8e8;
+  filter: drop-shadow(0 1px 1px rgba(57, 42, 36, 0.4));
+}
+
+.call-effect-animal.is-panda .animal-ears > i { border-color: #2f3030; background: #343534; }
+.call-effect-animal.is-panda .animal-ears > i > b { background: #595a57; }
+.call-effect-animal.is-panda .animal-eye-patches {
+  display: block;
+}
+.call-effect-animal.is-panda .animal-eye-patches > i,
+.call-effect-animal.is-panda .animal-eye-patches > b {
+  width: 27%;
+  height: 35%;
+  position: absolute;
+  z-index: 1;
+  top: 30%;
+  border-radius: 70% 45% 70% 45%;
+  background: rgba(42, 43, 42, 0.88);
+}
+.call-effect-animal.is-panda .animal-eye-patches > i { left: 15%; transform: rotate(24deg); }
+.call-effect-animal.is-panda .animal-eye-patches > b { right: 15%; transform: rotate(-24deg) scaleX(-1); }
+.call-effect-animal.is-panda .animal-muzzle { background: #f4eee1; box-shadow: -12px 0 0 #f4eee1, 12px 0 0 #f4eee1; }
+
+.call-effect-animal.is-tiger .animal-ears > i { background: linear-gradient(145deg, #f0a23e, #c66c2d); }
+.call-effect-animal.is-tiger .animal-marks {
+  width: 47%;
+  height: 24%;
+  position: absolute;
+  z-index: 2;
+  top: 3%;
+  left: 26.5%;
+  display: flex;
+  justify-content: space-between;
+}
+.call-effect-animal.is-tiger .animal-marks > * {
+  width: 19%;
+  height: 100%;
+  display: block;
+  border-radius: 0 0 60% 60%;
+  background: #50382c;
+  clip-path: polygon(15% 0, 85% 0, 55% 100%, 45% 100%);
+}
+
+@keyframes call-animal-comb-wiggle {
+  0%, 70%, 100% { transform: rotate(0deg); }
+  80% { transform: rotate(-8deg); }
+  90% { transform: rotate(7deg); }
+}
+
+@keyframes call-frog-blink {
+  0%, 90%, 100% { transform: scaleY(1); }
+  94% { transform: scaleY(0.12); }
 }
 
 @keyframes call-animal-ear-left {
@@ -2593,45 +2974,167 @@
 .call-effect-whiskers .is-left { left: -2%; transform: rotate(6deg); }
 .call-effect-whiskers .is-right { right: -2%; transform: rotate(-6deg); }
 
-.call-effect-duck-bill {
-  transform: scaleX(calc(1.05 + var(--mouth-open) * 0.38));
-  filter: drop-shadow(0 5px 5px rgba(111, 63, 5, 0.22));
+.call-placed-sticker.is-animal-duck {
+  width: clamp(96px, 12vw, 174px);
+  transition-duration: 52ms;
+}
+
+.call-effect-duck-beak {
+  transform: scaleX(calc(var(--mouth-yaw-scale) + var(--mouth-pucker) * 0.12));
+  filter: drop-shadow(0 5px 5px rgba(111, 63, 5, 0.24));
   transform-origin: center;
 }
 
-.call-effect-duck-bill > i {
+.call-effect-duck-beak > i {
   position: absolute;
   left: 1%;
   width: 98%;
 }
 
-.call-effect-duck-bill .is-upper,
-.call-effect-duck-bill .is-lower {
+.call-effect-duck-beak .is-upper,
+.call-effect-duck-beak .is-lower {
   z-index: 2;
-  height: 29%;
+  height: 30%;
   border: 2px solid #d98012;
-  background: linear-gradient(180deg, #ffe05a, #f5a51c 76%);
+  background: linear-gradient(180deg, #ffe566, #f5a51c 78%);
+  box-shadow: inset 0 3px 0 rgba(255, 250, 184, 0.45);
 }
 
-.call-effect-duck-bill .is-upper {
-  top: calc(35% - var(--mouth-open) * 18%);
+.call-effect-duck-beak .is-upper {
+  top: calc(35% - var(--mouth-open) * 11%);
   border-radius: 74% 74% 30% 30% / 90% 90% 36% 36%;
 }
 
-.call-effect-duck-bill .is-lower {
-  top: calc(51% + var(--mouth-open) * 19%);
+.call-effect-duck-beak .is-lower {
+  top: calc(50% + var(--mouth-open) * 15%);
   border-radius: 30% 30% 74% 74% / 36% 36% 90% 90%;
   background: linear-gradient(180deg, #f6ad24, #e58a12);
 }
 
-.call-effect-duck-bill .is-mouth {
+.call-effect-duck-beak .is-upper > b {
+  width: 6%;
+  height: 12%;
+  position: absolute;
+  top: 45%;
+  left: 34%;
+  border-radius: 50%;
+  background: #a96717;
+  box-shadow: 420% 0 0 #a96717;
+}
+
+.call-effect-duck-beak .is-mouth {
   z-index: 1;
   top: 48%;
   left: 10%;
   width: 80%;
-  height: calc(8% + var(--mouth-open) * 47%);
+  height: calc(8% + var(--mouth-open) * 37%);
   border-radius: 50%;
-  background: #72340f;
+  background: radial-gradient(ellipse at 50% 80%, #df6967 0 18%, #6a2d13 21% 100%);
+}
+
+.call-animal-paw-anchor {
+  --paw-rotation: 0deg;
+  --paw-scale: 1;
+  width: clamp(58px, 8vw, 104px);
+  aspect-ratio: 1;
+  position: absolute;
+  z-index: 5;
+  pointer-events: none;
+  transform:
+    translate(-50%, -50%)
+    rotate(var(--paw-rotation))
+    scale(var(--paw-scale));
+  transform-origin: center;
+  transition: left 55ms linear, top 55ms linear;
+}
+
+.call-animal-paw {
+  --paw-color: #eab0a1;
+  --paw-pad: #f8cdc4;
+  width: 100%;
+  height: 100%;
+  position: relative;
+  display: block;
+  filter: drop-shadow(0 5px 5px rgba(58, 43, 35, 0.22));
+}
+.call-animal-paw .is-palm {
+  width: 62%;
+  height: 58%;
+  position: absolute;
+  z-index: 2;
+  left: 19%;
+  bottom: 6%;
+  border: 3px solid color-mix(in srgb, var(--paw-color), #4c3931 22%);
+  border-radius: 48% 48% 44% 44% / 56% 56% 42% 42%;
+  background:
+    radial-gradient(ellipse at 50% 67%, var(--paw-pad) 0 24%, transparent 26%),
+    var(--paw-color);
+}
+.call-animal-paw .is-toe {
+  width: 24%;
+  height: 31%;
+  position: absolute;
+  z-index: 1;
+  top: 8%;
+  border: 3px solid color-mix(in srgb, var(--paw-color), #4c3931 22%);
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 54%, var(--paw-pad) 0 27%, transparent 30%), var(--paw-color);
+  transform-origin: center bottom;
+  animation: call-animal-toe-wave 2.2s ease-in-out infinite;
+}
+.call-animal-paw .is-one { left: 4%; transform: rotate(-24deg); }
+.call-animal-paw .is-two { left: 27%; top: 0; transform: rotate(-8deg); animation-delay: -0.15s; }
+.call-animal-paw .is-three { right: 27%; top: 0; transform: rotate(8deg); animation-delay: -0.3s; }
+.call-animal-paw .is-four { right: 4%; transform: rotate(24deg); animation-delay: -0.45s; }
+
+.call-animal-paw.is-rabbit { --paw-color: #f8eee8; --paw-pad: #efb3b5; }
+.call-animal-paw.is-cat { --paw-color: #d49a67; --paw-pad: #e8a5a2; }
+.call-animal-paw.is-lion { --paw-color: #d98a3b; --paw-pad: #8f5635; }
+.call-animal-paw.is-donkey { --paw-color: #a4938b; --paw-pad: #695d58; }
+.call-animal-paw.is-dog { --paw-color: #b47a4d; --paw-pad: #684938; }
+.call-animal-paw.is-bear { --paw-color: #95613f; --paw-pad: #563c31; }
+.call-animal-paw.is-fox { --paw-color: #dd8243; --paw-pad: #5f4238; }
+.call-animal-paw.is-panda { --paw-color: #333433; --paw-pad: #777873; }
+.call-animal-paw.is-tiger { --paw-color: #e58c36; --paw-pad: #503a31; }
+
+.call-animal-paw.is-duck,
+.call-animal-paw.is-chicken,
+.call-animal-paw.is-chick {
+  --paw-color: #f3c842;
+  --paw-pad: rgba(255, 247, 170, 0.6);
+  animation: call-animal-wing-flap 800ms ease-in-out infinite;
+}
+.call-animal-paw.is-chicken { --paw-color: #fff3d7; }
+.call-animal-paw.is-duck .is-toe,
+.call-animal-paw.is-chicken .is-toe,
+.call-animal-paw.is-chick .is-toe { display: none; }
+.call-animal-paw.is-duck .is-palm,
+.call-animal-paw.is-chicken .is-palm,
+.call-animal-paw.is-chick .is-palm {
+  width: 82%;
+  height: 70%;
+  left: 9%;
+  bottom: 12%;
+  border-radius: 70% 26% 72% 24%;
+  background:
+    repeating-linear-gradient(160deg, transparent 0 12px, rgba(142, 93, 24, 0.16) 13px 15px),
+    var(--paw-color);
+}
+
+.call-animal-paw.is-frog { --paw-color: #69c66a; --paw-pad: #a0e090; }
+.call-animal-paw.is-frog .is-toe {
+  height: 41%;
+  border-radius: 55% 55% 30% 30%;
+}
+
+@keyframes call-animal-toe-wave {
+  0%, 74%, 100% { translate: 0 0; }
+  83% { translate: 0 -7%; }
+}
+
+@keyframes call-animal-wing-flap {
+  0%, 100% { transform: rotate(-7deg) scaleX(1); }
+  50% { transform: rotate(8deg) scaleX(0.82); }
 }
 
 .call-effect-crown {
@@ -4091,9 +4594,18 @@
   }
 }
 
+/* Animal filters always stay available; narrow screens scroll the single row. */
+.call-sticker-palette.is-animal-filters button,
+.call-sticker-palette.is-animal-filters button:nth-child(n + 8),
+.call-sticker-palette.is-animal-filters button:nth-child(n + 11) {
+  min-width: 118px;
+  display: flex;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .call-placed-sticker.has-effect *,
-  .call-placed-sticker.is-pig-nose .call-placed-sticker-emoji {
+  .call-placed-sticker.is-pig-nose .call-placed-sticker-emoji,
+  .call-animal-paw-anchor * {
     animation: none !important;
   }
 
