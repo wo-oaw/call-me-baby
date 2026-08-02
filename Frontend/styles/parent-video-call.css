@@ -1659,7 +1659,7 @@
 }
 
 .call-sticker-palette button > span {
-  font-size: clamp(28px, 2vw, 36px);
+  font-size: clamp(32px, 2.2vw, 40px);
   line-height: 1;
 }
 
