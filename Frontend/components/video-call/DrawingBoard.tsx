@@ -250,6 +250,7 @@ export const DrawingBoard = forwardRef<DrawingBoardHandle, DrawingBoardProps>(
   const [strokeWidth, setStrokeWidth] = useState<number>(STROKE_WIDTHS[1]);
   const [saveStatus, setSaveStatus] = useState<SaveStatus>("idle");
   const [saveMessage, setSaveMessage] = useState("");
+  const [previewImage, setPreviewImage] = useState<string | null>(null);
   const [savedDrawing, setSavedDrawing] = useState<DrawingSaveResult | null>(
     null,
   );
@@ -360,7 +361,9 @@ export const DrawingBoard = forwardRef<DrawingBoardHandle, DrawingBoardProps>(
     if (!canvas) return;
 
     const activeHistory = historyRef.current.slice(0, historyIndexRef.current + 1);
-    activeHistory.push(canvas.toDataURL("image/png"));
+    const snapshot = canvas.toDataURL("image/png");
+    activeHistory.push(snapshot);
+    setPreviewImage(snapshot);
     historyRef.current = activeHistory.slice(-30);
     updateHistoryState(historyRef.current.length - 1, historyRef.current.length);
     if (markDirty) markDrawingChanged();
@@ -874,6 +877,7 @@ export const DrawingBoard = forwardRef<DrawingBoardHandle, DrawingBoardProps>(
       sendDrawingImage(snapshot);
     };
     image.src = snapshot;
+    setPreviewImage(snapshot);
     hasDrawingRef.current = index > 0;
     updateHistoryState(index, historyRef.current.length);
     markDrawingChanged();
@@ -1290,7 +1294,7 @@ export const DrawingBoard = forwardRef<DrawingBoardHandle, DrawingBoardProps>(
 
   return (
     <div
-      className={`call-drawing-layout${conversationPetOpen ? " is-pet-open" : " is-pet-closed"}`}
+      className={`call-drawing-layout is-${viewerRole.toLowerCase()}-viewer${conversationPetOpen ? " is-pet-open" : " is-pet-closed"}`}
       hidden={hidden}
     >
       <aside aria-label="통화 참가자와 그림판 작업" className="call-drawing-sidebar">
@@ -1450,13 +1454,100 @@ export const DrawingBoard = forwardRef<DrawingBoardHandle, DrawingBoardProps>(
         </div>
       </section>
 
-      <aside
-        aria-hidden={!conversationPetOpen}
-        aria-label="대화 주제 추천"
-        className="call-drawing-pet-rail"
-      >
-        <div className="call-mode-pet-overlay">{conversationPet}</div>
-      </aside>
+      {viewerRole === "CHILD" && (
+        <aside aria-label="아이 그림 도구" className="call-drawing-child-tools">
+          <section className="call-drawing-topic-card">
+            <span>오늘의 그림 주제</span>
+            <h2>오늘은 어떤 공룡을 그려볼까?</h2>
+            <p>가장 멋진 공룡을 상상해서 그려 보세요.</p>
+          </section>
+
+          <section aria-labelledby="child-drawing-tools-title" className="call-drawing-child-tool-card">
+            <h2 id="child-drawing-tools-title">그림 도구</h2>
+            <div aria-label="대표 색상" className="call-drawing-child-colors">
+              {DRAWING_COLORS.slice(0, 6).map((drawingColor) => (
+                <button
+                  aria-label={`색상 ${drawingColor}`}
+                  aria-pressed={color === drawingColor}
+                  className={color === drawingColor ? "is-active" : ""}
+                  key={drawingColor}
+                  onClick={() => {
+                    setColor(drawingColor);
+                    setTool("pen");
+                  }}
+                  style={{ "--drawing-color": drawingColor } as React.CSSProperties}
+                  type="button"
+                />
+              ))}
+            </div>
+
+            <div aria-label="선 굵기" className="call-drawing-child-widths">
+              {STROKE_WIDTHS.map((width, index) => (
+                <button
+                  aria-label={`선 굵기 ${width}`}
+                  aria-pressed={strokeWidth === width}
+                  className={strokeWidth === width ? "is-active" : ""}
+                  key={width}
+                  onClick={() => setStrokeWidth(width)}
+                  type="button"
+                >
+                  <span style={{ width: Math.max(7, width + 4), height: Math.max(7, width + 4) }} />
+                  <small>{["얇게", "보통", "굵게"][index]}</small>
+                </button>
+              ))}
+            </div>
+
+            <div className="call-drawing-child-actions">
+              <button
+                aria-pressed={tool === "pen"}
+                className={tool === "pen" ? "is-active" : ""}
+                onClick={() => setTool("pen")}
+                type="button"
+              >
+                <img alt="" src={penIcon} />
+                <span>펜</span>
+              </button>
+              <button
+                aria-pressed={tool === "eraser"}
+                className={tool === "eraser" ? "is-active" : ""}
+                onClick={() => setTool("eraser")}
+                type="button"
+              >
+                <img alt="" src={eraserIcon} />
+                <span>지우개</span>
+              </button>
+              <button disabled={historyIndex <= 0} onClick={undo} type="button">
+                <img alt="" src={undoIcon} />
+                <span>되돌리기</span>
+              </button>
+              <button onClick={clearCanvas} type="button">
+                <img alt="" src={clearIcon} />
+                <span>모두 지우기</span>
+              </button>
+            </div>
+          </section>
+
+          <section className="call-drawing-preview-card">
+            <div className="call-drawing-preview-paper">
+              {previewImage && <img alt="현재 그림 미리보기" src={previewImage} />}
+            </div>
+            <div>
+              <strong>그림일기 미리보기</strong>
+              <p>완성된 그림일기에서는 이렇게 보여요.</p>
+            </div>
+          </section>
+        </aside>
+      )}
+
+      {viewerRole === "PARENT" && (
+        <aside
+          aria-hidden={!conversationPetOpen}
+          aria-label="대화 주제 추천"
+          className="call-drawing-pet-rail"
+        >
+          <div className="call-mode-pet-overlay">{conversationPet}</div>
+        </aside>
+      )}
     </div>
   );
   },
