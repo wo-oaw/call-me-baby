@@ -353,6 +353,7 @@ paths:
       responses:
         '200': { $ref: '#/components/responses/ChildJoinSuccess' }
         '400': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
         default: { $ref: '#/components/responses/Error' }
   /call-rooms/{callRoomId}/livekit-token:
     parameters:

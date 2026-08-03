@@ -34,6 +34,7 @@
 - 로그인 완료 후 Access Token은 JSON으로 반환하고 Refresh Token은 `HttpOnly` Cookie로 설정합니다.
 - `/auth/refresh`와 `/auth/logout`은 request body 없이 `refresh_token` Cookie를 사용합니다.
 - Cookie 기반 refresh·logout 요청은 `CookieCsrfTokenRepository`와 `X-XSRF-TOKEN` 요청 헤더 방식으로 CSRF를 방어합니다.
+- 운영 환경에서는 `XSRF-TOKEN` Cookie를 `.callmebaby.kro.kr` 공통 도메인으로 발급해 `www` 프론트가 읽을 수 있도록 하며, 프론트는 `/api/auth/csrf`를 `credentials: include`로 먼저 호출합니다.
 - Bearer access token 기반 통화방 API(`/api/call-rooms/**`)와 LiveKit 서명 검증 Webhook(`/api/webhooks/livekit`)은 CSRF 예외로 처리합니다. 두 요청은 각각 Bearer 또는 LiveKit 서명으로 인증되며 브라우저 Cookie 인증을 사용하지 않습니다.
 - Postman과 프론트가 Cookie 기반 요청을 준비할 수 있도록 `GET /api/auth/csrf`가 XSRF-TOKEN Cookie와 `X-XSRF-TOKEN` 헤더 이름을 발급합니다.
 - Refresh Token은 원문이 아니라 SHA-256 hash만 저장하며, refresh 성공 시 기존 토큰을 폐기하고 같은 token family의 새 토큰으로 회전합니다.
@@ -42,6 +43,7 @@
 - LiveKit Webhook은 Bearer 인증이 아니라 LiveKit 서명 검증을 사용합니다.
 - LiveKit Webhook은 `Authorization` JWT의 issuer/API key와 본문 SHA-256 claim을 검증합니다. `call-room-{callRoomId}` 형식의 방만 처리하며, 참가자 입장·퇴장 상태는 `call:participants:{callRoomId}` Redis Set에 기록합니다.
 - `room_finished` 또는 마지막 참가자 퇴장(`numParticipants=0`)을 받으면 통화방을 `ENDED`로 동기화하고 아이별 통화 lock과 참가자 Set을 정리합니다. 중복 Webhook은 상태 전이와 Redis 연산의 멱등성으로 안전하게 처리합니다.
+- 부모만 LiveKit에 연결된 상태는 `WAITING`으로 유지합니다. 아이 초대 참여 요청은 통화방 행을 비관적 잠금으로 보호하며 `WAITING`인 경우에만 `ACTIVE`로 전환하고 아이용 LiveKit 토큰을 발급합니다. 이미 `ACTIVE`인 방의 두 번째 참여 요청은 `409 CHILD_ALREADY_IN_CALL`로 거부하므로 기존 아이의 LiveKit identity가 새 참가자에 의해 끊기지 않습니다.
 
 ### OAuth Authorization Code 흐름
 

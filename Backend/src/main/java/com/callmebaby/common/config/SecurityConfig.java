@@ -26,20 +26,37 @@ public class SecurityConfig {
     private final ObjectMapper objectMapper;
     private final boolean liveKitVerificationEnabled;
     private final boolean h2ConsoleEnabled;
+    private final String csrfCookieDomain;
+    private final boolean csrfCookieSecure;
+    private final String csrfCookieSameSite;
 
     public SecurityConfig(
             ObjectMapper objectMapper,
             @Value("${app.livekit.verification-enabled:false}") boolean liveKitVerificationEnabled,
-            @Value("${app.h2-console.enabled:false}") boolean h2ConsoleEnabled
+            @Value("${app.h2-console.enabled:false}") boolean h2ConsoleEnabled,
+            @Value("${app.security.csrf-cookie-domain:}") String csrfCookieDomain,
+            @Value("${app.security.csrf-cookie-secure:false}") boolean csrfCookieSecure,
+            @Value("${app.security.csrf-cookie-same-site:Lax}") String csrfCookieSameSite
     ) {
         this.objectMapper = objectMapper;
         this.liveKitVerificationEnabled = liveKitVerificationEnabled;
         this.h2ConsoleEnabled = h2ConsoleEnabled;
+        this.csrfCookieDomain = csrfCookieDomain;
+        this.csrfCookieSecure = csrfCookieSecure;
+        this.csrfCookieSameSite = csrfCookieSameSite;
     }
 
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         CookieCsrfTokenRepository csrfTokenRepository = CookieCsrfTokenRepository.withHttpOnlyFalse();
+        csrfTokenRepository.setCookieCustomizer(cookie -> {
+            if (csrfCookieDomain != null && !csrfCookieDomain.isBlank()) {
+                cookie.domain(csrfCookieDomain);
+            }
+            cookie.path("/")
+                    .secure(csrfCookieSecure)
+                    .sameSite(csrfCookieSameSite);
+        });
 
         http
                 .cors(Customizer.withDefaults())

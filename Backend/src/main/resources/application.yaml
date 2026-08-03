@@ -76,6 +76,12 @@ app:
       read-timeout: ${AI_READ_TIMEOUT:10s}
     agent:
       internal-api-key: ${REALTIME_AGENT_INTERNAL_API_KEY:dev-realtime-agent-key}
+  stt-agent-manager:
+    enabled: ${STT_AGENT_MANAGER_ENABLED:false}
+    base-url: ${STT_AGENT_MANAGER_BASE_URL:http://localhost:8010}
+    internal-api-key: ${STT_AGENT_MANAGER_INTERNAL_API_KEY:dev-stt-agent-manager-key}
+    connect-timeout: ${STT_AGENT_MANAGER_CONNECT_TIMEOUT:2s}
+    read-timeout: ${STT_AGENT_MANAGER_READ_TIMEOUT:5s}
   diary-ai:
     enabled: ${AI_DIARY_ENABLED:false}
     base-url: ${AI_DIARY_BASE_URL:http://localhost:8002}
@@ -84,6 +90,10 @@ app:
     read-timeout: ${AI_DIARY_READ_TIMEOUT:30s}
   cors:
     allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173}
+  security:
+    csrf-cookie-domain: ${CSRF_COOKIE_DOMAIN:}
+    csrf-cookie-secure: ${CSRF_COOKIE_SECURE:false}
+    csrf-cookie-same-site: ${CSRF_COOKIE_SAME_SITE:Lax}
   oauth:
     frontend-callback-uri: ${FRONTEND_OAUTH_CALLBACK_URL:http://localhost:5173/oauth/callback}
     state-expiration-seconds: ${OAUTH_STATE_EXPIRATION_SECONDS:300}

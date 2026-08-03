@@ -131,7 +131,24 @@ class CallRoomServiceTest {
         assertThat(response.livekitToken()).isEqualTo("parent-token");
         assertThat(response.participantRole()).isEqualTo(ParticipantRole.PARENT);
         verify(redisService).bindChildLockToCallRoom(3, 15);
-        verify(redisService).saveInvite(eq(response.inviteToken()), eq("{\"callRoomId\":15}"));
+        verify(redisService).rotateInvite(eq(15), eq(response.inviteToken()), eq("{\"callRoomId\":15}"));
+    }
+
+    @Test
+    void regeneratesInviteForOwnedJoinableRoom() throws Exception {
+        Parent parent = saveParent(1, "Parent");
+        Child child = saveChild(3, parent, "Child");
+        CallRoom callRoom = saveCallRoom(15, child);
+        when(parentRepository.findById(1)).thenReturn(Optional.of(parent));
+        when(callRoomRepository.findByIdAndChild_Parent_Id(15, 1)).thenReturn(Optional.of(callRoom));
+        when(objectMapper.writeValueAsString(any())).thenReturn("{\"callRoomId\":15}");
+
+        var response = service.regenerateInvite(1, 15);
+
+        assertThat(response.callRoomId()).isEqualTo(15);
+        assertThat(response.inviteUrl().toString()).endsWith(response.inviteToken());
+        assertThat(response.expiresAt()).isEqualTo(NOW.plusSeconds(600));
+        verify(redisService).rotateInvite(15, response.inviteToken(), "{\"callRoomId\":15}");
     }
 
     @Test
@@ -484,18 +501,33 @@ class CallRoomServiceTest {
     }
 
     @Test
-    void activatesRoomAndTracksParticipantWhenLiveKitReportsJoin() {
+    void keepsRoomWaitingWhenParentJoinsLiveKit() {
         Parent parent = saveParent(1, "Parent");
         Child child = saveChild(3, parent, "Child");
         CallRoom callRoom = saveCallRoom(15, child);
-        when(callRoomRepository.findById(15)).thenReturn(Optional.of(callRoom));
+        when(callRoomRepository.findByIdForUpdate(15)).thenReturn(Optional.of(callRoom));
 
         service.synchronizeParticipantJoined(15, "parent-1-room-15");
+
+        assertThat(callRoom.getRoomStatus()).isEqualTo(RoomStatus.WAITING);
+        assertThat(callRoom.getStartedAt()).isNull();
+        verifyNoInteractions(eventPublisher);
+        verify(redisService).markParticipantJoined(15, "parent-1-room-15");
+    }
+
+    @Test
+    void activatesRoomWhenChildJoinsLiveKit() {
+        Parent parent = saveParent(1, "Parent");
+        Child child = saveChild(3, parent, "Child");
+        CallRoom callRoom = saveCallRoom(15, child);
+        when(callRoomRepository.findByIdForUpdate(15)).thenReturn(Optional.of(callRoom));
+
+        service.synchronizeParticipantJoined(15, "child-3-room-15");
 
         assertThat(callRoom.getRoomStatus()).isEqualTo(RoomStatus.ACTIVE);
         assertThat(callRoom.getStartedAt()).isEqualTo(NOW);
         verify(callRoomRepository).save(callRoom);
-        verify(redisService).markParticipantJoined(15, "parent-1-room-15");
+        verify(redisService).markParticipantJoined(15, "child-3-room-15");
     }
 
     @Test
@@ -504,7 +536,7 @@ class CallRoomServiceTest {
         Child child = saveChild(3, parent, "Child");
         CallRoom callRoom = saveCallRoom(15, child);
         callRoom.activate(NOW);
-        when(callRoomRepository.findById(15)).thenReturn(Optional.of(callRoom));
+        when(callRoomRepository.findByIdForUpdate(15)).thenReturn(Optional.of(callRoom));
 
         service.synchronizeRoomFinished(15);
 
@@ -526,7 +558,7 @@ class CallRoomServiceTest {
         Child child = saveChild(3, parent, "Child");
         CallRoom callRoom = saveCallRoom(15, child);
         callRoom.activate(NOW);
-        when(callRoomRepository.findById(15)).thenReturn(Optional.of(callRoom));
+        when(callRoomRepository.findByIdForUpdate(15)).thenReturn(Optional.of(callRoom));
 
         service.synchronizeParticipantLeft(15, "child-3-room-15", 1);
 

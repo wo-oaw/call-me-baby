@@ -568,7 +568,6 @@
   width: fit-content;
   min-height: 40px;
   position: static;
-  margin-top: auto;
   justify-content: center;
   gap: 7px;
   padding: 0 14px;
@@ -580,6 +579,33 @@
   font-weight: 800;
   line-height: 1;
   box-shadow: none;
+}
+
+/* 대화 추천 선택 영역 */
+.conversation-pet-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: auto;
+}
+
+.conversation-pet-actions > button {
+  margin-top: 0;
+}
+
+.conversation-pet-panel .conversation-pet-accept {
+  min-height: 40px;
+  padding-inline: 16px;
+  border-color: #f1b900;
+  background: #ffc505;
+  color: #4e3900;
+  font-weight: 900;
+}
+
+.conversation-pet-panel .conversation-pet-error {
+  color: #a24a32;
+  font-size: 12px;
 }
 
 .conversation-pet-next > img {
@@ -682,11 +708,21 @@
   justify-content: flex-end;
 }
 
-.parent-call-toolbar-divider {
-  width: 1px;
-  height: 100px;
-  flex: 0 0 auto;
-  background: #e8e1d6;
+.parent-call-toolbar-palette {
+  min-width: 0;
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.parent-call-toolbar-palette > .call-drawing-toolbar {
+  max-width: 100%;
+  position: relative;
+  inset: auto;
+  z-index: auto;
+  justify-self: auto;
+  transform: none;
 }
 
 .parent-call-control {
@@ -1346,6 +1382,49 @@
   padding: clamp(4px, 0.4vw, 8px);
   background: #eee8dd;
   border-radius: 14px;
+}
+
+/* The child's drawing mat keeps the 4:3 canvas untouched while turning the
+   leftover side space into a small Call Me Baby cheering corner. */
+.call-drawing-layout.is-child-viewer .call-drawing-canvas-stage {
+  position: relative;
+  isolation: isolate;
+  background:
+    radial-gradient(circle at 13% 18%, rgba(255, 255, 255, 0.86) 0 5px, transparent 6px),
+    radial-gradient(circle at 86% 78%, rgba(255, 255, 255, 0.72) 0 4px, transparent 5px),
+    linear-gradient(115deg, #ffedb6 0%, #fff8dd 39%, #eef9e9 64%, #dff4e8 100%);
+  background-size: 36px 36px, 30px 30px, auto;
+}
+
+.call-drawing-layout.is-child-viewer .call-drawing-canvas-stage::before,
+.call-drawing-layout.is-child-viewer .call-drawing-canvas-stage::after {
+  content: "";
+  width: clamp(84px, 15cqw, 190px);
+  aspect-ratio: 1;
+  position: absolute;
+  z-index: 1;
+  bottom: clamp(24px, 8cqh, 70px);
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: contain;
+  filter: drop-shadow(0 12px 14px rgba(102, 79, 38, 0.16));
+  pointer-events: none;
+}
+
+.call-drawing-layout.is-child-viewer .call-drawing-canvas-stage::before {
+  left: clamp(8px, 2cqw, 28px);
+  background-image: url("../src/assets/characters/character-01.png");
+  transform: rotate(-6deg);
+}
+
+.call-drawing-layout.is-child-viewer .call-drawing-canvas-stage::after {
+  right: clamp(8px, 2cqw, 28px);
+  background-image: url("../src/assets/characters/character-08.png");
+  transform: rotate(6deg);
+}
+
+.call-drawing-layout.is-child-viewer .call-drawing-canvas-wrap {
+  z-index: 2;
 }
 
 @media (max-width: 1080px) {
@@ -4891,10 +4970,6 @@
     min-height: 98px;
   }
 
-  .parent-call-toolbar-divider {
-    height: 72px;
-  }
-
   .parent-call-toolbar-group.is-device-group .parent-call-control-icon img.is-microphone-icon {
     width: 34px;
     height: 44px;
@@ -5001,10 +5076,6 @@
 
   .parent-call-toolbar-group {
     flex: 0 0 auto;
-  }
-
-  .parent-call-toolbar-divider {
-    height: 46px;
   }
 
   .parent-call-control {
@@ -5250,10 +5321,6 @@
 
   .parent-call-toolbar-group {
     gap: 2px;
-  }
-
-  .parent-call-toolbar-divider {
-    height: 36px;
   }
 
   .call-drawing-sidebar {

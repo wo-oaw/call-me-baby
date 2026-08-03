@@ -62,7 +62,9 @@ import {
   type StickerTarget,
 } from "../components/video-call/StickerStudio";
 import { ROUTES } from "../constants/routes";
+import { useConversationSuggestions } from "../hooks/useConversationSuggestions";
 import "../styles/parent-video-call.css";
+import type { ConversationSuggestion } from "../api/conversationSuggestions";
 
 type CallMode = "call" | "drawing" | "stickers";
 type ConnectionQuality = "excellent" | "good" | "poor" | "unknown";
@@ -129,21 +131,6 @@ type ControlButtonProps = {
   toggle?: boolean;
   visibleLabel?: string;
 };
-
-const CONVERSATION_TOPICS = [
-  {
-    title: "아까 말해줬던 공룡에 대해서 더 말해볼래?",
-    helper: "어떤 공룡이 가장 멋진지 물어보세요.",
-  },
-  {
-    title: "오늘 그린 그림에서 가장 마음에 드는 곳은 어디야?",
-    helper: "색깔이나 등장인물 이야기를 이어가 보세요.",
-  },
-  {
-    title: "오늘 유치원에서 가장 웃겼던 일은 뭐였어?",
-    helper: "친구와 함께한 순간을 천천히 기다려 주세요.",
-  },
-] as const;
 
 const CONNECTION_LABELS: Record<ConnectionQuality, string> = {
   excellent: "쾌적",
@@ -311,7 +298,6 @@ export function ParentVideoCallExperience({
   const [isSpeakerEnabled, setIsSpeakerEnabled] = useState(true);
   const [mode, setMode] = useState<CallMode>("call");
   const [petOpen, setPetOpen] = useState(false);
-  const [topicIndex, setTopicIndex] = useState(0);
   const [stickers, setStickers] = useState<PlacedSticker[]>([]);
   const [endCallPending, setEndCallPending] = useState(false);
   const [endingCall, setEndingCall] = useState(false);
@@ -320,6 +306,7 @@ export function ParentVideoCallExperience({
     null,
   );
   const [announcement, setAnnouncement] = useState("");
+  const [drawingToolbarHost, setDrawingToolbarHost] = useState<HTMLDivElement | null>(null);
   const modeRef = useRef<CallMode>("call");
   const modeVersionRef = useRef<CallModeVersion>({
     revision: 0,
@@ -336,6 +323,14 @@ export function ParentVideoCallExperience({
     remoteParticipants[0]?.isMicrophoneEnabled ?? false;
   const remoteCameraEnabled =
     remoteParticipants[0]?.isCameraEnabled ?? true;
+  const {
+    currentSuggestion,
+    loading: suggestionLoading,
+    acting: suggestionActing,
+    error: suggestionError,
+    exposeSuggestion,
+    decideSuggestion,
+  } = useConversationSuggestions(callRoomId, isParentViewer);
   const connectionQuality: ConnectionQuality =
     quality === LiveKitConnectionQuality.Poor ||
     quality === LiveKitConnectionQuality.Lost
@@ -349,6 +344,12 @@ export function ParentVideoCallExperience({
   useEffect(() => {
     setSharedChildProfileImage(childProfileImage);
   }, [childProfileImage]);
+
+  // 현재 추천 노출 기록
+  useEffect(() => {
+    if (!petOpen || !currentSuggestion) return;
+    void exposeSuggestion(currentSuggestion).catch(() => undefined);
+  }, [currentSuggestion, exposeSuggestion, petOpen]);
 
   useEffect(() => {
     const sendChildProfile = () => {
@@ -715,7 +716,6 @@ export function ParentVideoCallExperience({
     const pendingDrawingSave = drawingBoardRef.current?.saveIfNeeded();
     setEndCallPending(false);
     setEndingCall(true);
-    setPostCallOpen(true);
 
     void (async () => {
       try {
@@ -735,6 +735,7 @@ export function ParentVideoCallExperience({
         await room.disconnect().catch(() => {
           // 원격 참가자가 먼저 나간 경우 이미 연결이 닫혀 있을 수 있습니다.
         });
+        setPostCallOpen(true);
       }
     })();
   }, [isParentViewer, onBeforeEnd, onError, room]);
@@ -872,13 +873,29 @@ export function ParentVideoCallExperience({
 
   const conversationPetPanel = isParentViewer ? (
     <ConversationPetPanel
+      acting={suggestionActing}
+      error={suggestionError}
+      loading={suggestionLoading}
       open={petOpen}
-      topicIndex={topicIndex}
-      onNext={() =>
-        setTopicIndex(
-          (current) => (current + 1) % CONVERSATION_TOPICS.length,
-        )
-      }
+      suggestion={currentSuggestion}
+      onAccept={() => {
+        if (!currentSuggestion) return;
+        void decideSuggestion(currentSuggestion, "SELECTED").then((decided) => {
+          if (decided) {
+            setAnnouncement(
+              currentSuggestion.suggestionType === "TOPIC_CONFIRMATION"
+                ? "선택한 주제의 후속 질문을 준비하고 있어요."
+                : "선택한 질문을 사용했어요.",
+            );
+          }
+        });
+      }}
+      onNext={() => {
+        if (!currentSuggestion) return;
+        void decideSuggestion(currentSuggestion, "HIDDEN").then((decided) => {
+          if (decided) setAnnouncement("다른 대화 추천을 확인해요.");
+        });
+      }}
     />
   ) : null;
 
@@ -940,6 +957,7 @@ export function ParentVideoCallExperience({
         remoteMicrophoneOn={remoteMicrophoneOn}
         remoteName={remoteName}
         remoteProfileImage={remoteProfileImage}
+        toolbarHost={drawingToolbarHost}
         viewerRole={viewerRole}
       />
 
@@ -1035,7 +1053,7 @@ export function ParentVideoCallExperience({
           />
         </div>
 
-        <span aria-hidden="true" className="parent-call-toolbar-divider" />
+        <div className="parent-call-toolbar-palette" ref={setDrawingToolbarHost} />
 
         <div className="parent-call-toolbar-group is-feature-group">
           <CallControlButton
@@ -1189,17 +1207,34 @@ function VideoTile({
 }
 
 type ConversationPetPanelProps = {
+  acting: boolean;
+  error: string | null;
+  loading: boolean;
   open: boolean;
-  topicIndex: number;
+  suggestion: ConversationSuggestion | null;
+  onAccept: () => void;
   onNext: () => void;
 };
 
+// 실시간 대화 추천 패널
 function ConversationPetPanel({
+  acting,
+  error,
+  loading,
   open,
-  topicIndex,
+  suggestion,
+  onAccept,
   onNext,
 }: ConversationPetPanelProps) {
-  const topic = CONVERSATION_TOPICS[topicIndex];
+  const badge = suggestion?.suggestionType === "QUESTION"
+    ? "후속 질문"
+    : "대화주제 추천";
+  const helper = suggestion?.suggestionType === "QUESTION"
+    ? "이 질문으로 아이의 이야기를 자연스럽게 이어가 보세요."
+    : "아이의 관심이 이어질 수 있도록 주제를 선택해 주세요.";
+  const emptyTitle = loading
+    ? "아이의 이야기를 듣고 있어요"
+    : "새로운 대화 주제를 기다리고 있어요";
 
   return (
     <section
@@ -1209,20 +1244,37 @@ function ConversationPetPanel({
     >
       <div className="conversation-pet-content">
         <div className="conversation-pet-badges">
-          <span>대화주제 추천</span>
+          <span>{badge}</span>
         </div>
-        <h2 id="conversation-pet-title">{topic.title}</h2>
-        <p>{topic.helper}</p>
-        <button
-          aria-label="다른 주제"
-          className="conversation-pet-next"
-          disabled={!open}
-          onClick={onNext}
-          type="button"
-        >
-          <img aria-hidden="true" src={resetAltIcon} alt="" />
-          <span>다른 주제</span>
-        </button>
+        <h2 id="conversation-pet-title">
+          {suggestion?.question ?? emptyTitle}
+        </h2>
+        <p>{suggestion ? helper : "추천이 도착하면 바로 알려드릴게요."}</p>
+        {error && <p className="conversation-pet-error" role="status">{error}</p>}
+        {suggestion && (
+          <div className="conversation-pet-actions">
+            <button
+              className="conversation-pet-accept"
+              disabled={!open || acting}
+              onClick={onAccept}
+              type="button"
+            >
+              {suggestion.suggestionType === "QUESTION"
+                ? "이 질문 사용"
+                : "이어가기"}
+            </button>
+            <button
+              aria-label="다른 주제"
+              className="conversation-pet-next"
+              disabled={!open || acting}
+              onClick={onNext}
+              type="button"
+            >
+              <img aria-hidden="true" src={resetAltIcon} alt="" />
+              <span>다른 주제</span>
+            </button>
+          </div>
+        )}
       </div>
       <img alt="대화 주제를 추천하는 여우 펫" className="conversation-pet-image" src={conversationPet} />
     </section>

@@ -9,6 +9,7 @@ type ApiErrorBody = {
 };
 
 let refreshRequest: Promise<string> | null = null;
+let csrfRequest: Promise<void> | null = null;
 
 export class AuthApiError extends Error {
   readonly status: number;
@@ -134,6 +135,34 @@ function createMutationHeaders(accessToken?: string) {
   return headers;
 }
 
+export function ensureCsrfToken() {
+  if (getCsrfToken()) {
+    return Promise.resolve();
+  }
+
+  if (!csrfRequest) {
+    csrfRequest = fetch(`${API_BASE_URL}/api/auth/csrf`, {
+      credentials: "include",
+    })
+      .then(async (response) => {
+        const body = await readResponseBody(response);
+        getSuccessData(response, body, "CSRF 토큰을 발급받지 못했습니다.");
+
+        if (!getCsrfToken()) {
+          throw new AuthApiError(
+            "CSRF 쿠키를 발급받지 못했습니다.",
+            response.status,
+          );
+        }
+      })
+      .finally(() => {
+        csrfRequest = null;
+      });
+  }
+
+  return csrfRequest;
+}
+
 export function getKakaoAuthorizeUrl() {
   return `${API_BASE_URL}/api/auth/oauth/kakao/authorize`;
 }
@@ -203,6 +232,8 @@ export async function requestCurrentUser(
 }
 
 async function requestRefreshedAccessToken() {
+  await ensureCsrfToken();
+
   const response = await fetch(`${API_BASE_URL}/api/auth/refresh`, {
     method: "POST",
     credentials: "include",
@@ -236,6 +267,8 @@ export function refreshAccessToken() {
 }
 
 export async function requestLogout(accessToken?: string) {
+  await ensureCsrfToken();
+
   const response = await fetch(`${API_BASE_URL}/api/auth/logout`, {
     method: "POST",
     credentials: "include",

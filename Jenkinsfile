@@ -40,12 +40,19 @@ pipeline {
     agent any
 
     parameters {
+        choice(name: 'DEPLOY_TARGET', choices: ['auto', 'backend', 'frontend', 'stt', 'all'], description: 'Deployment target. auto deploys only changed areas.')
         string(name: 'DOCKER_IMAGE', defaultValue: 'wooaw/callmebaby-backend', description: 'Docker Hub image name without tag')
         string(name: 'INTEREST_AI_IMAGE', defaultValue: 'wooaw/callmebaby-interest-ai', description: 'Docker Hub interest AI image name without tag')
         string(name: 'DIARY_AI_IMAGE', defaultValue: 'wooaw/callmebaby-diary-ai', description: 'Docker Hub diary AI image name without tag')
+        string(name: 'STT_API_IMAGE', defaultValue: 'wooaw/callmebaby-stt-api', description: 'Docker Hub STT API image name without tag')
+        string(name: 'STT_AGENT_MANAGER_IMAGE', defaultValue: 'wooaw/callmebaby-stt-agent-manager', description: 'Docker Hub STT Agent Manager image name without tag')
         string(name: 'EC2_HOST', defaultValue: 'i15B101.p.ssafy.io', description: 'EC2 host or domain')
         string(name: 'DEPLOY_DIR', defaultValue: '/opt/callmebaby/backend', description: 'Deployment directory on EC2')
         string(name: 'HEALTH_URL', defaultValue: 'http://localhost:8080/actuator/health', description: 'Health check URL from EC2')
+        string(name: 'GCP_STT_HOST', defaultValue: '34.16.240.194', description: 'GCP STT GPU server host or IP')
+        string(name: 'GCP_STT_DEPLOY_DIR', defaultValue: '/opt/callmebaby/repo', description: 'Repository directory on GCP STT server')
+        string(name: 'GCP_STT_ENV_FILE', defaultValue: '/opt/callmebaby/stt/.env', description: 'STT env file path on GCP STT server')
+        string(name: 'GCP_STT_COMPOSE_FILE', defaultValue: 'AI/stt/compose.gpu.yml', description: 'STT compose file path from GCP deploy dir')
         string(name: 'VERCEL_ORG_ID', defaultValue: 'team_lfiAss8SFPneV5h7n2AsXBWs', description: 'Vercel team/org ID')
         string(name: 'VERCEL_PROJECT_ID', defaultValue: 'prj_1IiwaxEvdEjLxNZuzAmHsEKjH1Or', description: 'Vercel frontend project ID')
     }
@@ -53,6 +60,7 @@ pipeline {
     environment {
         DOCKERHUB_CREDENTIALS_ID = 'dockerhub-credentials'
         EC2_SSH_CREDENTIALS_ID = 'ec2-ssh-key'
+        GCP_STT_SSH_CREDENTIALS_ID = 'gcp-stt-ssh-key'
         VERCEL_CREDENTIALS_ID = 'vercel-token'
     }
 
@@ -68,6 +76,7 @@ pipeline {
                 script {
                     env.BACKEND_CHANGED = 'false'
                     env.FRONTEND_CHANGED = 'false'
+                    env.STT_CHANGED = 'false'
                     env.FRONTEND_DEPLOYMENT_URL = ''
 
                     def changedFiles = sh(
@@ -89,30 +98,57 @@ pipeline {
                     ).trim()
 
                     if (!changedFiles) {
-                        echo 'No change list was available. Continuing backend and frontend deployment.'
+                        echo 'No change list was available. Continuing backend, frontend, and STT deployment.'
                         env.BACKEND_CHANGED = 'true'
                         env.FRONTEND_CHANGED = 'true'
+                        env.STT_CHANGED = 'true'
                         return
                     }
 
+                    def changedFileLines = changedFiles.readLines()
                     def pipelineChanged = changedFiles.readLines().any { file ->
                         file == 'Jenkinsfile'
                     }
 
-                    def backendChanged = changedFiles.readLines().any { file ->
-                        pipelineChanged ||
-                                file.startsWith('AI/') ||
+                    def backendChanged = changedFileLines.any { file ->
+                        file.startsWith('AI/interest/') ||
+                                file.startsWith('AI/diary/') ||
                                 file.startsWith('Backend/') ||
                                 file.startsWith('infra/')
                     }
 
-                    def frontendChanged = changedFiles.readLines().any { file ->
-                        pipelineChanged ||
-                                file.startsWith('Frontend/')
+                    def frontendChanged = changedFileLines.any { file ->
+                        file.startsWith('Frontend/')
+                    }
+
+                    def sttChanged = changedFileLines.any { file ->
+                        file.startsWith('AI/stt/')
+                    }
+
+                    def deployTarget = params.DEPLOY_TARGET ?: 'auto'
+                    if (deployTarget == 'backend') {
+                        backendChanged = true
+                        frontendChanged = false
+                        sttChanged = false
+                    } else if (deployTarget == 'frontend') {
+                        backendChanged = false
+                        frontendChanged = true
+                        sttChanged = false
+                    } else if (deployTarget == 'stt') {
+                        backendChanged = false
+                        frontendChanged = false
+                        sttChanged = true
+                    } else if (deployTarget == 'all') {
+                        backendChanged = true
+                        frontendChanged = true
+                        sttChanged = true
+                    } else if (pipelineChanged && !backendChanged && !frontendChanged && !sttChanged) {
+                        echo 'Only Jenkinsfile changed and DEPLOY_TARGET=auto. Skipping deployment.'
                     }
 
                     env.BACKEND_CHANGED = backendChanged ? 'true' : 'false'
                     env.FRONTEND_CHANGED = frontendChanged ? 'true' : 'false'
+                    env.STT_CHANGED = sttChanged ? 'true' : 'false'
 
                     if (backendChanged) {
                         echo "Backend-related changes detected:\n${changedFiles}"
@@ -126,7 +162,13 @@ pipeline {
                         echo "No frontend-related changes detected. Skipping frontend deployment.\n${changedFiles}"
                     }
 
-                    if (!backendChanged && !frontendChanged) {
+                    if (sttChanged) {
+                        echo "STT-related changes detected:\n${changedFiles}"
+                    } else {
+                        echo "No STT-related changes detected. Skipping STT deployment.\n${changedFiles}"
+                    }
+
+                    if (!backendChanged && !frontendChanged && !sttChanged) {
                         currentBuild.result = 'NOT_BUILT'
                     }
                 }
@@ -196,6 +238,95 @@ pipeline {
                         docker push "$DIARY_AI_IMAGE_TAG"
                         docker push "$DIARY_AI_LATEST_TAG"
                     '''
+                }
+            }
+        }
+
+        stage('STT Docker Build') {
+            when {
+                expression { env.STT_CHANGED == 'true' }
+            }
+            steps {
+                script {
+                    env.STT_API_IMAGE_TAG = "${params.STT_API_IMAGE}:${env.BUILD_NUMBER}"
+                    env.STT_API_LATEST_TAG = "${params.STT_API_IMAGE}:latest"
+                    env.STT_AGENT_MANAGER_IMAGE_TAG = "${params.STT_AGENT_MANAGER_IMAGE}:${env.BUILD_NUMBER}"
+                    env.STT_AGENT_MANAGER_LATEST_TAG = "${params.STT_AGENT_MANAGER_IMAGE}:latest"
+                }
+                sh '''
+                    docker build -f AI/stt/Dockerfile.gpu -t "$STT_API_IMAGE_TAG" -t "$STT_API_LATEST_TAG" .
+                    docker build -f AI/stt/Dockerfile.agent -t "$STT_AGENT_MANAGER_IMAGE_TAG" -t "$STT_AGENT_MANAGER_LATEST_TAG" .
+                '''
+            }
+        }
+
+        stage('STT Docker Push') {
+            when {
+                expression { env.STT_CHANGED == 'true' }
+            }
+            steps {
+                withCredentials([usernamePassword(credentialsId: env.DOCKERHUB_CREDENTIALS_ID, usernameVariable: 'DOCKERHUB_USERNAME', passwordVariable: 'DOCKERHUB_TOKEN')]) {
+                    sh '''
+                        echo "$DOCKERHUB_TOKEN" | docker login -u "$DOCKERHUB_USERNAME" --password-stdin
+                        docker push "$STT_API_IMAGE_TAG"
+                        docker push "$STT_API_LATEST_TAG"
+                        docker push "$STT_AGENT_MANAGER_IMAGE_TAG"
+                        docker push "$STT_AGENT_MANAGER_LATEST_TAG"
+                    '''
+                }
+            }
+        }
+
+        stage('Deploy STT to GCP') {
+            when {
+                expression { env.STT_CHANGED == 'true' }
+            }
+            steps {
+                withCredentials([sshUserPrivateKey(credentialsId: env.GCP_STT_SSH_CREDENTIALS_ID, keyFileVariable: 'SSH_KEY', usernameVariable: 'SSH_USER')]) {
+                    sh '''
+                        scp -i "$SSH_KEY" -o StrictHostKeyChecking=no AI/stt/compose.gpu.yml "$SSH_USER@$GCP_STT_HOST:$GCP_STT_DEPLOY_DIR/AI/stt/compose.gpu.yml"
+                        ssh -i "$SSH_KEY" -o StrictHostKeyChecking=no "$SSH_USER@$GCP_STT_HOST" "cd '$GCP_STT_DEPLOY_DIR' && STT_API_IMAGE='$STT_API_LATEST_TAG' STT_AGENT_MANAGER_IMAGE='$STT_AGENT_MANAGER_LATEST_TAG' docker compose --env-file '$GCP_STT_ENV_FILE' -f '$GCP_STT_COMPOSE_FILE' pull stt-api stt-agent-manager && STT_API_IMAGE='$STT_API_LATEST_TAG' STT_AGENT_MANAGER_IMAGE='$STT_AGENT_MANAGER_LATEST_TAG' docker compose --env-file '$GCP_STT_ENV_FILE' -f '$GCP_STT_COMPOSE_FILE' up -d stt-api stt-agent-manager"
+                    '''
+                }
+            }
+        }
+
+        stage('STT Health Check') {
+            when {
+                expression { env.STT_CHANGED == 'true' }
+            }
+            steps {
+                withCredentials([sshUserPrivateKey(credentialsId: env.GCP_STT_SSH_CREDENTIALS_ID, keyFileVariable: 'SSH_KEY', usernameVariable: 'SSH_USER')]) {
+                    script {
+                        timeout(time: 5, unit: 'MINUTES') {
+                            waitUntil {
+                                def status = sh(
+                                    script: '''
+                                        ssh -i "$SSH_KEY" -o StrictHostKeyChecking=no "$SSH_USER@$GCP_STT_HOST" "curl -fsS http://localhost:8001/health/ready >/dev/null && curl -fsS http://localhost:8010/health/ready >/dev/null"
+                                    ''',
+                                    returnStatus: true
+                                )
+
+                                if (status == 0) {
+                                    echo 'STT health check passed'
+                                    return true
+                                }
+
+                                echo 'STT health check failed. retrying...'
+                                sleep 10
+                                return false
+                            }
+                        }
+                    }
+                }
+            }
+            post {
+                failure {
+                    withCredentials([sshUserPrivateKey(credentialsId: env.GCP_STT_SSH_CREDENTIALS_ID, keyFileVariable: 'SSH_KEY', usernameVariable: 'SSH_USER')]) {
+                        sh '''
+                            ssh -i "$SSH_KEY" -o StrictHostKeyChecking=no "$SSH_USER@$GCP_STT_HOST" "cd '$GCP_STT_DEPLOY_DIR' && docker compose --env-file '$GCP_STT_ENV_FILE' -f '$GCP_STT_COMPOSE_FILE' ps && docker compose --env-file '$GCP_STT_ENV_FILE' -f '$GCP_STT_COMPOSE_FILE' logs stt-api stt-agent-manager --tail=100"
+                        '''
+                    }
                 }
             }
         }
@@ -300,12 +431,15 @@ pipeline {
                 if (env.BACKEND_CHANGED == 'true') {
                     targets << 'backend + interest-ai + diary-ai'
                 }
+                if (env.STT_CHANGED == 'true') {
+                    targets << 'stt'
+                }
                 if (env.FRONTEND_CHANGED == 'true') {
                     targets << 'frontend'
                 }
                 def target = targets ? targets.join(' + ') : 'deployment'
 
-                if (env.BACKEND_CHANGED == 'false' && env.FRONTEND_CHANGED == 'false') {
+                if (env.BACKEND_CHANGED == 'false' && env.FRONTEND_CHANGED == 'false' && env.STT_CHANGED == 'false') {
                     sendMattermostNotify('NOT_BUILT', [
                             target  : target,
                             branch  : branch,

@@ -260,6 +260,10 @@ TTL: 최대 통화 시간
 SET call:lock:child:3 15 NX EX 7200
 ```
 
+부모만 LiveKit에 연결된 상태는 `WAITING`으로 유지한다. 아이 참여 API는 통화방 행을
+`PESSIMISTIC_WRITE`로 잠근 뒤 `WAITING`인 경우에만 `ACTIVE`로 전환하고 아이용 LiveKit 토큰을
+발급한다. 이미 `ACTIVE`인 방의 추가 아이 참여 요청은 `409 CHILD_ALREADY_IN_CALL`로 거부한다.
+
 - 성공: 통화방 생성
 - 실패: 이미 해당 아이가 통화 중
 - 정상 종료: 잠금 삭제

@@ -603,7 +603,7 @@ call:participants:{callRoomId}
 <summary>feat/#91 완료 범위</summary>
 
 - [x] LiveKit Webhook JWT와 본문 SHA-256 서명 검증
-- [x] `participant_joined` 수신 시 통화방 `ACTIVE` 전환 및 Redis 참가자 기록
+- [x] `participant_joined` 수신 시 Redis 참가자 기록 및 아이 참가 시에만 `ACTIVE` 전환
 - [x] `participant_left` 수신 시 Redis 참가자 제거 및 마지막 참가자 이탈 처리
 - [x] `room_finished` 수신 시 통화방 `ENDED` 전환과 child lock·참가자 Set 정리
 - [x] 중복 Webhook과 존재하지 않는 방을 안전하게 처리하는 테스트 추가
@@ -624,12 +624,30 @@ call:participants:{callRoomId}
 
 7단계의 통화방 REST API, 부모·아이 LiveKit Token, Webhook 상태 동기화 및 2인 통합 테스트가 완료되었다. 다음 구현 단계는 LiveKit Data Packet 공동 그림판이다.
 
+#### S15P11B101-340 통화 중인 통화방 중복 입장 차단 — 완료
+
+- [x] 부모만 입장한 상태는 `WAITING`으로 유지
+- [x] 아이 참여 API에 통화방 행 `PESSIMISTIC_WRITE` 잠금 적용
+- [x] 아이 최초 참여 시 `WAITING → ACTIVE` 원자적 전환
+- [x] 이미 `ACTIVE`인 방의 두 번째 참여를 `409 CHILD_ALREADY_IN_CALL`로 차단
+- [x] 순차·동시 참여 요청에서 기존 아이의 LiveKit 연결이 유지되는지 검증
+- [x] Flyway·OpenAPI·API 검토·Postman·README 문서 갱신
+
+부모가 먼저 연결되어도 아이가 참여하기 전까지는 `WAITING`이며, 아이 참여 요청이 성공하는 순간 `ACTIVE`가 된다.
+
 #### S15P11B101-251 보안·테스트 보완
 
 - [x] Bearer 기반 통화방 API와 LiveKit Webhook의 CSRF 예외 설정
 - [x] Cookie 기반 refresh/logout CSRF 보호 유지
 - [x] `GET /api/auth/csrf` 토큰 발급 API 추가
 - [x] 실제 배포 서버 Postman 통화방·LiveKit 토큰 테스트 절차 문서화
+
+#### S15P11B101-336 OAuth 자동 갱신 403 및 CSRF 쿠키 공통 도메인 수정
+
+- [x] 운영 `XSRF-TOKEN` Cookie에 `.callmebaby.kro.kr` 공통 도메인 적용
+- [x] CSRF Cookie의 `Path=/`, `Secure`, `SameSite=Lax` 환경변수 설정 지원
+- [x] 프론트의 refresh·logout·CSRF 보호 mutation 요청 전 CSRF Cookie 자동 준비
+- [x] CSRF Cookie 공통 도메인 및 refresh 회귀 테스트 추가
 
 구현 순서:
 

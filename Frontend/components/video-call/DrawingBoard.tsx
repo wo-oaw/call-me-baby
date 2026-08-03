@@ -13,6 +13,7 @@ import {
   type ReactNode,
 } from "react";
 import { RoomEvent } from "livekit-client";
+import { createPortal } from "react-dom";
 import {
   CallRoomApiError,
   saveDrawingToDiary,
@@ -49,6 +50,7 @@ type DrawingBoardProps = {
   remoteName: string;
   remoteMicrophoneOn?: boolean;
   remoteProfileImage?: string | null;
+  toolbarHost?: HTMLElement | null;
   viewerRole?: CallRole;
 };
 
@@ -191,6 +193,7 @@ export const DrawingBoard = forwardRef<DrawingBoardHandle, DrawingBoardProps>(
     remoteMicrophoneOn = true,
     remoteName,
     remoteProfileImage = null,
+    toolbarHost = null,
     viewerRole = "PARENT",
   }, ref) {
   const room = useRoomContext();
@@ -1290,7 +1293,7 @@ export const DrawingBoard = forwardRef<DrawingBoardHandle, DrawingBoardProps>(
 
   return (
     <div
-      className={`call-drawing-layout${conversationPetOpen ? " is-pet-open" : " is-pet-closed"}`}
+      className={`call-drawing-layout is-${viewerRole.toLowerCase()}-viewer${conversationPetOpen ? " is-pet-open" : " is-pet-closed"}`}
       hidden={hidden}
     >
       <aside aria-label="통화 참가자와 그림판 작업" className="call-drawing-sidebar">
@@ -1316,13 +1319,14 @@ export const DrawingBoard = forwardRef<DrawingBoardHandle, DrawingBoardProps>(
         aria-label="함께 그리는 그림판"
         className="call-drawing-board"
       >
-        <FloatingPanel
-          className="call-drawing-toolbar"
-          contained
-          defaultSize={{ height: 48, width: 640 }}
-          label="그림 팔레트"
-          storageKey="callmebaby-drawing-palette"
-        >
+        {toolbarHost && !hidden && createPortal(
+          <FloatingPanel
+            className="call-drawing-toolbar"
+            contained
+            defaultSize={{ height: 48, width: 640 }}
+            label="그림 팔레트"
+            storageKey="callmebaby-drawing-palette"
+          >
           <div aria-label="그림 도구" className="call-drawing-toolbar-content" role="toolbar">
             <div aria-label="색상" className="call-drawing-colors">
               {DRAWING_COLORS.map((drawingColor) => (
@@ -1404,7 +1408,9 @@ export const DrawingBoard = forwardRef<DrawingBoardHandle, DrawingBoardProps>(
               </div>
             </div>
           </div>
-        </FloatingPanel>
+          </FloatingPanel>,
+          toolbarHost,
+        )}
 
         <div className="call-drawing-canvas-stage">
           <div className="call-drawing-canvas-wrap">
