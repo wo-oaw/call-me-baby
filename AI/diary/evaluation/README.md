@@ -38,6 +38,15 @@
 
 ## 블라인드 배치 생성
 
+먼저 GMS 또는 로컬 모델 설정으로 후보 결과를 생성한다. GMS를 사용할 때는 `DIARY_LLM_PROVIDER_MODE=gms`, GMS OpenAI 호환 `DIARY_LLM_BASE_URL`, `DIARY_LLM_API_KEY`, `DIARY_LLM_MODEL`을 환경변수에 설정한다.
+
+```powershell
+python -m AI.diary.evaluation.generate_candidate `
+  --cases AI/diary/evaluation/quality_cases.json `
+  --candidate gms-gpt41-v2 `
+  --output AI/diary/evaluation/gms-gpt41-v2.json
+```
+
 후보 결과 파일은 `results` 배열에 `caseId`, `body`를 포함해야 한다. 후보 이름은 모델명을 포함해도 되지만, `blind_batch.json`에는 A/B/C 라벨로 치환된다.
 
 ```powershell

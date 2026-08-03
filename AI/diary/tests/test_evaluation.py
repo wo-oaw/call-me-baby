@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 
 from AI.diary.evaluation.blind_evaluation import load_cases, prepare
+from AI.diary.evaluation.generate_candidate import generate
 
 
 def test_quality_dataset_has_twenty_synthetic_cases() -> None:
@@ -45,3 +46,29 @@ def test_prepare_blind_batch_hides_candidate_names(tmp_path: Path) -> None:
     assert "gms-v1" not in blind_text
     assert len(blind["items"]) == 20
     assert len(key["items"]) == 20
+
+
+def test_generate_candidate_writes_all_cases(monkeypatch, tmp_path: Path) -> None:
+    """후보 생성 결과가 블라인드 도구 입력 계약을 만족하는지 확인한다."""
+    from AI.diary.evaluation import generate_candidate
+
+    class StubProvider:
+        model_name = "stub-model"
+        model_revision = "test"
+        redact_pii = False
+
+        def generate(self, messages):
+            return '{"body":"오늘 이야기를 기록했어."}'
+
+    monkeypatch.setattr(
+        generate_candidate,
+        "OpenAICompatibleProvider",
+        lambda config: StubProvider(),
+    )
+    output = tmp_path / "candidate.json"
+    generate(Path("AI/diary/evaluation/quality_cases.json"), "stub-v2", output)
+    payload = json.loads(output.read_text(encoding="utf-8"))
+
+    assert payload["candidate"] == "stub-v2"
+    assert payload["datasetVersion"] == "diary-quality-v2"
+    assert len(payload["results"]) == 20
