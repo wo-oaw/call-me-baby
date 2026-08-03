@@ -2,6 +2,7 @@ package com.callmebaby.conversation;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -29,7 +30,6 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -78,10 +78,20 @@ class ConversationSuggestionControllerTest {
         storedPayload.set(null);
         when(redisService.findSuggestions(org.mockito.ArgumentMatchers.anyInt()))
                 .thenAnswer(invocation -> Optional.ofNullable(storedPayload.get()));
-        doAnswer(invocation -> {
-            storedPayload.set(invocation.getArgument(1));
-            return null;
-        }).when(redisService).saveSuggestions(org.mockito.ArgumentMatchers.anyInt(), anyString());
+        // 추천 목록 CAS 동작 모사
+        when(redisService.compareAndSetSuggestions(
+                org.mockito.ArgumentMatchers.anyInt(),
+                org.mockito.ArgumentMatchers.any(),
+                anyString()
+        )).thenAnswer(invocation -> {
+            Optional<String> expected = invocation.getArgument(1);
+            String updated = invocation.getArgument(2);
+            String current = storedPayload.get();
+            if (!Objects.equals(current, expected.orElse(null))) {
+                return false;
+            }
+            return storedPayload.compareAndSet(current, updated);
+        });
     }
 
     @Test

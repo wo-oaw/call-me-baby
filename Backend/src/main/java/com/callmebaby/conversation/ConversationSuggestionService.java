@@ -10,6 +10,8 @@ import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.function.Function;
 
 import com.callmebaby.callroom.repository.CallRoomRepository;
 import com.callmebaby.callroom.service.CallRoomRedisService;
@@ -29,6 +31,7 @@ public class ConversationSuggestionService {
     private static final String QUESTION_SET_ID_PREFIX = "qset_";
     private static final int HASH_LENGTH = 24;
     private static final int QUESTION_COUNT = 3;
+    private static final int MAX_CAS_RETRIES = 100;
 
     private final CallRoomRepository callRoomRepository;
     private final CallRoomRedisService redisService;
@@ -72,84 +75,93 @@ public class ConversationSuggestionService {
     }
 
     /** 동일 STT 이벤트 재처리 시 같은 제안 유지 */
-    public synchronized List<SuggestionResponse> saveTopicConfirmations(
+    // 실시간 토픽 추천 원자 저장
+    public List<SuggestionResponse> saveTopicConfirmations(
             Integer callRoomId,
             Integer childId,
             AiTopicClient.AnalyzeEventResult analysis
     ) {
-        Map<String, StoredSuggestion> suggestions = indexed(load(callRoomId));
-        List<StoredSuggestion> created = new ArrayList<>();
-        boolean changed = false;
+        return updateSuggestions(callRoomId, currentSuggestions -> {
+            Map<String, StoredSuggestion> suggestions = indexed(currentSuggestions);
+            List<StoredSuggestion> created = new ArrayList<>();
 
-        for (AiTopicClient.TopicCandidate topic : analysis.topics()) {
-            if (!isStorable(topic)) {
-                continue;
+            for (AiTopicClient.TopicCandidate topic : analysis.topics()) {
+                if (!isStorable(topic)) {
+                    continue;
+                }
+
+                String suggestionId = suggestionId(callRoomId, analysis.eventId(), topic.topicKey());
+                if (suggestions.containsKey(suggestionId)) {
+                    continue;
+                }
+
+                StoredSuggestion suggestion = new StoredSuggestion(
+                        suggestionId,
+                        SuggestionType.TOPIC_CONFIRMATION,
+                        topic.promptText().trim(),
+                        topic.topicKey().trim(),
+                        childId,
+                        analysis.eventId(),
+                        SuggestionStatus.AVAILABLE,
+                        clock.instant(),
+                        null,
+                        null,
+                        null,
+                        null,
+                        null,
+                        null,
+                        null,
+                        null
+                );
+                suggestions.put(suggestionId, suggestion);
+                created.add(suggestion);
             }
 
-            String suggestionId = suggestionId(callRoomId, analysis.eventId(), topic.topicKey());
-            if (suggestions.containsKey(suggestionId)) {
-                continue;
-            }
-
-            StoredSuggestion suggestion = new StoredSuggestion(
-                    suggestionId,
-                    SuggestionType.TOPIC_CONFIRMATION,
-                    topic.promptText().trim(),
-                    topic.topicKey().trim(),
-                    childId,
-                    analysis.eventId(),
-                    SuggestionStatus.AVAILABLE,
-                    clock.instant(),
-                    null,
-                    null,
-                    null,
-                    null,
-                    null,
-                    null,
-                    null,
-                    null
+            return new SuggestionMutation<>(
+                    suggestions.values().stream().toList(),
+                    created.stream().map(StoredSuggestion::toResponse).toList(),
+                    !created.isEmpty()
             );
-            suggestions.put(suggestionId, suggestion);
-            created.add(suggestion);
-            changed = true;
-        }
-
-        if (changed) {
-            save(callRoomId, suggestions.values().stream().toList());
-        }
-        return created.stream().map(StoredSuggestion::toResponse).toList();
+        });
     }
 
-    public synchronized SuggestionResponse markExposed(
+    // 추천 노출 상태 원자 저장
+    public SuggestionResponse markExposed(
             Integer parentId,
             Integer callRoomId,
             String suggestionId
     ) {
         verifyOwnership(parentId, callRoomId);
-        List<StoredSuggestion> suggestions = new ArrayList<>(load(callRoomId));
-        for (int index = 0; index < suggestions.size(); index++) {
-            StoredSuggestion current = suggestions.get(index);
-            if (!current.suggestionId().equals(suggestionId)) {
-                continue;
-            }
-            if (current.exposedAt() != null) {
-                return current.toResponse();
-            }
-
-            if (current.suggestionType() == SuggestionType.TOPIC_CONFIRMATION) {
-                aiTopicClient.markPromptExposed(callRoomId, new AiTopicClient.PromptExposedRequest(
-                        current.childId(),
-                        current.suggestionId(),
-                        current.topicKey(),
-                        current.sourceEventId()
-                ));
-            }
-            StoredSuggestion exposed = current.withExposedAt(clock.instant());
-            suggestions.set(index, exposed);
-            save(callRoomId, suggestions);
-            return exposed.toResponse();
+        StoredSuggestion target = findSuggestion(load(callRoomId), suggestionId);
+        if (target.exposedAt() != null) {
+            return target.toResponse();
         }
-        throw new BusinessException(ErrorCode.RESOURCE_NOT_FOUND);
+
+        if (target.suggestionType() == SuggestionType.TOPIC_CONFIRMATION) {
+            aiTopicClient.markPromptExposed(callRoomId, new AiTopicClient.PromptExposedRequest(
+                    target.childId(),
+                    target.suggestionId(),
+                    target.topicKey(),
+                    target.sourceEventId()
+            ));
+        }
+
+        return updateSuggestions(callRoomId, suggestions -> {
+            for (int index = 0; index < suggestions.size(); index++) {
+                StoredSuggestion current = suggestions.get(index);
+                if (!current.suggestionId().equals(suggestionId)) {
+                    continue;
+                }
+                if (current.exposedAt() != null) {
+                    return new SuggestionMutation<>(suggestions, current.toResponse(), false);
+                }
+
+                StoredSuggestion exposed = current.withExposedAt(clock.instant());
+                suggestions.set(index, exposed);
+                return new SuggestionMutation<>(suggestions, exposed.toResponse(), true);
+            }
+            throw new BusinessException(ErrorCode.RESOURCE_NOT_FOUND);
+        });
     }
 
     public SuggestionListResponse getAvailable(Integer parentId, Integer callRoomId) {
@@ -171,7 +183,8 @@ public class ConversationSuggestionService {
         return new SuggestionListResponse(items);
     }
 
-    public synchronized SuggestionResponse updateStatus(
+    // 추천 선택 상태 원자 저장
+    public SuggestionResponse updateStatus(
             Integer parentId,
             Integer callRoomId,
             String suggestionId,
@@ -182,49 +195,76 @@ public class ConversationSuggestionService {
             throw new BusinessException(ErrorCode.INVALID_REQUEST);
         }
 
-        List<StoredSuggestion> suggestions = new ArrayList<>(load(callRoomId));
-        for (int index = 0; index < suggestions.size(); index++) {
-            StoredSuggestion current = suggestions.get(index);
-            if (!current.suggestionId().equals(suggestionId)) {
-                continue;
-            }
-            if (current.status() == requestedStatus) {
-                generateQuestionsIfNeeded(callRoomId, current, suggestions);
-                return current.toResponse();
-            }
-            if (current.status() != SuggestionStatus.AVAILABLE) {
-                throw new BusinessException(ErrorCode.INVALID_STATUS_TRANSITION);
-            }
-            if (current.exposedAt() == null) {
-                throw new BusinessException(ErrorCode.INVALID_STATUS_TRANSITION);
-            }
+        StatusUpdate statusUpdate = updateSuggestions(callRoomId, suggestions -> {
+            for (int index = 0; index < suggestions.size(); index++) {
+                StoredSuggestion current = suggestions.get(index);
+                if (!current.suggestionId().equals(suggestionId)) {
+                    continue;
+                }
+                if (current.status() == requestedStatus) {
+                    return new SuggestionMutation<>(
+                            suggestions,
+                            new StatusUpdate(current, false),
+                            false
+                    );
+                }
+                if (current.status() != SuggestionStatus.AVAILABLE || current.exposedAt() == null) {
+                    throw new BusinessException(ErrorCode.INVALID_STATUS_TRANSITION);
+                }
 
-            if (current.suggestionType() == SuggestionType.TOPIC_CONFIRMATION) {
-                AiTopicClient.RealtimeDecision decision = requestedStatus == SuggestionStatus.SELECTED
-                        ? AiTopicClient.RealtimeDecision.CONTINUE
-                        : AiTopicClient.RealtimeDecision.SKIP;
+                StoredSuggestion changed = current.withStatus(requestedStatus, clock.instant());
+                suggestions.set(index, changed);
+                return new SuggestionMutation<>(
+                        suggestions,
+                        new StatusUpdate(changed, true),
+                        true
+                );
+            }
+            throw new BusinessException(ErrorCode.RESOURCE_NOT_FOUND);
+        });
+        StoredSuggestion updated = statusUpdate.suggestion();
+
+        if (statusUpdate.changed() && updated.suggestionType() == SuggestionType.TOPIC_CONFIRMATION) {
+            AiTopicClient.RealtimeDecision decision = requestedStatus == SuggestionStatus.SELECTED
+                    ? AiTopicClient.RealtimeDecision.CONTINUE
+                    : AiTopicClient.RealtimeDecision.SKIP;
+            try {
                 aiTopicClient.recordDecision(callRoomId, new AiTopicClient.ParentDecisionRequest(
-                        current.childId(),
-                        current.suggestionId(),
-                        decisionId(current.suggestionId()),
+                        updated.childId(),
+                        updated.suggestionId(),
+                        decisionId(updated.suggestionId()),
                         decision
                 ));
+            } catch (RuntimeException exception) {
+                rollbackStatus(callRoomId, updated);
+                throw exception;
             }
-
-            StoredSuggestion updated = current.withStatus(requestedStatus, clock.instant());
-            suggestions.set(index, updated);
-            save(callRoomId, suggestions);
-            generateQuestionsIfNeeded(callRoomId, updated, suggestions);
-            return updated.toResponse();
         }
 
-        throw new BusinessException(ErrorCode.RESOURCE_NOT_FOUND);
+        generateQuestionsIfNeeded(callRoomId, updated);
+        return updated.toResponse();
     }
 
+    // AI 전달 실패 상태 복구
+    private void rollbackStatus(Integer callRoomId, StoredSuggestion expected) {
+        updateSuggestions(callRoomId, suggestions -> {
+            for (int index = 0; index < suggestions.size(); index++) {
+                StoredSuggestion current = suggestions.get(index);
+                if (!current.equals(expected)) {
+                    continue;
+                }
+                StoredSuggestion restored = current.withStatus(SuggestionStatus.AVAILABLE, clock.instant());
+                suggestions.set(index, restored);
+                return new SuggestionMutation<>(suggestions, null, true);
+            }
+            return new SuggestionMutation<>(suggestions, null, false);
+        });
+    }
+
+    // 선택 토픽 후속 질문 생성
     private void generateQuestionsIfNeeded(
             Integer callRoomId,
-            StoredSuggestion topicConfirmation,
-            List<StoredSuggestion> suggestions
+            StoredSuggestion topicConfirmation
     ) {
         if (topicConfirmation.suggestionType() != SuggestionType.TOPIC_CONFIRMATION
                 || topicConfirmation.status() != SuggestionStatus.SELECTED) {
@@ -245,7 +285,7 @@ public class ConversationSuggestionService {
             if (!topicConfirmation.topicKey().equals(result.topicKey())) {
                 throw new BusinessException(ErrorCode.AI_SERVICE_UNAVAILABLE);
             }
-            saveGeneratedQuestions(callRoomId, topicConfirmation, suggestions, result);
+            saveGeneratedQuestions(callRoomId, topicConfirmation, result);
         } catch (BusinessException exception) {
             if (exception.errorCode() != ErrorCode.AI_SERVICE_UNAVAILABLE) {
                 throw exception;
@@ -258,47 +298,50 @@ public class ConversationSuggestionService {
         }
     }
 
+    // 생성 질문 원자 저장
     private void saveGeneratedQuestions(
             Integer callRoomId,
             StoredSuggestion topicConfirmation,
-            List<StoredSuggestion> currentSuggestions,
             AiTopicClient.QuestionGenerationResult result
     ) {
-        Map<String, StoredSuggestion> suggestions = indexed(currentSuggestions);
-        List<StoredSuggestion> created = new ArrayList<>();
-        Instant createdAt = clock.instant();
+        List<StoredSuggestion> created = updateSuggestions(callRoomId, currentSuggestions -> {
+            Map<String, StoredSuggestion> suggestions = indexed(currentSuggestions);
+            List<StoredSuggestion> newQuestions = new ArrayList<>();
+            Instant createdAt = clock.instant();
 
-        for (AiTopicClient.GeneratedQuestion question : result.questions()) {
-            String suggestionId = suggestionId(callRoomId, "QUESTION", question.questionId());
-            if (suggestions.containsKey(suggestionId)) {
-                continue;
+            for (AiTopicClient.GeneratedQuestion question : result.questions()) {
+                String suggestionId = suggestionId(callRoomId, "QUESTION", question.questionId());
+                if (suggestions.containsKey(suggestionId)) {
+                    continue;
+                }
+                StoredSuggestion suggestion = new StoredSuggestion(
+                        suggestionId,
+                        SuggestionType.QUESTION,
+                        question.text().trim(),
+                        result.topicKey(),
+                        topicConfirmation.childId(),
+                        topicConfirmation.sourceEventId(),
+                        SuggestionStatus.AVAILABLE,
+                        createdAt,
+                        null,
+                        null,
+                        result.questionSetId(),
+                        question.questionId(),
+                        question.templateId(),
+                        result.mode(),
+                        result.generator(),
+                        result.version()
+                );
+                suggestions.put(suggestionId, suggestion);
+                newQuestions.add(suggestion);
             }
-            StoredSuggestion suggestion = new StoredSuggestion(
-                    suggestionId,
-                    SuggestionType.QUESTION,
-                    question.text().trim(),
-                    result.topicKey(),
-                    topicConfirmation.childId(),
-                    topicConfirmation.sourceEventId(),
-                    SuggestionStatus.AVAILABLE,
-                    createdAt,
-                    null,
-                    null,
-                    result.questionSetId(),
-                    question.questionId(),
-                    question.templateId(),
-                    result.mode(),
-                    result.generator(),
-                    result.version()
-            );
-            suggestions.put(suggestionId, suggestion);
-            created.add(suggestion);
-        }
 
-        if (created.isEmpty()) {
-            return;
-        }
-        save(callRoomId, suggestions.values().stream().toList());
+            return new SuggestionMutation<>(
+                    suggestions.values().stream().toList(),
+                    newQuestions,
+                    !newQuestions.isEmpty()
+            );
+        });
         created.forEach(question -> eventBroker.publish(callRoomId, question.toResponse()));
     }
 
@@ -322,18 +365,52 @@ public class ConversationSuggestionService {
                 .orElseGet(List::of);
     }
 
+    // 추천 단건 조회
+    private StoredSuggestion findSuggestion(
+            List<StoredSuggestion> suggestions,
+            String suggestionId
+    ) {
+        return suggestions.stream()
+                .filter(item -> item.suggestionId().equals(suggestionId))
+                .findFirst()
+                .orElseThrow(() -> new BusinessException(ErrorCode.RESOURCE_NOT_FOUND));
+    }
+
     private Map<String, StoredSuggestion> indexed(List<StoredSuggestion> suggestions) {
         Map<String, StoredSuggestion> indexed = new LinkedHashMap<>();
         suggestions.forEach(item -> indexed.put(item.suggestionId(), item));
         return indexed;
     }
 
-    private void save(Integer callRoomId, List<StoredSuggestion> suggestions) {
+    // 추천 목록 낙관적 갱신
+    private <T> T updateSuggestions(
+            Integer callRoomId,
+            Function<List<StoredSuggestion>, SuggestionMutation<T>> operation
+    ) {
+        for (int attempt = 0; attempt < MAX_CAS_RETRIES; attempt++) {
+            Optional<String> storedPayload = redisService.findSuggestions(callRoomId);
+            List<StoredSuggestion> current = storedPayload
+                    .map(this::deserialize)
+                    .map(SuggestionStore::items)
+                    .map(ArrayList::new)
+                    .orElseGet(ArrayList::new);
+            SuggestionMutation<T> mutation = operation.apply(current);
+            if (!mutation.changed()) {
+                return mutation.result();
+            }
+
+            String updatedPayload = serialize(mutation.suggestions());
+            if (redisService.compareAndSetSuggestions(callRoomId, storedPayload, updatedPayload)) {
+                return mutation.result();
+            }
+        }
+        throw storageFailure();
+    }
+
+    // 추천 목록 직렬화
+    private String serialize(List<StoredSuggestion> suggestions) {
         try {
-            redisService.saveSuggestions(
-                    callRoomId,
-                    objectMapper.writeValueAsString(new SuggestionStore(List.copyOf(suggestions)))
-            );
+            return objectMapper.writeValueAsString(new SuggestionStore(List.copyOf(suggestions)));
         } catch (BusinessException exception) {
             throw exception;
         } catch (Exception exception) {
@@ -409,6 +486,16 @@ public class ConversationSuggestionService {
     }
 
     private record SuggestionStore(List<StoredSuggestion> items) {
+    }
+
+    private record SuggestionMutation<T>(
+            List<StoredSuggestion> suggestions,
+            T result,
+            boolean changed
+    ) {
+    }
+
+    private record StatusUpdate(StoredSuggestion suggestion, boolean changed) {
     }
 
     private record StoredSuggestion(
