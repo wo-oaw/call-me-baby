@@ -40,8 +40,14 @@
 
 먼저 GMS 또는 로컬 모델 설정으로 후보 결과를 생성한다. GMS를 사용할 때는 `DIARY_LLM_PROVIDER_MODE=gms`, GMS OpenAI 호환 `DIARY_LLM_BASE_URL`, `DIARY_LLM_API_KEY`, `DIARY_LLM_MODEL`을 환경변수에 설정한다.
 
+Windows에서 `python` 명령이 인식되지 않으면 저장소 루트에서 다음처럼 프로젝트에 포함된 실행 환경을 사용한다.
+
 ```powershell
-python -m AI.diary.evaluation.generate_candidate `
+$py = "C:\Users\SSAFY\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\python.exe"
+```
+
+```powershell
+$py -m AI.diary.evaluation.generate_candidate `
   --cases AI/diary/evaluation/quality_cases.json `
   --candidate gms-gpt41-v2 `
   --output AI/diary/evaluation/gms-gpt41-v2.json
@@ -50,13 +56,15 @@ python -m AI.diary.evaluation.generate_candidate `
 후보 결과 파일은 `results` 배열에 `caseId`, `body`를 포함해야 한다. 후보 이름은 모델명을 포함해도 되지만, `blind_batch.json`에는 A/B/C 라벨로 치환된다.
 
 ```powershell
-python -m AI.diary.evaluation.blind_evaluation prepare `
+$py -m AI.diary.evaluation.blind_evaluation prepare `
   --cases AI/diary/evaluation/quality_cases.json `
-  --candidate prompt-v1=AI/diary/evaluation/prompt-v1.json `
-  --candidate prompt-v2=AI/diary/evaluation/prompt-v2.json `
+  --candidate gms-gpt41-v2=AI/diary/evaluation/gms-gpt41-v2.json `
+  --candidate local-qwen-v2=AI/diary/evaluation/local-qwen-v2.json `
   --output AI/diary/evaluation/blind_batch.json `
   --key-output AI/diary/evaluation/blind_key.json
 ```
+
+`prompt-v1.json`, `prompt-v2.json`은 이전 평가셋의 산출물이므로 현재 `diary-quality-v2` 평가셋과 함께 사용하지 않는다. 반드시 현재 평가셋으로 새 후보 결과를 생성한다.
 
 `blind_batch.json`은 평가자에게 전달하고, `blind_key.json`은 평가 종료 전까지 별도로 보관한다.
 
@@ -85,7 +93,7 @@ python -m AI.diary.evaluation.blind_evaluation prepare `
 ```
 
 ```powershell
-python -m AI.diary.evaluation.blind_evaluation summarize `
+$py -m AI.diary.evaluation.blind_evaluation summarize `
   --batch AI/diary/evaluation/blind_batch.json `
   --scores AI/diary/evaluation/blind_scores.json `
   --key AI/diary/evaluation/blind_key.json `
