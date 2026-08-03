@@ -43,6 +43,39 @@ class SelectedTopic(ApiModel):
     )
 
 
+class ExtractedFact(ApiModel):
+    """사건을 구성하는 근거 사실."""
+
+    fact_type: Literal[
+        "ACTION", "DETAIL", "PLACE", "EMOTION", "OUTCOME", "DESIRE"
+    ] = Field(alias="factType")
+    text: str = Field(min_length=1, max_length=240)
+    evidence_utterance_indexes: list[int] = Field(
+        alias="evidenceUtteranceIndexes",
+        min_length=1,
+        max_length=20,
+    )
+
+
+class ExtractedEvent(ApiModel):
+    """아이 발화에서 추출한 하나의 사건."""
+
+    event_id: str = Field(alias="eventId", min_length=1, max_length=64)
+    evidence_utterance_indexes: list[int] = Field(
+        alias="evidenceUtteranceIndexes",
+        min_length=1,
+        max_length=50,
+    )
+    facts: list[ExtractedFact] = Field(min_length=1, max_length=10)
+
+
+class DiaryEventExtraction(ApiModel):
+    """그림일기 생성을 위한 사건 추출 결과."""
+
+    selected_event_id: str | None = Field(default=None, alias="selectedEventId")
+    events: list[ExtractedEvent] = Field(min_length=1, max_length=5)
+
+
 class DiaryGenerationRequest(ApiModel):
     """그림일기 생성 요청"""
     schema_version: Literal["1.0"] = Field(alias="schemaVersion")
