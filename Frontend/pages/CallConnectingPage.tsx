@@ -319,7 +319,6 @@ function CallConnectingExperience({
             aria-label="영상통화 방 링크 재생성"
             disabled={isRegenerating}
             onClick={() => void regenerateInviteLink()}
-            title="링크 재생성"
           >
             <svg aria-hidden="true" viewBox="0 0 24 24">
               <path d="M20 6v5h-5" />
@@ -327,6 +326,9 @@ function CallConnectingExperience({
               <path d="M6.1 9a7 7 0 0 1 11.5-2.6L20 9" />
               <path d="m4 15 2.4 2.6A7 7 0 0 0 17.9 15" />
             </svg>
+            <span className="call-control-tooltip" aria-hidden="true" role="tooltip">
+              링크 재생성
+            </span>
           </button>
           <span className="sr-only" aria-live="polite">
             {copyStatus === "copied"

@@ -564,7 +564,8 @@
   transform: scale(.96);
 }
 
-.call-waiting-video-controls .call-control-tooltip {
+.call-waiting-video-controls .call-control-tooltip,
+.call-waiting-regenerate-link .call-control-tooltip {
   position: absolute;
   z-index: 40;
   bottom: calc(100% + 9px);
@@ -587,7 +588,9 @@
 }
 
 .call-waiting-video-controls .call-control-button:hover .call-control-tooltip,
-.call-waiting-video-controls .call-control-button:focus-visible .call-control-tooltip {
+.call-waiting-video-controls .call-control-button:focus-visible .call-control-tooltip,
+.call-waiting-regenerate-link:hover .call-control-tooltip,
+.call-waiting-regenerate-link:focus-visible .call-control-tooltip {
   opacity: 1;
   filter: blur(0);
   transform: translate(-50%, 0) scale(1);
@@ -646,6 +649,7 @@
 }
 
 .call-waiting-regenerate-link {
+  position: relative;
   display: grid;
   place-items: center;
   justify-self: end;
