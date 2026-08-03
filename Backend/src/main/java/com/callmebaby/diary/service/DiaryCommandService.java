@@ -1,6 +1,7 @@
 package com.callmebaby.diary.service;
 
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
@@ -22,6 +23,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class DiaryCommandService {
+    private static final Duration MINIMUM_DIARY_CALL_DURATION = Duration.ofMinutes(1);
+
     private final DiaryRepository diaryRepository;
     private final CallRoomRepository callRoomRepository;
     private final ApplicationEventPublisher eventPublisher;
@@ -58,6 +61,7 @@ public class DiaryCommandService {
                 .orElseThrow(() -> new BusinessException(ErrorCode.RESOURCE_NOT_FOUND));
         validateOwner(callRoom, parentId);
         validateEnded(callRoom);
+        validateMinimumCallDuration(callRoom);
 
         Instant requestedAt = clock.instant();
         Diary diary = diaryRepository.findByCallRoom_Id(callRoomId)
@@ -121,6 +125,17 @@ public class DiaryCommandService {
     private void validateEnded(CallRoom callRoom) {
         if (callRoom.getRoomStatus() != RoomStatus.ENDED) {
             throw new BusinessException(ErrorCode.INVALID_STATUS_TRANSITION);
+        }
+    }
+
+    private void validateMinimumCallDuration(CallRoom callRoom) {
+        Instant startedAt = callRoom.getStartedAt();
+        Instant endedAt = callRoom.getEndedAt();
+        if (startedAt == null
+                || endedAt == null
+                || endedAt.isBefore(startedAt)
+                || Duration.between(startedAt, endedAt).compareTo(MINIMUM_DIARY_CALL_DURATION) < 0) {
+            throw new BusinessException(ErrorCode.CALL_TOO_SHORT);
         }
     }
 

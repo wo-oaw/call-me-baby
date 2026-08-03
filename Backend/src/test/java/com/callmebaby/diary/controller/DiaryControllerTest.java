@@ -67,6 +67,7 @@ class DiaryControllerTest {
                 null
         ));
         CallRoom callRoom = callRoomRepository.save(CallRoom.create(child));
+        callRoom.activate(Instant.parse("2026-07-28T04:59:00Z"));
         callRoom.end(Instant.parse("2026-07-28T05:00:00Z"));
         callRoomRepository.saveAndFlush(callRoom);
 
@@ -96,6 +97,7 @@ class DiaryControllerTest {
                 null
         ));
         CallRoom callRoom = callRoomRepository.save(CallRoom.create(child));
+        callRoom.activate(Instant.parse("2026-07-28T04:59:00Z"));
         callRoom.end(Instant.parse("2026-07-28T05:00:00Z"));
         callRoomRepository.saveAndFlush(callRoom);
         Diary diary = Diary.create(callRoom, LocalDate.of(2026, 7, 28));
@@ -123,6 +125,7 @@ class DiaryControllerTest {
                 null
         ));
         CallRoom callRoom = callRoomRepository.save(CallRoom.create(child));
+        callRoom.activate(Instant.parse("2026-07-28T04:59:00Z"));
         callRoom.end(Instant.parse("2026-07-28T05:00:00Z"));
         callRoomRepository.saveAndFlush(callRoom);
         Diary diary = Diary.create(callRoom, LocalDate.of(2026, 7, 28));
@@ -194,6 +197,58 @@ class DiaryControllerTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.success").value(false))
                 .andExpect(jsonPath("$.error.code").value("INVALID_STATUS_TRANSITION"));
+    }
+
+    @Test
+    void requestDiaryGenerationRejectsCallShorterThanOneMinute() throws Exception {
+        Parent parent = parentRepository.save(Parent.create("Diary Short Call Parent"));
+        Child child = childRepository.save(Child.create(
+                parent,
+                "Diary Short Call Child",
+                LocalDate.of(2020, 1, 1),
+                null,
+                null
+        ));
+        CallRoom callRoom = callRoomRepository.save(CallRoom.create(child));
+        callRoom.activate(Instant.parse("2026-07-28T04:59:01Z"));
+        callRoom.end(Instant.parse("2026-07-28T05:00:00Z"));
+        callRoomRepository.saveAndFlush(callRoom);
+
+        mockMvc.perform(post("/api/call-rooms/{callRoomId}/diary-generation", callRoom.getId())
+                        .contentType(APPLICATION_JSON)
+                        .content("{\"memoContent\":\"짧은 통화 메모\"}")
+                        .with(jwt().jwt(token -> token.subject(parent.getId().toString())))
+                        .with(csrf()))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.success").value(false))
+                .andExpect(jsonPath("$.error.code").value("CALL_TOO_SHORT"));
+
+        assertTrue(diaryRepository.findByCallRoom_Id(callRoom.getId()).isEmpty());
+    }
+
+    @Test
+    void requestDiaryGenerationAcceptsCallExactlyOneMinuteLong() throws Exception {
+        Parent parent = parentRepository.save(Parent.create("Diary One Minute Parent"));
+        Child child = childRepository.save(Child.create(
+                parent,
+                "Diary One Minute Child",
+                LocalDate.of(2020, 1, 1),
+                null,
+                null
+        ));
+        CallRoom callRoom = callRoomRepository.save(CallRoom.create(child));
+        callRoom.activate(Instant.parse("2026-07-28T04:59:00Z"));
+        callRoom.end(Instant.parse("2026-07-28T05:00:00Z"));
+        callRoomRepository.saveAndFlush(callRoom);
+
+        mockMvc.perform(post("/api/call-rooms/{callRoomId}/diary-generation", callRoom.getId())
+                        .contentType(APPLICATION_JSON)
+                        .content("{\"memoContent\":\"1분 통화 메모\"}")
+                        .with(jwt().jwt(token -> token.subject(parent.getId().toString())))
+                        .with(csrf()))
+                .andExpect(status().isAccepted())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data.diaryStatus").value("PENDING"));
     }
 
     @Test
