@@ -19,15 +19,6 @@ export const BACKGROUND_STICKER_CONFIGS: BackgroundStickerConfig[] = [
   { id: "background-fireflies", emoji: "✨", label: "반딧불이를 띄워요", name: "반딧불", defaultSize: 1 },
   { id: "background-snow", emoji: "❄️", label: "눈송이를 내려요", name: "눈송이", defaultSize: 1 },
   { id: "background-balloons", emoji: "🎈", label: "풍선을 띄워요", name: "풍선", defaultSize: 1 },
-  { id: "animal-lion", emoji: "🦁", label: "사자 배경 스티커", name: "사자", defaultSize: 1 },
-  { id: "animal-duck", emoji: "🦆", label: "오리 배경 스티커", name: "오리", defaultSize: 1 },
-  { id: "animal-chicken", emoji: "🐔", label: "닭 배경 스티커", name: "닭", defaultSize: 1 },
-  { id: "animal-chick", emoji: "🐥", label: "병아리 배경 스티커", name: "병아리", defaultSize: 1 },
-  { id: "animal-frog", emoji: "🐸", label: "개구리 배경 스티커", name: "개구리", defaultSize: 1 },
-  { id: "animal-cow", emoji: "🐮", label: "소 배경 스티커", name: "소", defaultSize: 1 },
-  { id: "animal-sheep", emoji: "🐑", label: "양 배경 스티커", name: "양", defaultSize: 1 },
-  { id: "animal-horse", emoji: "🐴", label: "말 배경 스티커", name: "말", defaultSize: 1 },
-  { id: "animal-monkey", emoji: "🐵", label: "원숭이 배경 스티커", name: "원숭이", defaultSize: 1 },
 ];
 
 const BACKGROUND_STICKER_IDS = new Set(

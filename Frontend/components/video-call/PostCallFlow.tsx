@@ -16,6 +16,7 @@ import {
   requestDiaryGeneration,
   saveDiaryMemo,
 } from "../../api/diaries";
+import { ConfirmModal } from "../common/ConfirmModal";
 
 type PostCallFlowProps = {
   callRoomId?: number;
@@ -57,6 +58,7 @@ export function PostCallFlow({
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
+  const [callTooShortOpen, setCallTooShortOpen] = useState(false);
   const displayedInterests = useMemo(() => {
     const optionsById = new Map(
       interestOptions.map((interest) => [interest.id, interest]),
@@ -172,8 +174,7 @@ export function PostCallFlow({
       setSaved(true);
     } catch (error) {
       if (isCallTooShortError(error)) {
-        window.alert(CALL_TOO_SHORT_MESSAGE);
-        onComplete();
+        setCallTooShortOpen(true);
         return;
       }
       setSaveError(
@@ -208,8 +209,7 @@ export function PostCallFlow({
         return;
       }
       if (isCallTooShortError(error)) {
-        window.alert(CALL_TOO_SHORT_MESSAGE);
-        onComplete();
+        setCallTooShortOpen(true);
         return;
       }
       setSaveError(
@@ -340,6 +340,16 @@ export function PostCallFlow({
           }}
         />
       )}
+
+      <ConfirmModal
+        open={callTooShortOpen}
+        title="그림일기를 생성하지 않았어요"
+        description={CALL_TOO_SHORT_MESSAGE}
+        cancelLabel={null}
+        confirmLabel="홈으로"
+        onCancel={() => undefined}
+        onConfirm={onComplete}
+      />
     </div>
   );
 }
