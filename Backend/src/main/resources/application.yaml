@@ -90,6 +90,10 @@ app:
     read-timeout: ${AI_DIARY_READ_TIMEOUT:30s}
   cors:
     allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173}
+  security:
+    csrf-cookie-domain: ${CSRF_COOKIE_DOMAIN:}
+    csrf-cookie-secure: ${CSRF_COOKIE_SECURE:false}
+    csrf-cookie-same-site: ${CSRF_COOKIE_SAME_SITE:Lax}
   oauth:
     frontend-callback-uri: ${FRONTEND_OAUTH_CALLBACK_URL:http://localhost:5173/oauth/callback}
     state-expiration-seconds: ${OAUTH_STATE_EXPIRATION_SECONDS:300}
