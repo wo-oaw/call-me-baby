@@ -5583,3 +5583,239 @@
     gap: 4px;
   }
 }
+
+.call-perf-panel {
+  width: min(390px, calc(100vw - 24px));
+  max-height: calc(100svh - 24px);
+  position: fixed;
+  top: 12px;
+  right: 12px;
+  z-index: 120;
+  overflow: auto;
+  box-sizing: border-box;
+  padding: 16px;
+  border-radius: 20px;
+  background: #fffdf9;
+  box-shadow:
+    0 0 0 1px rgba(36, 38, 41, 0.1),
+    0 10px 32px rgba(36, 38, 41, 0.18);
+  color: #242629;
+  font-family: "Pretendard", "Noto Sans KR", sans-serif;
+  font-size: 12px;
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+}
+
+.call-perf-panel > header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.call-perf-panel > header p,
+.call-perf-panel > header h2,
+.call-perf-description,
+.call-perf-empty p,
+.call-perf-setting-detail {
+  margin: 0;
+}
+
+.call-perf-panel > header p {
+  margin-bottom: 2px;
+  color: #7b7d81;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+.call-perf-panel > header h2 {
+  font-size: 18px;
+  line-height: 1.25;
+  text-wrap: balance;
+}
+
+.call-perf-status {
+  flex: 0 0 auto;
+  min-height: 28px;
+  display: inline-flex;
+  align-items: center;
+  padding: 0 9px;
+  border-radius: 8px;
+  background: #f0ede7;
+  color: #625f59;
+  font-size: 11px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.call-perf-status.is-warmup {
+  background: #fff0bd;
+  color: #785a00;
+}
+
+.call-perf-status.is-measuring {
+  background: #e8e1ff;
+  color: #5c459c;
+}
+
+.call-perf-status.is-complete {
+  background: #dff5e5;
+  color: #326c43;
+}
+
+.call-perf-description {
+  margin-top: 10px;
+  color: #686a6e;
+  text-wrap: pretty;
+}
+
+.call-perf-empty {
+  min-height: 116px;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 6px;
+  margin-top: 12px;
+  border-radius: 12px;
+  background: #f6f3ee;
+  color: #686a6e;
+  text-align: center;
+}
+
+.call-perf-empty > span {
+  color: #8c72d6;
+  font-size: 24px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.call-perf-results {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.call-perf-results section {
+  padding: 10px;
+  border-radius: 12px;
+  background: #f6f3ee;
+}
+
+.call-perf-results h3 {
+  margin: 0 0 7px;
+  font-size: 12px;
+  text-wrap: balance;
+}
+
+.call-perf-results dl {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px 12px;
+  margin: 0;
+}
+
+.call-perf-metric {
+  min-width: 0;
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.call-perf-metric dt {
+  overflow: hidden;
+  color: #74767a;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.call-perf-metric dd {
+  margin: 0;
+  color: #242629;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.call-perf-setting-detail {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr);
+  gap: 8px;
+  margin-top: 7px;
+  color: #74767a;
+}
+
+.call-perf-setting-detail strong {
+  color: #242629;
+}
+
+.call-perf-setting-detail span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.call-perf-panel > footer {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 12px;
+}
+
+.call-perf-panel > footer button {
+  min-width: 0;
+  min-height: 40px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 10px;
+  background: #eeeae3;
+  color: #45474b;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 700;
+  transition-property: background-color, color, scale;
+  transition-duration: 120ms;
+  transition-timing-function: ease-out;
+}
+
+.call-perf-panel > footer button.is-primary {
+  background: #8c72d6;
+  color: #ffffff;
+}
+
+.call-perf-panel > footer button:active:not(:disabled) {
+  scale: 0.96;
+}
+
+.call-perf-panel > footer button:focus-visible {
+  outline: 3px solid rgba(140, 114, 214, 0.42);
+  outline-offset: 2px;
+}
+
+.call-perf-panel > footer button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.call-perf-panel > small {
+  display: block;
+  margin-top: 8px;
+  color: #8a8c90;
+  font-size: 10px;
+  text-align: right;
+}
+
+@media (max-width: 540px) {
+  .call-perf-panel {
+    width: calc(100vw - 16px);
+    max-height: calc(100svh - 16px);
+    top: 8px;
+    right: 8px;
+    padding: 14px;
+    border-radius: 18px;
+  }
+
+  .call-perf-results dl {
+    grid-template-columns: 1fr;
+  }
+}
