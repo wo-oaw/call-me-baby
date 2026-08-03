@@ -501,7 +501,7 @@ class CallRoomServiceTest {
     }
 
     @Test
-    void activatesRoomAndTracksParticipantWhenLiveKitReportsJoin() {
+    void keepsRoomWaitingWhenParentJoinsLiveKit() {
         Parent parent = saveParent(1, "Parent");
         Child child = saveChild(3, parent, "Child");
         CallRoom callRoom = saveCallRoom(15, child);
@@ -509,10 +509,25 @@ class CallRoomServiceTest {
 
         service.synchronizeParticipantJoined(15, "parent-1-room-15");
 
+        assertThat(callRoom.getRoomStatus()).isEqualTo(RoomStatus.WAITING);
+        assertThat(callRoom.getStartedAt()).isNull();
+        verifyNoInteractions(eventPublisher);
+        verify(redisService).markParticipantJoined(15, "parent-1-room-15");
+    }
+
+    @Test
+    void activatesRoomWhenChildJoinsLiveKit() {
+        Parent parent = saveParent(1, "Parent");
+        Child child = saveChild(3, parent, "Child");
+        CallRoom callRoom = saveCallRoom(15, child);
+        when(callRoomRepository.findByIdForUpdate(15)).thenReturn(Optional.of(callRoom));
+
+        service.synchronizeParticipantJoined(15, "child-3-room-15");
+
         assertThat(callRoom.getRoomStatus()).isEqualTo(RoomStatus.ACTIVE);
         assertThat(callRoom.getStartedAt()).isEqualTo(NOW);
         verify(callRoomRepository).save(callRoom);
-        verify(redisService).markParticipantJoined(15, "parent-1-room-15");
+        verify(redisService).markParticipantJoined(15, "child-3-room-15");
     }
 
     @Test

@@ -44,9 +44,6 @@ public class CallRoom {
     @Column(name = "ended_at", nullable = true)
     private Instant endedAt;
 
-    @Column(name = "child_joined_at", nullable = true)
-    private Instant childJoinedAt;
-
     private CallRoom(Child child) {
         this.child = child;
     }
@@ -64,17 +61,6 @@ public class CallRoom {
 
         this.roomStatus = RoomStatus.ACTIVE;
         this.startedAt = startedAt;
-    }
-
-    public void markChildJoined(Instant joinedAt) {
-        requireTimestamp(joinedAt);
-        if (childJoinedAt == null) {
-            childJoinedAt = joinedAt;
-        }
-    }
-
-    public boolean hasChildJoined() {
-        return childJoinedAt != null;
     }
 
     public void end(Instant endedAt) {

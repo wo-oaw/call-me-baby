@@ -260,11 +260,9 @@ TTL: 최대 통화 시간
 SET call:lock:child:3 15 NX EX 7200
 ```
 
-같은 초대 링크로 여러 아이가 동시에 참여하는 상황은 별도로 차단한다. `call_rooms.child_joined_at`
-에 최초 아이 참여 시각을 기록하고, 아이 참여 API는 통화방 행을 `PESSIMISTIC_WRITE`로 잠근 뒤
-아직 아이가 참여하지 않은 경우에만 값을 기록한다. 이미 값이 있으면 `409 CHILD_ALREADY_IN_CALL`을
-반환하며 LiveKit 토큰을 발급하지 않는다. 부모가 먼저 연결되어 방이 `ACTIVE`인 경우에는 최초 아이
-참여 1명까지 허용하고, 그 이후의 아이 참여만 차단한다.
+부모만 LiveKit에 연결된 상태는 `WAITING`으로 유지한다. 아이 참여 API는 통화방 행을
+`PESSIMISTIC_WRITE`로 잠근 뒤 `WAITING`인 경우에만 `ACTIVE`로 전환하고 아이용 LiveKit 토큰을
+발급한다. 이미 `ACTIVE`인 방의 추가 아이 참여 요청은 `409 CHILD_ALREADY_IN_CALL`로 거부한다.
 
 - 성공: 통화방 생성
 - 실패: 이미 해당 아이가 통화 중
@@ -453,7 +451,6 @@ CREATE TABLE `call_rooms` (
     ) NOT NULL DEFAULT 'WAITING',
     `started_at` TIMESTAMP NULL,
     `ended_at` TIMESTAMP NULL,
-    `child_joined_at` TIMESTAMP NULL,
 
     PRIMARY KEY (`id`),
 

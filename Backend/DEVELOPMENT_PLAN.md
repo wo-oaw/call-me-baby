@@ -603,7 +603,7 @@ call:participants:{callRoomId}
 <summary>feat/#91 완료 범위</summary>
 
 - [x] LiveKit Webhook JWT와 본문 SHA-256 서명 검증
-- [x] `participant_joined` 수신 시 통화방 `ACTIVE` 전환 및 Redis 참가자 기록
+- [x] `participant_joined` 수신 시 Redis 참가자 기록 및 아이 참가 시에만 `ACTIVE` 전환
 - [x] `participant_left` 수신 시 Redis 참가자 제거 및 마지막 참가자 이탈 처리
 - [x] `room_finished` 수신 시 통화방 `ENDED` 전환과 child lock·참가자 Set 정리
 - [x] 중복 Webhook과 존재하지 않는 방을 안전하게 처리하는 테스트 추가
@@ -626,14 +626,15 @@ call:participants:{callRoomId}
 
 #### S15P11B101-340 통화 중인 통화방 중복 입장 차단 — 완료
 
-- [x] `call_rooms.child_joined_at`으로 최초 아이 참여를 영속 기록
+- [x] 부모만 입장한 상태는 `WAITING`으로 유지
 - [x] 아이 참여 API에 통화방 행 `PESSIMISTIC_WRITE` 잠금 적용
-- [x] 같은 초대 링크의 두 번째 참여를 `409 CHILD_ALREADY_IN_CALL`로 차단
+- [x] 아이 최초 참여 시 `WAITING → ACTIVE` 원자적 전환
+- [x] 이미 `ACTIVE`인 방의 두 번째 참여를 `409 CHILD_ALREADY_IN_CALL`로 차단
 - [x] 순차·동시 참여 요청에서 기존 아이의 LiveKit 연결이 유지되는지 검증
 - [x] Flyway·OpenAPI·API 검토·Postman·README 문서 갱신
 
-부모가 먼저 연결되어 방이 `ACTIVE`인 경우에는 최초 아이 1명까지 참여할 수 있다. 아이가 이미
-참여한 뒤의 추가 참여만 차단하며, 통화방이 종료되면 해당 방은 다시 사용할 수 없다.
+`V6__remove_child_joined_at.sql`은 앞선 구현에서 추가된 컬럼을 안전하게 제거한다. 부모가 먼저
+연결되어도 아이가 참여하기 전까지는 `WAITING`이며, 아이 참여 요청이 성공하는 순간 `ACTIVE`가 된다.
 
 #### S15P11B101-251 보안·테스트 보완
 

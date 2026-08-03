@@ -233,7 +233,7 @@ public class CallRoomService {
         CallRoom callRoom = callRoomRepository.findByIdAndChild_Id(invite.callRoomId(), invite.childId())
                 .orElseThrow(() -> new BusinessException(ErrorCode.RESOURCE_NOT_FOUND));
 
-        if (callRoom.hasChildJoined()) {
+        if (callRoom.getRoomStatus() == RoomStatus.ACTIVE) {
             throw new BusinessException(ErrorCode.CHILD_ALREADY_IN_CALL);
         }
 
@@ -257,7 +257,7 @@ public class CallRoomService {
         CallRoom callRoom = callRoomRepository.findByIdAndChild_IdForUpdate(invite.callRoomId(), invite.childId())
                 .orElseThrow(() -> new BusinessException(ErrorCode.RESOURCE_NOT_FOUND));
 
-        if (callRoom.hasChildJoined()) {
+        if (callRoom.getRoomStatus() == RoomStatus.ACTIVE) {
             throw new BusinessException(ErrorCode.CHILD_ALREADY_IN_CALL);
         }
 
@@ -267,7 +267,6 @@ public class CallRoomService {
 
         boolean startedByChildJoin = callRoom.getRoomStatus() == RoomStatus.WAITING;
         Instant joinedAt = now();
-        callRoom.markChildJoined(joinedAt);
         callRoom.activate(joinedAt);
         callRoomRepository.save(callRoom);
         if (startedByChildJoin) {
@@ -426,7 +425,8 @@ public class CallRoomService {
             return;
         }
 
-        if (callRoom.getRoomStatus() == RoomStatus.WAITING) {
+        if (callRoom.getRoomStatus() == RoomStatus.WAITING
+                && isChildParticipant(callRoom, participantIdentity)) {
             callRoom.activate(now());
             callRoomRepository.save(callRoom);
             publishCallRoomActivated(callRoom, CallRoomActivatedEvent.StartSource.LIVEKIT_WEBHOOK);
@@ -477,6 +477,11 @@ public class CallRoomService {
 
     private CallRoom findCallRoomForWebhook(Integer callRoomId) {
         return callRoomRepository.findByIdForUpdate(callRoomId).orElse(null);
+    }
+
+    private boolean isChildParticipant(CallRoom callRoom, String participantIdentity) {
+        return namingPolicy.childIdentity(callRoom.getChild().getId(), callRoom.getId())
+                .equals(participantIdentity);
     }
 
     private void finishFromWebhook(CallRoom callRoom) {

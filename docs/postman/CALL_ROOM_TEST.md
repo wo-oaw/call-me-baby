@@ -79,10 +79,10 @@ POST {{baseUrl}}/api/call-invites/{{inviteToken}}/join
 
 두 요청은 초대 토큰 기반 공개 API이므로 access token과 CSRF 헤더가 필요하지 않습니다. 참여 응답의 `livekitUrl`, `livekitToken`을 아이용 변수에 저장합니다.
 
-같은 `inviteToken`으로 두 번째 `POST /api/call-invites/{{inviteToken}}/join`을 호출하면
-`409 Conflict`와 `CHILD_ALREADY_IN_CALL`이 반환되어야 합니다. 이때 두 번째 LiveKit 토큰은
-발급되지 않고, 먼저 참여한 아이의 연결도 유지되어야 합니다. 부모가 먼저 연결되어 방 상태가
-`ACTIVE`인 경우에도 최초 아이 1명은 참여할 수 있지만, 그 다음 아이 참여는 동일하게 차단됩니다.
+부모가 먼저 LiveKit에 연결되어도 통화방 상태는 `WAITING`이어야 합니다. 아이가 처음
+`join`하면 `ACTIVE`로 전환됩니다. 같은 `inviteToken`으로 두 번째 `POST /api/call-invites/{{inviteToken}}/join`을
+호출하면 `409 Conflict`와 `CHILD_ALREADY_IN_CALL`이 반환되어야 합니다. 이때 두 번째 LiveKit
+토큰은 발급되지 않고, 먼저 참여한 아이의 연결도 유지되어야 합니다.
 
 ## 6. 실제 LiveKit 연결
 
