@@ -4,6 +4,7 @@ import {
   deleteDiary,
   DiaryApiError,
   getDiaryDetail,
+  regenerateDiaryBody,
   type DiaryDetail,
 } from "../api/diaries";
 import { useAuth } from "../auth/AuthContext";
@@ -51,6 +52,9 @@ export function DiaryDetailPage() {
   const [isDeleteConfirmOpen, setIsDeleteConfirmOpen] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [isRegenerateConfirmOpen, setIsRegenerateConfirmOpen] = useState(false);
+  const [isRegenerating, setIsRegenerating] = useState(false);
+  const [regenerateError, setRegenerateError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!isValidDiaryId) {
@@ -138,6 +142,40 @@ export function DiaryDetailPage() {
     }
   };
 
+  const remakeStory = async () => {
+    if (!isValidDiaryId || isRegenerating) return;
+
+    setIsRegenerating(true);
+    setRegenerateError(null);
+
+    try {
+      const generation = await regenerateDiaryBody(numericDiaryId);
+      if (generation.diaryStatus === "FAILED") {
+        throw new Error("이야기를 다시 만들지 못했어요. 잠시 후 다시 시도해 주세요.");
+      }
+
+      const refreshedDiary = await getDiaryDetail(numericDiaryId);
+      setDiary(refreshedDiary);
+      setActivePage("diary");
+      setIsRegenerateConfirmOpen(false);
+    } catch (requestError) {
+      setIsRegenerateConfirmOpen(false);
+      setRegenerateError(
+        requestError instanceof Error
+          ? requestError.message
+          : "이야기를 다시 만들지 못했어요.",
+      );
+      if (
+        requestError instanceof DiaryApiError &&
+        requestError.status === 401
+      ) {
+        void reloadUser();
+      }
+    } finally {
+      setIsRegenerating(false);
+    }
+  };
+
   if (isLoading) {
     return <Loading label="그림일기를 펼치는 중이에요." />;
   }
@@ -176,6 +214,8 @@ export function DiaryDetailPage() {
   const memo = diary.memoContent?.trim() ?? "";
   const hasDrawing = Boolean(diary.drawingUrl?.trim());
   const hasMemo = Boolean(memo);
+  const canRegenerateStory =
+    diary.diaryStatus === "COMPLETED" || diary.diaryStatus === "CONFIRMED";
   const isMemoOnly = !hasDrawing && Boolean(memo) && !storyContent;
   const isMemoFirst = isMemoOnly;
   const manuscriptCells = createManuscriptCells(story);
@@ -273,14 +313,34 @@ export function DiaryDetailPage() {
                 </div>
               </div>
             ) : (
-              <div className="diary-story-paper">
-                <p className="diary-story-accessible">{story}</p>
-                <div className="diary-manuscript-grid" aria-hidden="true">
-                  {manuscriptCells.map((character, index) => (
-                    <span key={index}>
-                      {character === " " ? "\u00a0" : character}
-                    </span>
-                  ))}
+              <div className="diary-story-content">
+                <div className="diary-story-paper">
+                  <p className="diary-story-accessible">{story}</p>
+                  <div className="diary-manuscript-grid" aria-hidden="true">
+                    {manuscriptCells.map((character, index) => (
+                      <span key={index}>
+                        {character === " " ? "\u00a0" : character}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+                <div className="diary-regenerate-controls">
+                  <button
+                    type="button"
+                    className="diary-regenerate-button"
+                    disabled={!canRegenerateStory || isRegenerating || isDeleting}
+                    onClick={() => {
+                      setRegenerateError(null);
+                      setIsRegenerateConfirmOpen(true);
+                    }}
+                  >
+                    {isRegenerating ? "이야기 만드는 중..." : "이야기 다시 만들기"}
+                  </button>
+                  {regenerateError && (
+                    <p className="diary-regenerate-error" role="alert">
+                      {regenerateError}
+                    </p>
+                  )}
                 </div>
               </div>
             )}
@@ -298,6 +358,17 @@ export function DiaryDetailPage() {
           <span /><span /><span /><span />
         </div>
       </article>
+
+      <ConfirmModal
+        open={isRegenerateConfirmOpen}
+        title="이야기를 다시 만들까요?"
+        description="현재 이야기는 새로 만든 이야기로 바뀌며 되돌릴 수 없어요."
+        confirmLabel={isRegenerating ? "만드는 중..." : "다시 만들기"}
+        onCancel={() => {
+          if (!isRegenerating) setIsRegenerateConfirmOpen(false);
+        }}
+        onConfirm={() => void remakeStory()}
+      />
 
       <ConfirmModal
         open={isDeleteConfirmOpen}

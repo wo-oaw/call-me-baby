@@ -291,6 +291,19 @@ export async function deleteDiary(
   );
 }
 
+export async function regenerateDiaryBody(
+  diaryId: number,
+  signal?: AbortSignal,
+): Promise<DiaryGenerationResult> {
+  return parseDiaryGenerationResult(
+    await diaryRequest(
+      `/api/diaries/${diaryId}/regenerate`,
+      { method: "POST" },
+      signal,
+    ),
+  );
+}
+
 export async function requestDiaryGeneration(
   callRoomId: number,
   memoContent?: string | null,

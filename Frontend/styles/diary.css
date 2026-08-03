@@ -867,6 +867,7 @@
 .diary-detail-actions {
   display: grid;
   justify-items: end;
+  align-self: flex-start;
   position: relative;
   margin-left: auto;
 }
@@ -922,7 +923,7 @@
 }
 
 .diary-detail-book-new {
-  height: clamp(500px, calc(100svh - var(--figma-header-height) - 160px), 580px);
+  height: auto;
   min-height: 500px;
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -980,13 +981,23 @@
 .diary-detail-writing {
   min-width: 0;
   display: grid;
+  align-content: start;
   place-items: stretch;
   position: relative;
 }
 
+.diary-story-content {
+  min-width: 0;
+  display: grid;
+  align-content: start;
+  gap: 12px;
+  position: relative;
+  z-index: 5;
+}
+
 .diary-story-paper {
   width: 100%;
-  max-height: 100%;
+  max-height: none;
   min-height: 0;
   align-self: start;
   position: relative;
@@ -998,7 +1009,45 @@
   background: transparent;
   color: #403a34;
   box-shadow: none;
-  overflow: auto;
+  overflow: visible;
+}
+
+.diary-regenerate-controls {
+  display: grid;
+  justify-items: end;
+  gap: 6px;
+  padding: 0 12px;
+}
+
+.diary-regenerate-button {
+  min-height: 38px;
+  padding: 0 16px;
+  border: 1px solid rgb(255 197 5 / 28%);
+  border-radius: 999px;
+  background: #fff3c4;
+  color: #705a22;
+  font-size: 12px;
+  font-weight: 900;
+  box-shadow: 0 8px 18px rgba(122, 94, 32, .12);
+}
+
+.diary-regenerate-button:hover:not(:disabled) {
+  background: #ffe995;
+  transform: translateY(-2px);
+}
+
+.diary-regenerate-button:disabled {
+  cursor: default;
+  opacity: .55;
+}
+
+.diary-regenerate-error {
+  max-width: 320px;
+  color: #c4514b;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.4;
+  text-align: right;
 }
 
 .diary-memo-paper {
@@ -1186,7 +1235,7 @@
   }
 
   .diary-detail-book-new {
-    height: 420px;
+    height: auto;
     min-height: 420px;
     padding-top: 32px;
     padding-bottom: 34px;
