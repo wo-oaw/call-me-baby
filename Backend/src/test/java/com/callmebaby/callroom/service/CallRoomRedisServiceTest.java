@@ -152,6 +152,21 @@ class CallRoomRedisServiceTest {
     }
 
     @Test
+    void replacesOnlyTheExpectedChildLockForRetry() {
+        when(redisTemplate.execute(
+                org.mockito.ArgumentMatchers.<RedisScript<Long>>any(),
+                eq(List.of("call:lock:child:3")),
+                eq("15"),
+                eq("retry-request-1"),
+                eq("3600")
+        )).thenReturn(1L);
+
+        boolean replaced = service.replaceChildLockForRetry(3, 15, "retry-request-1");
+
+        assertThat(replaced).isTrue();
+    }
+
+    @Test
     void releasesPendingCreationLockByItsOwnerValue() {
         when(redisTemplate.execute(
                 org.mockito.ArgumentMatchers.<RedisScript<Long>>any(),

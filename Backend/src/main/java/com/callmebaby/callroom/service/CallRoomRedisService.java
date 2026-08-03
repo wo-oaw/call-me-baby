@@ -20,6 +20,13 @@ public class CallRoomRedisService {
                     + "else return 0 end",
             Long.class
     );
+    private static final DefaultRedisScript<Long> REPLACE_CHILD_LOCK_IF_AVAILABLE = new DefaultRedisScript<>(
+            "local current = redis.call('get', KEYS[1]) "
+                    + "if current and current ~= ARGV[1] then return 0 end "
+                    + "redis.call('set', KEYS[1], ARGV[2], 'EX', ARGV[3]) "
+                    + "return 1",
+            Long.class
+    );
     private static final DefaultRedisScript<Long> COMPARE_AND_SET_VALUE = new DefaultRedisScript<>(
             "local current = redis.call('get', KEYS[1]) "
                     + "if ARGV[1] == '0' then "
@@ -115,6 +122,27 @@ public class CallRoomRedisService {
                     requireValue("expectedLockValue", expectedLockValue)
             );
             return Long.valueOf(1L).equals(released);
+        });
+    }
+
+    /**
+     * Replaces the lock owned by the failed room, or acquires it when the old lock has already expired.
+     * A different current owner is never overwritten.
+     */
+    public boolean replaceChildLockForRetry(
+            Integer childId,
+            Integer expectedCallRoomId,
+            String retryLockValue
+    ) {
+        return withRedis(() -> {
+            Long replaced = redisTemplate.execute(
+                    REPLACE_CHILD_LOCK_IF_AVAILABLE,
+                    List.of(keyPolicy.childLockKey(childId)),
+                    String.valueOf(requirePositive("expectedCallRoomId", expectedCallRoomId)),
+                    requireValue("retryLockValue", retryLockValue),
+                    String.valueOf(keyPolicy.childLockTtl().toSeconds())
+            );
+            return Long.valueOf(1L).equals(replaced);
         });
     }
 

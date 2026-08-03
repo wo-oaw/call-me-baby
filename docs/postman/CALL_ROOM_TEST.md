@@ -70,7 +70,22 @@ Content-Type: application/json
 
 응답에서 `callRoomId`, `inviteToken`, `livekitUrl`, `livekitToken`을 각각 저장합니다. 생성 직후 방 상태는 `WAITING`이어야 합니다.
 
-## 5. 아이 초대 링크 참여
+## 5. 초대 링크 실패 시 통화방 재생성
+
+프론트에서 초대 주소가 만료되었거나 통화방 생성·접속이 실패한 경우, 최초 생성 응답의 `callRoomId`로 새 통화방을 요청합니다.
+
+```http
+POST {{baseUrl}}/api/call-rooms/{{callRoomId}}/retry
+Authorization: Bearer {{accessToken}}
+```
+
+성공하면 기존 생성 API와 같은 형식의 새 `callRoomId`, `inviteToken`, `inviteUrl`, `livekitUrl`, `livekitToken`을 반환합니다. 프론트는 기존 주소 대신 새 `inviteUrl`을 사용해야 합니다.
+
+- 이전 방이 `WAITING`, `CANCELLED`, `FAILED`이면 재생성할 수 있습니다.
+- 이전 방이 `ACTIVE`이거나 같은 아이의 다른 통화방이 진행 중이면 `409 CHILD_ALREADY_IN_CALL`을 반환합니다.
+- 재생성은 기존 초대 토큰을 재사용하지 않습니다.
+
+## 6. 아이 초대 링크 참여
 
 ```http
 GET {{baseUrl}}/api/call-invites/{{inviteToken}}
@@ -84,7 +99,7 @@ POST {{baseUrl}}/api/call-invites/{{inviteToken}}/join
 호출하면 `409 Conflict`와 `CHILD_ALREADY_IN_CALL`이 반환되어야 합니다. 이때 두 번째 LiveKit
 토큰은 발급되지 않고, 먼저 참여한 아이의 연결도 유지되어야 합니다.
 
-## 6. 실제 LiveKit 연결
+## 7. 실제 LiveKit 연결
 
 부모와 아이 클라이언트가 각각 자신의 `livekitUrl`과 `livekitToken`으로 LiveKit에 연결합니다.
 
