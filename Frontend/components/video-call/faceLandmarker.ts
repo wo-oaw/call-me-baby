@@ -42,7 +42,10 @@ export type TrackedFace = FacePose & {
   faceWidth: number;
   faceWidthPixels: number;
   forehead: FaceAnchorPoint;
+  leftCheek: FaceAnchorPoint;
   leftEye: FaceAnchorPoint;
+  leftFaceEdge: FaceAnchorPoint;
+  leftTemple: FaceAnchorPoint;
   mouth: FaceAnchorPoint;
   lowerLip: FaceAnchorPoint;
   mouthOpen: number;
@@ -53,6 +56,9 @@ export type TrackedFace = FacePose & {
   mouthYawScale: number;
   nose: FaceAnchorPoint;
   rightEye: FaceAnchorPoint;
+  rightCheek: FaceAnchorPoint;
+  rightFaceEdge: FaceAnchorPoint;
+  rightTemple: FaceAnchorPoint;
   rotation: number;
   scale: number;
   upperLip: FaceAnchorPoint;
@@ -264,6 +270,10 @@ export async function detectTrackedFace(
   const lowerLip = averageLandmarks(landmarks, [14, 17]);
   const faceLeft = averageLandmarks(landmarks, [234, 93, 132]);
   const faceRight = averageLandmarks(landmarks, [454, 323, 361]);
+  const cheekLeft = averageLandmarks(landmarks, [50, 101, 118]);
+  const cheekRight = averageLandmarks(landmarks, [280, 330, 347]);
+  const templeLeft = averageLandmarks(landmarks, [127, 162, 21, 54]);
+  const templeRight = averageLandmarks(landmarks, [356, 389, 251, 284]);
   const faceTop = averageLandmarks(landmarks, [10, 109, 338]);
   const faceBottom = averageLandmarks(landmarks, [152, 175, 377]);
   const rawAnchors = {
@@ -271,7 +281,7 @@ export async function detectTrackedFace(
       x: (leftBrow.x + rightBrow.x) / 2,
       y: (leftBrow.y + rightBrow.y) / 2,
     },
-    cheek: averageLandmarks(landmarks, [50, 101, 118]),
+    cheek: cheekLeft,
     eyes: {
       x: (leftEye.x + rightEye.x) / 2,
       y: (leftEye.y + rightEye.y) / 2,
@@ -291,6 +301,16 @@ export async function detectTrackedFace(
   const mappedFaceRight = mapPointToCover(faceRight);
   const mappedFaceTop = mapPointToCover(faceTop);
   const mappedFaceBottom = mapPointToCover(faceBottom);
+  const [mappedLeftFaceEdge, mappedRightFaceEdge] = [mappedFaceLeft, mappedFaceRight]
+    .sort((a, b) => a.x - b.x);
+  const [mappedLeftCheek, mappedRightCheek] = [
+    mapPointToCover(cheekLeft),
+    mapPointToCover(cheekRight),
+  ].sort((a, b) => a.x - b.x);
+  const [mappedLeftTemple, mappedRightTemple] = [
+    mapPointToCover(templeLeft),
+    mapPointToCover(templeRight),
+  ].sort((a, b) => a.x - b.x);
   const faceWidth = Math.hypot(
     mappedFaceRight.x - mappedFaceLeft.x,
     mappedFaceRight.y - mappedFaceLeft.y,
@@ -405,7 +425,10 @@ export async function detectTrackedFace(
     forehead: mapPointToCover(rawAnchors.forehead),
     geometry,
     height: faceHeight,
+    leftCheek: mappedLeftCheek,
     leftEye: mappedLeftEye,
+    leftFaceEdge: mappedLeftFaceEdge,
+    leftTemple: mappedLeftTemple,
     lowerLip: mappedLowerLip,
     mouth: mapPointToCover(rawAnchors.mouth),
     mouthOpen,
@@ -420,6 +443,9 @@ export async function detectTrackedFace(
     nose: mapPointToCover(rawAnchors.nose),
     pitch,
     rightEye: mappedRightEye,
+    rightCheek: mappedRightCheek,
+    rightFaceEdge: mappedRightFaceEdge,
+    rightTemple: mappedRightTemple,
     roll: rotation,
     rotation,
     scale: faceScale,
