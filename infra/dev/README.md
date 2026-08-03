@@ -6,7 +6,7 @@
 브라우저 https://192.168.31.21:8443
         │
         ├─ Caddy HTTPS/TLS
-        ├─ /api, /livekit-test.html → 호스트 Spring Boot :8080
+        ├─ /api → 호스트 Spring Boot :8080
         └─ /rtc/* → LiveKit :7880
 
 Redis :6379는 OAuth state와 일회용 loginCode 저장에 사용합니다. 백엔드를 실행해 OAuth 로그인을 테스트할 때는 `livekit redis caddy`를 함께 실행해야 합니다.
@@ -78,22 +78,6 @@ docker cp callmebaby-caddy:/data/caddy/pki/authorities/local/root.crt C:\Temp\ca
 
 현재 `infra/livekit/livekit.yaml`은 EC2 백엔드 `https://dev.callmebaby.kro.kr/api/webhooks/livekit`로 Webhook을 전송하도록 설정되어 있습니다. 설정을 바꾼 뒤에는 LiveKit 컨테이너를 재시작해야 합니다. 로컬 백엔드를 사용할 때는 이 URL을 `http://host.docker.internal:8080/api/webhooks/livekit`로 되돌리면 됩니다.
 
-## 6. 영상통화 확인
+## 6. 주의
 
-```text
-https://192.168.31.21:8443/livekit-test.html
-```
-
-두 브라우저에서 같은 방 이름과 서로 다른 identity를 사용합니다.
-
-```text
-방 이름: call-room-test
-참가자 1: browser-test-1
-참가자 2: browser-test-2
-```
-
-이제 `window.isSecureContext`가 `true`이고, 카메라·마이크 권한 요청이 정상적으로 표시되어야 합니다.
-
-## 주의
-
-이 구성은 개발용입니다. Caddy의 내부 인증서는 외부 서비스용이 아니며, 현재 LiveKit 검증 endpoint도 인증 없이 토큰을 발급합니다. 운영에서는 공인 도메인, 정식 TLS 인증서, 인증된 통화방 권한 검사를 사용해야 합니다.
+이 구성은 개발용입니다. Caddy의 내부 인증서는 외부 서비스용이 아닙니다. 영상통화는 인증된 통화방 API에서 발급한 LiveKit URL·토큰과 프론트 통화 화면을 사용합니다.

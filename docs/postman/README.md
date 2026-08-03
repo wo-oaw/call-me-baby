@@ -38,8 +38,6 @@ docker compose --env-file infra/dev/.env -f infra/dev/compose.yml up -d redis
 
 Health API는 `/api` 공통 prefix가 없어서 `http://localhost:8080/actuator/health`로 생성됩니다.
 
-LiveKit 테스트 토큰 요청은 OpenAPI Import 후 `CallMeBaby > livekit > test-token`에서 확인할 수 있습니다. `dev` 프로필에서만 동작하며 LiveKit 설정이 필요합니다.
-
 CSRF 토큰은 `GET {{baseUrl}}/api/auth/csrf`로 발급받을 수 있습니다. 응답의 `data.token`을 `csrfToken`에 저장하고 Postman Cookie Jar의 `XSRF-TOKEN` Cookie도 유지합니다.
 
 ## 아이·관심사 API 테스트 순서
@@ -61,7 +59,6 @@ CSRF 토큰은 `GET {{baseUrl}}/api/auth/csrf`로 발급받을 수 있습니다.
 | OAuth 로그인 시작 | GET | `{{baseUrl}}/api/auth/oauth/{provider}/authorize` | provider 로그인 화면으로 redirect |
 | OAuth 로그인 완료 | POST | `{{baseUrl}}/api/auth/oauth/exchange` | callback의 일회용 loginCode를 Access/Refresh Token으로 교환 |
 | CSRF 토큰 발급 | GET | `{{baseUrl}}/api/auth/csrf` | `XSRF-TOKEN` Cookie와 요청 헤더 이름 확인 |
-| LiveKit 테스트 토큰 | GET | `{{baseUrl}}/api/livekit/test-token?roomName={{roomName}}&identity={{identity}}` | dev 프로필에서 LiveKit 토큰 발급 |
 | Refresh Token 재발급 | POST | `{{baseUrl}}/api/auth/refresh` | Cookie의 Refresh Token 회전 및 Access Token 재발급 |
 | 로그아웃 | POST | `{{baseUrl}}/api/auth/logout` | 현재 Refresh Token 폐기 및 Cookie 삭제 |
 | 부모 내 정보 조회 | GET | `{{baseUrl}}/api/parents/me` | 이름·계정 상태·OAuth provider 조회 |
