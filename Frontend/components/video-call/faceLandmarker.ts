@@ -40,6 +40,7 @@ export type TrackedFace = FacePose & {
   eyes: FaceAnchorPoint;
   faceHeight: number;
   faceWidth: number;
+  faceWidthPixels: number;
   forehead: FaceAnchorPoint;
   leftEye: FaceAnchorPoint;
   mouth: FaceAnchorPoint;
@@ -400,6 +401,7 @@ export async function detectTrackedFace(
     eyes: mapPointToCover(rawAnchors.eyes),
     faceHeight,
     faceWidth,
+    faceWidthPixels,
     forehead: mapPointToCover(rawAnchors.forehead),
     geometry,
     height: faceHeight,
