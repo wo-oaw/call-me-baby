@@ -23,7 +23,7 @@ class RedisTopicSessionManager:
         pipeline: TopicPipeline | None = None,
         *,
         session_ttl_seconds: int = 7200,
-        cooldown_seconds: float = 120.0,
+        cooldown_seconds: float = 60.0,
         max_watch_retries: int = 3,
         clock: Clock | None = None,
         question_service: QuestionService | None = None,

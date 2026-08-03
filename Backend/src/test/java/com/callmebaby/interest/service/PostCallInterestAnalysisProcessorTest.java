@@ -102,8 +102,8 @@ class PostCallInterestAnalysisProcessorTest {
     private AiTopicClient.PostCallInterestCandidatesResult result() {
         return new AiTopicClient.PostCallInterestCandidatesResult(
                 "be-request-1",
-                "post-call-interest-v1",
-                "post-call-interest-score-v1",
+                "post-call-interest-v2",
+                "post-call-interest-score-v2",
                 0,
                 0,
                 0,

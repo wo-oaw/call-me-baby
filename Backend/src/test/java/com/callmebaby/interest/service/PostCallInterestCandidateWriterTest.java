@@ -169,7 +169,7 @@ class PostCallInterestCandidateWriterTest {
                 name,
                 "생명·자연·과학",
                 new BigDecimal(score),
-                "post-call-interest-score-v1",
+                "post-call-interest-score-v2",
                 1,
                 List.of("PARENT_CONTINUE")
         );

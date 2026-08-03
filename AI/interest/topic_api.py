@@ -37,7 +37,7 @@ logger = logging.getLogger("uvicorn.error.callmebaby.interest")
 
 
 def _log(level: int, event: str, **fields: Any) -> None:
-    """STT 원문 없이 운영 도구가 읽을 수 있는 JSON 로그 생성"""
+    """운영 도구용 JSON 로그 생성"""
     logger.log(
         level,
         json.dumps(
@@ -46,6 +46,65 @@ def _log(level: int, event: str, **fields: Any) -> None:
             separators=(",", ":"),
         ),
     )
+
+
+def _similarity_band(similarity: Any) -> str:
+    """의미 유사도 구간 분류"""
+    if not isinstance(similarity, (int, float)):
+        return "NONE"
+    if similarity >= 0.70:
+        return "HIGH"
+    if similarity >= 0.60:
+        return "MEDIUM"
+    return "LOW"
+
+
+def _topic_log_fields(topic: dict[str, Any]) -> dict[str, Any]:
+    """실시간 토픽 진단 필드 구성"""
+    evidence = topic.get("evidence", {})
+    cooldown = topic.get("cooldown", {})
+    similarity = evidence.get("semanticSimilarity")
+    match_types = topic.get("matchTypes", [])
+    return {
+        "topicKey": topic.get("topicKey"),
+        "topicName": topic.get("topicName"),
+        "matchTypes": match_types,
+        "directMatch": bool(
+            {"DIRECT", "CONTEXT_REQUIRED"} & set(match_types)
+        ),
+        "semanticSimilarity": similarity,
+        "semanticSimilarityBand": _similarity_band(similarity),
+        "top1Similarity": evidence.get("top1Similarity"),
+        "top2Similarity": evidence.get("top2Similarity"),
+        "top1Top2Margin": evidence.get("top1Top2Margin"),
+        "accumulatedUtteranceCount": evidence.get(
+            "accumulatedUtteranceCount"
+        ),
+        "eligible": bool(topic.get("realtimePromptEligible")),
+        "eligibilityReason": topic.get("realtimeEligibilityReason"),
+        "cooldownRemainingSeconds": cooldown.get("remainingSeconds"),
+        "relationToActive": topic.get("relationToActive"),
+        "preference": topic.get("preference"),
+    }
+
+
+def _candidate_log_fields(candidate: dict[str, Any]) -> dict[str, Any]:
+    """통화 후 관심사 진단 필드 구성"""
+    return {
+        "topicKey": candidate.get("topicKey"),
+        "rank": candidate.get("rank"),
+        "utteranceCount": candidate.get("utteranceCount"),
+        "matchTypes": candidate.get("matchTypes"),
+        "directMatch": candidate.get("directMatch"),
+        "maxSemanticSimilarity": candidate.get("maxSemanticSimilarity"),
+        "semanticSimilarityBand": candidate.get("semanticSimilarityBand"),
+        "preferenceCounts": candidate.get("preferenceCounts"),
+        "realtimeDecisionCounts": candidate.get("realtimeDecisionCounts"),
+        "eligibleReasons": candidate.get("eligibleReasons"),
+        "scoreBreakdown": candidate.get("scoreBreakdown"),
+        "score": candidate.get("score"),
+        "evidence": candidate.get("evidence"),
+    }
 
 
 class TopicSessionService(Protocol):
@@ -358,12 +417,14 @@ def create_app(
 
     @router.post("/events")
     def analyze_event(request: AnalyzeEventRequest) -> dict[str, Any]:
+        started_at = perf_counter()
         event = request.event.model_dump(by_alias=True)
         active_interests = [
             interest.model_dump(by_alias=True, exclude_none=True)
             for interest in request.active_interests
         ]
         result = service.process_event(event, active_interests)
+        analysis_ms = round((perf_counter() - started_at) * 1000, 2)
         topics = result.get("analysis", {}).get("topics", [])
         _log(
             logging.INFO,
@@ -371,13 +432,21 @@ def create_app(
             callRoomId=request.event.call_room_id,
             childId=request.event.child_id,
             eventId=request.event.event_id,
+            utteranceIndex=request.event.utterance_index,
+            text=request.event.text,
             duplicateEvent=bool(result.get("duplicateEvent")),
+            analysisMs=analysis_ms,
             topicCount=len(topics),
             eligibleTopicCount=sum(
                 bool(topic.get("realtimePromptEligible"))
                 for topic in topics
                 if isinstance(topic, dict)
             ),
+            topics=[
+                _topic_log_fields(topic)
+                for topic in topics
+                if isinstance(topic, dict)
+            ],
         )
         return _success(result)
 
@@ -467,6 +536,12 @@ def create_app(
             candidateCount=result.get("candidateCount"),
             excludedTopicCount=result.get("excludedTopicCount"),
             exclusionReasonCounts=result.get("exclusionReasonCounts"),
+            candidates=[
+                _candidate_log_fields(candidate)
+                for candidate in result.get("candidates", [])
+                if isinstance(candidate, dict)
+            ],
+            excludedTopics=result.get("excludedTopics"),
         )
         return _success(result)
 
@@ -495,7 +570,7 @@ def create_default_app() -> FastAPI:
     redis_url = os.getenv("AI_REDIS_URL", "redis://localhost:6379/0")
     internal_api_key = os.getenv("AI_INTERNAL_API_KEY", "")
     ttl_seconds = int(os.getenv("AI_TOPIC_SESSION_TTL_SECONDS", "7200"))
-    cooldown_seconds = float(os.getenv("AI_TOPIC_COOLDOWN_SECONDS", "120"))
+    cooldown_seconds = float(os.getenv("AI_TOPIC_COOLDOWN_SECONDS", "60"))
     model_device = os.getenv("AI_MODEL_DEVICE", "cpu")
     enable_docs = os.getenv("AI_ENABLE_DOCS", "false").lower() == "true"
     log_level = os.getenv("AI_LOG_LEVEL", "INFO").upper()

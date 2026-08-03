@@ -103,9 +103,9 @@ class TopicApiTest(unittest.TestCase):
         self.assertEqual(401, response.status_code)
         self.assertFalse(response.json()["success"])
 
-    def test_final_child_event_is_validated_and_forwarded(self) -> None:
+    def test_final_child_event_is_validated_forwarded_and_logged(self) -> None:
         body = valid_event_body()
-        body["event"]["text"] = "로그에 남으면 안 되는 민감한 발화"
+        body["event"]["text"] = "개발 검증용 공룡 발화"
         with self.assertLogs(
             "uvicorn.error.callmebaby.interest",
             level="INFO",
@@ -125,7 +125,8 @@ class TopicApiTest(unittest.TestCase):
         )
         logs = "\n".join(captured.output)
         self.assertIn("topic_event_processed", logs)
-        self.assertNotIn("로그에 남으면 안 되는 민감한 발화", logs)
+        self.assertIn("개발 검증용 공룡 발화", logs)
+        self.assertIn('"analysisMs":', logs)
         self.assertTrue(response.headers["X-Request-Id"].startswith("ai-"))
 
     def test_parent_or_partial_stt_is_rejected_without_echoing_text(self) -> None:

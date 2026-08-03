@@ -8,8 +8,11 @@ from copy import deepcopy
 from typing import Any
 
 
-POLICY_VERSION = "post-call-interest-v1"
-SCORE_VERSION = "post-call-interest-score-v1"
+POLICY_VERSION = "post-call-interest-v2"
+SCORE_VERSION = "post-call-interest-score-v2"
+
+SEMANTIC_MIN_SIMILARITY = 0.60
+SINGLE_MENTION_SEMANTIC_MIN_SIMILARITY = 0.70
 
 SAME_AS_ACTIVE = "SAME_AS_ACTIVE"
 RELATED_TO_ACTIVE = "RELATED_TO_ACTIVE"
@@ -33,7 +36,7 @@ class PostCallInterestAnalyzer:
         prompts = self._mapping(state.get("prompts", {}), "prompts")
 
         candidates: list[dict[str, Any]] = []
-        excluded_topics: list[dict[str, str]] = []
+        excluded_topics: list[dict[str, Any]] = []
 
         for topic_key in sorted(topics):
             raw_topic = self._mapping(topics[topic_key], "topic")
@@ -50,11 +53,26 @@ class PostCallInterestAnalyzer:
                         "topicKey": topic["topicKey"],
                         "catalogInterestName": topic["catalogInterestName"],
                         "reason": exclusion_reason,
+                        "utteranceCount": topic["utteranceCount"],
+                        "matchTypes": topic["matchTypes"],
+                        "directMatch": topic["directMatch"],
+                        "maxSemanticSimilarity": topic[
+                            "maxSemanticSimilarity"
+                        ],
+                        "semanticSimilarityBand": topic[
+                            "semanticSimilarityBand"
+                        ],
+                        "preferenceCounts": topic["preferenceCounts"],
+                        "realtimeDecisionCounts": topic[
+                            "realtimeDecisionCounts"
+                        ],
+                        "evidence": topic["evidence"],
                     }
                 )
                 continue
 
             topic["eligibleReasons"] = self._eligible_reasons(topic)
+            topic["scoreBreakdown"] = self._score_breakdown(topic)
             topic["score"] = self._score(topic)
             topic["scoreVersion"] = SCORE_VERSION
             candidates.append(topic)
@@ -130,6 +148,12 @@ class PostCallInterestAnalyzer:
                 if isinstance(alias, str) and alias.strip()
             }
         )
+        match_types = sorted(
+            str(value) for value in topic.get("matchTypes", [])
+        )
+        max_similarity = self._optional_score(
+            topic.get("maxSemanticSimilarity")
+        )
 
         return {
             "topicKey": topic_key,
@@ -153,12 +177,14 @@ class PostCallInterestAnalyzer:
                 value: decision_counts.get(value, 0)
                 for value in (CONTINUE, SKIP, NONE)
             },
-            "matchTypes": sorted(
-                str(value) for value in topic.get("matchTypes", [])
+            "matchTypes": match_types,
+            "directMatch": bool(
+                {"DIRECT", "CONTEXT_REQUIRED"} & set(match_types)
             ),
             "matchedAliases": matched_aliases,
-            "maxSemanticSimilarity": self._optional_score(
-                topic.get("maxSemanticSimilarity")
+            "maxSemanticSimilarity": max_similarity,
+            "semanticSimilarityBand": self._semantic_similarity_band(
+                max_similarity
             ),
             "evidenceEventIds": [item["eventId"] for item in evidence],
             "evidenceUtteranceIndexes": sorted(
@@ -222,7 +248,6 @@ class PostCallInterestAnalyzer:
     @staticmethod
     def _exclusion_reason(topic: Mapping[str, Any]) -> str | None:
         preference = topic["preferenceCounts"]
-        decisions = topic["realtimeDecisionCounts"]
         if topic["relationToActive"] == SAME_AS_ACTIVE:
             return "SAME_AS_ACTIVE"
         if preference["CONFLICT"] > 0 or (
@@ -232,16 +257,36 @@ class PostCallInterestAnalyzer:
         if preference["NEGATIVE"] > 0 and preference["POSITIVE"] == 0:
             return "EXPLICIT_NEGATIVE_ONLY"
 
-        has_continue = decisions[CONTINUE] > 0
-        has_positive = preference["POSITIVE"] > 0
-        has_repetition = topic["utteranceCount"] >= 2
-        if not (has_continue or has_positive or has_repetition):
-            return "SKIP_ONLY" if decisions[SKIP] > 0 else "INSUFFICIENT_EVIDENCE"
-        return None
+        if topic["directMatch"]:
+            return None
+        similarity = topic.get("maxSemanticSimilarity")
+        if not isinstance(similarity, (int, float)):
+            return "INSUFFICIENT_TOPIC_EVIDENCE"
+        if similarity >= SINGLE_MENTION_SEMANTIC_MIN_SIMILARITY:
+            return None
+        if (
+            similarity >= SEMANTIC_MIN_SIMILARITY
+            and topic["utteranceCount"] >= 2
+        ):
+            return None
+        if similarity >= SEMANTIC_MIN_SIMILARITY:
+            return "SEMANTIC_REPETITION_REQUIRED"
+        return "LOW_SEMANTIC_CONFIDENCE"
 
     @staticmethod
     def _eligible_reasons(topic: Mapping[str, Any]) -> list[str]:
         reasons: list[str] = []
+        if topic["directMatch"]:
+            reasons.append("DIRECT_MATCH")
+        similarity = topic.get("maxSemanticSimilarity")
+        if isinstance(similarity, (int, float)):
+            if similarity >= SINGLE_MENTION_SEMANTIC_MIN_SIMILARITY:
+                reasons.append("HIGH_SEMANTIC_SIMILARITY")
+            elif (
+                similarity >= SEMANTIC_MIN_SIMILARITY
+                and topic["utteranceCount"] >= 2
+            ):
+                reasons.append("REPEATED_SEMANTIC_MATCH")
         if topic["realtimeDecisionCounts"][CONTINUE] > 0:
             reasons.append("PARENT_CONTINUE")
         if topic["preferenceCounts"]["POSITIVE"] > 0:
@@ -250,27 +295,54 @@ class PostCallInterestAnalyzer:
             reasons.append("REPEATED_UTTERANCES")
         if topic["relationToActive"] == RELATED_TO_ACTIVE:
             reasons.append("RELATED_TO_ACTIVE")
-        if topic["realtimeDecisionCounts"][SKIP] > 0:
-            reasons.append("PARENT_SKIP_PENALTY")
         return reasons
 
     @staticmethod
-    def _score(topic: Mapping[str, Any]) -> float:
-        score = 0.0
+    def _score_breakdown(topic: Mapping[str, Any]) -> dict[str, float]:
+        """관심사 점수 구성 계산"""
+        breakdown = {
+            "parentContinue": 0.0,
+            "explicitPositive": 0.0,
+            "repetition": 0.0,
+            "relatedToActive": 0.0,
+            "semanticSimilarity": 0.0,
+            "parentSkip": 0.0,
+        }
         if topic["realtimeDecisionCounts"][CONTINUE] > 0:
-            score += 0.30
+            breakdown["parentContinue"] = 0.05
         if topic["preferenceCounts"]["POSITIVE"] > 0:
-            score += 0.35
+            breakdown["explicitPositive"] = 0.10
         if topic["utteranceCount"] >= 2:
-            score += 0.25 + min(0.10, (topic["utteranceCount"] - 2) * 0.05)
+            breakdown["repetition"] = 0.25 + min(
+                0.10,
+                (topic["utteranceCount"] - 2) * 0.05,
+            )
         if topic["relationToActive"] == RELATED_TO_ACTIVE:
-            score += 0.05
+            breakdown["relatedToActive"] = 0.05
         similarity = topic.get("maxSemanticSimilarity")
         if isinstance(similarity, (int, float)):
-            score += max(0.0, min(1.0, float(similarity))) * 0.05
-        if topic["realtimeDecisionCounts"][SKIP] > 0:
-            score -= 0.15
+            breakdown["semanticSimilarity"] = round(
+                max(0.0, min(1.0, float(similarity))) * 0.05,
+                4,
+            )
+        return breakdown
+
+    @classmethod
+    def _score(cls, topic: Mapping[str, Any]) -> float:
+        """관심사 최종 점수 계산"""
+        score = sum(cls._score_breakdown(topic).values())
         return round(max(0.0, min(1.0, score)), 4)
+
+    @staticmethod
+    def _semantic_similarity_band(value: float | None) -> str:
+        """의미 유사도 구간 분류"""
+        if value is None:
+            return "NONE"
+        if value >= SINGLE_MENTION_SEMANTIC_MIN_SIMILARITY:
+            return "HIGH"
+        if value >= SEMANTIC_MIN_SIMILARITY:
+            return "MEDIUM"
+        return "LOW"
 
     @staticmethod
     def _mapping(value: Any, field_name: str) -> Mapping[str, Any]:
