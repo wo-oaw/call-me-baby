@@ -1402,7 +1402,7 @@ export const DrawingBoard = forwardRef<DrawingBoardHandle, DrawingBoardProps>(
                     title={saveStatus === "saving" ? "그림 저장 중" : "그림 저장"}
                     type="button"
                   >
-                    <img alt="" height={20} src={saveIcon} width={20} />
+                    <img alt="" src={saveIcon} />
                   </button>
                 )}
               </div>
@@ -1525,7 +1525,7 @@ function ToolButton({
       title={label}
       type="button"
     >
-      <img alt="" height={20} src={icon} width={20} />
+      <img alt="" src={icon} />
     </button>
   );
 }

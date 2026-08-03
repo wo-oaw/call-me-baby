@@ -295,6 +295,11 @@
   opacity: 0.6;
 }
 
+.device-toggle-icon .microphone-level-icon {
+  width: 18px;
+  height: 22px;
+}
+
 .device-toggle-icon img[src*="camera"] {
   width: 21px;
   height: 15px;

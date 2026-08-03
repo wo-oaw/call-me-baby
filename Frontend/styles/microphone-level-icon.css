@@ -1,0 +1,45 @@
+.microphone-level-icon {
+  --microphone-level: 0;
+  width: 28px;
+  height: 35px;
+  position: relative;
+  display: block;
+  flex: 0 0 auto;
+  overflow: hidden;
+}
+
+.microphone-level-icon-base,
+.microphone-level-icon-fill {
+  width: 100%;
+  height: 100%;
+  position: absolute;
+  inset: 0;
+  display: block;
+}
+
+.microphone-level-icon-base {
+  object-fit: contain;
+}
+
+.microphone-level-icon-fill {
+  background: #20b26b;
+  transform: scaleY(var(--microphone-level));
+  transform-origin: center bottom;
+  transition-property: transform;
+  transition-duration: 90ms;
+  transition-timing-function: cubic-bezier(0.2, 0, 0, 1);
+  -webkit-mask-image: var(--microphone-mask);
+  mask-image: var(--microphone-mask);
+  -webkit-mask-position: center;
+  mask-position: center;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-size: contain;
+  mask-size: contain;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .microphone-level-icon-fill {
+    transition-duration: 0ms;
+  }
+}

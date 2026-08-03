@@ -502,7 +502,7 @@
   transition-timing-function: cubic-bezier(.2, 0, 0, 1);
 }
 
-.call-waiting-video-controls .call-control-icon > img.is-microphone-icon {
+.call-waiting-video-controls .call-control-icon > .microphone-level-icon.is-microphone-icon {
   width: min(32px, 1.6667vw, 2.963vh);
   height: min(40px, 2.0833vw, 3.7037vh);
 }
@@ -520,6 +520,11 @@
 }
 
 .call-waiting-video-controls .call-control-button.is-off .call-control-icon > img {
+  opacity: .92;
+  filter: brightness(0) invert(1);
+}
+
+.call-waiting-video-controls .call-control-button.is-off .microphone-level-icon-base {
   opacity: .92;
   filter: brightness(0) invert(1);
 }
@@ -927,7 +932,7 @@
     min-height: 56px;
   }
 
-  .call-waiting-video-controls .call-control-icon > img.is-microphone-icon {
+  .call-waiting-video-controls .call-control-icon > .microphone-level-icon.is-microphone-icon {
     width: 26px;
     height: 33px;
   }
