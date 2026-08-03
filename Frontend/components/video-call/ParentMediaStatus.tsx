@@ -29,6 +29,7 @@ export function MediaStatusBadge({
     enabled && kind === "microphone",
     isLocal,
   );
+  const isSpeaking = microphoneLevel > 0;
   const microphoneStyle = {
     "--call-microphone-level": microphoneLevel,
     "--call-microphone-mask": `url("${microphoneIcon}")`,
@@ -37,7 +38,7 @@ export function MediaStatusBadge({
   return (
     <span
       aria-label={`${label} ${enabled ? "켜짐" : "꺼짐"}`}
-      className={`call-media-status-badge is-${kind}${enabled ? " is-on" : " is-off"}${className ? ` ${className}` : ""}`}
+      className={`call-media-status-badge is-${kind}${enabled ? " is-on" : " is-off"}${isSpeaking ? " is-speaking" : ""}${className ? ` ${className}` : ""}`}
       role="status"
     >
       {kind === "microphone" ? (
