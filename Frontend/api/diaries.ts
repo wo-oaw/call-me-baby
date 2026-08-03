@@ -293,7 +293,7 @@ export async function deleteDiary(
 
 export async function requestDiaryGeneration(
   callRoomId: number,
-  memoContent: string,
+  memoContent?: string | null,
   signal?: AbortSignal,
 ): Promise<DiaryGenerationResult> {
   return parseDiaryGenerationResult(
@@ -301,7 +301,10 @@ export async function requestDiaryGeneration(
       `/api/call-rooms/${callRoomId}/diary-generation`,
       {
         method: "POST",
-        body: JSON.stringify({ memoContent }),
+        body:
+          memoContent == null
+            ? undefined
+            : JSON.stringify({ memoContent }),
       },
       signal,
     ),
