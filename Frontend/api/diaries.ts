@@ -340,3 +340,14 @@ export async function saveDiaryMemo(
     ),
   );
 }
+
+export async function deleteDiaryMemo(
+  diaryId: number,
+  signal?: AbortSignal,
+): Promise<void> {
+  await diaryRequest(
+    `/api/diaries/${diaryId}/memo`,
+    { method: "DELETE" },
+    signal,
+  );
+}

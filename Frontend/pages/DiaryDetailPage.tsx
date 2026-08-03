@@ -2,9 +2,11 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import {
   deleteDiary,
+  deleteDiaryMemo,
   DiaryApiError,
   getDiaryDetail,
   regenerateDiaryBody,
+  saveDiaryMemo,
   type DiaryDetail,
 } from "../api/diaries";
 import { useAuth } from "../auth/AuthContext";
@@ -55,6 +57,10 @@ export function DiaryDetailPage() {
   const [isRegenerateConfirmOpen, setIsRegenerateConfirmOpen] = useState(false);
   const [isRegenerating, setIsRegenerating] = useState(false);
   const [regenerateError, setRegenerateError] = useState<string | null>(null);
+  const [memoDraft, setMemoDraft] = useState("");
+  const [isSavingMemo, setIsSavingMemo] = useState(false);
+  const [memoSaveError, setMemoSaveError] = useState<string | null>(null);
+  const [memoSaveMessage, setMemoSaveMessage] = useState<string | null>(null);
 
   useEffect(() => {
     if (!isValidDiaryId) {
@@ -73,6 +79,9 @@ export function DiaryDetailPage() {
     void getDiaryDetail(numericDiaryId, controller.signal)
       .then((result) => {
         setDiary(result);
+        setMemoDraft(result.memoContent ?? "");
+        setMemoSaveError(null);
+        setMemoSaveMessage(null);
         setActivePage("diary");
       })
       .catch((requestError: unknown) => {
@@ -203,6 +212,9 @@ export function DiaryDetailPage() {
 
       const refreshedDiary = await getDiaryDetail(numericDiaryId);
       setDiary(refreshedDiary);
+      setMemoDraft(refreshedDiary.memoContent ?? "");
+      setMemoSaveError(null);
+      setMemoSaveMessage(null);
       setActivePage("diary");
       setIsRegenerateConfirmOpen(false);
     } catch (requestError) {
@@ -220,6 +232,55 @@ export function DiaryDetailPage() {
       }
     } finally {
       setIsRegenerating(false);
+    }
+  };
+
+  const updateMemo = async () => {
+    if (!isValidDiaryId || !diary || isSavingMemo) return;
+
+    const savedMemo = diary.memoContent ?? "";
+    if (memoDraft === savedMemo) return;
+
+    setIsSavingMemo(true);
+    setMemoSaveError(null);
+    setMemoSaveMessage(null);
+
+    try {
+      let updatedMemo: string | null;
+
+      if (memoDraft.trim().length === 0) {
+        await deleteDiaryMemo(numericDiaryId);
+        updatedMemo = null;
+      } else {
+        const result = await saveDiaryMemo(numericDiaryId, memoDraft);
+        updatedMemo = result.memoContent;
+      }
+
+      setDiary((current) =>
+        current
+          ? {
+              ...current,
+              memoContent: updatedMemo,
+              hasMemo: Boolean(updatedMemo?.trim()),
+            }
+          : current,
+      );
+      setMemoDraft(updatedMemo ?? "");
+      setMemoSaveMessage("메모를 수정했어요.");
+    } catch (requestError) {
+      setMemoSaveError(
+        requestError instanceof Error
+          ? requestError.message
+          : "메모를 수정하지 못했어요. 다시 시도해 주세요.",
+      );
+      if (
+        requestError instanceof DiaryApiError &&
+        requestError.status === 401
+      ) {
+        void reloadUser();
+      }
+    } finally {
+      setIsSavingMemo(false);
     }
   };
 
@@ -257,8 +318,8 @@ export function DiaryDetailPage() {
   }
 
   const story = diaryBody(diary.body);
-  const memo = diary.memoContent?.trim() ?? "";
-  const hasMemo = Boolean(memo);
+  const savedMemo = diary.memoContent ?? "";
+  const isMemoDirty = memoDraft !== savedMemo;
   const canRegenerateStory =
     diary.diaryStatus === "COMPLETED" || diary.diaryStatus === "CONFIRMED";
   const manuscriptCells = createManuscriptCells(story);
@@ -303,20 +364,18 @@ export function DiaryDetailPage() {
       </header>
 
       <article className="diary-detail-book-new">
-        {hasMemo && (
-          <button
-            type="button"
-            className={`diary-memo-index ${activePage === "memo" ? "is-active" : ""}`}
-            aria-controls="diary-writing-page"
-            aria-expanded={activePage === "memo"}
-            onClick={() =>
-              setActivePage((current) =>
-                current === "memo" ? "diary" : "memo")}
-          >
-            <span aria-hidden="true">♥</span>
-            메모
-          </button>
-        )}
+        <button
+          type="button"
+          className={`diary-memo-index ${activePage === "memo" ? "is-active" : ""}`}
+          aria-controls="diary-writing-page"
+          aria-expanded={activePage === "memo"}
+          onClick={() =>
+            setActivePage((current) =>
+              current === "memo" ? "diary" : "memo")}
+        >
+          <span aria-hidden="true">♥</span>
+          메모
+        </button>
 
         <section className="diary-detail-art-side">
           <div className="diary-detail-polaroid">
@@ -343,13 +402,49 @@ export function DiaryDetailPage() {
                   src="/images/parent-memo-note.png"
                   alt=""
                   aria-hidden="true"
+                  width={541}
+                  height={461}
                 />
-                <div className="diary-memo-writing">
-                  <span className="diary-page-label">부모님이 남긴 메모</span>
-                  <p className={memo ? "" : "is-empty"}>
-                    {memo || "아직 남겨진 메모가 없어요."}
-                  </p>
-                </div>
+                <form
+                  className="diary-memo-writing"
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    void updateMemo();
+                  }}
+                >
+                  <label className="diary-page-label" htmlFor="diary-memo-content">
+                    부모님이 남긴 메모
+                  </label>
+                  <textarea
+                    id="diary-memo-content"
+                    name="memoContent"
+                    value={memoDraft}
+                    maxLength={5000}
+                    placeholder="오늘의 기억을 남겨 주세요…"
+                    autoComplete="off"
+                    onChange={(event) => {
+                      setMemoDraft(event.target.value);
+                      setMemoSaveError(null);
+                      setMemoSaveMessage(null);
+                    }}
+                  />
+                  <div className="diary-memo-controls">
+                    <button
+                      type="submit"
+                      className="diary-memo-save"
+                      disabled={!isMemoDirty || isSavingMemo}
+                    >
+                      {isSavingMemo ? "수정 중…" : "수정하기"}
+                    </button>
+                    <p
+                      className={memoSaveError ? "is-error" : ""}
+                      role={memoSaveError ? "alert" : "status"}
+                      aria-live="polite"
+                    >
+                      {memoSaveError ?? memoSaveMessage}
+                    </p>
+                  </div>
+                </form>
               </div>
             ) : (
               <div className="diary-story-content">

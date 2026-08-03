@@ -38,7 +38,7 @@ export function RemoteVideo({ label, profileImage = null }: RemoteVideoProps) {
   return (
     <div className="livekit-video-surface" data-livekit-video-slot="remote">
       {cameraOn ? (
-        <VideoTrack trackRef={remoteCamera} />
+        <VideoTrack className="camera-video--mirrored" trackRef={remoteCamera} />
       ) : (
         <CameraOffPlaceholder label={label} profileImage={profileImage} />
       )}
