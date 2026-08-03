@@ -43,6 +43,10 @@ import {
   createDefaultAnimalFaceFilterSettings,
   type AnimalFaceFilterSettingsMap,
 } from "./AnimalFaceFilter";
+import {
+  PERF_MEASUREMENT_ENABLED,
+  registerFaceInferenceInterval,
+} from "./performanceMeasurement";
 
 export type StickerTarget = "child" | "parent";
 export type FaceAnchor =
@@ -903,6 +907,9 @@ export function StickerLayer({
     const faceInferenceInterval = coarsePointer
       ? FACE_INFERENCE_INTERVAL_MS.coarse
       : FACE_INFERENCE_INTERVAL_MS.fine;
+    if (PERF_MEASUREMENT_ENABLED) {
+      registerFaceInferenceInterval(faceInferenceInterval);
+    }
     const resizeObserver = typeof ResizeObserver === "undefined"
       ? null
       : new ResizeObserver(() => {

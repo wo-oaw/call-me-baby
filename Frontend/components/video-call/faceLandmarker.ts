@@ -2,6 +2,10 @@ import type {
   FaceLandmarker,
   NormalizedLandmark,
 } from "@mediapipe/tasks-vision";
+import {
+  PERF_MEASUREMENT_ENABLED,
+  recordFaceInferencePerfSample,
+} from "./performanceMeasurement";
 
 export type FaceAnchorPoint = {
   x: number;
@@ -270,8 +274,32 @@ export async function detectTrackedFace(
   const landmarker = await getFaceLandmarker();
   const timestamp = Math.max(performance.now(), lastDetectionTimestamp + 1);
   lastDetectionTimestamp = timestamp;
-  const result = landmarker.detectForVideo(video, timestamp);
+  const inferenceStartedAt = PERF_MEASUREMENT_ENABLED ? performance.now() : 0;
+  let result: ReturnType<FaceLandmarker["detectForVideo"]>;
+  try {
+    result = landmarker.detectForVideo(video, timestamp);
+  } catch (error) {
+    if (PERF_MEASUREMENT_ENABLED) {
+      recordFaceInferencePerfSample({
+        startedAt: inferenceStartedAt,
+        endedAt: performance.now(),
+        hasLandmarks: false,
+        overlay,
+        video,
+      });
+    }
+    throw error;
+  }
   const landmarks = result.faceLandmarks[0];
+  if (PERF_MEASUREMENT_ENABLED) {
+    recordFaceInferencePerfSample({
+      startedAt: inferenceStartedAt,
+      endedAt: performance.now(),
+      hasLandmarks: Boolean(landmarks),
+      overlay,
+      video,
+    });
+  }
   if (!landmarks) return null;
 
   const leftEye = averageLandmarks(landmarks, [33, 133, 468]);

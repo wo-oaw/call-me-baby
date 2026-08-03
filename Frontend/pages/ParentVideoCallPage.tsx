@@ -47,6 +47,8 @@ import { MediaStatusBadge } from "../components/video-call/ParentMediaStatus";
 import { PostCallFlow } from "../components/video-call/PostCallFlow";
 import { RemoteVideo } from "../components/video-call/RemoteVideo";
 import { playStickerEffectSound } from "../components/video-call/StickerEffectVisual";
+import { PerformanceMeasurementPanel } from "../components/video-call/PerformanceMeasurementPanel";
+import { PERF_MEASUREMENT_ENABLED } from "../components/video-call/performanceMeasurement";
 import {
   CALL_LIFECYCLE_DATA_TOPIC,
   createCallEndedPayload,
@@ -920,6 +922,7 @@ export function ParentVideoCallExperience({
       data-viewer-role={viewerRole}
     >
       <div aria-live="polite" className="sr-only">{announcement}</div>
+      {PERF_MEASUREMENT_ENABLED && <PerformanceMeasurementPanel />}
       {savedDrawing && (
         <div className="sr-only">
           그림일기 #{savedDrawing.diaryId} 저장 완료
