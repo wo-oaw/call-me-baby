@@ -1,4 +1,4 @@
-"""Manage one LiveKit STT Agent process per call room."""
+"""통화방별 LiveKit STT Agent 프로세스 관리"""
 
 from __future__ import annotations
 
@@ -75,6 +75,21 @@ class ManagedAgent(BaseModel):
     started_at_epoch_seconds: float = Field(alias="startedAtEpochSeconds")
 
 
+class AgentIdentityConflictError(Exception):
+    """통화방 Agent의 아이 식별자 충돌"""
+
+    def __init__(
+        self,
+        call_room_id: int,
+        running_child_id: int,
+        requested_child_id: int,
+    ) -> None:
+        super().__init__("call room already has an agent for another child")
+        self.call_room_id = call_room_id
+        self.running_child_id = running_child_id
+        self.requested_child_id = requested_child_id
+
+
 class AgentProcessManager:
     def __init__(self, settings: SttAgentManagerSettings) -> None:
         self._settings = settings
@@ -87,6 +102,12 @@ class AgentProcessManager:
             if existing is not None:
                 child_id, started_at, process = existing
                 if process.returncode is None:
+                    if child_id != request.child_id:
+                        raise AgentIdentityConflictError(
+                            request.call_room_id,
+                            child_id,
+                            request.child_id,
+                        )
                     return {
                         "callRoomId": request.call_room_id,
                         "childId": child_id,
@@ -147,25 +168,30 @@ class AgentProcessManager:
         return {"callRoomId": call_room_id, "childId": child_id, "stopped": True}
 
     async def stop_all(self) -> None:
+        """전체 Agent 병렬 종료"""
         async with self._lock:
             items = list(self._agents.items())
             self._agents.clear()
-        for call_room_id, (_child_id, _started_at, process) in items:
-            await self._terminate(call_room_id, process)
+        await asyncio.gather(
+            *(
+                self._terminate(call_room_id, process)
+                for call_room_id, (_child_id, _started_at, process) in items
+            )
+        )
 
-    def list_agents(self) -> list[ManagedAgent]:
-        active: list[ManagedAgent] = []
-        for call_room_id, (child_id, started_at, process) in self._agents.items():
-            if process.returncode is None:
-                active.append(
-                    ManagedAgent(
-                        callRoomId=call_room_id,
-                        childId=child_id,
-                        pid=process.pid or -1,
-                        startedAtEpochSeconds=started_at,
-                    )
+    async def list_agents(self) -> list[ManagedAgent]:
+        """실행 중 Agent 목록 조회"""
+        async with self._lock:
+            return [
+                ManagedAgent(
+                    callRoomId=call_room_id,
+                    childId=child_id,
+                    pid=process.pid or -1,
+                    startedAtEpochSeconds=started_at,
                 )
-        return active
+                for call_room_id, (child_id, started_at, process) in self._agents.items()
+                if process.returncode is None
+            ]
 
     async def _watch(
         self,
@@ -244,12 +270,13 @@ def create_app(settings: SttAgentManagerSettings) -> FastAPI:
         return _success({"status": "UP"})
 
     @app.get("/health/ready")
-    def readiness() -> dict[str, Any]:
-        return _success({"status": "UP", "activeAgents": len(manager.list_agents())})
+    async def readiness() -> dict[str, Any]:
+        return _success({"status": "UP", "activeAgents": len(await manager.list_agents())})
 
     @app.get("/internal/stt-agents", dependencies=[Depends(auth)])
-    def list_agents() -> dict[str, Any]:
-        return _success({"items": [agent.model_dump(by_alias=True) for agent in manager.list_agents()]})
+    async def list_agents() -> dict[str, Any]:
+        agents = await manager.list_agents()
+        return _success({"items": [agent.model_dump(by_alias=True) for agent in agents]})
 
     @app.post("/internal/stt-agents", dependencies=[Depends(auth)])
     async def start_agent(request: StartAgentRequest) -> dict[str, Any]:
@@ -267,6 +294,25 @@ def create_app(settings: SttAgentManagerSettings) -> FastAPI:
         return JSONResponse(
             status_code=error.status_code,
             content=_error(code, str(error.detail)),
+        )
+
+    @app.exception_handler(AgentIdentityConflictError)
+    async def agent_identity_conflict(
+        _request: Any,
+        error: AgentIdentityConflictError,
+    ) -> JSONResponse:
+        logger.warning(
+            "STT Agent child mismatch call_room_id=%s running_child_id=%s requested_child_id=%s",
+            error.call_room_id,
+            error.running_child_id,
+            error.requested_child_id,
+        )
+        return JSONResponse(
+            status_code=409,
+            content=_error(
+                "STT_AGENT_CHILD_MISMATCH",
+                "call room already has an agent for another child",
+            ),
         )
 
     return app
