@@ -2046,9 +2046,10 @@
   grid-template-columns: none;
   grid-auto-flow: column;
   grid-auto-columns: 64px;
-  justify-content: start;
+  align-content: center;
+  justify-content: safe center;
   gap: 8px;
-  padding: 8px 8px 14px;
+  padding: 8px 12px;
   scroll-snap-type: x proximity;
 }
 
