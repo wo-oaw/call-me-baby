@@ -24,7 +24,6 @@ import java.io.IOException;
 @Configuration
 public class SecurityConfig {
     private final ObjectMapper objectMapper;
-    private final boolean liveKitVerificationEnabled;
     private final boolean h2ConsoleEnabled;
     private final String csrfCookieDomain;
     private final boolean csrfCookieSecure;
@@ -32,14 +31,12 @@ public class SecurityConfig {
 
     public SecurityConfig(
             ObjectMapper objectMapper,
-            @Value("${app.livekit.verification-enabled:false}") boolean liveKitVerificationEnabled,
             @Value("${app.h2-console.enabled:false}") boolean h2ConsoleEnabled,
             @Value("${app.security.csrf-cookie-domain:}") String csrfCookieDomain,
             @Value("${app.security.csrf-cookie-secure:false}") boolean csrfCookieSecure,
             @Value("${app.security.csrf-cookie-same-site:Lax}") String csrfCookieSameSite
     ) {
         this.objectMapper = objectMapper;
-        this.liveKitVerificationEnabled = liveKitVerificationEnabled;
         this.h2ConsoleEnabled = h2ConsoleEnabled;
         this.csrfCookieDomain = csrfCookieDomain;
         this.csrfCookieSecure = csrfCookieSecure;
@@ -115,18 +112,6 @@ public class SecurityConfig {
 
                     if (h2ConsoleEnabled) {
                         authorize.requestMatchers("/h2-console/**").permitAll();
-                    }
-
-                    if (liveKitVerificationEnabled) {
-                        authorize.requestMatchers(
-                                "/livekit-test.html",
-                                "/api/livekit/test-token"
-                        ).permitAll();
-                    } else {
-                        authorize.requestMatchers(
-                                "/livekit-test.html",
-                                "/api/livekit/test-token"
-                        ).denyAll();
                     }
 
                     authorize.anyRequest().authenticated();
