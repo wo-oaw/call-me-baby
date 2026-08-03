@@ -10,7 +10,6 @@ import org.springframework.stereotype.Component;
 public class CallRoomRedisKeyPolicy {
     public static final String CHILD_LOCK_PREFIX = "call:lock:child:";
     public static final String INVITE_PREFIX = "call:invite:";
-    public static final String ROOM_INVITE_PREFIX = "call:invite-room:";
     public static final String GUEST_SESSION_PREFIX = "call:guest-session:";
     public static final String CANVAS_PREFIX = "call:canvas:";
     public static final String SUGGESTIONS_PREFIX = "call:suggestions:";
@@ -29,10 +28,6 @@ public class CallRoomRedisKeyPolicy {
 
     public String inviteKey(String inviteToken) {
         return INVITE_PREFIX + requireToken("inviteToken", inviteToken);
-    }
-
-    public String roomInviteKey(Integer callRoomId) {
-        return ROOM_INVITE_PREFIX + requirePositive("callRoomId", callRoomId);
     }
 
     public String guestSessionKey(String guestSessionToken) {
