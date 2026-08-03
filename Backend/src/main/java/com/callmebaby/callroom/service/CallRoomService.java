@@ -232,9 +232,13 @@ public class CallRoomService {
             throw new BusinessException(ErrorCode.INVALID_STATUS_TRANSITION);
         }
 
+        boolean startedByChildJoin = callRoom.getRoomStatus() == RoomStatus.WAITING;
         Instant joinedAt = now();
         callRoom.activate(joinedAt);
         callRoomRepository.save(callRoom);
+        if (startedByChildJoin) {
+            publishCallRoomActivated(callRoom, CallRoomActivatedEvent.StartSource.CHILD_JOIN_REQUEST);
+        }
 
         String guestSessionToken = generateToken();
         Instant expiresAt = joinedAt.plus(properties.guestSessionTtl());
@@ -391,6 +395,7 @@ public class CallRoomService {
         if (callRoom.getRoomStatus() == RoomStatus.WAITING) {
             callRoom.activate(now());
             callRoomRepository.save(callRoom);
+            publishCallRoomActivated(callRoom, CallRoomActivatedEvent.StartSource.LIVEKIT_WEBHOOK);
         }
         redisService.markParticipantJoined(callRoomId, participantIdentity);
     }
@@ -456,6 +461,14 @@ public class CallRoomService {
 
     private void publishCallRoomEnded(CallRoom callRoom, CallRoomEndedEvent.EndSource source) {
         eventPublisher.publishEvent(new CallRoomEndedEvent(
+                callRoom.getId(),
+                callRoom.getChild().getId(),
+                source
+        ));
+    }
+
+    private void publishCallRoomActivated(CallRoom callRoom, CallRoomActivatedEvent.StartSource source) {
+        eventPublisher.publishEvent(new CallRoomActivatedEvent(
                 callRoom.getId(),
                 callRoom.getChild().getId(),
                 source

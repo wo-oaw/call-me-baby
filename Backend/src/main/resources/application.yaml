@@ -76,6 +76,12 @@ app:
       read-timeout: ${AI_READ_TIMEOUT:10s}
     agent:
       internal-api-key: ${REALTIME_AGENT_INTERNAL_API_KEY:dev-realtime-agent-key}
+  stt-agent-manager:
+    enabled: ${STT_AGENT_MANAGER_ENABLED:false}
+    base-url: ${STT_AGENT_MANAGER_BASE_URL:http://localhost:8010}
+    internal-api-key: ${STT_AGENT_MANAGER_INTERNAL_API_KEY:dev-stt-agent-manager-key}
+    connect-timeout: ${STT_AGENT_MANAGER_CONNECT_TIMEOUT:2s}
+    read-timeout: ${STT_AGENT_MANAGER_READ_TIMEOUT:5s}
   diary-ai:
     enabled: ${AI_DIARY_ENABLED:false}
     base-url: ${AI_DIARY_BASE_URL:http://localhost:8002}
