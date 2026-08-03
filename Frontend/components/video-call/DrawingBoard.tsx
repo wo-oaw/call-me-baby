@@ -1290,7 +1290,7 @@ export const DrawingBoard = forwardRef<DrawingBoardHandle, DrawingBoardProps>(
 
   return (
     <div
-      className={`call-drawing-layout${conversationPetOpen ? " is-pet-open" : " is-pet-closed"}`}
+      className={`call-drawing-layout is-${viewerRole.toLowerCase()}-viewer${conversationPetOpen ? " is-pet-open" : " is-pet-closed"}`}
       hidden={hidden}
     >
       <aside aria-label="통화 참가자와 그림판 작업" className="call-drawing-sidebar">

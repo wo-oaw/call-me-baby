@@ -1348,6 +1348,49 @@
   border-radius: 14px;
 }
 
+/* The child's drawing mat keeps the 4:3 canvas untouched while turning the
+   leftover side space into a small Call Me Baby cheering corner. */
+.call-drawing-layout.is-child-viewer .call-drawing-canvas-stage {
+  position: relative;
+  isolation: isolate;
+  background:
+    radial-gradient(circle at 13% 18%, rgba(255, 255, 255, 0.86) 0 5px, transparent 6px),
+    radial-gradient(circle at 86% 78%, rgba(255, 255, 255, 0.72) 0 4px, transparent 5px),
+    linear-gradient(115deg, #ffedb6 0%, #fff8dd 39%, #eef9e9 64%, #dff4e8 100%);
+  background-size: 36px 36px, 30px 30px, auto;
+}
+
+.call-drawing-layout.is-child-viewer .call-drawing-canvas-stage::before,
+.call-drawing-layout.is-child-viewer .call-drawing-canvas-stage::after {
+  content: "";
+  width: clamp(84px, 15cqw, 190px);
+  aspect-ratio: 1;
+  position: absolute;
+  z-index: 1;
+  bottom: clamp(24px, 8cqh, 70px);
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: contain;
+  filter: drop-shadow(0 12px 14px rgba(102, 79, 38, 0.16));
+  pointer-events: none;
+}
+
+.call-drawing-layout.is-child-viewer .call-drawing-canvas-stage::before {
+  left: clamp(8px, 2cqw, 28px);
+  background-image: url("../src/assets/characters/character-01.png");
+  transform: rotate(-6deg);
+}
+
+.call-drawing-layout.is-child-viewer .call-drawing-canvas-stage::after {
+  right: clamp(8px, 2cqw, 28px);
+  background-image: url("../src/assets/characters/character-08.png");
+  transform: rotate(6deg);
+}
+
+.call-drawing-layout.is-child-viewer .call-drawing-canvas-wrap {
+  z-index: 2;
+}
+
 @media (max-width: 1080px) {
   .call-drawing-toolbar {
     padding: 3px 4px;
