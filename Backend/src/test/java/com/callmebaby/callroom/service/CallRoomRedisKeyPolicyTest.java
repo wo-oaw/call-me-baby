@@ -25,6 +25,7 @@ class CallRoomRedisKeyPolicyTest {
     void buildsRedisKeysWithFixedPrefixes() {
         assertThat(policy.childLockKey(3)).isEqualTo("call:lock:child:3");
         assertThat(policy.inviteKey("invite-token")).isEqualTo("call:invite:invite-token");
+        assertThat(policy.roomInviteKey(15)).isEqualTo("call:invite-room:15");
         assertThat(policy.guestSessionKey("guest-token")).isEqualTo("call:guest-session:guest-token");
         assertThat(policy.canvasKey(15)).isEqualTo("call:canvas:15");
         assertThat(policy.suggestionsKey(15)).isEqualTo("call:suggestions:15");
