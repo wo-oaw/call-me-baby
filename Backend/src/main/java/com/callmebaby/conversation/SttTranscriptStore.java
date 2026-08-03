@@ -3,6 +3,7 @@ package com.callmebaby.conversation;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Optional;
 
 import com.callmebaby.callroom.service.CallRoomRedisService;
 import com.callmebaby.common.exception.BusinessException;
@@ -13,6 +14,7 @@ import tools.jackson.databind.ObjectMapper;
 @Service
 public class SttTranscriptStore {
     private static final int MAX_TRANSCRIPT_SIZE = 200;
+    private static final int MAX_CAS_RETRIES = 100;
 
     private final CallRoomRedisService redisService;
     private final ObjectMapper objectMapper;
@@ -25,22 +27,33 @@ public class SttTranscriptStore {
         this.objectMapper = objectMapper;
     }
 
-    public synchronized void save(Integer callRoomId, SttTranscriptEvent event) {
-        List<SttTranscriptEvent> events = new ArrayList<>(findTranscript(callRoomId));
-        boolean alreadyStored = events.stream().anyMatch(current ->
-                current.eventId().equals(event.eventId())
-                        || current.utteranceIndex().equals(event.utteranceIndex())
-        );
-        if (alreadyStored) {
-            return;
-        }
+    // STT 발화 원자 저장
+    public void save(Integer callRoomId, SttTranscriptEvent event) {
+        for (int attempt = 0; attempt < MAX_CAS_RETRIES; attempt++) {
+            Optional<String> storedPayload = redisService.findStt(callRoomId);
+            List<SttTranscriptEvent> events = storedPayload
+                    .map(this::deserialize)
+                    .map(SttTranscript::items)
+                    .map(ArrayList::new)
+                    .orElseGet(ArrayList::new);
+            boolean alreadyStored = events.stream().anyMatch(current ->
+                    current.eventId().equals(event.eventId())
+                            || current.utteranceIndex().equals(event.utteranceIndex())
+            );
+            if (alreadyStored) {
+                return;
+            }
 
-        events.add(event);
-        events.sort(Comparator.comparing(SttTranscriptEvent::utteranceIndex));
-        if (events.size() > MAX_TRANSCRIPT_SIZE) {
-            events = events.subList(events.size() - MAX_TRANSCRIPT_SIZE, events.size());
+            events.add(event);
+            events.sort(Comparator.comparing(SttTranscriptEvent::utteranceIndex));
+            if (events.size() > MAX_TRANSCRIPT_SIZE) {
+                events = new ArrayList<>(events.subList(events.size() - MAX_TRANSCRIPT_SIZE, events.size()));
+            }
+            if (redisService.compareAndSetStt(callRoomId, storedPayload, serialize(events))) {
+                return;
+            }
         }
-        save(callRoomId, events);
+        throw storageFailure();
     }
 
     public List<SttTranscriptEvent> findTranscript(Integer callRoomId) {
@@ -50,12 +63,10 @@ public class SttTranscriptStore {
                 .orElseGet(List::of);
     }
 
-    private void save(Integer callRoomId, List<SttTranscriptEvent> events) {
+    // STT 목록 직렬화
+    private String serialize(List<SttTranscriptEvent> events) {
         try {
-            redisService.saveStt(
-                    callRoomId,
-                    objectMapper.writeValueAsString(new SttTranscript(List.copyOf(events)))
-            );
+            return objectMapper.writeValueAsString(new SttTranscript(List.copyOf(events)));
         } catch (BusinessException exception) {
             throw exception;
         } catch (Exception exception) {

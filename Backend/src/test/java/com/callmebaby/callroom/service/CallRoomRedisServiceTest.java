@@ -215,6 +215,48 @@ class CallRoomRedisServiceTest {
     }
 
     @Test
+    // 빈 추천 목록 CAS 저장 검증
+    void savesSuggestionsWhenExpectedValueIsMissing() {
+        when(redisTemplate.execute(
+                org.mockito.ArgumentMatchers.<RedisScript<Long>>any(),
+                eq(List.of("call:suggestions:15")),
+                eq("0"),
+                eq(""),
+                eq("{\"items\":[]}"),
+                eq("7200")
+        )).thenReturn(1L);
+
+        boolean saved = service.compareAndSetSuggestions(
+                15,
+                Optional.empty(),
+                "{\"items\":[]}"
+        );
+
+        assertThat(saved).isTrue();
+    }
+
+    @Test
+    // 변경된 STT 목록 CAS 충돌 검증
+    void rejectsSttWhenExpectedValueChanged() {
+        when(redisTemplate.execute(
+                org.mockito.ArgumentMatchers.<RedisScript<Long>>any(),
+                eq(List.of("call:stt:15")),
+                eq("1"),
+                eq("{\"items\":[1]}"),
+                eq("{\"items\":[1,2]}"),
+                eq("7200")
+        )).thenReturn(0L);
+
+        boolean saved = service.compareAndSetStt(
+                15,
+                Optional.of("{\"items\":[1]}"),
+                "{\"items\":[1,2]}"
+        );
+
+        assertThat(saved).isFalse();
+    }
+
+    @Test
     void savesCanvasSnapshotOnlyWhenVersionIsNewer() {
         when(redisTemplate.execute(
                 org.mockito.ArgumentMatchers.<RedisScript<Long>>any(),

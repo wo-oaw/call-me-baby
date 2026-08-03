@@ -34,6 +34,17 @@ public class CallRoomRedisService {
                     + "return 1",
             Long.class
     );
+    private static final DefaultRedisScript<Long> COMPARE_AND_SET_VALUE = new DefaultRedisScript<>(
+            "local current = redis.call('get', KEYS[1]) "
+                    + "if ARGV[1] == '0' then "
+                    + "if current then return 0 end "
+                    + "else "
+                    + "if not current or current ~= ARGV[2] then return 0 end "
+                    + "end "
+                    + "redis.call('set', KEYS[1], ARGV[3], 'EX', ARGV[4]) "
+                    + "return 1",
+            Long.class
+    );
 
     private final StringRedisTemplate redisTemplate;
     private final CallRoomRedisKeyPolicy keyPolicy;
@@ -147,12 +158,40 @@ public class CallRoomRedisService {
         setValue(keyPolicy.suggestionsKey(callRoomId), payload, keyPolicy.suggestionsTtl());
     }
 
+    // 추천 목록 비교 후 저장
+    public boolean compareAndSetSuggestions(
+            Integer callRoomId,
+            Optional<String> expectedPayload,
+            String payload
+    ) {
+        return compareAndSetValue(
+                keyPolicy.suggestionsKey(callRoomId),
+                expectedPayload,
+                payload,
+                keyPolicy.suggestionsTtl()
+        );
+    }
+
     public Optional<String> findSuggestions(Integer callRoomId) {
         return getValue(keyPolicy.suggestionsKey(callRoomId));
     }
 
     public void saveStt(Integer callRoomId, String payload) {
         setValue(keyPolicy.sttKey(callRoomId), payload, keyPolicy.sttTtl());
+    }
+
+    // STT 목록 비교 후 저장
+    public boolean compareAndSetStt(
+            Integer callRoomId,
+            Optional<String> expectedPayload,
+            String payload
+    ) {
+        return compareAndSetValue(
+                keyPolicy.sttKey(callRoomId),
+                expectedPayload,
+                payload,
+                keyPolicy.sttTtl()
+        );
     }
 
     public Optional<String> findStt(Integer callRoomId) {
@@ -195,6 +234,27 @@ public class CallRoomRedisService {
 
     private boolean deleteValue(String key) {
         return withRedis(() -> Boolean.TRUE.equals(redisTemplate.delete(key)));
+    }
+
+    // Redis 문자열 원자 갱신
+    private boolean compareAndSetValue(
+            String key,
+            Optional<String> expectedPayload,
+            String payload,
+            Duration ttl
+    ) {
+        return withRedis(() -> {
+            Optional<String> expected = expectedPayload == null ? Optional.empty() : expectedPayload;
+            Long saved = redisTemplate.execute(
+                    COMPARE_AND_SET_VALUE,
+                    List.of(key),
+                    expected.isPresent() ? "1" : "0",
+                    expected.orElse(""),
+                    requireValue("payload", payload),
+                    String.valueOf(ttl.toSeconds())
+            );
+            return Long.valueOf(1L).equals(saved);
+        });
     }
 
     private <T> T withRedis(Supplier<T> operation) {

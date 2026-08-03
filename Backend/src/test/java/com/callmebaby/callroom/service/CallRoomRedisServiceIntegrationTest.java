@@ -108,6 +108,31 @@ class CallRoomRedisServiceIntegrationTest {
     }
 
     @Test
+    // 추천 목록 실제 Redis CAS 검증
+    void updatesSuggestionsOnlyWhenExpectedPayloadMatches() {
+        String initial = "{\"items\":[]}";
+        String updated = "{\"items\":[{\"id\":1}]}";
+        String staleUpdate = "{\"items\":[{\"id\":2}]}";
+
+        assertThat(redisService.compareAndSetSuggestions(
+                CALL_ROOM_ID,
+                Optional.empty(),
+                initial
+        )).isTrue();
+        assertThat(redisService.compareAndSetSuggestions(
+                CALL_ROOM_ID,
+                Optional.of(initial),
+                updated
+        )).isTrue();
+        assertThat(redisService.compareAndSetSuggestions(
+                CALL_ROOM_ID,
+                Optional.of(initial),
+                staleUpdate
+        )).isFalse();
+        assertThat(redisService.findSuggestions(CALL_ROOM_ID)).contains(updated);
+    }
+
+    @Test
     void expiresCanvasSnapshotSavedByVersionGuard() throws InterruptedException {
         assertThat(redisService.saveCanvasSnapshotIfVersionNewer(CALL_ROOM_ID, 1, "{\"version\":1}")).isTrue();
         assertThat(redisService.findCanvasSnapshot(CALL_ROOM_ID)).contains("{\"version\":1}");
@@ -134,6 +159,8 @@ class CallRoomRedisServiceIntegrationTest {
         redisTemplate.delete(keyPolicy.guestSessionKey(GUEST_SESSION_TOKEN));
         redisTemplate.delete(keyPolicy.canvasKey(CALL_ROOM_ID));
         redisTemplate.delete(keyPolicy.canvasKey(CALL_ROOM_ID + 1));
+        redisTemplate.delete(keyPolicy.suggestionsKey(CALL_ROOM_ID));
+        redisTemplate.delete(keyPolicy.sttKey(CALL_ROOM_ID));
     }
 
     private void assumeRedisAvailable() {
