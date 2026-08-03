@@ -624,6 +624,17 @@ call:participants:{callRoomId}
 
 7단계의 통화방 REST API, 부모·아이 LiveKit Token, Webhook 상태 동기화 및 2인 통합 테스트가 완료되었다. 다음 구현 단계는 LiveKit Data Packet 공동 그림판이다.
 
+#### S15P11B101-340 통화 중인 통화방 중복 입장 차단 — 완료
+
+- [x] `call_rooms.child_joined_at`으로 최초 아이 참여를 영속 기록
+- [x] 아이 참여 API에 통화방 행 `PESSIMISTIC_WRITE` 잠금 적용
+- [x] 같은 초대 링크의 두 번째 참여를 `409 CHILD_ALREADY_IN_CALL`로 차단
+- [x] 순차·동시 참여 요청에서 기존 아이의 LiveKit 연결이 유지되는지 검증
+- [x] Flyway·OpenAPI·API 검토·Postman·README 문서 갱신
+
+부모가 먼저 연결되어 방이 `ACTIVE`인 경우에는 최초 아이 1명까지 참여할 수 있다. 아이가 이미
+참여한 뒤의 추가 참여만 차단하며, 통화방이 종료되면 해당 방은 다시 사용할 수 없다.
+
 #### S15P11B101-251 보안·테스트 보완
 
 - [x] Bearer 기반 통화방 API와 LiveKit Webhook의 CSRF 예외 설정

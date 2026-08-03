@@ -43,6 +43,7 @@
 - LiveKit Webhook은 Bearer 인증이 아니라 LiveKit 서명 검증을 사용합니다.
 - LiveKit Webhook은 `Authorization` JWT의 issuer/API key와 본문 SHA-256 claim을 검증합니다. `call-room-{callRoomId}` 형식의 방만 처리하며, 참가자 입장·퇴장 상태는 `call:participants:{callRoomId}` Redis Set에 기록합니다.
 - `room_finished` 또는 마지막 참가자 퇴장(`numParticipants=0`)을 받으면 통화방을 `ENDED`로 동기화하고 아이별 통화 lock과 참가자 Set을 정리합니다. 중복 Webhook은 상태 전이와 Redis 연산의 멱등성으로 안전하게 처리합니다.
+- 아이 초대 참여는 `call_rooms.child_joined_at`에 최초 참여를 기록하며, 참여 요청 시 통화방 행을 비관적 잠금으로 보호합니다. 같은 링크의 두 번째 참여 요청은 `409 CHILD_ALREADY_IN_CALL`로 거부하고 LiveKit 토큰을 발급하지 않으므로 기존 아이의 LiveKit identity가 새 참가자에 의해 끊기지 않습니다.
 
 ### OAuth Authorization Code 흐름
 

@@ -26,6 +26,19 @@ class CallRoomStateTransitionTest {
     }
 
     @Test
+    void recordsOnlyTheFirstChildParticipation() {
+        CallRoom callRoom = newCallRoom();
+        Instant firstJoinedAt = Instant.parse("2026-07-28T10:00:00Z");
+        Instant secondJoinedAt = Instant.parse("2026-07-28T10:01:00Z");
+
+        callRoom.markChildJoined(firstJoinedAt);
+        callRoom.markChildJoined(secondJoinedAt);
+
+        assertThat(callRoom.hasChildJoined()).isTrue();
+        assertThat(callRoom.getChildJoinedAt()).isEqualTo(firstJoinedAt);
+    }
+
+    @Test
     void endsActiveRoom() {
         CallRoom callRoom = newCallRoom();
         Instant startedAt = Instant.parse("2026-07-28T10:00:00Z");

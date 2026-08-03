@@ -233,6 +233,10 @@ public class CallRoomService {
         CallRoom callRoom = callRoomRepository.findByIdAndChild_Id(invite.callRoomId(), invite.childId())
                 .orElseThrow(() -> new BusinessException(ErrorCode.RESOURCE_NOT_FOUND));
 
+        if (callRoom.hasChildJoined()) {
+            throw new BusinessException(ErrorCode.CHILD_ALREADY_IN_CALL);
+        }
+
         if (!isJoinable(callRoom.getRoomStatus())) {
             throw new BusinessException(ErrorCode.INVALID_STATUS_TRANSITION);
         }
@@ -250,8 +254,12 @@ public class CallRoomService {
     @Transactional
     public ChildJoinResponse joinCallRoom(String inviteToken) {
         InvitePayload invite = findValidInvite(inviteToken);
-        CallRoom callRoom = callRoomRepository.findByIdAndChild_Id(invite.callRoomId(), invite.childId())
+        CallRoom callRoom = callRoomRepository.findByIdAndChild_IdForUpdate(invite.callRoomId(), invite.childId())
                 .orElseThrow(() -> new BusinessException(ErrorCode.RESOURCE_NOT_FOUND));
+
+        if (callRoom.hasChildJoined()) {
+            throw new BusinessException(ErrorCode.CHILD_ALREADY_IN_CALL);
+        }
 
         if (!isJoinable(callRoom.getRoomStatus())) {
             throw new BusinessException(ErrorCode.INVALID_STATUS_TRANSITION);
@@ -259,6 +267,7 @@ public class CallRoomService {
 
         boolean startedByChildJoin = callRoom.getRoomStatus() == RoomStatus.WAITING;
         Instant joinedAt = now();
+        callRoom.markChildJoined(joinedAt);
         callRoom.activate(joinedAt);
         callRoomRepository.save(callRoom);
         if (startedByChildJoin) {
@@ -467,7 +476,7 @@ public class CallRoomService {
     }
 
     private CallRoom findCallRoomForWebhook(Integer callRoomId) {
-        return callRoomRepository.findById(callRoomId).orElse(null);
+        return callRoomRepository.findByIdForUpdate(callRoomId).orElse(null);
     }
 
     private void finishFromWebhook(CallRoom callRoom) {

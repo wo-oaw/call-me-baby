@@ -147,7 +147,7 @@ class CallRoomServiceTest {
 
         assertThat(response.callRoomId()).isEqualTo(15);
         assertThat(response.inviteUrl().toString()).endsWith(response.inviteToken());
-        assertThat(response.expiresAt()).isEqualTo(NOW.plusSeconds(3600));
+        assertThat(response.expiresAt()).isEqualTo(NOW.plusSeconds(600));
         verify(redisService).rotateInvite(15, response.inviteToken(), "{\"callRoomId\":15}");
     }
 
@@ -505,7 +505,7 @@ class CallRoomServiceTest {
         Parent parent = saveParent(1, "Parent");
         Child child = saveChild(3, parent, "Child");
         CallRoom callRoom = saveCallRoom(15, child);
-        when(callRoomRepository.findById(15)).thenReturn(Optional.of(callRoom));
+        when(callRoomRepository.findByIdForUpdate(15)).thenReturn(Optional.of(callRoom));
 
         service.synchronizeParticipantJoined(15, "parent-1-room-15");
 
@@ -521,7 +521,7 @@ class CallRoomServiceTest {
         Child child = saveChild(3, parent, "Child");
         CallRoom callRoom = saveCallRoom(15, child);
         callRoom.activate(NOW);
-        when(callRoomRepository.findById(15)).thenReturn(Optional.of(callRoom));
+        when(callRoomRepository.findByIdForUpdate(15)).thenReturn(Optional.of(callRoom));
 
         service.synchronizeRoomFinished(15);
 
@@ -543,7 +543,7 @@ class CallRoomServiceTest {
         Child child = saveChild(3, parent, "Child");
         CallRoom callRoom = saveCallRoom(15, child);
         callRoom.activate(NOW);
-        when(callRoomRepository.findById(15)).thenReturn(Optional.of(callRoom));
+        when(callRoomRepository.findByIdForUpdate(15)).thenReturn(Optional.of(callRoom));
 
         service.synchronizeParticipantLeft(15, "child-3-room-15", 1);
 
