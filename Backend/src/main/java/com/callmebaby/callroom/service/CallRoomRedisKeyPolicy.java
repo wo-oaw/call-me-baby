@@ -92,6 +92,10 @@ public class CallRoomRedisKeyPolicy {
         return properties.diaryRegenerationTtl();
     }
 
+    public int diaryRegenerationMaxAttempts() {
+        return properties.diaryRegenerationMaxAttempts();
+    }
+
     public Duration participantsTtl() {
         return properties.liveKitTokenTtl();
     }

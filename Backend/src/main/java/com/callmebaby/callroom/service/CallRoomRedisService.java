@@ -56,9 +56,22 @@ public class CallRoomRedisService {
             "if redis.call('exists', KEYS[1]) == 0 then "
                     + "return -1 "
                     + "end "
-                    + "if redis.call('set', KEYS[2], ARGV[1], 'NX') then "
-                    + "return 1 "
-                    + "else return 0 end",
+                    + "local current = tonumber(redis.call('get', KEYS[2]) or '0') or 1 "
+                    + "local maximum = tonumber(ARGV[1]) "
+                    + "if current >= maximum then "
+                    + "return 0 "
+                    + "end "
+                    + "local next = current + 1 "
+                    + "redis.call('set', KEYS[2], tostring(next), 'EX', ARGV[2]) "
+                    + "return next",
+            Long.class
+    );
+    private static final DefaultRedisScript<Long> REFRESH_DIARY_REGENERATION = new DefaultRedisScript<>(
+            "local refreshed = redis.call('expire', KEYS[1], ARGV[1]) "
+                    + "if redis.call('exists', KEYS[2]) == 1 then "
+                    + "redis.call('expire', KEYS[2], ARGV[1]) "
+                    + "end "
+                    + "return refreshed",
             Long.class
     );
 
@@ -248,9 +261,13 @@ public class CallRoomRedisService {
     }
 
     public boolean refreshDiaryRegenerationSource(Integer diaryId) {
-        return withRedis(() -> Boolean.TRUE.equals(redisTemplate.expire(
-                keyPolicy.diaryRegenerationSourceKey(diaryId),
-                keyPolicy.diaryRegenerationTtl()
+        return withRedis(() -> Long.valueOf(1L).equals(redisTemplate.execute(
+                REFRESH_DIARY_REGENERATION,
+                List.of(
+                        keyPolicy.diaryRegenerationSourceKey(diaryId),
+                        keyPolicy.diaryRegenerationUsedKey(diaryId)
+                ),
+                String.valueOf(keyPolicy.diaryRegenerationTtl().toSeconds())
         )));
     }
 
@@ -262,13 +279,14 @@ public class CallRoomRedisService {
                             keyPolicy.diaryRegenerationSourceKey(diaryId),
                             keyPolicy.diaryRegenerationUsedKey(diaryId)
                     ),
-                    "used"
+                    String.valueOf(keyPolicy.diaryRegenerationMaxAttempts()),
+                    String.valueOf(keyPolicy.diaryRegenerationTtl().toSeconds())
             );
             if (Long.valueOf(1L).equals(result)) {
                 return DiaryRegenerationClaim.CLAIMED;
             }
             if (Long.valueOf(0L).equals(result)) {
-                return DiaryRegenerationClaim.ALREADY_USED;
+                return DiaryRegenerationClaim.LIMIT_EXCEEDED;
             }
             return DiaryRegenerationClaim.SOURCE_EXPIRED;
         });
@@ -377,7 +395,7 @@ public class CallRoomRedisService {
 
     public enum DiaryRegenerationClaim {
         CLAIMED,
-        ALREADY_USED,
+        LIMIT_EXCEEDED,
         SOURCE_EXPIRED
     }
 }

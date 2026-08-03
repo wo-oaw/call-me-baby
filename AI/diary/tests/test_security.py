@@ -54,7 +54,7 @@ def test_prompt_requires_narrative_beats_and_short_ending(diary_request) -> None
     assert "기억에 남은 구체적인 장면" in system_message
     assert "최대 5문장" in system_message
     assert "사건을 여러 개 병렬로 요약하지 마세요" in user_message
-    assert "정보가 적으면 한 문장만 반환하세요" in user_message
+    assert "sourceData의 compositionPolicy가 정한 문장 범위를 우선 따르세요" in user_message
 
 
 def test_prompt_orders_transcript_by_utterance_index(diary_request) -> None:

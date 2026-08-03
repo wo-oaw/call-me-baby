@@ -39,7 +39,7 @@ public class DiaryRegenerationSourceStore {
     public ClaimResult claim(Integer diaryId) {
         return switch (redisService.claimDiaryRegeneration(diaryId)) {
             case CLAIMED -> ClaimResult.CLAIMED;
-            case ALREADY_USED -> ClaimResult.ALREADY_USED;
+            case LIMIT_EXCEEDED -> ClaimResult.LIMIT_EXCEEDED;
             case SOURCE_EXPIRED -> ClaimResult.SOURCE_EXPIRED;
         };
     }
@@ -97,7 +97,7 @@ public class DiaryRegenerationSourceStore {
 
     public enum ClaimResult {
         CLAIMED,
-        ALREADY_USED,
+        LIMIT_EXCEEDED,
         SOURCE_EXPIRED
     }
 

@@ -43,7 +43,8 @@ class CallRoomRedisServiceTest {
                 7200,
                 7200,
                 7200,
-                300
+                300,
+                3
         ));
 
         when(redisTemplate.opsForValue()).thenReturn(valueOperations);
@@ -246,11 +247,25 @@ class CallRoomRedisServiceTest {
         when(redisTemplate.execute(
                 org.mockito.ArgumentMatchers.<RedisScript<Long>>any(),
                 eq(List.of("diary:regeneration:source:25", "diary:regeneration:used:25")),
-                eq("used")
+                eq("3"),
+                eq("300")
         )).thenReturn(1L);
 
         assertThat(service.claimDiaryRegeneration(25))
                 .isEqualTo(CallRoomRedisService.DiaryRegenerationClaim.CLAIMED);
+    }
+
+    @Test
+    void returnsLimitExceededWhenDiaryRegenerationCounterReachesMaximum() {
+        when(redisTemplate.execute(
+                org.mockito.ArgumentMatchers.<RedisScript<Long>>any(),
+                eq(List.of("diary:regeneration:source:25", "diary:regeneration:used:25")),
+                eq("3"),
+                eq("300")
+        )).thenReturn(0L);
+
+        assertThat(service.claimDiaryRegeneration(25))
+                .isEqualTo(CallRoomRedisService.DiaryRegenerationClaim.LIMIT_EXCEEDED);
     }
 
     @Test

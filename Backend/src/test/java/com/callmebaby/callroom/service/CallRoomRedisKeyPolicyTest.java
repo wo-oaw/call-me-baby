@@ -19,7 +19,8 @@ class CallRoomRedisKeyPolicyTest {
             7200,
             7200,
             7200,
-            300
+            300,
+            3
     ));
 
     @Test
@@ -44,6 +45,7 @@ class CallRoomRedisKeyPolicyTest {
         assertThat(policy.suggestionsTtl()).isEqualTo(Duration.ofSeconds(7200));
         assertThat(policy.sttTtl()).isEqualTo(Duration.ofSeconds(7200));
         assertThat(policy.diaryRegenerationTtl()).isEqualTo(Duration.ofSeconds(300));
+        assertThat(policy.diaryRegenerationMaxAttempts()).isEqualTo(3);
     }
 
     @Test
