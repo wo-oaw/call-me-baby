@@ -633,8 +633,7 @@ call:participants:{callRoomId}
 - [x] 순차·동시 참여 요청에서 기존 아이의 LiveKit 연결이 유지되는지 검증
 - [x] Flyway·OpenAPI·API 검토·Postman·README 문서 갱신
 
-`V6__remove_child_joined_at.sql`은 앞선 구현에서 추가된 컬럼을 안전하게 제거한다. 부모가 먼저
-연결되어도 아이가 참여하기 전까지는 `WAITING`이며, 아이 참여 요청이 성공하는 순간 `ACTIVE`가 된다.
+부모가 먼저 연결되어도 아이가 참여하기 전까지는 `WAITING`이며, 아이 참여 요청이 성공하는 순간 `ACTIVE`가 된다.
 
 #### S15P11B101-251 보안·테스트 보완
 
