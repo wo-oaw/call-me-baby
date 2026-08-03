@@ -8,17 +8,32 @@ import { DiaryImage } from "../diary/DiaryImage";
 type DiaryCardProps = {
   diary: DiarySummary;
   child?: Child;
+  isSelectionMode?: boolean;
+  isSelected?: boolean;
+  onSelect?: (diaryId: number) => void;
 };
 
-export function DiaryCard({ diary, child }: DiaryCardProps) {
+export function DiaryCard({
+  diary,
+  child,
+  isSelectionMode = false,
+  isSelected = false,
+  onSelect,
+}: DiaryCardProps) {
   const childName = child?.name ?? diary.childName;
-
-  return (
-    <Link
-      className={`diary-polaroid diary-polaroid-${diary.id % 3}`}
-      to={ROUTES.diaryDetail(diary.id)}
-      aria-label={`${childName}의 ${formatDiaryDate(diary.diaryDate, diary.callStartedAt)} 그림일기 상세보기`}
-    >
+  const className = [
+    "diary-polaroid",
+    `diary-polaroid-${diary.id % 3}`,
+    isSelectionMode ? "is-selection-mode" : "",
+    isSelected ? "is-selected" : "",
+  ].filter(Boolean).join(" ");
+  const content = (
+    <>
+      {isSelectionMode && (
+        <span className="diary-selection-check" aria-hidden="true">
+          {isSelected ? "✓" : ""}
+        </span>
+      )}
       <span className="diary-tape" aria-hidden="true" />
       <DiaryImage
         alt={`${diary.childName}와 함께 만든 그림`}
@@ -39,6 +54,30 @@ export function DiaryCard({ diary, child }: DiaryCardProps) {
           </time>
         </span>
       </span>
+    </>
+  );
+
+  if (isSelectionMode) {
+    return (
+      <button
+        type="button"
+        className={className}
+        aria-label={`${childName}의 ${formatDiaryDate(diary.diaryDate, diary.callStartedAt)} 그림일기 ${isSelected ? "선택 해제" : "선택"}`}
+        aria-pressed={isSelected}
+        onClick={() => onSelect?.(diary.id)}
+      >
+        {content}
+      </button>
+    );
+  }
+
+  return (
+    <Link
+      className={className}
+      to={ROUTES.diaryDetail(diary.id)}
+      aria-label={`${childName}의 ${formatDiaryDate(diary.diaryDate, diary.callStartedAt)} 그림일기 상세보기`}
+    >
+      {content}
     </Link>
   );
 }

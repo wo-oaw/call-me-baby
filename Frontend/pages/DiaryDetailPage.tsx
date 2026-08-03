@@ -1,12 +1,14 @@
 import { useEffect, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import {
+  deleteDiary,
   DiaryApiError,
   getDiaryDetail,
   type DiaryDetail,
 } from "../api/diaries";
 import { useAuth } from "../auth/AuthContext";
 import { Button } from "../components/common/Button";
+import { ConfirmModal } from "../components/common/ConfirmModal";
 import { EmptyState } from "../components/common/EmptyState";
 import { ErrorState } from "../components/common/ErrorState";
 import { Loading } from "../components/common/Loading";
@@ -35,6 +37,7 @@ function createManuscriptCells(story: string) {
 
 export function DiaryDetailPage() {
   const { diaryId } = useParams();
+  const navigate = useNavigate();
   const { reloadUser } = useAuth();
   const numericDiaryId = Number(diaryId);
   const isValidDiaryId =
@@ -45,6 +48,9 @@ export function DiaryDetailPage() {
   const [error, setError] = useState<string | null>(null);
   const [isNotFound, setIsNotFound] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
+  const [isDeleteConfirmOpen, setIsDeleteConfirmOpen] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!isValidDiaryId) {
@@ -105,6 +111,33 @@ export function DiaryDetailPage() {
     return () => controller.abort();
   }, [isValidDiaryId, numericDiaryId, reloadKey, reloadUser]);
 
+  const removeDiary = async () => {
+    if (!isValidDiaryId || isDeleting) return;
+
+    setIsDeleting(true);
+    setDeleteError(null);
+
+    try {
+      await deleteDiary(numericDiaryId);
+      navigate(ROUTES.diary, { replace: true });
+    } catch (requestError) {
+      setIsDeleteConfirmOpen(false);
+      setDeleteError(
+        requestError instanceof Error
+          ? requestError.message
+          : "그림일기를 삭제하지 못했어요.",
+      );
+      if (
+        requestError instanceof DiaryApiError &&
+        requestError.status === 401
+      ) {
+        void reloadUser();
+      }
+    } finally {
+      setIsDeleting(false);
+    }
+  };
+
   if (isLoading) {
     return <Loading label="그림일기를 펼치는 중이에요." />;
   }
@@ -155,10 +188,11 @@ export function DiaryDetailPage() {
     <div className="diary-detail-page">
       <header className="diary-detail-heading">
         <Link
+          className="diary-detail-back"
           to={ROUTES.diary}
           aria-label="그림일기 목록으로 돌아가기"
         >
-          ‹
+          <span aria-hidden="true" />
         </Link>
         <div className="diary-detail-heading-copy">
           <h1>{diary.childName}의 그림일기</h1>
@@ -168,6 +202,24 @@ export function DiaryDetailPage() {
             </span>
             <span>통화 {formatCallDuration(diary.callDurationSeconds)}</span>
           </p>
+        </div>
+        <div className="diary-detail-actions">
+          <button
+            type="button"
+            className="diary-detail-delete"
+            disabled={isDeleting}
+            onClick={() => {
+              setDeleteError(null);
+              setIsDeleteConfirmOpen(true);
+            }}
+          >
+            삭제하기
+          </button>
+          {deleteError && (
+            <p className="diary-detail-delete-error" role="alert">
+              {deleteError}
+            </p>
+          )}
         </div>
       </header>
 
@@ -246,6 +298,17 @@ export function DiaryDetailPage() {
           <span /><span /><span /><span />
         </div>
       </article>
+
+      <ConfirmModal
+        open={isDeleteConfirmOpen}
+        title="이 그림일기를 삭제할까요?"
+        description="삭제한 그림일기는 다시 복구할 수 없어요."
+        confirmLabel={isDeleting ? "삭제 중..." : "삭제"}
+        onCancel={() => {
+          if (!isDeleting) setIsDeleteConfirmOpen(false);
+        }}
+        onConfirm={() => void removeDiary()}
+      />
     </div>
   );
 }

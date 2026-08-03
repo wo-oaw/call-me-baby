@@ -280,6 +280,17 @@ export async function getDiaryDetail(
   );
 }
 
+export async function deleteDiary(
+  diaryId: number,
+  signal?: AbortSignal,
+): Promise<void> {
+  await diaryRequest(
+    `/api/diaries/${diaryId}`,
+    { method: "DELETE" },
+    signal,
+  );
+}
+
 export async function requestDiaryGeneration(
   callRoomId: number,
   memoContent: string,
