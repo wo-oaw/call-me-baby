@@ -1224,10 +1224,10 @@
 }
 
 .call-drawing-tool {
-  width: 32px;
-  min-width: 32px;
-  height: 32px;
-  min-height: 32px;
+  width: 40px;
+  min-width: 40px;
+  height: 40px;
+  min-height: 40px;
   display: grid;
   place-items: center;
   align-content: center;
@@ -1305,9 +1305,10 @@
 }
 
 .call-drawing-widths button {
-  width: 30px;
-  min-width: 30px;
-  height: 30px;
+  width: 40px;
+  min-width: 40px;
+  height: 40px;
+  min-height: 40px;
   display: grid;
   place-items: center;
   border: 2px solid transparent;
@@ -1335,14 +1336,29 @@
 
 .call-drawing-colors button {
   --drawing-color: #242629;
-  width: 26px;
-  height: 26px;
+  width: 40px;
+  min-width: 40px;
+  height: 40px;
+  min-height: 40px;
   position: relative;
   flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+}
+
+.call-drawing-colors button::before {
+  content: "";
+  width: 24px;
+  height: 24px;
   border: 2px solid #fff;
   border-radius: 50%;
   background: var(--drawing-color);
   box-shadow: 0 0 0 1px #dedbd5;
+  transition-property: box-shadow, transform;
+  transition-duration: 140ms;
 }
 
 .call-drawing-colors {
@@ -1354,6 +1370,10 @@
 }
 
 .call-drawing-colors button.is-active {
+  transform: none;
+}
+
+.call-drawing-colors button.is-active::before {
   box-shadow: 0 0 0 2px var(--call-yellow);
   transform: scale(1.08);
 }
@@ -1443,18 +1463,25 @@
   }
 
   .call-drawing-colors button {
-    width: 20px;
-    height: 20px;
+    width: 40px;
+    min-width: 40px;
+    height: 40px;
+    min-height: 40px;
+  }
+
+  .call-drawing-colors button::before {
+    width: 22px;
+    height: 22px;
     border-width: 1px;
   }
 
   .call-drawing-widths button,
   .call-drawing-tool {
-    width: 26px;
-    min-width: 26px;
-    height: 26px;
-    min-height: 26px;
-    border-radius: 7px;
+    width: 40px;
+    min-width: 40px;
+    height: 40px;
+    min-height: 40px;
+    border-radius: 9px;
   }
 
   .call-drawing-tool img {
@@ -1474,6 +1501,116 @@
   .call-drawing-toolbar-divider {
     height: 20px;
     margin: 0 1px;
+  }
+}
+
+/* A 1920×1080 Windows display at 200% scaling exposes roughly a 960×540
+   CSS viewport. Keep the canvas dominant and make the toolbar usable without
+   shrinking controls below the dense-desktop 40px target. */
+@media (max-width: 1160px) and (max-height: 700px) {
+  .parent-video-call-page {
+    gap: 8px;
+    padding: 8px 12px 10px;
+  }
+
+  .parent-video-call-page.is-drawing-mode > .call-drawing-layout {
+    --call-drawing-layout-gap: 10px;
+    grid-template-columns:
+      clamp(176px, 21vw, 220px)
+      minmax(0, 1fr)
+      clamp(176px, 20vw, 220px);
+  }
+
+  .parent-video-call-page.is-drawing-mode > .call-drawing-layout.is-pet-closed {
+    grid-template-columns:
+      clamp(176px, 21vw, 220px)
+      minmax(0, 1fr)
+      minmax(0, 0);
+  }
+
+  .parent-video-call-page.is-drawing-mode .parent-call-toolbar {
+    min-height: 64px;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 8px;
+    padding: 4px;
+  }
+
+  .parent-video-call-page.is-drawing-mode .parent-call-toolbar-palette {
+    min-width: 0;
+    overflow: hidden;
+  }
+
+  .parent-video-call-page.is-drawing-mode
+    .parent-call-toolbar-palette > .call-drawing-toolbar {
+    width: 100%;
+    max-width: 100%;
+  }
+
+  .parent-video-call-page.is-drawing-mode
+    .parent-call-toolbar-palette .call-floating-panel-content {
+    overflow-x: auto;
+    overscroll-behavior-inline: contain;
+  }
+
+  .parent-video-call-page.is-drawing-mode
+    .parent-call-toolbar-group.is-device-group .parent-call-control,
+  .parent-video-call-page.is-drawing-mode
+    .parent-call-toolbar-group.is-device-group .parent-call-control-icon {
+    width: 48px;
+    min-width: 48px;
+    height: 48px;
+    min-height: 48px;
+    border-radius: 15px;
+  }
+
+  .parent-video-call-page.is-drawing-mode
+    .parent-call-toolbar-group.is-device-group .parent-call-control-icon img {
+    max-width: 28px;
+    max-height: 28px;
+  }
+
+  .parent-video-call-page.is-drawing-mode
+    .parent-call-toolbar-group.is-device-group
+    .parent-call-control-icon img.is-microphone-icon {
+    width: 23px;
+    height: 30px;
+  }
+
+  .parent-video-call-page.is-drawing-mode
+    .parent-call-toolbar-group.is-feature-group
+    > :not(.is-drawing-feature) {
+    display: none;
+  }
+
+  .parent-video-call-page.is-drawing-mode
+    .parent-call-control.is-drawing-feature {
+    width: 48px;
+    min-width: 48px;
+    height: 60px;
+    min-height: 60px;
+    gap: 2px;
+    border-radius: 15px;
+  }
+
+  .parent-video-call-page.is-drawing-mode
+    .parent-call-control.is-drawing-feature .parent-call-control-icon {
+    width: 48px;
+    height: 48px;
+    flex-basis: 48px;
+    border-radius: 15px;
+  }
+
+  .parent-video-call-page.is-drawing-mode
+    .parent-call-control.is-drawing-feature .parent-call-control-icon > img {
+    width: 40px;
+    height: 40px;
+  }
+
+  .parent-video-call-page.is-drawing-mode
+    .parent-call-control.is-drawing-feature .parent-call-control-label {
+    font-size: 11px;
+    line-height: 12px;
   }
 }
 
