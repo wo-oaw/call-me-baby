@@ -100,6 +100,9 @@ export function ChildRegisterModal({
     .filter(Boolean)
     .map(Number)
     .filter(Number.isFinite);
+  const selectedInterestNames = selectedInterests
+    .map((id) => interests.find((interest) => interest.id === id)?.name)
+    .filter((name): name is string => Boolean(name));
 
   const handleInterestComplete = (interestIds: number[]) => {
     setForm((current) => ({
@@ -208,18 +211,30 @@ export function ChildRegisterModal({
 
           <div className="child-register-field">
             <span>관심사</span>
-            <div className="child-register-interest-control">
-              <input
-                value={selectedInterests
-                  .map((id) => interests.find((interest) => interest.id === id)?.name)
-                  .filter(Boolean)
-                  .map((name) => `#${name}`)
-                  .join(" ")}
-                placeholder="#공룡 #우주 #축구"
-                readOnly
-                aria-label="선택한 관심사"
-              />
-              <button type="button" onClick={() => setIsInterestPickerOpen(true)}>찾기</button>
+            <div className={`child-register-interest-control${selectedInterestNames.length ? " has-interests" : ""}`}>
+              {selectedInterestNames.length ? (
+                <div className="child-register-interest-chips" role="list" aria-label="선택한 관심사">
+                  {selectedInterestNames.map((name) => (
+                    <span className="child-register-interest-chip" role="listitem" key={name}>
+                      {name}
+                    </span>
+                  ))}
+                </div>
+              ) : (
+                <input
+                  value=""
+                  placeholder="#공룡 #우주 #축구"
+                  readOnly
+                  aria-label="선택한 관심사"
+                />
+              )}
+              <button
+                type="button"
+                aria-label="관심사 선택 열기"
+                onClick={() => setIsInterestPickerOpen(true)}
+              >
+                찾기
+              </button>
             </div>
           </div>
 
