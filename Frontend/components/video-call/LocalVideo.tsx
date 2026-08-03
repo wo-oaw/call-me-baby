@@ -36,7 +36,7 @@ export function LocalVideo({ label = "나", profileImage = null }: LocalVideoPro
   return (
     <div className="livekit-video-surface" data-livekit-video-slot="local">
       {localParticipant.isCameraEnabled && localCamera ? (
-        <VideoTrack trackRef={localCamera} />
+        <VideoTrack className="camera-video--mirrored" trackRef={localCamera} />
       ) : !localParticipant.isCameraEnabled ? (
         <CameraOffPlaceholder label={label} profileImage={profileImage} />
       ) : (
