@@ -42,6 +42,12 @@ import {
   StickerEffectVisual,
   StickerPalettePreview,
 } from "./StickerEffectVisual";
+import {
+  createDefaultPigFilterSettings,
+  PigFilterDebugPanel,
+  PigFilterVisual,
+  type PigFilterSettings,
+} from "./PigFilterCalibration";
 
 export type StickerTarget = "child" | "parent";
 export type FaceAnchor =
@@ -264,6 +270,10 @@ export function StickerStudio({
     null,
   );
   const [hintVisible, setHintVisible] = useState(true);
+  const [filterDebugEnabled, setFilterDebugEnabled] = useState(isFilterDebugEnabled);
+  const [pigFilterSettings, setPigFilterSettings] = useState<PigFilterSettings>(
+    createDefaultPigFilterSettings,
+  );
   const hasPlacedSticker = stickers.length > 0;
   const localTarget: StickerTarget = viewerRole === "PARENT" ? "parent" : "child";
   const remoteTarget: StickerTarget = localTarget === "parent" ? "child" : "parent";
@@ -483,7 +493,9 @@ export function StickerStudio({
           target={remoteTarget}
         >
           <StickerLayer
+            filterDebugEnabled={filterDebugEnabled}
             interactive={false}
+            pigFilterSettings={pigFilterSettings}
             selectedId={selectedStickerId}
             stickers={stickers.filter((sticker) => sticker.target === remoteTarget)}
             onDelete={deleteSticker}
@@ -504,7 +516,9 @@ export function StickerStudio({
           target={localTarget}
         >
           <StickerLayer
+            filterDebugEnabled={filterDebugEnabled}
             interactive={false}
+            pigFilterSettings={pigFilterSettings}
             selectedId={selectedStickerId}
             stickers={stickers.filter((sticker) => sticker.target === localTarget)}
             onDelete={deleteSticker}
@@ -539,6 +553,14 @@ export function StickerStudio({
         </div>
       </div>
       <div className="call-mode-pet-overlay">{conversationPet}</div>
+      {import.meta.env.DEV && (
+        <PigFilterDebugPanel
+          debugEnabled={filterDebugEnabled}
+          onDebugEnabledChange={setFilterDebugEnabled}
+          onSettingsChange={setPigFilterSettings}
+          settings={pigFilterSettings}
+        />
+      )}
     </div>
   );
 }
@@ -608,7 +630,9 @@ function StickerVideoTile({
 }
 
 type StickerLayerProps = {
+  filterDebugEnabled?: boolean;
   interactive?: boolean;
+  pigFilterSettings?: PigFilterSettings;
   selectedId?: string | null;
   stickers: PlacedSticker[];
   onCommit?: (id: string) => void;
@@ -672,6 +696,9 @@ function smoothTrackedFace(
       previous.faceHeight + (next.faceHeight - previous.faceHeight) * 0.42,
     faceWidth:
       previous.faceWidth + (next.faceWidth - previous.faceWidth) * 0.42,
+    faceWidthPixels:
+      previous.faceWidthPixels +
+      (next.faceWidthPixels - previous.faceWidthPixels) * 0.34,
     forehead: smoothPoint(previous.forehead, next.forehead),
     geometry: next.geometry,
     height: previous.height + (next.height - previous.height) * 0.42,
@@ -768,7 +795,7 @@ function FilterDebugOverlay({
               width: `${face.faceWidth}%`,
             }}
           />
-          {face.debugLandmarks?.filter((_, index) => index % 4 === 0).map((point, index) => (
+          {face.debugLandmarks?.map((point, index) => (
             <i
               className="call-filter-debug-point is-face"
               key={`face-${index}`}
@@ -820,7 +847,9 @@ function FilterDebugOverlay({
 }
 
 export function StickerLayer({
+  filterDebugEnabled = false,
   interactive = false,
+  pigFilterSettings = createDefaultPigFilterSettings(),
   selectedId = null,
   stickers,
   onCommit,
@@ -838,7 +867,6 @@ export function StickerLayer({
   const trackedHandsRef = useRef<TrackedHand[]>([]);
   const [handsTrackingVisible, setHandsTrackingVisible] = useState(false);
   const [inferenceFps, setInferenceFps] = useState(0);
-  const [filterDebugEnabled] = useState(isFilterDebugEnabled);
   const [interactingStickerId, setInteractingStickerId] = useState<
     string | null
   >(null);
@@ -906,9 +934,10 @@ export function StickerLayer({
       const hasFaceEffects = layerStickersRef.current.some((sticker) =>
         isFaceStickerEffect(sticker.optionId),
       );
+      const shouldTrackFace = hasFaceEffects || filterDebugEnabled;
       if (
         trackedFaceRef.current &&
-        (!hasFaceEffects ||
+        (!shouldTrackFace ||
           !video ||
           video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA ||
           document.visibilityState !== "visible")
@@ -931,19 +960,21 @@ export function StickerLayer({
         layer &&
         video &&
         document.visibilityState === "visible" &&
-        hasFaceEffects &&
+        (shouldTrackFace || hasFaceEffects) &&
         activeStickerInteractionCount === 0 &&
         !dragRef.current &&
         !resizeRef.current,
       );
       const shouldDetectFace = Boolean(
         canInfer &&
+        shouldTrackFace &&
         video &&
         now - lastFaceRun >= faceInferenceInterval &&
         video.currentTime !== lastFaceVideoTime,
       );
       const shouldDetectHands = Boolean(
         canInfer &&
+        hasFaceEffects &&
         video &&
         now - lastHandRun >= handInferenceInterval &&
         video.currentTime !== lastHandVideoTime,
@@ -1204,6 +1235,8 @@ export function StickerLayer({
   const activeAnimalSticker = [...stickers]
     .reverse()
     .find((sticker) => isAnimalFilter(sticker.optionId));
+  const activePigSticker =
+    activeAnimalSticker?.optionId === "animal-pig" ? activeAnimalSticker : null;
 
   return (
     <div className="call-sticker-layer" ref={layerRef}>
@@ -1228,7 +1261,16 @@ export function StickerLayer({
           inferenceFps={inferenceFps}
         />
       )}
+      {activePigSticker && trackedFace && (
+        <PigFilterVisual
+          face={trackedFace}
+          settings={pigFilterSettings}
+          stickerScale={activePigSticker.size}
+          visible={faceTrackingVisible}
+        />
+      )}
       {stickers.map((sticker) => {
+        if (sticker.optionId === "animal-pig") return null;
         const animalFilter = isAnimalFilter(sticker.optionId);
         const filterConfig = getAnimalFilterConfig(sticker.optionId);
         const selected = interactive && !animalFilter && sticker.id === selectedId;
