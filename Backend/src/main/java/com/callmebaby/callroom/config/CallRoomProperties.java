@@ -15,7 +15,8 @@ public record CallRoomProperties(
         long canvasSnapshotExpirationSeconds,
         long suggestionsExpirationSeconds,
         long sttExpirationSeconds,
-        long diaryRegenerationExpirationSeconds
+        long diaryRegenerationExpirationSeconds,
+        int diaryRegenerationMaxAttempts
 ) {
     public CallRoomProperties {
         inviteBaseUrl = normalizeInviteBaseUrl(inviteBaseUrl);
@@ -27,6 +28,7 @@ public record CallRoomProperties(
         validatePositive("suggestions expiration", suggestionsExpirationSeconds);
         validatePositive("STT expiration", sttExpirationSeconds);
         validatePositive("diary regeneration expiration", diaryRegenerationExpirationSeconds);
+        validatePositive("diary regeneration max attempts", diaryRegenerationMaxAttempts);
     }
 
     public Duration childLockTtl() {
@@ -61,6 +63,10 @@ public record CallRoomProperties(
         return Duration.ofSeconds(diaryRegenerationExpirationSeconds);
     }
 
+    public int diaryRegenerationMaxAttempts() {
+        return diaryRegenerationMaxAttempts;
+    }
+
     public URI inviteUri(String inviteToken) {
         if (inviteToken == null || inviteToken.isBlank()) {
             throw new IllegalArgumentException("invite token must not be blank");
@@ -80,8 +86,8 @@ public record CallRoomProperties(
         return normalized;
     }
 
-    private static void validatePositive(String name, long seconds) {
-        if (seconds <= 0) {
+    private static void validatePositive(String name, long value) {
+        if (value <= 0) {
             throw new IllegalArgumentException("Call room " + name + " must be positive");
         }
     }

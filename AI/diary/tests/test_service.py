@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections import deque
 
 from AI.diary.service import DiaryGenerationService
+from AI.diary.prompt import build_prompt
 
 
 class StubProvider:
@@ -154,3 +155,25 @@ def test_invalid_event_extraction_keeps_direct_generation_available(diary_reques
     assert result.fallback_used is False
     assert len(provider.structured_calls) == 1
     assert len(provider.calls) == 1
+
+
+def test_prompt_uses_stable_sentence_range_for_rich_evidence(diary_request) -> None:
+    """초기 생성과 재생성에 동일한 충분한 정보 기준을 전달한다."""
+    prompt = build_prompt(diary_request, redact_pii=False)
+
+    assert '"targetSentenceRange":[2,4]' in prompt.messages[-1]["content"]
+    assert "STT가 일부 깨져도" in prompt.messages[-1]["content"]
+
+
+def test_prompt_does_not_force_filler_for_sparse_evidence(diary_request) -> None:
+    """정보가 부족한 입력에는 짧게 쓰되 허위 분량 채우기를 금지한다."""
+    sparse_request = diary_request.model_copy(update={
+        "transcript": [diary_request.transcript[1]],
+        "selected_topics": [],
+        "parent_memo": None,
+    })
+
+    prompt = build_prompt(sparse_request, redact_pii=False)
+
+    assert '"targetSentenceRange":[1,2]' in prompt.messages[-1]["content"]
+    assert "분량을 채우기 위한 문장" in prompt.messages[-1]["content"]

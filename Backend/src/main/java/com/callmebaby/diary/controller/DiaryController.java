@@ -161,7 +161,7 @@ public class DiaryController {
     }
 
     /**
-     * Completed diary generation can be regenerated once while its short-lived Redis source exists.
+     * Completed diary generation can be regenerated up to the configured limit while its short-lived Redis source exists.
      */
     @PostMapping("/diaries/{diaryId}/regenerate")
     public ResponseEntity<ApiResponse<DiaryGenerationResponse>> regenerateDiary(

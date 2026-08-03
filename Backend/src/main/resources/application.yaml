@@ -69,6 +69,7 @@ app:
     suggestions-expiration-seconds: ${CALL_ROOM_SUGGESTIONS_EXPIRATION_SECONDS:7200}
     stt-expiration-seconds: ${CALL_ROOM_STT_EXPIRATION_SECONDS:7200}
     diary-regeneration-expiration-seconds: ${CALL_ROOM_DIARY_REGENERATION_EXPIRATION_SECONDS:300}
+    diary-regeneration-max-attempts: ${CALL_ROOM_DIARY_REGENERATION_MAX_ATTEMPTS:3}
   topic-integration:
     ai:
       base-url: ${AI_TOPIC_BASE_URL:http://localhost:8001}

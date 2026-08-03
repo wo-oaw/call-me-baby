@@ -319,7 +319,7 @@ class DiaryControllerTest {
     }
 
     @Test
-    void regenerateDiaryAcceptsOnlyOnceForCompletedDiary() throws Exception {
+    void regenerateDiaryAcceptsUpToThreeTimesForCompletedDiary() throws Exception {
         Parent parent = parentRepository.save(Parent.create("Diary Regeneration Parent"));
         Child child = childRepository.save(Child.create(
                 parent,
@@ -331,21 +331,27 @@ class DiaryControllerTest {
         Diary diary = saveDiary(child, LocalDate.of(2026, 7, 28), "First diary body");
         when(regenerationSourceStore.claim(diary.getId()))
                 .thenReturn(DiaryRegenerationSourceStore.ClaimResult.CLAIMED)
-                .thenReturn(DiaryRegenerationSourceStore.ClaimResult.ALREADY_USED);
+                .thenReturn(DiaryRegenerationSourceStore.ClaimResult.CLAIMED)
+                .thenReturn(DiaryRegenerationSourceStore.ClaimResult.CLAIMED)
+                .thenReturn(DiaryRegenerationSourceStore.ClaimResult.LIMIT_EXCEEDED);
 
-        mockMvc.perform(post("/api/diaries/{diaryId}/regenerate", diary.getId())
-                        .with(jwt().jwt(token -> token.subject(parent.getId().toString())))
-                        .with(csrf()))
-                .andExpect(status().isAccepted())
-                .andExpect(jsonPath("$.success").value(true))
-                .andExpect(jsonPath("$.data.diaryStatus").value("PENDING"));
+        for (int attempt = 0; attempt < 3; attempt++) {
+            mockMvc.perform(post("/api/diaries/{diaryId}/regenerate", diary.getId())
+                            .with(jwt().jwt(token -> token.subject(parent.getId().toString())))
+                            .with(csrf()))
+                    .andExpect(status().isAccepted())
+                    .andExpect(jsonPath("$.success").value(true))
+                    .andExpect(jsonPath("$.data.diaryStatus").value("PENDING"));
+            diary.complete("Regenerated diary body " + attempt);
+            diaryRepository.saveAndFlush(diary);
+        }
 
         mockMvc.perform(post("/api/diaries/{diaryId}/regenerate", diary.getId())
                         .with(jwt().jwt(token -> token.subject(parent.getId().toString())))
                         .with(csrf()))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.success").value(false))
-                .andExpect(jsonPath("$.error.code").value("DIARY_REGENERATION_ALREADY_USED"));
+                .andExpect(jsonPath("$.error.code").value("DIARY_REGENERATION_LIMIT_EXCEEDED"));
     }
 
     @Test

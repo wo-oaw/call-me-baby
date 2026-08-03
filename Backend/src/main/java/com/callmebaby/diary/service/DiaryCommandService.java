@@ -111,7 +111,7 @@ public class DiaryCommandService {
             case CLAIMED -> {
                 // Continue with the state transition below.
             }
-            case ALREADY_USED -> throw new BusinessException(ErrorCode.DIARY_REGENERATION_ALREADY_USED);
+            case LIMIT_EXCEEDED -> throw new BusinessException(ErrorCode.DIARY_REGENERATION_LIMIT_EXCEEDED);
             case SOURCE_EXPIRED -> throw new BusinessException(ErrorCode.DIARY_REGENERATION_EXPIRED);
         }
 
