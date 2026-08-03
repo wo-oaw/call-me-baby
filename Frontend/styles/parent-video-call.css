@@ -682,6 +682,23 @@
   justify-content: flex-end;
 }
 
+.parent-call-toolbar-palette {
+  min-width: 0;
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.parent-call-toolbar-palette > .call-drawing-toolbar {
+  max-width: 100%;
+  position: relative;
+  inset: auto;
+  z-index: auto;
+  justify-self: auto;
+  transform: none;
+}
+
 .parent-call-control {
   width: 56px;
   min-width: 56px;
