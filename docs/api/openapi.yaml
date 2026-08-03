@@ -402,6 +402,48 @@ paths:
         '400': { $ref: '#/components/responses/Error' }
         default: { $ref: '#/components/responses/Error' }
 
+  /call-rooms/{callRoomId}/interest-analysis:
+    parameters:
+      - { $ref: '#/components/parameters/CallRoomId' }
+    get:
+      tags: [Interests]
+      operationId: getPostCallInterestAnalysis
+      summary: 통화 후 관심사 분석 상태 조회
+      responses:
+        '200': { $ref: '#/components/responses/PostCallInterestAnalysisSuccess' }
+        '400': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+  /call-rooms/{callRoomId}/interest-analysis/decision:
+    parameters:
+      - { $ref: '#/components/parameters/CallRoomId' }
+    put:
+      tags: [Interests]
+      operationId: decidePostCallInterestAnalysis
+      summary: 통화 후 관심사 후보 일괄 결정
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PostCallInterestDecisionRequest' }
+      responses:
+        '200': { $ref: '#/components/responses/PostCallInterestAnalysisSuccess' }
+        '400': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+  /call-rooms/{callRoomId}/interest-analysis/dismiss:
+    parameters:
+      - { $ref: '#/components/parameters/CallRoomId' }
+    post:
+      tags: [Interests]
+      operationId: dismissPostCallInterestAnalysis
+      summary: 통화 후 관심사 분석 화면 종료
+      responses:
+        '200': { $ref: '#/components/responses/PostCallInterestAnalysisSuccess' }
+        '400': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+
   /call-rooms/{callRoomId}/drawing-topic:
     parameters:
       - { $ref: '#/components/parameters/CallRoomId' }
@@ -880,6 +922,11 @@ components:
       content:
         application/json:
           schema: { $ref: '#/components/schemas/InterestSuggestionResponse' }
+    PostCallInterestAnalysisSuccess:
+      description: 통화 후 관심사 분석 상태와 후보
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/PostCallInterestAnalysisResponse' }
     DrawingTopicsSuccess:
       description: 그림 주제 목록
       content:
@@ -1069,6 +1116,13 @@ components:
           required: [data]
           properties:
             data: { $ref: '#/components/schemas/InterestSuggestion' }
+    PostCallInterestAnalysisResponse:
+      allOf:
+        - $ref: '#/components/schemas/ApiSuccessBase'
+        - type: object
+          required: [data]
+          properties:
+            data: { $ref: '#/components/schemas/PostCallInterestAnalysis' }
     DrawingTopicsResponse:
       allOf:
         - $ref: '#/components/schemas/ApiSuccessBase'
@@ -1342,6 +1396,31 @@ components:
         items:
           type: array
           items: { $ref: '#/components/schemas/InterestSuggestion' }
+    PostCallInterestAnalysisCandidate:
+      type: object
+      required: [interestId, name, category, confidence, decision]
+      properties:
+        interestId: { type: integer, format: int32, minimum: 1 }
+        name: { type: string }
+        category: { type: [string, 'null'] }
+        confidence: { type: [number, 'null'], minimum: 0, maximum: 1 }
+        decision: { type: [string, 'null'], enum: [APPROVED, REJECTED, null] }
+    PostCallInterestAnalysis:
+      type: object
+      required: [callRoomId, childId, status, dismissed, reviewed, requestedAt, candidates]
+      properties:
+        callRoomId: { type: integer, format: int32, minimum: 1 }
+        childId: { type: integer, format: int32, minimum: 1 }
+        status: { type: string, enum: [PENDING, RUNNING, SUCCEEDED, FAILED] }
+        errorCode: { type: [string, 'null'] }
+        dismissed: { type: boolean }
+        reviewed: { type: boolean }
+        requestedAt: { type: string, format: date-time }
+        startedAt: { type: [string, 'null'], format: date-time }
+        completedAt: { type: [string, 'null'], format: date-time }
+        candidates:
+          type: array
+          items: { $ref: '#/components/schemas/PostCallInterestAnalysisCandidate' }
     DrawingTopic:
       type: object
       required: [topicId, title, prompt]
@@ -1604,6 +1683,15 @@ components:
       required: [decision]
       properties:
         decision: { type: string, enum: [APPROVE, REJECT] }
+    PostCallInterestDecisionRequest:
+      type: object
+      required: [selectedInterestIds]
+      properties:
+        selectedInterestIds:
+          type: array
+          maxItems: 5
+          uniqueItems: true
+          items: { type: integer, format: int32, minimum: 1 }
     CallRoomCreateRequest:
       type: object
       required: [childId]

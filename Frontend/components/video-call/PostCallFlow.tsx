@@ -1,11 +1,16 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   getChildInterests,
   getInterestOptions,
-  getInterestSuggestions,
   replaceChildInterests,
   type InterestOption,
 } from "../../api/children";
+import {
+  decidePostCallInterestAnalysis,
+  dismissPostCallInterestAnalysis,
+  getPostCallInterestAnalysis,
+  type PostCallInterestAnalysisStatus,
+} from "../../api/callRooms";
 import postCallCharacter from "../../assets/video-call/post-call/friends.png";
 import closeIcon from "../../assets/video-call/post-call/close.svg";
 import memoSavedImage from "../../assets/video-call/post-call/memo-saved.webp";
@@ -31,6 +36,7 @@ const MAX_INTERESTS = 5;
 const CALL_TOO_SHORT_MESSAGE =
   "통화가 1분 미만이어서 그림일기를 생성하지 않았습니다.";
 
+// 짧은 통화 오류 확인
 function isCallTooShortError(error: unknown): error is DiaryApiError {
   return (
     error instanceof DiaryApiError &&
@@ -39,6 +45,7 @@ function isCallTooShortError(error: unknown): error is DiaryApiError {
   );
 }
 
+// 통화 후 메모와 관심사 처리
 export function PostCallFlow({
   callRoomId,
   childId,
@@ -52,13 +59,19 @@ export function PostCallFlow({
   const [suggestedInterests, setSuggestedInterests] = useState<InterestOption[]>([]);
   const [activeInterestIds, setActiveInterestIds] = useState<number[]>([]);
   const [selectedInterests, setSelectedInterests] = useState<number[]>([]);
-  const [interestsLoading, setInterestsLoading] = useState(true);
-  const [interestsReady, setInterestsReady] = useState(false);
+  const [analysisCandidateIds, setAnalysisCandidateIds] = useState<number[]>([]);
+  const [analysisStatus, setAnalysisStatus] =
+    useState<PostCallInterestAnalysisStatus | null>(null);
+  const [catalogReady, setCatalogReady] = useState(false);
   const [interestError, setInterestError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const [callTooShortOpen, setCallTooShortOpen] = useState(false);
+  const analysisFinalizedRef = useRef(false);
+  const analysisTerminal = analysisStatus === "SUCCEEDED" || analysisStatus === "FAILED";
+  const interestsLoading = !catalogReady || !analysisTerminal;
+  const interestsReady = catalogReady && analysisTerminal;
   const displayedInterests = useMemo(() => {
     const optionsById = new Map(
       interestOptions.map((interest) => [interest.id, interest]),
@@ -75,35 +88,24 @@ export function PostCallFlow({
   useEffect(() => {
     let cancelled = false;
 
+    // 관심사 기본 데이터 조회
     const loadInterests = async () => {
-      setInterestsLoading(true);
-      setInterestsReady(false);
+      setCatalogReady(false);
       setInterestError(null);
 
       try {
-        const [catalog, childInterests, suggestions] = await Promise.all([
+        const [catalog, childInterests] = await Promise.all([
           getInterestOptions(),
           childId ? getChildInterests(childId) : Promise.resolve([]),
-          childId ? getInterestSuggestions(childId) : Promise.resolve([]),
         ]);
         if (cancelled) return;
 
-        const catalogById = new Map(
-          catalog.map((interest) => [interest.id, interest]),
-        );
         setInterestOptions(catalog);
         setActiveInterestIds(
           childInterests
             .filter((interest) => interest.status === "ACTIVE")
             .map((interest) => interest.id),
         );
-        setSuggestedInterests(
-          suggestions
-            .filter((suggestion) => suggestion.status === "PENDING")
-            .map((suggestion) => catalogById.get(suggestion.interestId))
-            .filter((interest): interest is InterestOption => Boolean(interest)),
-        );
-        setInterestsReady(true);
       } catch (error) {
         if (!cancelled) {
           setInterestError(
@@ -113,7 +115,7 @@ export function PostCallFlow({
           );
         }
       } finally {
-        if (!cancelled) setInterestsLoading(false);
+        if (!cancelled) setCatalogReady(true);
       }
     };
 
@@ -123,6 +125,77 @@ export function PostCallFlow({
     };
   }, [childId]);
 
+  useEffect(() => {
+    let cancelled = false;
+    let pollTimer: ReturnType<typeof setTimeout> | undefined;
+
+    if (!callRoomId) {
+      setAnalysisStatus("FAILED");
+      setInterestError("통화 정보를 확인하지 못해 관심사 분석을 조회할 수 없어요.");
+      return () => undefined;
+    }
+
+    // 통화별 관심사 분석 상태 조회
+    const pollAnalysis = async () => {
+      try {
+        const analysis = await getPostCallInterestAnalysis(callRoomId);
+        if (cancelled) return;
+
+        setAnalysisStatus(analysis.status);
+        analysisFinalizedRef.current = analysis.reviewed || analysis.dismissed;
+        if (analysis.status === "SUCCEEDED") {
+          setSuggestedInterests(
+            analysis.candidates.map((candidate) => ({
+              id: candidate.interestId,
+              name: candidate.name,
+              category: candidate.category,
+            })),
+          );
+          setAnalysisCandidateIds(
+            analysis.candidates.map((candidate) => candidate.interestId),
+          );
+          setInterestError(null);
+          return;
+        }
+        if (analysis.status === "FAILED") {
+          setSuggestedInterests([]);
+          setAnalysisCandidateIds([]);
+          setInterestError(null);
+          return;
+        }
+        pollTimer = setTimeout(() => void pollAnalysis(), 1000);
+      } catch (error) {
+        if (cancelled) return;
+        setInterestError(
+          error instanceof Error
+            ? error.message
+            : "관심사 분석 상태를 확인하지 못했어요.",
+        );
+        pollTimer = setTimeout(() => void pollAnalysis(), 2000);
+      }
+    };
+
+    void pollAnalysis();
+    return () => {
+      cancelled = true;
+      if (pollTimer) clearTimeout(pollTimer);
+    };
+  }, [callRoomId]);
+
+  useEffect(() => {
+    if (!callRoomId) return () => undefined;
+
+    // 페이지 이탈 후보 정리
+    const handlePageHide = () => {
+      if (!analysisFinalizedRef.current) {
+        void dismissPostCallInterestAnalysis(callRoomId, true);
+      }
+    };
+    window.addEventListener("pagehide", handlePageHide);
+    return () => window.removeEventListener("pagehide", handlePageHide);
+  }, [callRoomId]);
+
+  // 관심사 선택 전환
   const toggleSuggestedInterest = (interestId: number) => {
     setSelectedInterests((current) => {
       if (current.includes(interestId)) {
@@ -133,6 +206,7 @@ export function PostCallFlow({
     });
   };
 
+  // 메모와 관심사 저장
   const savePostCall = async () => {
     const memoContent = memo.trim();
     if (!memoContent || saving) return;
@@ -165,6 +239,16 @@ export function PostCallFlow({
         await saveDiaryMemo(memoDiaryId, memoContent);
       }
 
+      if (analysisStatus === "SUCCEEDED") {
+        const selectedCandidateIds = selectedInterests.filter((interestId) =>
+          analysisCandidateIds.includes(interestId),
+        );
+        await decidePostCallInterestAnalysis(callRoomId, selectedCandidateIds);
+        analysisFinalizedRef.current = true;
+      } else if (analysisStatus === "FAILED") {
+        analysisFinalizedRef.current = true;
+      }
+
       if (childId && interestsReady) {
         await replaceChildInterests(
           childId,
@@ -187,6 +271,14 @@ export function PostCallFlow({
     }
   };
 
+  // 관심사 분석 화면 종료 확정
+  const finalizeInterestAnalysis = async () => {
+    if (!callRoomId || analysisFinalizedRef.current) return;
+    await dismissPostCallInterestAnalysis(callRoomId);
+    analysisFinalizedRef.current = true;
+  };
+
+  // 메모 작성 건너뛰기
   const skipPostCall = async () => {
     if (saving) return;
     if (!callRoomId) {
@@ -197,21 +289,30 @@ export function PostCallFlow({
     setSaving(true);
     setSaveError(null);
     try {
-      await requestDiaryGeneration(callRoomId);
-      onComplete();
-    } catch (error) {
-      if (
-        error instanceof DiaryApiError &&
-        error.status === 409 &&
-        error.code === "DUPLICATE_RESOURCE"
-      ) {
-        onComplete();
-        return;
+      let callTooShort = false;
+      try {
+        await requestDiaryGeneration(callRoomId);
+      } catch (error) {
+        if (
+          error instanceof DiaryApiError &&
+          error.status === 409 &&
+          error.code === "DUPLICATE_RESOURCE"
+        ) {
+          // 기존 그림일기 사용
+        } else if (isCallTooShortError(error)) {
+          callTooShort = true;
+        } else {
+          throw error;
+        }
       }
-      if (isCallTooShortError(error)) {
+
+      await finalizeInterestAnalysis();
+      if (callTooShort) {
         setCallTooShortOpen(true);
         return;
       }
+      onComplete();
+    } catch (error) {
       setSaveError(
         error instanceof Error
           ? error.message
@@ -283,7 +384,7 @@ export function PostCallFlow({
                 )}
                 <button
                   className="is-add"
-                  disabled={interestsLoading || interestOptions.length === 0}
+                  disabled={!catalogReady || interestOptions.length === 0}
                   onClick={() => setInterestModalOpen(true)}
                   type="button"
                 >
@@ -292,9 +393,13 @@ export function PostCallFlow({
               </div>
             </div>
             <p>
-              {interestsLoading
-                ? "관심사를 불러오고 있어요."
-                : "선택한 항목은 저장할 때 아이 프로필 관심사에 추가돼요."}
+              {analysisStatus === "PENDING"
+                ? "관심사 분석을 준비하고 있어요. 메모를 먼저 작성해 주세요."
+                : analysisStatus === "RUNNING" || analysisStatus === null
+                  ? "통화 내용을 분석하고 있어요. 메모를 먼저 작성해 주세요."
+                  : analysisStatus === "FAILED"
+                    ? "관심사 분석을 완료하지 못했어요. 메모는 저장할 수 있어요."
+                    : "선택한 항목은 저장할 때 아이 프로필 관심사에 추가돼요."}
             </p>
             {interestError && <p role="alert">{interestError}</p>}
           </div>
@@ -315,7 +420,7 @@ export function PostCallFlow({
           </button>
           <button
             className="is-save"
-            disabled={!memo.trim() || saving}
+            disabled={!memo.trim() || saving || !interestsReady}
             onClick={() => void savePostCall()}
             type="button"
           >
