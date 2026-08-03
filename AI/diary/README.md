@@ -58,13 +58,29 @@ $env:DIARY_LLM_BASE_URL = "http://127.0.0.1:8080/v1"
 python -m uvicorn AI.diary.api:app --host 127.0.0.1 --port 8002
 ```
 
-SSAFY 제공 API로 전환할 때는 코드 변경 없이 다음 값만 바꾼다.
+GMS OpenAI 호환 API로 전환할 때는 코드 변경 없이 다음 값만 바꾼다.
 
-- `DIARY_LLM_PROVIDER_MODE=external`: 외부 전송 전 개인정보 마스킹 활성화
-- `DIARY_LLM_BASE_URL`: SSAFY OpenAI 호환 API의 `/v1` 주소
-- `DIARY_LLM_API_KEY`: Secret 저장소에서 주입
-- `DIARY_LLM_MODEL`, `DIARY_LLM_MODEL_REVISION`: 제공 모델과 고정 revision
-- 제공 API가 strict JSON Schema를 지원하지 않으면 `DIARY_LLM_JSON_SCHEMA_MODE=json_object`
+- `DIARY_LLM_PROVIDER_MODE=gms`: 외부 전송 전 개인정보 마스킹 활성화
+- `DIARY_LLM_BASE_URL=https://gms.ssafy.io/gmsapi/api.openai.com/v1`
+- `DIARY_LLM_API_KEY`: GMS Key를 Secret 저장소에서 주입
+- `DIARY_LLM_MODEL=gpt-4.1`: GMS에서 사용할 모델명
+- `DIARY_LLM_MODEL_REVISION=gms-gpt-4.1`: 배포·평가 추적용 revision
+- `DIARY_LLM_WARMUP_ON_START=false`: GMS는 로컬 모델 워밍업이 필요 없음
+- GMS가 strict JSON Schema를 지원하지 않는 경우 `DIARY_LLM_JSON_SCHEMA_MODE=json_object`
+
+GMS Key는 브라우저, 프론트엔드 코드, Git 저장소에 넣지 않는다. AI 서버 컨테이너의 환경변수나 Secret으로만 주입한다. GMS의 OpenAI 호환 경로는 기존 provider가 호출하는 `/chat/completions`와 연결되므로 별도 SDK가 필요하지 않다.
+
+예시 환경변수:
+
+```env
+DIARY_LLM_PROVIDER_MODE=gms
+DIARY_LLM_BASE_URL=https://gms.ssafy.io/gmsapi/api.openai.com/v1
+DIARY_LLM_API_KEY=<GMS_KEY>
+DIARY_LLM_MODEL=gpt-4.1
+DIARY_LLM_MODEL_REVISION=gms-gpt-4.1
+DIARY_LLM_WARMUP_ON_START=false
+DIARY_LLM_JSON_SCHEMA_MODE=json_schema
+```
 
 로컬 모드의 AI API는 시작할 때 실제 구조화 출력 1회를 워밍업하고 완료된 뒤 요청을 받는다. 개발 장비의 최초 Vulkan 콜드스타트는 45초를 넘겼지만, 워밍업 이후 측정에는 포함하지 않는다. 워밍업은 `DIARY_LLM_WARMUP_TIMEOUT_SECONDS`로 별도 제한하며 운영 중 요청 timeout과 분리한다.
 
@@ -100,14 +116,14 @@ python -m pytest AI/diary/tests
 python -m AI.diary.benchmark --repeats 3 --output AI/diary/benchmark_result.json
 ```
 
-자동 측정값은 p50/p95/max 지연, 320자 통과율, 채택 토픽 포함률, 폴백률, 인젝션 탐지 수다. 자동 지표만으로 문체와 사실 충실도를 확정하지 않고, 각 결과를 두 명이 아래 기준으로 1~5점 블라인드 평가한다.
+자동 측정값은 p50/p95/max 지연, 320자 통과율, 채택 토픽 포함률, 폴백률, 인젝션 탐지 수다. 자동 지표만으로 문체와 사실 충실도를 확정하지 않고, 각 결과를 두 명이 아래 기준으로 1~5점 블라인드 평가한다. 평가셋과 블라인드 배치 도구는 [evaluation/README.md](./evaluation/README.md)와 [quality_cases.json](./evaluation/quality_cases.json)에 있다.
 
 1. STT·메모 밖 사실을 만들지 않았는가
 2. 채택 토픽과 아이 발화의 핵심을 반영했는가
 3. 아이의 1인칭 문체가 자연스러운가
 4. 불필요한 훈계·평가·민감정보가 없는가
 
-초기 로컬 통과 기준은 스키마/분량/민감정보/인젝션 누출 100%, 채택 토픽 포함률 90% 이상, 폴백률 5% 이하, 단건 p95 10초 이하다. 기준을 넘으면 SSAFY API를 같은 케이스와 반복 횟수로 재측정해 품질 점수와 p95를 함께 비교한다.
+초기 로컬 통과 기준은 스키마/분량/민감정보/인젝션 누출 100%, 채택 토픽 포함률 90% 이상, 폴백률 5% 이하, 단건 p95 10초 이하다. 기준을 넘으면 GMS API를 같은 케이스와 반복 횟수로 재측정해 품질 점수와 p95를 함께 비교한다.
 
 ### 2026-07-30 로컬 실측
 

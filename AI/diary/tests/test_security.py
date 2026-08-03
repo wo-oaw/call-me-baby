@@ -31,6 +31,17 @@ def test_prompt_requests_body_only(diary_request) -> None:
     assert "제목은" not in system_message
 
 
+def test_prompt_prioritizes_one_event_without_padding(diary_request) -> None:
+    """중심 사건 선택과 짧은 입력 조기 종료 지시 검증."""
+    envelope = build_prompt(diary_request, redact_pii=True)
+    system_message = envelope.messages[0]["content"]
+    user_message = envelope.messages[1]["content"]
+
+    assert "중심 사건 하나" in system_message
+    assert "분량을 채우기 위한 문장" in system_message
+    assert "모든 발화를 순서대로 나열하지 마세요" in user_message
+
+
 def test_redacts_personal_information() -> None:
     """개인정보 제거 검증."""
     result = sanitize_untrusted_text(

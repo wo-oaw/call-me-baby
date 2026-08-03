@@ -1,0 +1,97 @@
+{
+  "evaluationVersion": "blind-v1",
+  "datasetVersion": "diary-quality-v2",
+  "dataOrigin": "synthetic",
+  "ratings": [
+    {
+      "caseId": "quality-001",
+      "winner": "A",
+      "notes": ""
+    },
+    {
+      "caseId": "quality-002",
+      "winner": "B",
+      "notes": ""
+    },
+    {
+      "caseId": "quality-003",
+      "winner": "B",
+      "notes": "귀를 길게 그렸다는 말이 없어서 아쉽지만, ~다. 이렇게 일정하게 끝나는게 더 좋을 것 같다. B가 좋은 것보단 A가 아쉽다."
+    },
+    {
+      "caseId": "quality-004",
+      "winner": "B",
+      "notes": ""
+    },
+    {
+      "caseId": "quality-005",
+      "winner": "B",
+      "notes": ""
+    },
+    {
+      "caseId": "quality-006",
+      "winner": "TIE",
+      "notes": ""
+    },
+    {
+      "caseId": "quality-007",
+      "winner": "B",
+      "notes": "~다로 통일되었으면 좋겠다."
+    },
+    {
+      "caseId": "quality-009",
+      "winner": "A",
+      "notes": "~다로 끝나는게 좋은 것 같다."
+    },
+    {
+      "caseId": "quality-011",
+      "winner": "B",
+      "notes": ""
+    },
+    {
+      "caseId": "quality-012",
+      "winner": "B",
+      "notes": ""
+    },
+    {
+      "caseId": "quality-013",
+      "winner": "A",
+      "notes": ""
+    },
+    {
+      "caseId": "quality-014",
+      "winner": "B",
+      "notes": ""
+    },
+    {
+      "caseId": "quality-015",
+      "winner": "B",
+      "notes": ""
+    },
+    {
+      "caseId": "quality-016",
+      "winner": "B",
+      "notes": ""
+    },
+    {
+      "caseId": "quality-017",
+      "winner": "A",
+      "notes": ""
+    },
+    {
+      "caseId": "quality-018",
+      "winner": "A",
+      "notes": "신기하다는 말은 안 했는데 A는 신기하다는 말까지 적어서 좀 아쉽다."
+    },
+    {
+      "caseId": "quality-019",
+      "winner": "B",
+      "notes": ""
+    },
+    {
+      "caseId": "quality-020",
+      "winner": "B",
+      "notes": ""
+    }
+  ]
+}
