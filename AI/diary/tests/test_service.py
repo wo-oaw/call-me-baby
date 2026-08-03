@@ -13,15 +13,35 @@ class StubProvider:
     model_revision = "test-revision"
     redact_pii = False
 
-    def __init__(self, responses: list[object]) -> None:
+    def __init__(
+        self,
+        responses: list[object],
+        structured_responses: list[object] | None = None,
+    ) -> None:
         """응답 목록 초기화."""
         self.responses = deque(responses)
+        self.structured_responses = deque(structured_responses or [])
         self.calls: list[list[dict[str, str]]] = []
+        self.structured_calls: list[list[dict[str, str]]] = []
 
     def generate(self, messages: list[dict[str, str]]) -> str:
         """고정 모델 응답 반환."""
         self.calls.append(messages)
         response = self.responses.popleft()
+        if isinstance(response, Exception):
+            raise response
+        return str(response)
+
+    def generate_structured(
+        self,
+        messages: list[dict[str, str]],
+        schema: dict[str, object],
+    ) -> str:
+        """구조화 사건 응답 반환."""
+        self.structured_calls.append(messages)
+        if not self.structured_responses:
+            raise RuntimeError("event extraction unavailable")
+        response = self.structured_responses.popleft()
         if isinstance(response, Exception):
             raise response
         return str(response)
@@ -93,3 +113,44 @@ def test_removes_sentences_without_source_grounding(diary_request) -> None:
     assert "비가" not in result.body
     assert "우산" not in result.body
     assert result.grounding_filtered_clause_count == 1
+
+
+def test_extracts_child_event_and_grounds_sentences_to_that_event(diary_request) -> None:
+    """사건 추출 후 중심 사건 밖의 문장을 제거한다."""
+    provider = StubProvider(
+        ['{"body":"오늘 공룡 그림을 그렸어. 박물관에서 공룡을 봤어."}'],
+        structured_responses=[
+            (
+                '{"selectedEventId":"event-1","events":['
+                '{"eventId":"event-1","evidenceUtteranceIndexes":[1,2],'
+                '"facts":['
+                '{"factType":"ACTION","text":"공룡 그림을 그렸어",'
+                '"evidenceUtteranceIndexes":[1]},'
+                '{"factType":"DETAIL","text":"티라노사우루스 이빨이 멋졌어",'
+                '"evidenceUtteranceIndexes":[2]}'
+                ']}]}'
+            )
+        ],
+    )
+
+    result = DiaryGenerationService(provider).generate(diary_request)
+
+    assert len(provider.structured_calls) == 1
+    assert result.fallback_used is False
+    assert "공룡 그림" in result.body
+    assert "박물관" not in result.body
+    assert result.grounding_filtered_clause_count == 1
+
+
+def test_invalid_event_extraction_keeps_direct_generation_available(diary_request) -> None:
+    """사건 추출 실패가 기존 직접 생성 경로를 막지 않는다."""
+    provider = StubProvider(
+        ['{"body":"오늘 공룡 그림을 그렸어."}'],
+        structured_responses=["not-json"],
+    )
+
+    result = DiaryGenerationService(provider).generate(diary_request)
+
+    assert result.fallback_used is False
+    assert len(provider.structured_calls) == 1
+    assert len(provider.calls) == 1

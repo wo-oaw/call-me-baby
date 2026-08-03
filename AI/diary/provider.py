@@ -23,6 +23,76 @@ DIARY_JSON_SCHEMA = {
     },
 }
 
+EVENT_EXTRACTION_JSON_SCHEMA = {
+    "name": "diary_event_extraction",
+    "strict": True,
+    "schema": {
+        "type": "object",
+        "additionalProperties": False,
+        "required": ["selectedEventId", "events"],
+        "properties": {
+            "selectedEventId": {"type": "string", "minLength": 1, "maxLength": 64},
+            "events": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 5,
+                "items": {
+                    "type": "object",
+                    "additionalProperties": False,
+                    "required": ["eventId", "evidenceUtteranceIndexes", "facts"],
+                    "properties": {
+                        "eventId": {"type": "string", "minLength": 1, "maxLength": 64},
+                        "evidenceUtteranceIndexes": {
+                            "type": "array",
+                            "minItems": 1,
+                            "maxItems": 50,
+                            "items": {"type": "integer", "minimum": 0},
+                        },
+                        "facts": {
+                            "type": "array",
+                            "minItems": 1,
+                            "maxItems": 10,
+                            "items": {
+                                "type": "object",
+                                "additionalProperties": False,
+                                "required": [
+                                    "factType",
+                                    "text",
+                                    "evidenceUtteranceIndexes",
+                                ],
+                                "properties": {
+                                    "factType": {
+                                        "type": "string",
+                                        "enum": [
+                                            "ACTION",
+                                            "DETAIL",
+                                            "PLACE",
+                                            "EMOTION",
+                                            "OUTCOME",
+                                            "DESIRE",
+                                        ],
+                                    },
+                                    "text": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 240,
+                                    },
+                                    "evidenceUtteranceIndexes": {
+                                        "type": "array",
+                                        "minItems": 1,
+                                        "maxItems": 20,
+                                        "items": {"type": "integer", "minimum": 0},
+                                    },
+                                },
+                            },
+                        },
+                    },
+                },
+            },
+        },
+    },
+}
+
 
 class DiaryModelProvider(Protocol):
     """모델 제공자 계약"""
@@ -32,6 +102,14 @@ class DiaryModelProvider(Protocol):
 
     def generate(self, messages: list[dict[str, str]]) -> str:
         """본문 생성"""
+        ...
+
+    def generate_structured(
+        self,
+        messages: list[dict[str, str]],
+        schema: dict[str, object],
+    ) -> str:
+        """지정한 JSON Schema로 구조화 결과 생성"""
         ...
 
     def health_check(self) -> bool:
@@ -94,6 +172,7 @@ class OpenAICompatibleProvider:
         messages: list[dict[str, str]],
         *,
         timeout_seconds: float,
+        schema: dict[str, object] | None = DIARY_JSON_SCHEMA,
     ) -> str:
         """모델 API 호출"""
         payload: dict[str, object] = {
@@ -103,10 +182,10 @@ class OpenAICompatibleProvider:
             "max_tokens": self.config.max_tokens,
             "stream": False,
         }
-        if self.config.json_schema_mode == "json_schema":
+        if self.config.json_schema_mode == "json_schema" and schema is not None:
             payload["response_format"] = {
                 "type": "json_schema",
-                "json_schema": DIARY_JSON_SCHEMA,
+                "json_schema": schema,
             }
         elif self.config.json_schema_mode == "json_object":
             payload["response_format"] = {"type": "json_object"}
@@ -135,6 +214,18 @@ class OpenAICompatibleProvider:
         """그림일기 본문 생성"""
         return self._generate(messages, timeout_seconds=self.config.timeout_seconds)
 
+    def generate_structured(
+        self,
+        messages: list[dict[str, str]],
+        schema: dict[str, object],
+    ) -> str:
+        """지정한 JSON Schema로 구조화 결과 생성"""
+        return self._generate(
+            messages,
+            timeout_seconds=self.config.timeout_seconds,
+            schema=schema,
+        )
+
     def warmup(self) -> None:
         """모델 워밍업."""
         self._generate(
@@ -153,6 +244,19 @@ class OpenAICompatibleProvider:
 
     def health_check(self) -> bool:
         """모델 서버 상태 확인"""
+        # GMS는 /models 조회를 지원하지 않거나 모델명을 별도 요구할 수 있다.
+        # 실제 생성 요청에 사용할 설정이 준비되었는지만 확인하고,
+        # 모델 호출 여부는 생성 API에서 판단한다.
+        if self.config.provider_mode == "gms":
+            return all(
+                bool(value)
+                for value in (
+                    self.config.base_url,
+                    self.config.api_key,
+                    self.config.model,
+                )
+            )
+
         request = urllib.request.Request(
             f"{self.config.base_url}/models",
             headers=self._headers(),

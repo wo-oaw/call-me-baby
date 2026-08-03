@@ -28,14 +28,18 @@ Spring 소유권·ENDED 확인
   → 입력 크기/스키마/중복 index 검증
   → 인젝션 제어문구·개인정보 제거
   → 비신뢰 인용 JSON으로 프롬프트 격리
-  → 로컬 OpenAI 호환 모델 호출
+  → CHILD 발화에서 사건·사실·근거 index 구조화 추출
+  → 선택 사건만 사용해 GMS OpenAI 호환 모델 호출
   → JSON Schema + 아동 안전 + 500자 검증
+  → 사건 근거 기준 문장 단위 검증
   → 1회 형식 보정
   → 실패 시 결정론적 근거 기반 폴백
   → 본문/모델·프롬프트 버전/지연 반환
 ```
 
 채택 토픽은 기존 `#145`의 Redis 토픽 세션에서 `realtimeDecisionCounts.CONTINUE > 0`인 항목이다. `CONTINUE`는 현재 대화를 이어가기로 한 신호이지 지속 관심사 확정이 아니며, 일기에서는 STT 근거의 우선순위를 정하는 데만 사용한다. `SKIP` 토픽은 `selectedTopics`에 전달하지 않는다.
+
+사건 추출 단계는 CHILD 발화의 `utteranceIndex`만 근거로 인정한다. 부모 발화와 부모 메모는 사건의 사실을 추가하지 않고 맥락 참고용으로만 전달한다. 사건 추출이 실패하면 기존 직접 생성 경로로 내려가며, 최종 문장 검증 실패 시 근거 기반 fallback을 사용한다.
 
 ## 로컬 실행
 
@@ -69,6 +73,8 @@ GMS OpenAI 호환 API로 전환할 때는 코드 변경 없이 다음 값만 바
 - GMS가 strict JSON Schema를 지원하지 않는 경우 `DIARY_LLM_JSON_SCHEMA_MODE=json_object`
 
 GMS Key는 브라우저, 프론트엔드 코드, Git 저장소에 넣지 않는다. AI 서버 컨테이너의 환경변수나 Secret으로만 주입한다. GMS의 OpenAI 호환 경로는 기존 provider가 호출하는 `/chat/completions`와 연결되므로 별도 SDK가 필요하지 않다.
+
+GMS 모드의 `/health/ready`는 GMS가 지원하지 않는 `/models` 조회를 호출하지 않는다. 대신 `BASE_URL`, API Key, 모델명이 설정되어 있는지 확인한다. 실제 GMS 인증·모델명·요청 형식 오류는 일기 생성 요청에서 확인되므로, readiness가 `UP`이어도 생성 API의 성공 여부를 별도로 점검해야 한다.
 
 예시 환경변수:
 
