@@ -394,6 +394,49 @@
   object-fit: contain;
 }
 
+.call-media-status-microphone {
+  --call-microphone-level: 0;
+  width: 15px;
+  height: 19px;
+  position: relative;
+  display: block;
+}
+
+.call-media-status-microphone > img,
+.call-media-status-microphone-fill {
+  width: 100%;
+  height: 100%;
+  position: absolute;
+  inset: 0;
+  display: block;
+}
+
+.call-media-status-microphone-fill {
+  background: linear-gradient(180deg, #91f3c5 0%, #35d391 42%, #16a66c 100%);
+  filter: drop-shadow(0 0 2px rgba(53, 211, 145, 0.5));
+  transform: scaleY(var(--call-microphone-level));
+  transform-origin: center bottom;
+  transition-property: transform;
+  transition-duration: 90ms;
+  transition-timing-function: cubic-bezier(0.2, 0, 0, 1);
+  -webkit-mask-image: var(--call-microphone-mask);
+  mask-image: var(--call-microphone-mask);
+  -webkit-mask-position: center;
+  mask-position: center;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-size: contain;
+  mask-size: contain;
+}
+
+.call-media-status-badge.is-microphone.is-speaking {
+  border-color: rgba(92, 231, 165, 0.72);
+  box-shadow:
+    inset 0 0 0 1px rgba(92, 231, 165, 0.12),
+    0 0 0 3px rgba(53, 211, 145, 0.08),
+    0 6px 16px rgba(0, 0, 0, 0.16);
+}
+
 .call-media-status-badge.is-camera {
   width: 32px;
   height: 32px;
@@ -677,7 +720,7 @@
   border-radius: 35px;
 }
 
-.parent-call-toolbar-group.is-device-group .parent-call-control-icon .microphone-level-icon.is-microphone-icon {
+.parent-call-toolbar-group.is-device-group .parent-call-control-icon img.is-microphone-icon {
   width: 46px;
   height: 60px;
 }
@@ -762,7 +805,7 @@
   transition-timing-function: cubic-bezier(0.2, 0, 0, 1);
 }
 
-.parent-call-control-icon .microphone-level-icon.is-microphone-icon {
+.parent-call-control-icon img.is-microphone-icon {
   width: 23px;
   height: 30px;
 }
@@ -815,11 +858,6 @@
 }
 
 .parent-call-control.is-off .parent-call-control-icon > img {
-  opacity: 0.92;
-  filter: brightness(0) invert(1);
-}
-
-.parent-call-control.is-off .microphone-level-icon-base {
   opacity: 0.92;
   filter: brightness(0) invert(1);
 }
@@ -4975,7 +5013,7 @@
     min-height: 98px;
   }
 
-  .parent-call-toolbar-group.is-device-group .parent-call-control-icon .microphone-level-icon.is-microphone-icon {
+  .parent-call-toolbar-group.is-device-group .parent-call-control-icon img.is-microphone-icon {
     width: 34px;
     height: 44px;
   }
@@ -5502,6 +5540,10 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .call-media-status-microphone-fill {
+    transition-duration: 0ms;
+  }
+
   .call-placed-sticker.has-effect *,
   .call-placed-sticker.is-pig-nose .call-placed-sticker-emoji,
   .call-animal-paw-anchor * {

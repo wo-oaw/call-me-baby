@@ -1495,7 +1495,12 @@ function MiniVideoTile({
         <RemoteVideo label={label} profileImage={profileImage} />
       )}
       <span>{label}</span>
-      <MediaStatusBadge enabled={microphoneOn} kind="microphone" label={`${label} 마이크`} />
+      <MediaStatusBadge
+        enabled={microphoneOn}
+        isLocal={isLocal}
+        kind="microphone"
+        label={`${label} 마이크`}
+      />
     </div>
   );
 }

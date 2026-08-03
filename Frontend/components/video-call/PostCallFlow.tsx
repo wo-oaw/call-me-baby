@@ -16,6 +16,7 @@ import {
   requestDiaryGeneration,
   saveDiaryMemo,
 } from "../../api/diaries";
+import { ConfirmModal } from "../common/ConfirmModal";
 
 type PostCallFlowProps = {
   callRoomId?: number;
@@ -27,6 +28,16 @@ type PostCallFlowProps = {
 
 const MAX_MEMO_LENGTH = 320;
 const MAX_INTERESTS = 5;
+const CALL_TOO_SHORT_MESSAGE =
+  "통화가 1분 미만이어서 그림일기를 생성하지 않았습니다.";
+
+function isCallTooShortError(error: unknown): error is DiaryApiError {
+  return (
+    error instanceof DiaryApiError &&
+    (error.status === 400 || error.status === 422) &&
+    error.code === "CALL_TOO_SHORT"
+  );
+}
 
 export function PostCallFlow({
   callRoomId,
@@ -47,6 +58,7 @@ export function PostCallFlow({
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
+  const [callTooShortOpen, setCallTooShortOpen] = useState(false);
   const displayedInterests = useMemo(() => {
     const optionsById = new Map(
       interestOptions.map((interest) => [interest.id, interest]),
@@ -161,6 +173,10 @@ export function PostCallFlow({
       }
       setSaved(true);
     } catch (error) {
+      if (isCallTooShortError(error)) {
+        setCallTooShortOpen(true);
+        return;
+      }
       setSaveError(
         error instanceof Error
           ? error.message
@@ -190,6 +206,10 @@ export function PostCallFlow({
         error.code === "DUPLICATE_RESOURCE"
       ) {
         onComplete();
+        return;
+      }
+      if (isCallTooShortError(error)) {
+        setCallTooShortOpen(true);
         return;
       }
       setSaveError(
@@ -320,6 +340,16 @@ export function PostCallFlow({
           }}
         />
       )}
+
+      <ConfirmModal
+        open={callTooShortOpen}
+        title="그림일기를 생성하지 않았어요"
+        description={CALL_TOO_SHORT_MESSAGE}
+        cancelLabel={null}
+        confirmLabel="홈으로"
+        onCancel={() => undefined}
+        onConfirm={onComplete}
+      />
     </div>
   );
 }

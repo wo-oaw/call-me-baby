@@ -1065,6 +1065,7 @@ html:has(.child-register-backdrop) {
 .confirm-modal h2 { margin: 0; color: #292929; font-size: 24px; font-weight: 700; line-height: 1.45; letter-spacing: -.06em; }
 .confirm-modal p { margin-top: 12px; color: #8e8e8e; font-size: 16px; line-height: 1.5; }
 .confirm-modal .modal-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 32px; }
+.confirm-modal.is-single-action .modal-actions { grid-template-columns: minmax(0, 1fr); }
 .confirm-modal .button { width: 100%; min-height: 54px; padding: 0 16px; border: 0; border-radius: 14px; font-size: 16px; font-weight: 700; box-shadow: none; transform: none; }
 .confirm-modal .button:hover:not(:disabled) { transform: none; box-shadow: none; }
 .confirm-modal-cancel { background: #f1f1f1; color: #888; }
