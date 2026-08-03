@@ -1058,7 +1058,6 @@ export function ParentVideoCallExperience({
         <div className="parent-call-toolbar-group is-feature-group">
           <CallControlButton
             active={mode === "drawing"}
-            controlClassName="is-drawing-feature"
             feature
             icon={drawingIcon}
             label="그림판"
@@ -1068,7 +1067,6 @@ export function ParentVideoCallExperience({
           />
           <CallControlButton
             active={mode === "stickers"}
-            controlClassName="is-sticker-feature"
             feature
             icon={stickerIcon}
             label="스티커"
@@ -1079,7 +1077,6 @@ export function ParentVideoCallExperience({
           {isParentViewer && (
             <CallControlButton
               active={petOpen}
-              controlClassName="is-pet-feature"
               feature
               icon={recommendationPetIcon}
               label="대화추천 펫"
@@ -1194,7 +1191,12 @@ function VideoTile({
       </div>
 
       <span className="call-video-name">{label}</span>
-      <MediaStatusBadge enabled={microphoneOn} kind="microphone" label={`${label} 마이크`} />
+      <MediaStatusBadge
+        enabled={microphoneOn}
+        isLocal={isLocal}
+        kind="microphone"
+        label={`${label} 마이크`}
+      />
 
       {stickers.length > 0 && (
         <div

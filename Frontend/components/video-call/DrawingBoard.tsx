@@ -1402,7 +1402,7 @@ export const DrawingBoard = forwardRef<DrawingBoardHandle, DrawingBoardProps>(
                     title={saveStatus === "saving" ? "그림 저장 중" : "그림 저장"}
                     type="button"
                   >
-                    <img alt="" height={20} src={saveIcon} width={20} />
+                    <img alt="" src={saveIcon} />
                   </button>
                 )}
               </div>
@@ -1495,7 +1495,12 @@ function MiniVideoTile({
         <RemoteVideo label={label} profileImage={profileImage} />
       )}
       <span>{label}</span>
-      <MediaStatusBadge enabled={microphoneOn} kind="microphone" label={`${label} 마이크`} />
+      <MediaStatusBadge
+        enabled={microphoneOn}
+        isLocal={isLocal}
+        kind="microphone"
+        label={`${label} 마이크`}
+      />
     </div>
   );
 }
@@ -1525,7 +1530,7 @@ function ToolButton({
       title={label}
       type="button"
     >
-      <img alt="" height={20} src={icon} width={20} />
+      <img alt="" src={icon} />
     </button>
   );
 }

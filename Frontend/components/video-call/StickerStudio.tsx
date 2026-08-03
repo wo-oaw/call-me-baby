@@ -620,7 +620,12 @@ function StickerVideoTile({
         <RemoteVideo label={label} profileImage={profileImage} />
       )}
       <span className="call-video-name">{label}</span>
-      <MediaStatusBadge enabled={microphoneOn} kind="microphone" label={`${label} 마이크`} />
+      <MediaStatusBadge
+        enabled={microphoneOn}
+        isLocal={isLocal}
+        kind="microphone"
+        label={`${label} 마이크`}
+      />
       <div
         aria-label={`${label} 동물 변신과 배경 효과 오버레이`}
         className="call-mediapipe-layer"

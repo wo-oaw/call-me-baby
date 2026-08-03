@@ -76,7 +76,7 @@ public class Diary {
     }
 
     public void retry() {
-        this.diaryStatus = DiaryStatus.PROCESSING;
+        this.diaryStatus = DiaryStatus.PENDING;
     }
 
     public void confirm() {
