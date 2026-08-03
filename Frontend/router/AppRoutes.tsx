@@ -10,7 +10,6 @@ import { ChildFormPage } from "../pages/ChildFormPage";
 import { ChildrenPage } from "../pages/ChildrenPage";
 import { DiaryDetailPage } from "../pages/DiaryDetailPage";
 import { DiaryPage } from "../pages/DiaryPage";
-import { DrawingPage } from "../pages/DrawingPage";
 import { HomePage } from "../pages/HomePage";
 import { LandingPage } from "../pages/LandingPage";
 import { LoginPage } from "../pages/LoginPage";
@@ -61,7 +60,10 @@ export function AppRoutes() {
           <Route path={ROUTES.callPrepare} element={<CallPreparePage />} />
           <Route path={ROUTES.call} element={<VideoCallPage />} />
           <Route path={ROUTES.callConnecting} element={<CallConnectingPage />} />
-          <Route path={ROUTES.drawing} element={<DrawingPage />} />
+          <Route
+            path={ROUTES.drawing}
+            element={<Navigate to={ROUTES.call} replace />}
+          />
           <Route path={ROUTES.diary} element={<DiaryPage />} />
           <Route
             path={ROUTE_PATTERNS.diaryDetail}

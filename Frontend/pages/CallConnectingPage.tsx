@@ -9,8 +9,8 @@ import {
   CallRoomApiError,
   clearCallSessionStorage,
   endCallRoom,
-  regenerateCallInvite,
   readParentCallSession,
+  replaceActiveCallRoom,
   saveParentCallSession,
   type CallRoomSession,
 } from "../api/callRooms";
@@ -44,7 +44,7 @@ export function CallConnectingPage() {
   const navigate = useNavigate();
   const [error, setError] = useState<string | null>(null);
   const [childJoined, setChildJoined] = useState(false);
-  const [callData] = useState<CallData | null>(() => {
+  const [callData, setCallData] = useState<CallData | null>(() => {
     const state = location.state as ParentCallLocationState | null;
     if (state?.session && state.childName) {
       return {
@@ -109,8 +109,19 @@ export function CallConnectingPage() {
     navigate(ROUTES.home, { replace: true });
   };
 
+  const regenerateInvite = async () => {
+    setError(null);
+    const session = await replaceActiveCallRoom(callData.session.childId);
+    const nextCallData = { ...callData, session };
+    saveParentCallSession(nextCallData);
+    setChildJoined(false);
+    setCallData(nextCallData);
+    return session.inviteUrl;
+  };
+
   return (
     <LiveKitRoomProvider
+      key={callData.session.callRoomId}
       className={`call-connecting-root${childJoined ? " is-call-active" : ""}`}
       livekitToken={callData.session.livekitToken}
       livekitUrl={callData.session.livekitUrl}
@@ -126,6 +137,7 @@ export function CallConnectingPage() {
         onEnd={finishCall}
         onLeave={() => void leaveCall()}
         onError={(livekitError) => setError(livekitError.message)}
+        onRegenerate={regenerateInvite}
       />
     </LiveKitRoomProvider>
   );
@@ -140,6 +152,7 @@ function CallConnectingExperience({
   onEnd,
   onLeave,
   onError,
+  onRegenerate,
 }: {
   callData: CallData;
   childJoined: boolean;
@@ -149,6 +162,7 @@ function CallConnectingExperience({
   onEnd: () => void;
   onLeave: () => void;
   onError: (error: Error) => void;
+  onRegenerate: () => Promise<string>;
 }) {
   const microphone = useTrackToggle({ source: Track.Source.Microphone });
   const camera = useTrackToggle({ source: Track.Source.Camera });
@@ -183,23 +197,17 @@ function CallConnectingExperience({
     setIsRegenerating(true);
     setRegenerateStatus("idle");
     try {
-      const invite = await regenerateCallInvite(callData.session.callRoomId);
-      const nextSession = {
-        ...callData.session,
-        inviteToken: invite.inviteToken,
-        inviteUrl: invite.inviteUrl,
-        expiresAt: invite.expiresAt,
-      };
-      setInviteLink(invite.inviteUrl);
+      const nextInviteLink = await onRegenerate();
+      setInviteLink(nextInviteLink);
       setCopyStatus("idle");
       setRegenerateStatus("done");
-      saveParentCallSession({
-        session: nextSession,
-        childName: callData.childName,
-        childProfileImage: callData.childProfileImage,
-      });
-    } catch {
+    } catch (regenerateError) {
       setRegenerateStatus("error");
+      onError(
+        regenerateError instanceof Error
+          ? regenerateError
+          : new Error("링크를 재생성하지 못했어요."),
+      );
     } finally {
       setIsRegenerating(false);
     }
@@ -311,7 +319,6 @@ function CallConnectingExperience({
             aria-label="영상통화 방 링크 재생성"
             disabled={isRegenerating}
             onClick={() => void regenerateInviteLink()}
-            title="링크 재생성"
           >
             <svg aria-hidden="true" viewBox="0 0 24 24">
               <path d="M20 6v5h-5" />
@@ -319,6 +326,9 @@ function CallConnectingExperience({
               <path d="M6.1 9a7 7 0 0 1 11.5-2.6L20 9" />
               <path d="m4 15 2.4 2.6A7 7 0 0 0 17.9 15" />
             </svg>
+            <span className="call-control-tooltip" aria-hidden="true" role="tooltip">
+              링크 재생성
+            </span>
           </button>
           <span className="sr-only" aria-live="polite">
             {copyStatus === "copied"

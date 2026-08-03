@@ -1058,6 +1058,7 @@ export function ParentVideoCallExperience({
         <div className="parent-call-toolbar-group is-feature-group">
           <CallControlButton
             active={mode === "drawing"}
+            controlClassName="is-drawing-feature"
             feature
             icon={drawingIcon}
             label="그림판"
@@ -1067,6 +1068,7 @@ export function ParentVideoCallExperience({
           />
           <CallControlButton
             active={mode === "stickers"}
+            controlClassName="is-sticker-feature"
             feature
             icon={stickerIcon}
             label="스티커"
@@ -1077,6 +1079,7 @@ export function ParentVideoCallExperience({
           {isParentViewer && (
             <CallControlButton
               active={petOpen}
+              controlClassName="is-pet-feature"
               feature
               icon={recommendationPetIcon}
               label="대화추천 펫"
