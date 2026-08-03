@@ -320,6 +320,7 @@ export function ParentVideoCallExperience({
     null,
   );
   const [announcement, setAnnouncement] = useState("");
+  const [drawingToolbarHost, setDrawingToolbarHost] = useState<HTMLDivElement | null>(null);
   const modeRef = useRef<CallMode>("call");
   const modeVersionRef = useRef<CallModeVersion>({
     revision: 0,
@@ -940,6 +941,7 @@ export function ParentVideoCallExperience({
         remoteMicrophoneOn={remoteMicrophoneOn}
         remoteName={remoteName}
         remoteProfileImage={remoteProfileImage}
+        toolbarHost={drawingToolbarHost}
         viewerRole={viewerRole}
       />
 
@@ -1034,6 +1036,8 @@ export function ParentVideoCallExperience({
             status={endingCall ? "그림 저장 중" : undefined}
           />
         </div>
+
+        <div className="parent-call-toolbar-palette" ref={setDrawingToolbarHost} />
 
         <div className="parent-call-toolbar-group is-feature-group">
           <CallControlButton
