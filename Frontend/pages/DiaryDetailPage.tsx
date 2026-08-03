@@ -362,7 +362,7 @@ export function DiaryDetailPage() {
       <ConfirmModal
         open={isRegenerateConfirmOpen}
         title="이야기를 다시 만들까요?"
-        description="현재 이야기는 새로 만든 이야기로 바뀌며 되돌릴 수 없어요."
+        description="이야기는 딱 한 번만 다시 만들 수 있어요. 현재 이야기는 새로 만든 이야기로 바뀌며 되돌릴 수 없어요."
         confirmLabel={isRegenerating ? "만드는 중..." : "다시 만들기"}
         onCancel={() => {
           if (!isRegenerating) setIsRegenerateConfirmOpen(false);
