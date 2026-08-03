@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import json
+
 import pytest
 
 from AI.diary.prompt import build_prompt
@@ -39,7 +41,31 @@ def test_prompt_prioritizes_one_event_without_padding(diary_request) -> None:
 
     assert "중심 사건 하나" in system_message
     assert "분량을 채우기 위한 문장" in system_message
-    assert "모든 발화를 순서대로 나열하지 마세요" in user_message
+    assert "모든 발화를 순서대로 나열하거나 사건을 여러 개 병렬로 요약하지 마세요" in user_message
+
+
+def test_prompt_requires_narrative_beats_and_short_ending(diary_request) -> None:
+    """서사 단계와 짧은 입력 조기 종료 규칙을 검증한다."""
+    envelope = build_prompt(diary_request, redact_pii=True)
+    system_message = envelope.messages[0]["content"]
+    user_message = envelope.messages[1]["content"]
+
+    assert "무엇을 했는지" in system_message
+    assert "기억에 남은 구체적인 장면" in system_message
+    assert "최대 3문장" in system_message
+    assert "사건을 여러 개 병렬로 요약하지 마세요" in user_message
+    assert "정보가 적으면 한 문장만 반환하세요" in user_message
+
+
+def test_prompt_orders_transcript_by_utterance_index(diary_request) -> None:
+    """입력 목록 순서와 무관하게 발화 순서를 보존한다."""
+    diary_request.transcript = list(reversed(diary_request.transcript))
+
+    envelope = build_prompt(diary_request, redact_pii=True)
+    user_message = envelope.messages[1]["content"]
+    source_data = json.loads(user_message.split("\n", maxsplit=1)[1])
+
+    assert [item["utteranceIndex"] for item in source_data["transcript"]] == [0, 1, 2]
 
 
 def test_redacts_personal_information() -> None:
