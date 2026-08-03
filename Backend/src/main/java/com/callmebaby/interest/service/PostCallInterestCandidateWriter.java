@@ -1,5 +1,6 @@
 package com.callmebaby.interest.service;
 
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -23,13 +24,14 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
-/** AI 후보를 기존 관심사 마스터와 연결해 부모 확인 대기로 저장 */
+/** AI 관심사 후보 DB 저장과 부모 결정 처리 */
 @Service
 public class PostCallInterestCandidateWriter {
     private final ChildRepository childRepository;
     private final InterestRepository interestRepository;
     private final ChildInterestRepository childInterestRepository;
 
+    /** 관심사 후보 저장 구성 */
     public PostCallInterestCandidateWriter(
             ChildRepository childRepository,
             InterestRepository interestRepository,
@@ -40,10 +42,11 @@ public class PostCallInterestCandidateWriter {
         this.childInterestRepository = childInterestRepository;
     }
 
+    /** AI 후보 부모 확인 대기 저장 */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public StoreResult store(Integer childId, List<PostCallInterestCandidate> candidates) {
         if (candidates.isEmpty()) {
-            return new StoreResult(0, 0, 0);
+            return new StoreResult(0, 0, 0, List.of());
         }
 
         Child child = childRepository.findById(childId)
@@ -62,6 +65,7 @@ public class PostCallInterestCandidateWriter {
         int existingCount = 0;
         int missingCatalogCount = 0;
         List<ChildInterest> additions = new ArrayList<>();
+        List<StoredCandidate> storedCandidates = new ArrayList<>();
         for (PostCallInterestCandidate candidate : candidates) {
             Interest interest = interestsByName.get(candidate.catalogInterestName());
             if (interest == null) {
@@ -79,14 +83,97 @@ public class PostCallInterestCandidateWriter {
                     ChildInterestStatus.PENDING,
                     candidate.score()
             ));
+            storedCandidates.add(new StoredCandidate(
+                    interest.getId(),
+                    interest.getName(),
+                    interest.getCategory(),
+                    candidate.score()
+            ));
         }
 
         if (!additions.isEmpty()) {
             childInterestRepository.saveAll(additions);
         }
-        return new StoreResult(additions.size(), existingCount, missingCatalogCount);
+        return new StoreResult(
+                additions.size(),
+                existingCount,
+                missingCatalogCount,
+                List.copyOf(storedCandidates)
+        );
     }
 
-    public record StoreResult(int storedCount, int existingCount, int missingCatalogCount) {
+    /** 관심사 후보 승인과 거절 */
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void decide(
+            Integer childId,
+            Set<Integer> candidateIds,
+            Set<Integer> selectedIds
+    ) {
+        applyDecisions(childId, candidateIds, selectedIds);
+    }
+
+    /** 관심사 후보 전체 거절 */
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void reject(Integer childId, Set<Integer> candidateIds) {
+        applyDecisions(childId, candidateIds, Set.of());
+    }
+
+    /** 관심사 후보 상태 변경 */
+    private void applyDecisions(
+            Integer childId,
+            Set<Integer> candidateIds,
+            Set<Integer> selectedIds
+    ) {
+        if (candidateIds.isEmpty()) {
+            return;
+        }
+        if (!candidateIds.containsAll(selectedIds)) {
+            throw new BusinessException(ErrorCode.INVALID_REQUEST);
+        }
+
+        Map<Integer, ChildInterest> candidatesById = childInterestRepository
+                .findAllByChild_IdOrderByInterest_IdAsc(childId)
+                .stream()
+                .filter(item -> candidateIds.contains(item.getInterest().getId()))
+                .filter(item -> item.getSource() == ChildInterestSource.AI)
+                .collect(Collectors.toMap(item -> item.getInterest().getId(), item -> item));
+        if (candidatesById.size() != candidateIds.size()) {
+            throw new BusinessException(ErrorCode.RESOURCE_NOT_FOUND);
+        }
+
+        for (Integer candidateId : candidateIds) {
+            ChildInterest candidate = candidatesById.get(candidateId);
+            boolean approve = selectedIds.contains(candidateId);
+            ChildInterestStatus expectedStatus = approve
+                    ? ChildInterestStatus.ACTIVE
+                    : ChildInterestStatus.REJECTED;
+            if (candidate.getStatus() == ChildInterestStatus.PENDING) {
+                if (approve) {
+                    candidate.approve();
+                } else {
+                    candidate.reject();
+                }
+            } else if (candidate.getStatus() != expectedStatus) {
+                throw new BusinessException(ErrorCode.INVALID_REQUEST);
+            }
+        }
+    }
+
+    /** 저장된 관심사 후보 */
+    public record StoredCandidate(
+            Integer interestId,
+            String name,
+            String category,
+            BigDecimal confidence
+    ) {
+    }
+
+    /** 관심사 후보 저장 결과 */
+    public record StoreResult(
+            int storedCount,
+            int existingCount,
+            int missingCatalogCount,
+            List<StoredCandidate> storedCandidates
+    ) {
     }
 }

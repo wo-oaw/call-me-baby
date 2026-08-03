@@ -42,6 +42,33 @@ export type DrawingSaveResult = {
   confirmedAt: string;
 };
 
+// 통화 후 관심사 분석 상태
+export type PostCallInterestAnalysisStatus =
+  | "PENDING"
+  | "RUNNING"
+  | "SUCCEEDED"
+  | "FAILED";
+
+// 통화 후 관심사 분석 후보
+export type PostCallInterestAnalysisCandidate = {
+  interestId: number;
+  name: string;
+  category: string;
+  confidence: number | null;
+  decision: "APPROVED" | "REJECTED" | null;
+};
+
+// 통화 후 관심사 분석 결과
+export type PostCallInterestAnalysis = {
+  callRoomId: number;
+  childId: number;
+  status: PostCallInterestAnalysisStatus;
+  errorCode: string | null;
+  dismissed: boolean;
+  reviewed: boolean;
+  candidates: PostCallInterestAnalysisCandidate[];
+};
+
 export class CallRoomApiError extends Error {
   readonly status: number;
   readonly code?: string;
@@ -209,6 +236,65 @@ function parseDrawingSaveResult(value: unknown): DrawingSaveResult {
   };
 }
 
+// 관심사 분석 상태 검증
+function parseInterestAnalysisStatus(value: unknown): PostCallInterestAnalysisStatus {
+  if (
+    value === "PENDING" ||
+    value === "RUNNING" ||
+    value === "SUCCEEDED" ||
+    value === "FAILED"
+  ) {
+    return value;
+  }
+  throw new CallRoomApiError("관심사 분석 상태를 확인할 수 없어요.", 200);
+}
+
+// 관심사 분석 결과 검증
+function parsePostCallInterestAnalysis(value: unknown): PostCallInterestAnalysis {
+  if (
+    !isRecord(value) ||
+    typeof value.callRoomId !== "number" ||
+    typeof value.childId !== "number" ||
+    typeof value.dismissed !== "boolean" ||
+    typeof value.reviewed !== "boolean" ||
+    !Array.isArray(value.candidates)
+  ) {
+    throw new CallRoomApiError("관심사 분석 응답 형식을 확인해 주세요.", 200);
+  }
+
+  const candidates = value.candidates.map((candidate) => {
+    if (
+      !isRecord(candidate) ||
+      typeof candidate.interestId !== "number" ||
+      typeof candidate.name !== "string" ||
+      typeof candidate.category !== "string" ||
+      (candidate.confidence !== null && typeof candidate.confidence !== "number") ||
+      (candidate.decision !== null &&
+        candidate.decision !== "APPROVED" &&
+        candidate.decision !== "REJECTED")
+    ) {
+      throw new CallRoomApiError("관심사 후보 응답 형식을 확인해 주세요.", 200);
+    }
+    return {
+      interestId: candidate.interestId,
+      name: candidate.name,
+      category: candidate.category,
+      confidence: candidate.confidence,
+      decision: candidate.decision,
+    } satisfies PostCallInterestAnalysisCandidate;
+  });
+
+  return {
+    callRoomId: value.callRoomId,
+    childId: value.childId,
+    status: parseInterestAnalysisStatus(value.status),
+    errorCode: typeof value.errorCode === "string" ? value.errorCode : null,
+    dismissed: value.dismissed,
+    reviewed: value.reviewed,
+    candidates,
+  };
+}
+
 export const GUEST_SESSION_TOKEN_STORAGE_KEY = "callmebaby.guest-session-token";
 export const PARENT_CALL_SESSION_STORAGE_KEY = "callmebaby.parent-call-session";
 const ACTIVE_PARENT_CALL_STORAGE_KEY = "callmebaby.active-parent-call";
@@ -294,6 +380,50 @@ export async function endCallRoom(callRoomId: number) {
     `/api/call-rooms/${callRoomId}/end`,
     { method: "POST" },
     { requiresAuth: true },
+  );
+}
+
+// 관심사 분석 상태 조회
+export async function getPostCallInterestAnalysis(
+  callRoomId: number,
+): Promise<PostCallInterestAnalysis> {
+  return parsePostCallInterestAnalysis(
+    await requestData(
+      `/api/call-rooms/${callRoomId}/interest-analysis`,
+      {},
+      { requiresAuth: true },
+    ),
+  );
+}
+
+// 관심사 분석 후보 일괄 결정
+export async function decidePostCallInterestAnalysis(
+  callRoomId: number,
+  selectedInterestIds: number[],
+): Promise<PostCallInterestAnalysis> {
+  return parsePostCallInterestAnalysis(
+    await requestData(
+      `/api/call-rooms/${callRoomId}/interest-analysis/decision`,
+      {
+        method: "PUT",
+        body: JSON.stringify({ selectedInterestIds }),
+      },
+      { requiresAuth: true },
+    ),
+  );
+}
+
+// 관심사 분석 화면 종료
+export async function dismissPostCallInterestAnalysis(
+  callRoomId: number,
+  keepalive = false,
+): Promise<PostCallInterestAnalysis> {
+  return parsePostCallInterestAnalysis(
+    await requestData(
+      `/api/call-rooms/${callRoomId}/interest-analysis/dismiss`,
+      { method: "POST", keepalive },
+      { requiresAuth: true },
+    ),
   );
 }
 
