@@ -327,6 +327,26 @@ export function StickerStudio({
     pointerPosition: { x: number; y: number } = { x: 50, y: 50 },
   ) => {
     if (!selectedOption) return;
+
+    const matchingStickers = stickersRef.current.filter(
+      (current) =>
+        current.target === target && current.optionId === selectedOption.id,
+    );
+    if (matchingStickers.length > 0) {
+      const matchingIds = new Set(matchingStickers.map(({ id }) => id));
+      const next = stickersRef.current.filter(
+        (current) => !matchingIds.has(current.id),
+      );
+      stickersRef.current = next;
+      onChange(next);
+      setSelectedStickerId(null);
+      matchingStickers.forEach(({ id }) => {
+        pendingStickerBroadcastsRef.current.delete(id);
+        onBroadcast({ type: "sticker-delete", stickerId: id });
+      });
+      return;
+    }
+
     const position =
       selectedOption.anchor === "free"
         ? pointerPosition
