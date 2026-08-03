@@ -327,6 +327,11 @@
   background: #252232;
 }
 
+/* Keep every live camera view consistent across previews and call modes. */
+[data-livekit-video-slot] video {
+  transform: scaleX(-1) !important;
+}
+
 .livekit-video-fallback,
 .livekit-waiting-state {
   min-height: 100%;
