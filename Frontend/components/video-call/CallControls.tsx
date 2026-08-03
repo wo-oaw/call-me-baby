@@ -3,8 +3,7 @@ import {
   useTrackToggle,
 } from "@livekit/components-react";
 import { Track } from "livekit-client";
-import { MicrophoneLevelIcon } from "../common/MicrophoneLevelIcon";
-import { useLocalMicrophoneLevel } from "../../hooks/useLocalMicrophoneLevel";
+import microphoneIcon from "../../assets/parent-video-call/microphone.svg";
 
 export type CallMode = "call" | "drawing" | "stickers";
 
@@ -14,6 +13,19 @@ type CallControlsProps = {
   onBeforeEnd?: () => Promise<void>;
   onEnd: () => void;
 };
+
+function MicIcon() {
+  return (
+    <span
+      aria-hidden="true"
+      className="livekit-control-microphone-icon"
+      style={{
+        WebkitMaskImage: `url("${microphoneIcon}")`,
+        maskImage: `url("${microphoneIcon}")`,
+      }}
+    />
+  );
+}
 
 function CameraIcon() {
   return (
@@ -58,7 +70,6 @@ export function CallControls({
   const room = useRoomContext();
   const microphone = useTrackToggle({ source: Track.Source.Microphone });
   const camera = useTrackToggle({ source: Track.Source.Camera });
-  const microphoneLevel = useLocalMicrophoneLevel(microphone.enabled);
 
   const disconnect = async () => {
     await onBeforeEnd?.();
@@ -70,12 +81,7 @@ export function CallControls({
     <nav aria-label="통화 제어" className="livekit-controls">
       <CallControl
         active={microphone.enabled}
-        icon={
-          <MicrophoneLevelIcon
-            className="livekit-control-microphone-icon"
-            level={microphoneLevel}
-          />
-        }
+        icon={<MicIcon />}
         label="마이크"
         onClick={() => void microphone.toggle()}
       />
