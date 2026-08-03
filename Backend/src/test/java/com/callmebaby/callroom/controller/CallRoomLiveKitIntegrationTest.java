@@ -39,7 +39,6 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
@@ -91,10 +90,6 @@ class CallRoomLiveKitIntegrationTest {
             invitePayloads.put(invocation.getArgument(0), invocation.getArgument(1));
             return null;
         }).when(redisService).saveInvite(anyString(), anyString());
-        doAnswer(invocation -> {
-            invitePayloads.put(invocation.getArgument(1), invocation.getArgument(2));
-            return null;
-        }).when(redisService).rotateInvite(anyInt(), anyString(), anyString());
         when(redisService.findInvite(anyString()))
                 .thenAnswer(invocation -> java.util.Optional.ofNullable(
                         invitePayloads.get(invocation.getArgument(0))

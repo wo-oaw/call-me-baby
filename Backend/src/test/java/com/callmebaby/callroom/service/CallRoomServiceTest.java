@@ -131,24 +131,7 @@ class CallRoomServiceTest {
         assertThat(response.livekitToken()).isEqualTo("parent-token");
         assertThat(response.participantRole()).isEqualTo(ParticipantRole.PARENT);
         verify(redisService).bindChildLockToCallRoom(3, 15);
-        verify(redisService).rotateInvite(eq(15), eq(response.inviteToken()), eq("{\"callRoomId\":15}"));
-    }
-
-    @Test
-    void regeneratesInviteForOwnedJoinableRoom() throws Exception {
-        Parent parent = saveParent(1, "Parent");
-        Child child = saveChild(3, parent, "Child");
-        CallRoom callRoom = saveCallRoom(15, child);
-        when(parentRepository.findById(1)).thenReturn(Optional.of(parent));
-        when(callRoomRepository.findByIdAndChild_Parent_Id(15, 1)).thenReturn(Optional.of(callRoom));
-        when(objectMapper.writeValueAsString(any())).thenReturn("{\"callRoomId\":15}");
-
-        var response = service.regenerateInvite(1, 15);
-
-        assertThat(response.callRoomId()).isEqualTo(15);
-        assertThat(response.inviteUrl().toString()).endsWith(response.inviteToken());
-        assertThat(response.expiresAt()).isEqualTo(NOW.plusSeconds(600));
-        verify(redisService).rotateInvite(15, response.inviteToken(), "{\"callRoomId\":15}");
+        verify(redisService).saveInvite(eq(response.inviteToken()), eq("{\"callRoomId\":15}"));
     }
 
     @Test
