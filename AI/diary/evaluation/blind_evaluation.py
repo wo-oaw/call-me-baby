@@ -245,6 +245,142 @@ def summarize(args: argparse.Namespace) -> None:
     )
 
 
+def compare(args: argparse.Namespace) -> None:
+    """평가자가 A/B 후보를 한 케이스씩 직접 비교한다."""
+    batch = load_json(Path(args.batch))
+    if batch.get("evaluationVersion") != EVALUATION_VERSION:
+        raise ValueError("unsupported blind batch version")
+
+    output_path = Path(args.output)
+    ratings: list[dict[str, Any]] = []
+    if args.resume and output_path.exists():
+        existing = load_json(output_path)
+        if existing.get("evaluationVersion") != EVALUATION_VERSION:
+            raise ValueError("unsupported comparison review version")
+        ratings = existing.get("ratings", [])
+
+    reviewed = {
+        rating.get("caseId")
+        for rating in ratings
+        if isinstance(rating, dict) and isinstance(rating.get("caseId"), str)
+    }
+
+    for index, item in enumerate(batch.get("items", []), start=1):
+        case_id = item["caseId"]
+        if case_id in reviewed:
+            continue
+
+        print(f"\n[{index}/{len(batch['items'])}] {case_id} ({item.get('category') or 'uncategorized'})")
+        print("입력 전사:")
+        for utterance in item.get("input", {}).get("transcript", []):
+            print(f"  {utterance.get('speaker')}: {utterance.get('text')}")
+        print("\n후보 A/B:")
+        for candidate in item.get("candidates", []):
+            print(f"\n--- {candidate.get('label')} ---\n{candidate.get('body')}")
+
+        labels = [candidate["label"] for candidate in item.get("candidates", [])]
+        allowed = set(labels) | {"T", "S"}
+        while True:
+            choice = input(
+                f"\n더 좋은 후보를 선택하세요 ({'/'.join(labels)}, T=동점, S=건너뛰기): "
+            ).strip().upper()
+            if choice in allowed:
+                break
+            print("A 또는 B, T, S 중 하나를 입력하세요.")
+
+        if choice == "S":
+            continue
+
+        notes = input("메모(선택, Enter=없음): ").strip()
+        ratings.append(
+            {
+                "caseId": case_id,
+                "winner": "TIE" if choice == "T" else choice,
+                "notes": notes,
+            }
+        )
+        reviewed.add(case_id)
+        write_json(
+            output_path,
+            {
+                "evaluationVersion": EVALUATION_VERSION,
+                "datasetVersion": batch.get("datasetVersion"),
+                "dataOrigin": batch.get("dataOrigin"),
+                "ratings": ratings,
+            },
+        )
+
+
+def summarize_compare(args: argparse.Namespace) -> None:
+    """A/B 직접 선택 결과를 후보별 승률로 집계한다."""
+    batch = load_json(Path(args.batch))
+    reviews = load_json(Path(args.reviews))
+    key = load_json(Path(args.key))
+    if batch.get("evaluationVersion") != EVALUATION_VERSION:
+        raise ValueError("unsupported blind batch version")
+    if reviews.get("evaluationVersion") != EVALUATION_VERSION:
+        raise ValueError("unsupported comparison review version")
+
+    mapping = {
+        item["caseId"]: item["labels"]
+        for item in key.get("items", [])
+        if isinstance(item, dict) and isinstance(item.get("labels"), dict)
+    }
+    stats: dict[str, dict[str, int]] = defaultdict(
+        lambda: {"wins": 0, "losses": 0, "ties": 0}
+    )
+    rated_count = 0
+    for rating in reviews.get("ratings", []):
+        case_id = rating.get("caseId")
+        winner = rating.get("winner")
+        labels = mapping.get(case_id)
+        if not isinstance(labels, dict):
+            raise ValueError(f"unknown comparison case: {case_id}")
+        candidate_names = list(labels.values())
+        if winner == "TIE":
+            for candidate_name in candidate_names:
+                stats[candidate_name]["ties"] += 1
+        elif winner in labels:
+            winner_name = labels[winner]
+            for candidate_name in candidate_names:
+                if candidate_name == winner_name:
+                    stats[candidate_name]["wins"] += 1
+                else:
+                    stats[candidate_name]["losses"] += 1
+        else:
+            raise ValueError(f"unknown comparison winner: {case_id}/{winner}")
+        rated_count += 1
+
+    if rated_count == 0:
+        raise ValueError("at least one comparison is required")
+
+    candidates = {}
+    for candidate_name, values in stats.items():
+        decisive = values["wins"] + values["losses"]
+        candidates[candidate_name] = {
+            **values,
+            "ratedCaseCount": rated_count,
+            "winRate": round(values["wins"] / decisive, 3) if decisive else 0.0,
+            "preferenceShare": round(
+                (values["wins"] + values["ties"] * 0.5) / rated_count, 3
+            ),
+        }
+
+    write_json(
+        Path(args.output),
+        {
+            "evaluationVersion": EVALUATION_VERSION,
+            "datasetVersion": batch.get("datasetVersion"),
+            "ratedCount": rated_count,
+            "candidates": candidates,
+            "limitations": [
+                "사람이 직접 선택한 단일 평가자의 비교 결과입니다.",
+                "실제 사용자 데이터가 아닌 합성 평가셋이면 운영 품질 결론으로 사용하지 않습니다.",
+            ],
+        },
+    )
+
+
 def build_parser() -> argparse.ArgumentParser:
     """CLI 파서를 구성한다."""
     parser = argparse.ArgumentParser(description=__doc__)
@@ -264,6 +400,19 @@ def build_parser() -> argparse.ArgumentParser:
     summary_parser.add_argument("--key", required=True)
     summary_parser.add_argument("--output", required=True)
     summary_parser.set_defaults(handler=summarize)
+
+    compare_parser = subparsers.add_parser("compare")
+    compare_parser.add_argument("--batch", required=True)
+    compare_parser.add_argument("--output", required=True)
+    compare_parser.add_argument("--resume", action="store_true")
+    compare_parser.set_defaults(handler=compare)
+
+    compare_summary_parser = subparsers.add_parser("compare-summary")
+    compare_summary_parser.add_argument("--batch", required=True)
+    compare_summary_parser.add_argument("--reviews", required=True)
+    compare_summary_parser.add_argument("--key", required=True)
+    compare_summary_parser.add_argument("--output", required=True)
+    compare_summary_parser.set_defaults(handler=summarize_compare)
     return parser
 
 

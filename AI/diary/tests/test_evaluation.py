@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from AI.diary.evaluation.blind_evaluation import load_cases, prepare
+from AI.diary.evaluation.blind_evaluation import compare, load_cases, prepare, summarize_compare
 from AI.diary.evaluation.generate_candidate import generate
 
 
@@ -72,3 +72,46 @@ def test_generate_candidate_writes_all_cases(monkeypatch, tmp_path: Path) -> Non
     assert payload["candidate"] == "stub-v2"
     assert payload["datasetVersion"] == "diary-quality-v2"
     assert len(payload["results"]) == 20
+
+
+def test_compare_records_pairwise_winner(monkeypatch, tmp_path: Path) -> None:
+    """대화형 비교 결과가 A/B 선택으로 저장되는지 확인한다."""
+    batch_path = tmp_path / "batch.json"
+    key_path = tmp_path / "key.json"
+    output_path = tmp_path / "reviews.json"
+    batch_path.write_text(
+        json.dumps(
+            {
+                "evaluationVersion": "blind-v1",
+                "datasetVersion": "diary-quality-v2",
+                "dataOrigin": "synthetic",
+                "items": [
+                    {
+                        "caseId": "quality-001",
+                        "category": "test",
+                        "input": {"transcript": [{"speaker": "CHILD", "text": "그림을 그렸어."}]},
+                        "candidates": [
+                            {"label": "A", "body": "A 본문"},
+                            {"label": "B", "body": "B 본문"},
+                        ],
+                    }
+                ],
+            },
+            ensure_ascii=False,
+        ),
+        encoding="utf-8",
+    )
+
+    class Args:
+        batch = str(batch_path)
+        output = str(output_path)
+        resume = False
+
+    answers = iter(["A", "A가 더 자연스러움"])
+    monkeypatch.setattr("builtins.input", lambda _: next(answers))
+    compare(Args)
+    payload = json.loads(output_path.read_text(encoding="utf-8"))
+
+    assert payload["ratings"] == [
+        {"caseId": "quality-001", "winner": "A", "notes": "A가 더 자연스러움"}
+    ]

@@ -68,6 +68,42 @@ $py -m AI.diary.evaluation.blind_evaluation prepare `
 
 `blind_batch.json`은 평가자에게 전달하고, `blind_key.json`은 평가 종료 전까지 별도로 보관한다.
 
+## A/B 직접 비교 모드
+
+JSON을 직접 편집하기 어렵다면 평가자가 터미널에서 각 케이스를 바로 비교할 수 있다.
+
+```powershell
+$py -m AI.diary.evaluation.blind_evaluation compare `
+  --batch AI/diary/evaluation/blind_batch.json `
+  --output AI/diary/evaluation/pairwise_reviews.json
+```
+
+각 케이스에서 A와 B 본문을 확인한 뒤 다음 중 하나를 입력한다.
+
+- `A`: A가 더 좋음
+- `B`: B가 더 좋음
+- `T`: 동점
+- `S`: 해당 케이스 건너뛰기
+
+중간에 종료해도 같은 명령에 `--resume`을 붙이면 이미 평가한 케이스를 건너뛴다.
+
+```powershell
+$py -m AI.diary.evaluation.blind_evaluation compare `
+  --batch AI/diary/evaluation/blind_batch.json `
+  --output AI/diary/evaluation/pairwise_reviews.json `
+  --resume
+```
+
+선택 결과는 다음 명령으로 후보별 승률과 선호 비율을 집계한다.
+
+```powershell
+$py -m AI.diary.evaluation.blind_evaluation compare-summary `
+  --batch AI/diary/evaluation/blind_batch.json `
+  --reviews AI/diary/evaluation/pairwise_reviews.json `
+  --key AI/diary/evaluation/blind_key.json `
+  --output AI/diary/evaluation/pairwise_summary.json
+```
+
 ## 점수 입력과 집계
 
 평가자는 다음 형식으로 `blind_scores.json`을 작성한다. 모든 차원은 1~5점 정수다.
