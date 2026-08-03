@@ -11,7 +11,6 @@ import {
   useLayoutEffect,
   useRef,
   useState,
-  type ReactNode,
   type Ref,
 } from "react";
 import { useNavigate } from "react-router-dom";
@@ -29,6 +28,7 @@ import {
 import cameraIcon from "../assets/parent-video-call/camera.svg";
 import drawingIcon from "../assets/parent-video-call/drawing-feature.svg";
 import endCallIcon from "../assets/parent-video-call/end-call.svg";
+import microphoneIcon from "../assets/parent-video-call/microphone.svg";
 import parentProfileImage from "../assets/parent-video-call/parent-camera-off-profile.png";
 import recommendationPetIcon from "../assets/parent-video-call/pet-feature.svg";
 import resetAltIcon from "../assets/parent-video-call/reset-alt.svg";
@@ -36,7 +36,6 @@ import speakerIcon from "../assets/parent-video-call/speaker.svg";
 import stickerIcon from "../assets/parent-video-call/sticker-feature.svg";
 import conversationPet from "../assets/video-call/conversation-pet.webp";
 import { ConfirmModal } from "../components/common/ConfirmModal";
-import { MicrophoneLevelIcon } from "../components/common/MicrophoneLevelIcon";
 import {
   DrawingBoard,
   type DrawingBoardHandle,
@@ -64,7 +63,6 @@ import {
 } from "../components/video-call/StickerStudio";
 import { ROUTES } from "../constants/routes";
 import { useConversationSuggestions } from "../hooks/useConversationSuggestions";
-import { useLocalMicrophoneLevel } from "../hooks/useLocalMicrophoneLevel";
 import "../styles/parent-video-call.css";
 import type { ConversationSuggestion } from "../api/conversationSuggestions";
 
@@ -125,7 +123,7 @@ type ControlButtonProps = {
   controlClassName?: string;
   danger?: boolean;
   feature?: boolean;
-  icon: string | ReactNode;
+  icon: string;
   iconClassName?: string;
   label: string;
   onClick: () => void;
@@ -166,9 +164,7 @@ function CallControlButton({
       type="button"
     >
       <span className="parent-call-control-icon">
-        {typeof icon === "string" ? (
-          <img alt="" className={iconClassName} src={icon} />
-        ) : icon}
+        <img alt="" className={iconClassName} src={icon} />
       </span>
       {visibleLabel && (
         <span className="parent-call-control-label">{visibleLabel}</span>
@@ -279,7 +275,6 @@ export function ParentVideoCallExperience({
   const room = useRoomContext();
   const microphone = useTrackToggle({ source: Track.Source.Microphone });
   const camera = useTrackToggle({ source: Track.Source.Camera });
-  const microphoneLevel = useLocalMicrophoneLevel(microphone.enabled);
   const { localParticipant } = useLocalParticipant();
   const remoteParticipants = useRemoteParticipants();
   const { quality } = useConnectionQualityIndicator({
@@ -1024,12 +1019,8 @@ export function ParentVideoCallExperience({
           <CallControlButton
             active={isMicEnabled}
             controlClassName="is-microphone-control"
-            icon={
-              <MicrophoneLevelIcon
-                className="is-microphone-icon"
-                level={microphoneLevel}
-              />
-            }
+            icon={microphoneIcon}
+            iconClassName="is-microphone-icon"
             label="마이크"
             onClick={() => void updateDevice("microphone", "마이크")}
             status={isMicEnabled ? "켜짐" : "꺼짐"}
@@ -1200,7 +1191,12 @@ function VideoTile({
       </div>
 
       <span className="call-video-name">{label}</span>
-      <MediaStatusBadge enabled={microphoneOn} kind="microphone" label={`${label} 마이크`} />
+      <MediaStatusBadge
+        enabled={microphoneOn}
+        isLocal={isLocal}
+        kind="microphone"
+        label={`${label} 마이크`}
+      />
 
       {stickers.length > 0 && (
         <div

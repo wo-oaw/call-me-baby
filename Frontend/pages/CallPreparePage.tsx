@@ -1,13 +1,12 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import cameraIcon from "../assets/parent-video-call/camera.svg";
+import microphoneIcon from "../assets/parent-video-call/microphone.svg";
 import parentCameraOffProfile from "../assets/parent-video-call/parent-camera-off-profile.png";
 import { Button } from "../components/common/Button";
-import { MicrophoneLevelIcon } from "../components/common/MicrophoneLevelIcon";
 import { PageHeading } from "../components/common/PageHeading";
 import { mockChildren } from "../data/mockChildren";
 import { ROUTES } from "../constants/routes";
-import { usePreviewMicrophoneLevel } from "../hooks/useLocalMicrophoneLevel";
 import "../styles/call-prepare.css";
 
 export function CallPreparePage() {
@@ -15,7 +14,6 @@ export function CallPreparePage() {
   const [selected, setSelected] = useState(mockChildren[0]);
   const [microphoneOn, setMicrophoneOn] = useState(true);
   const [cameraOn, setCameraOn] = useState(true);
-  const microphoneLevel = usePreviewMicrophoneLevel(microphoneOn);
   const devicesReady = microphoneOn && cameraOn;
 
   return (
@@ -95,7 +93,7 @@ export function CallPreparePage() {
               type="button"
             >
               <span className="device-toggle-icon">
-                <MicrophoneLevelIcon level={microphoneLevel} />
+                <img alt="" src={microphoneIcon} />
               </span>
               <span className="device-toggle-copy">
                 <strong>마이크</strong>

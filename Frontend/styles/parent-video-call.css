@@ -677,7 +677,7 @@
   border-radius: 35px;
 }
 
-.parent-call-toolbar-group.is-device-group .parent-call-control-icon .microphone-level-icon.is-microphone-icon {
+.parent-call-toolbar-group.is-device-group .parent-call-control-icon img.is-microphone-icon {
   width: 46px;
   height: 60px;
 }
@@ -762,7 +762,7 @@
   transition-timing-function: cubic-bezier(0.2, 0, 0, 1);
 }
 
-.parent-call-control-icon .microphone-level-icon.is-microphone-icon {
+.parent-call-control-icon img.is-microphone-icon {
   width: 23px;
   height: 30px;
 }
@@ -819,9 +819,38 @@
   filter: brightness(0) invert(1);
 }
 
-.parent-call-control.is-off .microphone-level-icon-base {
-  opacity: 0.92;
-  filter: brightness(0) invert(1);
+.call-media-status-microphone {
+  --call-microphone-level: 0;
+  width: 15px;
+  height: 19px;
+  position: relative;
+  display: block;
+}
+
+.call-media-status-microphone > img,
+.call-media-status-microphone-fill {
+  width: 100%;
+  height: 100%;
+  position: absolute;
+  inset: 0;
+  display: block;
+}
+
+.call-media-status-microphone-fill {
+  background: #35c987;
+  transform: scaleY(var(--call-microphone-level));
+  transform-origin: center bottom;
+  transition-property: transform;
+  transition-duration: 80ms;
+  transition-timing-function: cubic-bezier(0.2, 0, 0, 1);
+  -webkit-mask-image: var(--call-microphone-mask);
+  mask-image: var(--call-microphone-mask);
+  -webkit-mask-position: center;
+  mask-position: center;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-size: contain;
+  mask-size: contain;
 }
 
 .parent-call-control.is-off .parent-call-control-icon::after {
@@ -4975,7 +5004,7 @@
     min-height: 98px;
   }
 
-  .parent-call-toolbar-group.is-device-group .parent-call-control-icon .microphone-level-icon.is-microphone-icon {
+  .parent-call-toolbar-group.is-device-group .parent-call-control-icon img.is-microphone-icon {
     width: 34px;
     height: 44px;
   }
@@ -5502,6 +5531,10 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .call-media-status-microphone-fill {
+    transition-duration: 0ms;
+  }
+
   .call-placed-sticker.has-effect *,
   .call-placed-sticker.is-pig-nose .call-placed-sticker-emoji,
   .call-animal-paw-anchor * {

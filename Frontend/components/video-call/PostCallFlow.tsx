@@ -27,6 +27,16 @@ type PostCallFlowProps = {
 
 const MAX_MEMO_LENGTH = 320;
 const MAX_INTERESTS = 5;
+const CALL_TOO_SHORT_MESSAGE =
+  "통화가 1분 미만이어서 그림일기를 생성하지 않았습니다.";
+
+function isCallTooShortError(error: unknown): error is DiaryApiError {
+  return (
+    error instanceof DiaryApiError &&
+    (error.status === 400 || error.status === 422) &&
+    error.code === "CALL_TOO_SHORT"
+  );
+}
 
 export function PostCallFlow({
   callRoomId,
@@ -161,6 +171,11 @@ export function PostCallFlow({
       }
       setSaved(true);
     } catch (error) {
+      if (isCallTooShortError(error)) {
+        window.alert(CALL_TOO_SHORT_MESSAGE);
+        onComplete();
+        return;
+      }
       setSaveError(
         error instanceof Error
           ? error.message
@@ -189,6 +204,11 @@ export function PostCallFlow({
         error.status === 409 &&
         error.code === "DUPLICATE_RESOURCE"
       ) {
+        onComplete();
+        return;
+      }
+      if (isCallTooShortError(error)) {
+        window.alert(CALL_TOO_SHORT_MESSAGE);
         onComplete();
         return;
       }
