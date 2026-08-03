@@ -6,6 +6,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.Base64;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -137,6 +138,55 @@ public class CallRoomService {
         String creationLockValue = "create-" + UUID.randomUUID();
         redisService.acquireChildLockOrThrow(child.getId(), creationLockValue);
 
+        return createCallRoomWithLock(parent, child, creationLockValue);
+    }
+
+    @Transactional
+    public CallRoomCreateResponse retryCallRoom(Integer parentId, Integer callRoomId) {
+        Parent parent = findActiveParent(parentId);
+        CallRoom previousRoom = callRoomRepository.findByIdAndChild_Parent_IdForUpdate(callRoomId, parentId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.RESOURCE_NOT_FOUND));
+
+        if (previousRoom.getRoomStatus() == RoomStatus.ACTIVE) {
+            throw new BusinessException(ErrorCode.CHILD_ALREADY_IN_CALL);
+        }
+        if (!isRetryable(previousRoom.getRoomStatus())) {
+            throw new BusinessException(ErrorCode.INVALID_STATUS_TRANSITION);
+        }
+
+        List<CallRoom> otherJoinableRooms = callRoomRepository.findJoinableRoomsForUpdate(
+                previousRoom.getChild().getId(),
+                previousRoom.getId(),
+                List.of(RoomStatus.WAITING, RoomStatus.ACTIVE)
+        );
+        if (!otherJoinableRooms.isEmpty()) {
+            throw new BusinessException(ErrorCode.CHILD_ALREADY_IN_CALL);
+        }
+
+        String retryLockValue = "retry-" + UUID.randomUUID();
+        boolean lockReplaced = redisService.replaceChildLockForRetry(
+                previousRoom.getChild().getId(),
+                previousRoom.getId(),
+                retryLockValue
+        );
+        if (!lockReplaced) {
+            throw new BusinessException(ErrorCode.CHILD_ALREADY_IN_CALL);
+        }
+
+        if (previousRoom.getRoomStatus() == RoomStatus.WAITING) {
+            previousRoom.cancel(now());
+            callRoomRepository.save(previousRoom);
+        }
+
+        return createCallRoomWithLock(parent, previousRoom.getChild(), retryLockValue);
+    }
+
+    private CallRoomCreateResponse createCallRoomWithLock(
+            Parent parent,
+            Child child,
+            String lockValue
+    ) {
+
         Integer callRoomId = null;
         try {
             CallRoom callRoom = callRoomRepository.saveAndFlush(CallRoom.create(child));
@@ -168,7 +218,7 @@ public class CallRoomService {
                     expiresAt
             );
         } catch (RuntimeException exception) {
-            releaseLockAfterFailure(child.getId(), callRoomId, creationLockValue);
+            releaseLockAfterFailure(child.getId(), callRoomId, lockValue);
             throw exception;
         }
     }
@@ -491,6 +541,12 @@ public class CallRoomService {
 
     private boolean isTerminal(RoomStatus status) {
         return status == RoomStatus.ENDED
+                || status == RoomStatus.CANCELLED
+                || status == RoomStatus.FAILED;
+    }
+
+    private boolean isRetryable(RoomStatus status) {
+        return status == RoomStatus.WAITING
                 || status == RoomStatus.CANCELLED
                 || status == RoomStatus.FAILED;
     }

@@ -235,6 +235,82 @@ class CallRoomServiceTest {
     }
 
     @Test
+    void retriesWaitingRoomByCancellingPreviousRoomAndIssuingFreshInvite() throws Exception {
+        Parent parent = saveParent(1, "Parent");
+        Child child = saveChild(3, parent, "Child");
+        CallRoom previousRoom = saveCallRoom(15, child);
+        CallRoom replacementRoom = saveCallRoom(16, child);
+
+        when(parentRepository.findById(1)).thenReturn(Optional.of(parent));
+        when(callRoomRepository.findByIdAndChild_Parent_IdForUpdate(15, 1))
+                .thenReturn(Optional.of(previousRoom));
+        when(callRoomRepository.findJoinableRoomsForUpdate(
+                3,
+                15,
+                List.of(RoomStatus.WAITING, RoomStatus.ACTIVE)
+        )).thenReturn(List.of());
+        when(redisService.replaceChildLockForRetry(eq(3), eq(15), anyString())).thenReturn(true);
+        when(callRoomRepository.saveAndFlush(any(CallRoom.class))).thenReturn(replacementRoom);
+        when(objectMapper.writeValueAsString(any())).thenReturn("{\"callRoomId\":16}");
+        when(liveKitTokenService.issueParticipantToken(
+                "call-room-16",
+                "parent-1-room-16",
+                "Parent",
+                java.time.Duration.ofSeconds(3600)
+        )).thenReturn("replacement-parent-token");
+
+        CallRoomCreateResponse response = service.retryCallRoom(1, 15);
+
+        assertThat(previousRoom.getRoomStatus()).isEqualTo(RoomStatus.CANCELLED);
+        assertThat(response.callRoomId()).isEqualTo(16);
+        assertThat(response.childId()).isEqualTo(3);
+        assertThat(response.roomStatus()).isEqualTo(RoomStatus.WAITING);
+        assertThat(response.livekitToken()).isEqualTo("replacement-parent-token");
+        verify(redisService).bindChildLockToCallRoom(3, 16);
+    }
+
+    @Test
+    void rejectsRetryWhenPreviousRoomIsActive() {
+        Parent parent = saveParent(1, "Parent");
+        Child child = saveChild(3, parent, "Child");
+        CallRoom activeRoom = saveCallRoom(15, child);
+        activeRoom.activate(NOW);
+
+        when(parentRepository.findById(1)).thenReturn(Optional.of(parent));
+        when(callRoomRepository.findByIdAndChild_Parent_IdForUpdate(15, 1))
+                .thenReturn(Optional.of(activeRoom));
+
+        assertThatThrownBy(() -> service.retryCallRoom(1, 15))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.CHILD_ALREADY_IN_CALL);
+        verifyNoInteractions(redisService);
+    }
+
+    @Test
+    void rejectsRetryWhenAnotherJoinableRoomExistsForTheChild() {
+        Parent parent = saveParent(1, "Parent");
+        Child child = saveChild(3, parent, "Child");
+        CallRoom previousRoom = saveCallRoom(15, child);
+        CallRoom anotherRoom = saveCallRoom(16, child);
+
+        when(parentRepository.findById(1)).thenReturn(Optional.of(parent));
+        when(callRoomRepository.findByIdAndChild_Parent_IdForUpdate(15, 1))
+                .thenReturn(Optional.of(previousRoom));
+        when(callRoomRepository.findJoinableRoomsForUpdate(
+                3,
+                15,
+                List.of(RoomStatus.WAITING, RoomStatus.ACTIVE)
+        )).thenReturn(List.of(anotherRoom));
+
+        assertThatThrownBy(() -> service.retryCallRoom(1, 15))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.CHILD_ALREADY_IN_CALL);
+        verifyNoInteractions(redisService);
+    }
+
+    @Test
     void savesCanvasSnapshotForOwnedJoinableRoom() throws Exception {
         Parent parent = saveParent(1, "Parent");
         Child child = saveChild(3, parent, "Child");
