@@ -40,6 +40,7 @@ pipeline {
     agent any
 
     parameters {
+        choice(name: 'DEPLOY_TARGET', choices: ['auto', 'backend', 'frontend', 'stt', 'all'], description: 'Deployment target. auto deploys only changed areas.')
         string(name: 'DOCKER_IMAGE', defaultValue: 'wooaw/callmebaby-backend', description: 'Docker Hub image name without tag')
         string(name: 'INTEREST_AI_IMAGE', defaultValue: 'wooaw/callmebaby-interest-ai', description: 'Docker Hub interest AI image name without tag')
         string(name: 'DIARY_AI_IMAGE', defaultValue: 'wooaw/callmebaby-diary-ai', description: 'Docker Hub diary AI image name without tag')
@@ -108,24 +109,42 @@ pipeline {
                     def pipelineChanged = changedFiles.readLines().any { file ->
                         file == 'Jenkinsfile'
                     }
-                    def onlyPipelineChanged = pipelineChanged && changedFileLines.every { file ->
-                        file == 'Jenkinsfile'
-                    }
 
                     def backendChanged = changedFileLines.any { file ->
                         file.startsWith('AI/interest/') ||
                                 file.startsWith('AI/diary/') ||
                                 file.startsWith('Backend/') ||
                                 file.startsWith('infra/')
-                    } || onlyPipelineChanged
+                    }
 
                     def frontendChanged = changedFileLines.any { file ->
                         file.startsWith('Frontend/')
-                    } || onlyPipelineChanged
+                    }
 
                     def sttChanged = changedFileLines.any { file ->
                         file.startsWith('AI/stt/')
-                    } || onlyPipelineChanged
+                    }
+
+                    def deployTarget = params.DEPLOY_TARGET ?: 'auto'
+                    if (deployTarget == 'backend') {
+                        backendChanged = true
+                        frontendChanged = false
+                        sttChanged = false
+                    } else if (deployTarget == 'frontend') {
+                        backendChanged = false
+                        frontendChanged = true
+                        sttChanged = false
+                    } else if (deployTarget == 'stt') {
+                        backendChanged = false
+                        frontendChanged = false
+                        sttChanged = true
+                    } else if (deployTarget == 'all') {
+                        backendChanged = true
+                        frontendChanged = true
+                        sttChanged = true
+                    } else if (pipelineChanged && !backendChanged && !frontendChanged && !sttChanged) {
+                        echo 'Only Jenkinsfile changed and DEPLOY_TARGET=auto. Skipping deployment.'
+                    }
 
                     env.BACKEND_CHANGED = backendChanged ? 'true' : 'false'
                     env.FRONTEND_CHANGED = frontendChanged ? 'true' : 'false'
