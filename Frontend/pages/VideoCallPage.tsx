@@ -138,7 +138,7 @@ export function VideoCallPage() {
             onClick={() => void startCall()}
             type="button"
           >
-            {status === "creating" ? "통화 준비 중…" : "설정완료"}
+            {status === "creating" ? "통화 준비 중…" : "선택"}
           </button>
         )}
         {status === "error" && children.length > 0 && (
