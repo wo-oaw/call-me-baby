@@ -15,16 +15,17 @@ import {
   type CallRoomSession,
 } from "../api/callRooms";
 import cameraIcon from "../assets/parent-video-call/camera.svg";
-import microphoneIcon from "../assets/parent-video-call/microphone.svg";
 import parentCameraOffProfile from "../assets/parent-video-call/parent-camera-off-profile.png";
 import copyIcon from "../src/assets/call/copy.svg";
 import { Button } from "../components/common/Button";
 import { CallControlButton } from "../components/common/CallControlButton";
 import { LoadingDots } from "../components/common/LoadingDots";
+import { MicrophoneLevelIcon } from "../components/common/MicrophoneLevelIcon";
 import { LiveKitRoomProvider } from "../components/video-call/LiveKitRoomProvider";
 import { LocalVideo } from "../components/video-call/LocalVideo";
 import { FIGMA_ASSETS } from "../constants/figmaAssets";
 import { ROUTES } from "../constants/routes";
+import { useLocalMicrophoneLevel } from "../hooks/useLocalMicrophoneLevel";
 import { ParentVideoCallExperience } from "./ParentVideoCallPage";
 
 type ParentCallLocationState = {
@@ -166,6 +167,7 @@ function CallConnectingExperience({
 }) {
   const microphone = useTrackToggle({ source: Track.Source.Microphone });
   const camera = useTrackToggle({ source: Track.Source.Camera });
+  const microphoneLevel = useLocalMicrophoneLevel(microphone.enabled);
   const remoteParticipants = useRemoteParticipants();
   const [copyStatus, setCopyStatus] = useState<"idle" | "copied" | "error">(
     "idle",
@@ -268,10 +270,9 @@ function CallConnectingExperience({
             <CallControlButton
               active={microphone.enabled}
               icon={
-                <img
-                  alt=""
+                <MicrophoneLevelIcon
                   className="is-microphone-icon"
-                  src={microphoneIcon}
+                  level={microphoneLevel}
                 />
               }
               hideLabel
