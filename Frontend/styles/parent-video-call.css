@@ -3179,21 +3179,11 @@
   transform: translate(-50%, -50%);
 }
 .call-filter-debug-point { width: 3px; height: 3px; background: #7dff9d; }
-.call-filter-debug-point.is-hand { width: 5px; height: 5px; background: #ffd65b; }
 .call-filter-debug-anchor {
   width: 9px;
   height: 9px;
   border: 2px solid #fff;
   background: #ef4d7a;
-}
-.call-filter-debug-hand-label {
-  position: absolute;
-  padding: 2px 4px;
-  border-radius: 4px;
-  color: #201c18;
-  font-size: 9px;
-  background: rgba(255, 214, 91, 0.92);
-  transform: translate(-50%, -130%);
 }
 .call-filter-debug-readout {
   position: absolute;
@@ -3212,51 +3202,69 @@
 }
 .call-filter-debug-readout b { color: #7dff9d; font-size: 10px; }
 
-.call-pig-filter {
+.call-animal-face-filter {
   position: absolute;
   z-index: 8;
   inset: 0;
   opacity: 0;
   pointer-events: none;
-  transition: opacity 120ms ease-out;
+  transition: opacity 100ms ease-out;
 }
 
-.call-pig-filter.is-tracking-visible { opacity: 1; }
+.call-animal-face-filter.is-tracking-visible { opacity: 1; }
 
-.call-pig-part {
-  --pig-yaw-scale: 1;
+.call-animal-face-part {
+  --animal-yaw-scale: 1;
   position: absolute;
   display: block;
   pointer-events: none;
   transform-origin: center;
   transition-property: left, top, width, transform;
-  transition-duration: 65ms;
+  transition-duration: 48ms;
   transition-timing-function: linear;
 }
 
-.call-pig-part-shape {
+.call-animal-face-shape {
   width: 100%;
   height: 100%;
   position: absolute;
   inset: 0;
   display: block;
   font-style: normal;
-  filter: drop-shadow(0 5px 5px rgba(94, 48, 53, 0.16));
+  filter: drop-shadow(0 4px 5px rgba(61, 43, 38, 0.17));
+  transform: scaleX(var(--animal-yaw-scale));
+  transform-origin: center;
 }
 
-.call-pig-part.is-nose { aspect-ratio: 1.62; }
+.call-animal-face-part.is-ears .call-animal-face-shape {
+  display: grid;
+  place-items: center;
+}
 
-.call-pig-part.is-nose .call-pig-part-shape {
+.call-animal-face-part.is-ears b {
+  width: 48%;
+  height: 65%;
+  border-radius: inherit;
+  background: rgba(255, 218, 215, 0.78);
+}
+
+.call-animal-face-part.is-ears.is-pig { aspect-ratio: 0.88; }
+.call-animal-face-part.is-ears.is-pig .call-animal-face-shape {
+  border: 3px solid rgba(133, 77, 70, 0.2);
+  border-radius: 68% 68% 48% 48%;
+  background: linear-gradient(145deg, #fac8bf, #ea998e);
+}
+
+.call-animal-face-part.is-nose.is-pig { aspect-ratio: 1.62; }
+.call-animal-face-part.is-nose.is-pig .call-animal-face-shape {
   border: 3px solid rgba(133, 63, 70, 0.24);
   border-radius: 50% 50% 56% 56%;
   background: linear-gradient(180deg, #f3a8aa, #dc7e84);
   box-shadow: inset 0 3px rgba(255, 255, 255, 0.25);
-  transform: scaleX(var(--pig-yaw-scale));
-  animation: call-animal-nose-snuffle 2.4s ease-in-out infinite;
 }
 
-.call-pig-part.is-nose b,
-.call-pig-part.is-nose em {
+.call-animal-face-part.is-nose.is-pig b,
+.call-animal-face-part.is-nose.is-pig em {
   width: 18%;
   height: 33%;
   position: absolute;
@@ -3265,43 +3273,92 @@
   background: #88545a;
 }
 
-.call-pig-part.is-nose b { left: 23%; }
-.call-pig-part.is-nose em { right: 23%; }
+.call-animal-face-part.is-nose.is-pig b { left: 23%; }
+.call-animal-face-part.is-nose.is-pig em { right: 23%; }
 
-.call-pig-part.is-leftEar,
-.call-pig-part.is-rightEar { aspect-ratio: 0.8; }
-
-.call-pig-part.is-leftEar .call-pig-part-shape,
-.call-pig-part.is-rightEar .call-pig-part-shape {
-  display: grid;
-  place-items: center;
-  border: 3px solid rgba(133, 77, 70, 0.22);
-  border-radius: 68% 68% 46% 46%;
-  background: linear-gradient(145deg, #fac8bf, #ea998e);
-  box-shadow: inset 0 3px rgba(255, 255, 255, 0.2);
+.call-animal-face-part.is-ears.is-rabbit { aspect-ratio: 0.34; }
+.call-animal-face-part.is-ears.is-rabbit .call-animal-face-shape {
+  border: 3px solid rgba(120, 96, 107, 0.2);
+  border-radius: 70% 70% 48% 48%;
+  background: linear-gradient(90deg, #fff, #f2e5ec 72%, #d9c2cd);
+}
+.call-animal-face-part.is-ears.is-rabbit b { width: 42%; height: 72%; background: #efb8c5; }
+.call-animal-face-part.is-nose.is-rabbit { aspect-ratio: 1.05; }
+.call-animal-face-part.is-nose.is-rabbit .call-animal-face-shape {
+  clip-path: polygon(50% 100%, 4% 20%, 20% 2%, 80% 2%, 96% 20%);
+  background: linear-gradient(145deg, #f4a2ad, #d87080);
 }
 
-.call-pig-part.is-leftEar b,
-.call-pig-part.is-rightEar b {
-  width: 48%;
-  height: 65%;
-  border-radius: inherit;
-  background: rgba(255, 215, 211, 0.88);
+.call-animal-face-part.is-ears.is-dog { aspect-ratio: 0.63; }
+.call-animal-face-part.is-ears.is-dog .call-animal-face-shape {
+  border: 3px solid rgba(80, 52, 36, 0.2);
+  border-radius: 58% 58% 72% 72% / 35% 35% 78% 78%;
+  background: linear-gradient(145deg, #b77a4d, #75462f);
+}
+.call-animal-face-part.is-ears.is-dog b { width: 42%; height: 70%; background: rgba(93, 48, 37, 0.4); }
+.call-animal-face-part.is-nose.is-dog { aspect-ratio: 1.28; }
+.call-animal-face-part.is-nose.is-dog .call-animal-face-shape {
+  clip-path: polygon(50% 100%, 4% 38%, 13% 12%, 87% 12%, 96% 38%);
+  border-radius: 45%;
+  background: linear-gradient(180deg, #403632, #171413);
+  box-shadow: inset 0 3px rgba(255, 255, 255, 0.16);
 }
 
-.call-pig-part.is-leftEar .call-pig-part-shape { animation: call-animal-ear-left 2.8s ease-in-out infinite; }
-.call-pig-part.is-rightEar .call-pig-part-shape { animation: call-animal-ear-right 2.8s ease-in-out -0.55s infinite; }
+.call-animal-face-part.is-ears.is-cat { aspect-ratio: 0.88; }
+.call-animal-face-part.is-ears.is-cat .call-animal-face-shape {
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+  background: linear-gradient(145deg, #d99b69, #9d6246);
+}
+.call-animal-face-part.is-ears.is-cat b {
+  width: 52%;
+  height: 58%;
+  margin-top: 28%;
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+  border-radius: 0;
+  background: #e9a7a4;
+}
+.call-animal-face-part.is-nose.is-cat { aspect-ratio: 1.12; }
+.call-animal-face-part.is-nose.is-cat .call-animal-face-shape {
+  clip-path: polygon(50% 100%, 5% 18%, 18% 3%, 82% 3%, 95% 18%);
+  background: linear-gradient(145deg, #d98c98, #8b555a);
+}
 
-.call-pig-part.is-leftCheek,
-.call-pig-part.is-rightCheek { aspect-ratio: 1.55; }
+.call-animal-face-part.is-ears.is-elephant { aspect-ratio: 1.12; }
+.call-animal-face-part.is-ears.is-elephant .call-animal-face-shape {
+  border: 3px solid rgba(68, 74, 86, 0.18);
+  border-radius: 54% 78% 62% 72% / 60% 70% 64% 78%;
+  background: linear-gradient(145deg, #c1c5cf, #8f96a4);
+}
+.call-animal-face-part.is-ears.is-elephant.is-right .call-animal-face-shape { border-radius: 78% 54% 72% 62% / 70% 60% 78% 64%; }
+.call-animal-face-part.is-ears.is-elephant b { width: 58%; height: 62%; background: rgba(215, 174, 182, 0.46); }
+.call-animal-face-part.is-nose.is-elephant { aspect-ratio: 0.62; }
+.call-animal-face-part.is-nose.is-elephant .call-animal-face-shape {
+  border: 3px solid rgba(68, 74, 86, 0.18);
+  border-radius: 48% 48% 62% 62% / 20% 20% 82% 82%;
+  background: linear-gradient(90deg, #9ba2b0, #c4c8d1 52%, #8d94a3);
+}
+.call-animal-face-part.is-nose.is-elephant b,
+.call-animal-face-part.is-nose.is-elephant em {
+  width: 56%;
+  height: 2px;
+  position: absolute;
+  left: 22%;
+  bottom: 31%;
+  border-radius: 999px;
+  background: rgba(69, 75, 87, 0.26);
+}
+.call-animal-face-part.is-nose.is-elephant em { bottom: 18%; }
 
-.call-pig-part.is-leftCheek .call-pig-part-shape,
-.call-pig-part.is-rightCheek .call-pig-part-shape {
+.call-animal-face-part.is-cheeks { aspect-ratio: 1.55; }
+.call-animal-face-part.is-cheeks .call-animal-face-shape {
   border-radius: 50%;
-  background: radial-gradient(ellipse, rgba(245, 119, 136, 0.5), rgba(245, 138, 147, 0.18) 66%, transparent 72%);
+  background: radial-gradient(ellipse, rgba(245, 119, 136, 0.48), rgba(245, 138, 147, 0.16) 66%, transparent 73%);
   filter: blur(1px);
-  transform: scaleX(var(--pig-yaw-scale));
 }
+.call-animal-face-part.is-cheeks.is-rabbit .call-animal-face-shape { background: radial-gradient(ellipse, rgba(244, 137, 158, 0.42), rgba(248, 182, 193, 0.13) 68%, transparent 74%); }
+.call-animal-face-part.is-cheeks.is-dog .call-animal-face-shape { background: radial-gradient(ellipse, rgba(223, 139, 111, 0.32), rgba(226, 158, 125, 0.1) 68%, transparent 74%); }
+.call-animal-face-part.is-cheeks.is-cat .call-animal-face-shape { background: radial-gradient(ellipse, rgba(234, 137, 132, 0.35), rgba(237, 167, 157, 0.11) 68%, transparent 74%); }
+.call-animal-face-part.is-cheeks.is-elephant .call-animal-face-shape { background: radial-gradient(ellipse, rgba(221, 146, 163, 0.3), rgba(217, 169, 180, 0.1) 68%, transparent 74%); }
 
 .call-filter-debug-launcher,
 .call-filter-calibration-panel {
@@ -3347,8 +3404,10 @@
 
 .call-filter-calibration-panel {
   width: min(360px, calc(100vw - 32px));
+  max-height: calc(100vh - 32px);
   top: 16px;
-  overflow: hidden;
+  overflow-x: hidden;
+  overflow-y: auto;
   border-radius: 18px;
   color: #ecf5ef;
   background: rgba(13, 19, 16, 0.95);
@@ -3389,9 +3448,35 @@
   text-wrap: pretty;
 }
 
+.call-filter-animal-select {
+  min-height: 42px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 12px 10px;
+  padding: 0 8px 0 6px;
+  color: #aebbb2;
+  font-size: 10px;
+}
+
+.call-filter-animal-select select {
+  min-width: 132px;
+  min-height: 40px;
+  padding: 0 34px 0 12px;
+  border: 0;
+  border-radius: 10px;
+  color: #effff3;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  background: #253129;
+  cursor: pointer;
+}
+
 .call-filter-part-tabs {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 4px;
   padding: 0 10px 10px;
 }
@@ -3471,6 +3556,22 @@
   cursor: ew-resize;
 }
 .call-filter-slider input:disabled { opacity: 0.35; cursor: not-allowed; }
+
+.call-filter-json-preview {
+  max-height: 118px;
+  margin: 12px 14px 0;
+  overflow: auto;
+  padding: 11px 12px;
+  border-radius: 10px;
+  color: #aeeebf;
+  font: inherit;
+  font-size: 9px;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  background: #0a100c;
+  box-shadow: inset 0 0 0 1px rgba(125, 255, 157, 0.1);
+  font-variant-numeric: tabular-nums;
+}
 
 .call-filter-calibration-panel > footer { padding: 12px 14px; }
 .call-filter-calibration-panel > footer button {
@@ -3920,128 +4021,6 @@
 }
 .call-effect-duck-beak .is-profile.is-left > b { left: 24%; }
 .call-effect-duck-beak .is-profile.is-right > b { right: 24%; }
-
-.call-animal-paw-anchor {
-  --paw-rotation: 0deg;
-  --paw-scale: 1;
-  width: clamp(58px, 8vw, 104px);
-  aspect-ratio: 1;
-  position: absolute;
-  z-index: 5;
-  opacity: 0;
-  pointer-events: none;
-  transform:
-    translate(-50%, -50%)
-    rotate(var(--paw-rotation))
-    scale(var(--paw-scale));
-  transform-origin: center;
-  transition-property: left, top, transform, opacity;
-  transition-duration: 55ms, 55ms, 70ms, 120ms;
-  transition-timing-function: linear, linear, linear, ease-out;
-}
-
-.call-animal-paw-anchor.is-tracking-visible { opacity: 1; }
-.call-animal-paw-anchor.is-left-hand .call-animal-paw { transform: scaleX(-1); }
-
-.call-animal-paw {
-  --paw-color: #eab0a1;
-  --paw-pad: #f8cdc4;
-  width: 100%;
-  height: 100%;
-  position: relative;
-  display: block;
-  filter: drop-shadow(0 5px 5px rgba(58, 43, 35, 0.22));
-}
-.call-animal-paw .is-palm {
-  width: 62%;
-  height: 58%;
-  position: absolute;
-  z-index: 2;
-  left: 19%;
-  bottom: 6%;
-  border: 3px solid color-mix(in srgb, var(--paw-color), #4c3931 22%);
-  border-radius: 48% 48% 44% 44% / 56% 56% 42% 42%;
-  background:
-    radial-gradient(ellipse at 50% 67%, var(--paw-pad) 0 24%, transparent 26%),
-    var(--paw-color);
-}
-.call-animal-paw .is-toe {
-  width: 24%;
-  height: 31%;
-  position: absolute;
-  z-index: 1;
-  top: 8%;
-  border: 3px solid color-mix(in srgb, var(--paw-color), #4c3931 22%);
-  border-radius: 50%;
-  background: radial-gradient(circle at 50% 54%, var(--paw-pad) 0 27%, transparent 30%), var(--paw-color);
-  transform-origin: center bottom;
-  animation: call-animal-toe-wave 2.2s ease-in-out infinite;
-}
-.call-animal-paw .is-one { left: 4%; transform: rotate(-24deg); }
-.call-animal-paw .is-two { left: 27%; top: 0; transform: rotate(-8deg); animation-delay: -0.15s; }
-.call-animal-paw .is-three { right: 27%; top: 0; transform: rotate(8deg); animation-delay: -0.3s; }
-.call-animal-paw .is-four { right: 4%; transform: rotate(24deg); animation-delay: -0.45s; }
-
-.call-animal-paw.is-rabbit { --paw-color: #f8eee8; --paw-pad: #efb3b5; }
-.call-animal-paw.is-cat { --paw-color: #d49a67; --paw-pad: #e8a5a2; }
-.call-animal-paw.is-lion { --paw-color: #d98a3b; --paw-pad: #8f5635; }
-.call-animal-paw.is-donkey { --paw-color: #a4938b; --paw-pad: #695d58; }
-.call-animal-paw.is-dog { --paw-color: #b47a4d; --paw-pad: #684938; }
-.call-animal-paw.is-bear { --paw-color: #95613f; --paw-pad: #563c31; }
-.call-animal-paw.is-fox { --paw-color: #dd8243; --paw-pad: #5f4238; }
-.call-animal-paw.is-panda { --paw-color: #333433; --paw-pad: #777873; }
-.call-animal-paw.is-tiger { --paw-color: #e58c36; --paw-pad: #503a31; }
-.call-animal-paw.is-cow { --paw-color: #f6eee2; --paw-pad: #4f403a; }
-.call-animal-paw.is-elephant { --paw-color: #a7aeb9; --paw-pad: #747c88; }
-.call-animal-paw.is-sheep { --paw-color: #faf7ed; --paw-pad: #6d574b; }
-.call-animal-paw.is-horse { --paw-color: #a96e47; --paw-pad: #4e3b34; }
-.call-animal-paw.is-monkey { --paw-color: #9a633f; --paw-pad: #d1a071; }
-.call-animal-paw.is-cow .is-toe { display: none; }
-.call-animal-paw.is-cow .is-palm {
-  height: 65%;
-  border-radius: 50% 50% 24% 24%;
-  background: linear-gradient(90deg, #4e403b 0 47%, #2e2724 48% 52%, #4e403b 53% 100%);
-}
-
-.call-animal-paw.is-duck,
-.call-animal-paw.is-chicken,
-.call-animal-paw.is-chick {
-  --paw-color: #f3c842;
-  --paw-pad: rgba(255, 247, 170, 0.6);
-  animation: call-animal-wing-flap 800ms ease-in-out infinite;
-}
-.call-animal-paw.is-chicken { --paw-color: #fff3d7; }
-.call-animal-paw.is-duck .is-toe,
-.call-animal-paw.is-chicken .is-toe,
-.call-animal-paw.is-chick .is-toe { display: none; }
-.call-animal-paw.is-duck .is-palm,
-.call-animal-paw.is-chicken .is-palm,
-.call-animal-paw.is-chick .is-palm {
-  width: 82%;
-  height: 70%;
-  left: 9%;
-  bottom: 12%;
-  border-radius: 70% 26% 72% 24%;
-  background:
-    repeating-linear-gradient(160deg, transparent 0 12px, rgba(142, 93, 24, 0.16) 13px 15px),
-    var(--paw-color);
-}
-
-.call-animal-paw.is-frog { --paw-color: #69c66a; --paw-pad: #a0e090; }
-.call-animal-paw.is-frog .is-toe {
-  height: 41%;
-  border-radius: 55% 55% 30% 30%;
-}
-
-@keyframes call-animal-toe-wave {
-  0%, 74%, 100% { translate: 0 0; }
-  83% { translate: 0 -7%; }
-}
-
-@keyframes call-animal-wing-flap {
-  0%, 100% { transform: rotate(-7deg) scaleX(1); }
-  50% { transform: rotate(8deg) scaleX(0.82); }
-}
 
 .call-effect-crown {
   top: -18%;
@@ -5635,8 +5614,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .call-placed-sticker.has-effect *,
-  .call-placed-sticker.is-pig-nose .call-placed-sticker-emoji,
-  .call-animal-paw-anchor * {
+  .call-placed-sticker.is-pig-nose .call-placed-sticker-emoji {
     animation: none !important;
   }
 
