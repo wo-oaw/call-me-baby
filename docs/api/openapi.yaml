@@ -319,6 +319,22 @@ paths:
         '201': { $ref: '#/components/responses/CallRoomCreateSuccess' }
         '400': { $ref: '#/components/responses/Error' }
         default: { $ref: '#/components/responses/Error' }
+  /call-rooms/{callRoomId}/retry:
+    parameters:
+      - { $ref: '#/components/parameters/CallRoomId' }
+    post:
+      tags: [Call Rooms]
+      operationId: retryCallRoom
+      summary: 통화방 초대 링크 재생성
+      description: 인증된 보호자가 소유한 WAITING, CANCELLED 또는 FAILED 통화방의 초대 링크를 새로 발급합니다. ACTIVE 통화방이나 다른 진행 중인 통화방이 있으면 재생성하지 않습니다.
+      security:
+        - bearerAuth: []
+      responses:
+        '201': { $ref: '#/components/responses/CallRoomCreateSuccess' }
+        '400': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
   /call-rooms/{callRoomId}:
     parameters:
       - { $ref: '#/components/parameters/CallRoomId' }
@@ -698,6 +714,20 @@ paths:
       responses:
         '202': { $ref: '#/components/responses/DiaryStatusAccepted' }
         '400': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+  /diaries/{diaryId}/regenerate:
+    parameters:
+      - { $ref: '#/components/parameters/DiaryId' }
+    post:
+      tags: [Diaries]
+      operationId: regenerateDiary
+      summary: 그림일기 재생성
+      description: COMPLETED 그림일기를 Redis에 임시 보관한 전사문으로 5분 이내 한 번 재생성합니다.
+      responses:
+        '202': { $ref: '#/components/responses/DiaryStatusAccepted' }
+        '400': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '410': { $ref: '#/components/responses/Error' }
         default: { $ref: '#/components/responses/Error' }
   /diaries/{diaryId}/confirm:
     parameters:

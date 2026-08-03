@@ -478,6 +478,50 @@ html:has(.child-register-backdrop) {
   }
 }
 
+/* Selected interests replace the empty input with compact, reference-style chips. */
+.child-register-interest-control.has-interests,
+.child-edit-modal .child-register-interest-control.has-interests {
+  height: auto;
+  min-height: 12.702cqw;
+  border-color: transparent;
+  background: transparent;
+}
+
+.child-register-interest-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.613cqw;
+  min-height: 12.702cqw;
+  align-items: center;
+}
+
+.child-register-interest-chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 10.484cqw;
+  box-sizing: border-box;
+  padding: 1.815cqw 3.226cqw;
+  border-radius: 3.629cqw;
+  background: #fff8dc;
+  color: #f4bd32;
+  font-size: 4.032cqw;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -.03em;
+  white-space: nowrap;
+}
+
+.child-register-interest-control.has-interests:focus-within,
+.child-edit-modal .child-register-interest-control.has-interests:focus-within {
+  border-color: transparent;
+  box-shadow: none;
+}
+
+.child-register-interest-control.has-interests button:focus-visible {
+  outline: .605cqw solid rgba(255, 199, 59, .55);
+  outline-offset: .605cqw;
+}
+
 .character-picker-backdrop { position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; padding: 24px; background: rgba(0, 0, 0, .4); }
 .character-picker-nested-layer { position: fixed; inset: 0; z-index: 120; display: grid; place-items: center; padding: 24px; background: transparent; }
 .character-picker-modal { --character-picker-scale: clamp(0.5, calc(100vw / 1920px), 1); width: min(100%, 658px); max-height: calc(100vh - 48px); overflow-y: auto; display: flex; flex-direction: column; gap: 60px; padding: 20px 30px 40px; border-radius: 16px; background: #fff; box-shadow: 0 4px 10px rgba(0, 0, 0, .1); transform: scale(var(--character-picker-scale)); transform-origin: center; }

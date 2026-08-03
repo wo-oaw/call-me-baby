@@ -20,6 +20,24 @@ public class CallRoomRedisService {
                     + "else return 0 end",
             Long.class
     );
+    private static final DefaultRedisScript<Long> REPLACE_CHILD_LOCK_IF_AVAILABLE = new DefaultRedisScript<>(
+            "local current = redis.call('get', KEYS[1]) "
+                    + "if current and current ~= ARGV[1] then return 0 end "
+                    + "redis.call('set', KEYS[1], ARGV[2], 'EX', ARGV[3]) "
+                    + "return 1",
+            Long.class
+    );
+    private static final DefaultRedisScript<Long> COMPARE_AND_SET_VALUE = new DefaultRedisScript<>(
+            "local current = redis.call('get', KEYS[1]) "
+                    + "if ARGV[1] == '0' then "
+                    + "if current then return 0 end "
+                    + "else "
+                    + "if not current or current ~= ARGV[2] then return 0 end "
+                    + "end "
+                    + "redis.call('set', KEYS[1], ARGV[3], 'EX', ARGV[4]) "
+                    + "return 1",
+            Long.class
+    );
     private static final DefaultRedisScript<Long> SAVE_CANVAS_IF_VERSION_NEWER = new DefaultRedisScript<>(
             "local current = redis.call('get', KEYS[1]) "
                     + "local requestedVersion = tonumber(ARGV[1]) "
@@ -34,15 +52,13 @@ public class CallRoomRedisService {
                     + "return 1",
             Long.class
     );
-    private static final DefaultRedisScript<Long> COMPARE_AND_SET_VALUE = new DefaultRedisScript<>(
-            "local current = redis.call('get', KEYS[1]) "
-                    + "if ARGV[1] == '0' then "
-                    + "if current then return 0 end "
-                    + "else "
-                    + "if not current or current ~= ARGV[2] then return 0 end "
+    private static final DefaultRedisScript<Long> CLAIM_DIARY_REGENERATION = new DefaultRedisScript<>(
+            "if redis.call('exists', KEYS[1]) == 0 then "
+                    + "return -1 "
                     + "end "
-                    + "redis.call('set', KEYS[1], ARGV[3], 'EX', ARGV[4]) "
-                    + "return 1",
+                    + "if redis.call('set', KEYS[2], ARGV[1], 'NX') then "
+                    + "return 1 "
+                    + "else return 0 end",
             Long.class
     );
 
@@ -106,6 +122,27 @@ public class CallRoomRedisService {
                     requireValue("expectedLockValue", expectedLockValue)
             );
             return Long.valueOf(1L).equals(released);
+        });
+    }
+
+    /**
+     * Replaces the lock owned by the failed room, or acquires it when the old lock has already expired.
+     * A different current owner is never overwritten.
+     */
+    public boolean replaceChildLockForRetry(
+            Integer childId,
+            Integer expectedCallRoomId,
+            String retryLockValue
+    ) {
+        return withRedis(() -> {
+            Long replaced = redisTemplate.execute(
+                    REPLACE_CHILD_LOCK_IF_AVAILABLE,
+                    List.of(keyPolicy.childLockKey(childId)),
+                    String.valueOf(requirePositive("expectedCallRoomId", expectedCallRoomId)),
+                    requireValue("retryLockValue", retryLockValue),
+                    String.valueOf(keyPolicy.childLockTtl().toSeconds())
+            );
+            return Long.valueOf(1L).equals(replaced);
         });
     }
 
@@ -196,6 +233,45 @@ public class CallRoomRedisService {
 
     public Optional<String> findStt(Integer callRoomId) {
         return getValue(keyPolicy.sttKey(callRoomId));
+    }
+
+    public void saveDiaryRegenerationSource(Integer diaryId, String payload) {
+        setValue(
+                keyPolicy.diaryRegenerationSourceKey(diaryId),
+                payload,
+                keyPolicy.diaryRegenerationTtl()
+        );
+    }
+
+    public Optional<String> findDiaryRegenerationSource(Integer diaryId) {
+        return getValue(keyPolicy.diaryRegenerationSourceKey(diaryId));
+    }
+
+    public boolean refreshDiaryRegenerationSource(Integer diaryId) {
+        return withRedis(() -> Boolean.TRUE.equals(redisTemplate.expire(
+                keyPolicy.diaryRegenerationSourceKey(diaryId),
+                keyPolicy.diaryRegenerationTtl()
+        )));
+    }
+
+    public DiaryRegenerationClaim claimDiaryRegeneration(Integer diaryId) {
+        return withRedis(() -> {
+            Long result = redisTemplate.execute(
+                    CLAIM_DIARY_REGENERATION,
+                    List.of(
+                            keyPolicy.diaryRegenerationSourceKey(diaryId),
+                            keyPolicy.diaryRegenerationUsedKey(diaryId)
+                    ),
+                    "used"
+            );
+            if (Long.valueOf(1L).equals(result)) {
+                return DiaryRegenerationClaim.CLAIMED;
+            }
+            if (Long.valueOf(0L).equals(result)) {
+                return DiaryRegenerationClaim.ALREADY_USED;
+            }
+            return DiaryRegenerationClaim.SOURCE_EXPIRED;
+        });
     }
 
     public void markParticipantJoined(Integer callRoomId, String participantIdentity) {
@@ -297,5 +373,11 @@ public class CallRoomRedisService {
             throw new IllegalArgumentException("participantIdentity must be at most 200 characters");
         }
         return identity;
+    }
+
+    public enum DiaryRegenerationClaim {
+        CLAIMED,
+        ALREADY_USED,
+        SOURCE_EXPIRED
     }
 }

@@ -597,6 +597,7 @@ WHERE is_default = TRUE
 | 기능 | Method | URL |
 |---|---|---|
 | 통화방 생성 | POST | `/call-rooms` |
+| 통화방 초대 링크 재생성 | POST | `/call-rooms/{callRoomId}/retry` |
 | 통화방 정보 조회 | GET | `/call-rooms/{callRoomId}` |
 | 초대 링크 유효성 확인 | GET | `/call-invites/{inviteToken}` |
 | 아이의 통화방 참여 | POST | `/call-invites/{inviteToken}/join` |

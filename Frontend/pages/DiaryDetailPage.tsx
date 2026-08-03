@@ -73,13 +73,7 @@ export function DiaryDetailPage() {
     void getDiaryDetail(numericDiaryId, controller.signal)
       .then((result) => {
         setDiary(result);
-        setActivePage(
-          result.memoContent?.trim() &&
-              !result.drawingUrl?.trim() &&
-              !result.body?.trim()
-            ? "memo"
-            : "diary",
-        );
+        setActivePage("diary");
       })
       .catch((requestError: unknown) => {
         if (
@@ -114,6 +108,59 @@ export function DiaryDetailPage() {
 
     return () => controller.abort();
   }, [isValidDiaryId, numericDiaryId, reloadKey, reloadUser]);
+
+  useEffect(() => {
+    if (
+      !isValidDiaryId ||
+      (diary?.diaryStatus !== "PENDING" &&
+        diary?.diaryStatus !== "PROCESSING")
+    ) {
+      return;
+    }
+
+    const controller = new AbortController();
+    let timeoutId: ReturnType<typeof setTimeout>;
+    let pollCount = 0;
+    const maxPollCount = 40;
+
+    const pollDiary = () => {
+      timeoutId = setTimeout(() => {
+        void getDiaryDetail(numericDiaryId, controller.signal)
+          .then((result) => {
+            if (controller.signal.aborted) return;
+
+            setDiary(result);
+            pollCount += 1;
+            if (
+              pollCount < maxPollCount &&
+              (result.diaryStatus === "PENDING" ||
+                result.diaryStatus === "PROCESSING")
+            ) {
+              pollDiary();
+            }
+          })
+          .catch((requestError: unknown) => {
+            if (
+              controller.signal.aborted ||
+              (requestError instanceof DOMException &&
+                requestError.name === "AbortError")
+            ) {
+              return;
+            }
+
+            pollCount += 1;
+            if (pollCount < maxPollCount) pollDiary();
+          });
+      }, 1500);
+    };
+
+    pollDiary();
+
+    return () => {
+      controller.abort();
+      clearTimeout(timeoutId);
+    };
+  }, [diary?.diaryStatus, isValidDiaryId, numericDiaryId]);
 
   const removeDiary = async () => {
     if (!isValidDiaryId || isDeleting) return;
@@ -209,20 +256,12 @@ export function DiaryDetailPage() {
     );
   }
 
-  const storyContent = diary.body?.trim() ?? "";
   const story = diaryBody(diary.body);
   const memo = diary.memoContent?.trim() ?? "";
-  const hasDrawing = Boolean(diary.drawingUrl?.trim());
   const hasMemo = Boolean(memo);
   const canRegenerateStory =
     diary.diaryStatus === "COMPLETED" || diary.diaryStatus === "CONFIRMED";
-  const isMemoOnly = !hasDrawing && Boolean(memo) && !storyContent;
-  const isMemoFirst = isMemoOnly;
   const manuscriptCells = createManuscriptCells(story);
-  const bookClassName = [
-    "diary-detail-book-new",
-    isMemoOnly ? "is-memo-only" : "",
-  ].filter(Boolean).join(" ");
 
   return (
     <div className="diary-detail-page">
@@ -263,8 +302,8 @@ export function DiaryDetailPage() {
         </div>
       </header>
 
-      <article className={bookClassName}>
-        {hasMemo && !isMemoFirst && (
+      <article className="diary-detail-book-new">
+        {hasMemo && (
           <button
             type="button"
             className={`diary-memo-index ${activePage === "memo" ? "is-active" : ""}`}
@@ -297,7 +336,7 @@ export function DiaryDetailPage() {
           className="diary-detail-writing"
           aria-live="polite"
         >
-            {isMemoFirst || activePage === "memo" ? (
+            {activePage === "memo" ? (
               <div className="diary-memo-paper">
                 <img
                   className="diary-memo-image"
@@ -344,7 +383,7 @@ export function DiaryDetailPage() {
                 </div>
               </div>
             )}
-            {!isMemoFirst && activePage === "diary" && (
+            {activePage === "diary" && (
               <img
                 className="diary-drawing-baby"
                 src={diaryDrawingBaby}
@@ -362,7 +401,7 @@ export function DiaryDetailPage() {
       <ConfirmModal
         open={isRegenerateConfirmOpen}
         title="이야기를 다시 만들까요?"
-        description="현재 이야기는 새로 만든 이야기로 바뀌며 되돌릴 수 없어요."
+        description="이야기는 딱 한 번만 다시 만들 수 있어요. 현재 이야기는 새로 만든 이야기로 바뀌며 되돌릴 수 없어요."
         confirmLabel={isRegenerating ? "만드는 중..." : "다시 만들기"}
         onCancel={() => {
           if (!isRegenerating) setIsRegenerateConfirmOpen(false);

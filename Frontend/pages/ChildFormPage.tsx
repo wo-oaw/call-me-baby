@@ -99,6 +99,16 @@ export function ChildFormPage() {
   };
 
   const isFormComplete = Boolean(form.name.trim() && form.birthDate && form.gender);
+  const savedInterestNames = new Map(
+    child?.interestIds.map((id, index) => [id, child.tags[index]]) ?? [],
+  );
+  const selectedInterestNames = form.interestIds
+    .map(
+      (id) =>
+        interestOptions.find((interest) => interest.id === id)?.name ??
+        savedInterestNames.get(id),
+    )
+    .filter((name): name is string => Boolean(name));
 
   const handleInterestComplete = (interestIds: number[]) => {
     updateField("interestIds", interestIds);
@@ -254,18 +264,30 @@ export function ChildFormPage() {
 
           <label className="child-edit-field">
             <span>관심사</span>
-            <div className="child-register-interest-control">
-              <input
-                value={form.interestIds
-                  .map((id) => interestOptions.find((interest) => interest.id === id)?.name)
-                  .filter(Boolean)
-                  .map((name) => `#${name}`)
-                  .join(" ")}
-                placeholder="#공룡 #우주 #축구"
-                readOnly
-                aria-label="선택한 관심사"
-              />
-              <button type="button" onClick={() => setIsInterestPickerOpen(true)}>찾기</button>
+            <div className={`child-register-interest-control${selectedInterestNames.length ? " has-interests" : ""}`}>
+              {selectedInterestNames.length ? (
+                <div className="child-register-interest-chips" role="list" aria-label="선택한 관심사">
+                  {selectedInterestNames.map((name) => (
+                    <span className="child-register-interest-chip" role="listitem" key={name}>
+                      {name}
+                    </span>
+                  ))}
+                </div>
+              ) : (
+                <input
+                  value=""
+                  placeholder="#공룡 #우주 #축구"
+                  readOnly
+                  aria-label="선택한 관심사"
+                />
+              )}
+              <button
+                type="button"
+                aria-label="관심사 선택 열기"
+                onClick={() => setIsInterestPickerOpen(true)}
+              >
+                찾기
+              </button>
             </div>
           </label>
 

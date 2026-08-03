@@ -637,6 +637,17 @@ call:participants:{callRoomId}
 
 부모가 먼저 연결되어도 아이가 참여하기 전까지는 `WAITING`이며, 아이 참여 요청이 성공하는 순간 `ACTIVE`가 된다.
 
+#### S15P11B101-357 통화방 초대 링크 실패 시 재생성 및 복구 API — 완료
+
+- [x] `POST /api/call-rooms/{callRoomId}/retry` 재생성 API 구현
+- [x] 보호자 소유권과 이전 통화방 상태 검증
+- [x] `WAITING`, `CANCELLED`, `FAILED` 방만 재생성 허용
+- [x] `ACTIVE` 방 또는 같은 아이의 다른 진행 중 방은 `409 CHILD_ALREADY_IN_CALL`로 거부
+- [x] Redis child lock을 기존 방 ID와 비교해 원자적으로 교체하고, 다른 소유자의 lock은 덮어쓰지 않도록 처리
+- [x] 새 통화방·초대 토큰·LiveKit 토큰 발급 및 기존 초대 토큰 재사용 방지
+- [x] 재생성 성공·ACTIVE 방·다른 진행 중 방 테스트 추가
+- [x] OpenAPI·Postman·README 문서 갱신
+
 #### S15P11B101-251 보안·테스트 보완
 
 - [x] Bearer 기반 통화방 API와 LiveKit Webhook의 CSRF 예외 설정
@@ -975,6 +986,14 @@ OAuth 로그인
 - LiveKit Webhook URL
 - CORS와 Cookie 설정
 - Actuator health check
+
+### 그림일기 재생성 — 구현 완료
+
+- `POST /api/diaries/{diaryId}/regenerate` 추가
+- 초기 AI 생성에 사용한 전사문을 Redis에 300초 TTL로 임시 보관
+- Redis 원자 연산으로 재생성 요청을 일기별 최대 1회로 제한
+- `COMPLETED` 일기와 소유권만 허용하며, 전사문은 DB나 API 응답에 저장·노출하지 않음
+- OpenAPI와 Postman 테스트 안내 갱신
 
 ## 6. 5주 권장 일정
 

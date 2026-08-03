@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.Optional;
 
 import com.callmebaby.callroom.entity.CallRoom;
+import com.callmebaby.callroom.entity.RoomStatus;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
@@ -40,5 +41,33 @@ public interface CallRoomRepository extends JpaRepository<CallRoom, Integer> {
             Integer callRoomId,
             Integer childId,
             Integer parentId
+    );
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+            select callRoom
+            from CallRoom callRoom
+            join fetch callRoom.child child
+            where callRoom.id = :callRoomId
+              and child.parent.id = :parentId
+            """)
+    Optional<CallRoom> findByIdAndChild_Parent_IdForUpdate(
+            @Param("callRoomId") Integer callRoomId,
+            @Param("parentId") Integer parentId
+    );
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+            select callRoom
+            from CallRoom callRoom
+            where callRoom.child.id = :childId
+              and callRoom.id <> :excludedCallRoomId
+              and callRoom.roomStatus in :roomStatuses
+            order by callRoom.id desc
+            """)
+    List<CallRoom> findJoinableRoomsForUpdate(
+            @Param("childId") Integer childId,
+            @Param("excludedCallRoomId") Integer excludedCallRoomId,
+            @Param("roomStatuses") List<RoomStatus> roomStatuses
     );
 }
