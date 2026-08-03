@@ -78,7 +78,7 @@ class DiaryControllerTest {
                 .andExpect(status().isAccepted())
                 .andExpect(jsonPath("$.success").value(true))
                 .andExpect(jsonPath("$.data.callRoomId").value(callRoom.getId()))
-                .andExpect(jsonPath("$.data.diaryStatus").value("COMPLETED"))
+                .andExpect(jsonPath("$.data.diaryStatus").value("PENDING"))
                 .andExpect(jsonPath("$.data.requestedAt").isNotEmpty());
 
         Diary diary = diaryRepository.findByCallRoom_Id(callRoom.getId()).orElseThrow();
@@ -142,7 +142,7 @@ class DiaryControllerTest {
                 .andExpect(status().isAccepted())
                 .andExpect(jsonPath("$.success").value(true))
                 .andExpect(jsonPath("$.data.callRoomId").value(callRoom.getId()))
-                .andExpect(jsonPath("$.data.diaryStatus").value("COMPLETED"));
+                .andExpect(jsonPath("$.data.diaryStatus").value("PENDING"));
 
         Diary generatedDiary = diaryRepository.findByCallRoom_Id(callRoom.getId()).orElseThrow();
         assertTrue(generatedDiary.hasMemo());
@@ -214,7 +214,7 @@ class DiaryControllerTest {
                 .andExpect(status().isAccepted())
                 .andExpect(jsonPath("$.success").value(true))
                 .andExpect(jsonPath("$.data.diaryId").value(diary.getId()))
-                .andExpect(jsonPath("$.data.diaryStatus").value("COMPLETED"))
+                .andExpect(jsonPath("$.data.diaryStatus").value("PENDING"))
                 .andExpect(jsonPath("$.data.requestedAt").isNotEmpty());
     }
 

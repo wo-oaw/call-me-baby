@@ -103,7 +103,7 @@ Content-Type: application/json
 }
 ```
 
-정상 요청은 일기 상태를 `PROCESSING`으로 바꾼 뒤 AI 호출 결과에 따라 `COMPLETED` 또는 `FAILED`로 저장한다.
+정상 요청은 일기를 `PENDING`으로 저장하고 `202 Accepted`를 즉시 반환한다. DB 커밋 이후 백그라운드 작업이 `PROCESSING`으로 바꾸고 AI 호출 결과에 따라 `COMPLETED` 또는 `FAILED`로 저장한다. 자세한 프론트 상태 조회 계약은 [DIARY_ASYNC.md](DIARY_ASYNC.md)를 참고한다.
 
 ## 4. 결과 확인
 

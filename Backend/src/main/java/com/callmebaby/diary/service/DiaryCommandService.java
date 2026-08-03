@@ -16,6 +16,7 @@ import com.callmebaby.diary.entity.Diary;
 import com.callmebaby.diary.entity.DiaryStatus;
 import com.callmebaby.diary.repository.DiaryRepository;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -23,27 +24,27 @@ import org.springframework.transaction.annotation.Transactional;
 public class DiaryCommandService {
     private final DiaryRepository diaryRepository;
     private final CallRoomRepository callRoomRepository;
-    private final DiaryGenerator diaryGenerator;
+    private final ApplicationEventPublisher eventPublisher;
     private final Clock clock;
 
     @Autowired
     public DiaryCommandService(
             DiaryRepository diaryRepository,
             CallRoomRepository callRoomRepository,
-            DiaryGenerator diaryGenerator
+            ApplicationEventPublisher eventPublisher
     ) {
-        this(diaryRepository, callRoomRepository, diaryGenerator, Clock.systemUTC());
+        this(diaryRepository, callRoomRepository, eventPublisher, Clock.systemUTC());
     }
 
     DiaryCommandService(
             DiaryRepository diaryRepository,
             CallRoomRepository callRoomRepository,
-            DiaryGenerator diaryGenerator,
+            ApplicationEventPublisher eventPublisher,
             Clock clock
     ) {
         this.diaryRepository = diaryRepository;
         this.callRoomRepository = callRoomRepository;
-        this.diaryGenerator = diaryGenerator;
+        this.eventPublisher = eventPublisher;
         this.clock = clock;
     }
 
@@ -69,9 +70,8 @@ public class DiaryCommandService {
             diary.saveMemo(memoContent);
         }
 
-        diary.startProcessing();
         diaryRepository.saveAndFlush(diary);
-        runGeneration(diary);
+        eventPublisher.publishEvent(new DiaryGenerationRequestedEvent(diary.getId()));
 
         return DiaryGenerationResponse.of(diary, requestedAt);
     }
@@ -86,7 +86,8 @@ public class DiaryCommandService {
 
         Instant requestedAt = clock.instant();
         diary.retry();
-        runGeneration(diary);
+        diaryRepository.saveAndFlush(diary);
+        eventPublisher.publishEvent(new DiaryGenerationRequestedEvent(diary.getId()));
         return DiaryGenerationResponse.of(diary, requestedAt);
     }
 
@@ -125,15 +126,5 @@ public class DiaryCommandService {
 
     private LocalDate diaryDate(Instant instant) {
         return instant.atZone(ZoneOffset.UTC).toLocalDate();
-    }
-
-    private void runGeneration(Diary diary) {
-        // 그림일기 생성 상태 반영
-        try {
-            DiaryGenerationResult result = diaryGenerator.generate(diary);
-            diary.complete(result.body());
-        } catch (RuntimeException exception) {
-            diary.fail();
-        }
     }
 }
