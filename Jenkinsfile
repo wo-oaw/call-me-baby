@@ -108,24 +108,24 @@ pipeline {
                     def pipelineChanged = changedFiles.readLines().any { file ->
                         file == 'Jenkinsfile'
                     }
+                    def onlyPipelineChanged = pipelineChanged && changedFileLines.every { file ->
+                        file == 'Jenkinsfile'
+                    }
 
                     def backendChanged = changedFileLines.any { file ->
-                        pipelineChanged ||
-                                file.startsWith('AI/interest/') ||
+                        file.startsWith('AI/interest/') ||
                                 file.startsWith('AI/diary/') ||
                                 file.startsWith('Backend/') ||
                                 file.startsWith('infra/')
-                    }
+                    } || onlyPipelineChanged
 
                     def frontendChanged = changedFileLines.any { file ->
-                        pipelineChanged ||
-                                file.startsWith('Frontend/')
-                    }
+                        file.startsWith('Frontend/')
+                    } || onlyPipelineChanged
 
                     def sttChanged = changedFileLines.any { file ->
-                        pipelineChanged ||
-                                file.startsWith('AI/stt/')
-                    }
+                        file.startsWith('AI/stt/')
+                    } || onlyPipelineChanged
 
                     env.BACKEND_CHANGED = backendChanged ? 'true' : 'false'
                     env.FRONTEND_CHANGED = frontendChanged ? 'true' : 'false'
