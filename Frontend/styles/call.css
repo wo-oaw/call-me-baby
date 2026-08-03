@@ -594,9 +594,10 @@
 }
 
 .call-waiting-link-card {
-  display: flex;
+  display: grid;
+  grid-template-columns: auto minmax(0, 560px) minmax(40px, auto);
   align-items: center;
-  justify-content: space-between;
+  gap: min(18px, .9375vw, 1.6667vh);
   min-height: min(80px, 4.1667vw, 7.4074vh);
   padding: min(28px, 1.4583vw, 2.5926vh) min(34px, 1.7708vw, 3.1481vh);
   border-radius: min(16px, .8333vw, 1.4815vh);
@@ -604,7 +605,7 @@
 }
 
 .call-waiting-link-card strong,
-.call-waiting-link-card button {
+.call-waiting-copy-link {
   color: #222;
   font-size: min(20px, 1.0417vw, 1.8519vh);
   font-weight: 700;
@@ -616,11 +617,11 @@
   white-space: nowrap;
 }
 
-.call-waiting-link-card button {
+.call-waiting-copy-link {
   display: flex;
   align-items: center;
   gap: min(10px, .5208vw, .9259vh);
-  width: min(72%, 760px);
+  width: 100%;
   min-width: 0;
   color: #666;
   transition-property: color, transform;
@@ -628,18 +629,52 @@
   transition-timing-function: cubic-bezier(.2, 0, 0, 1);
 }
 
-.call-waiting-link-card button:hover {
+.call-waiting-copy-link:hover {
   color: #444;
 }
 
-.call-waiting-link-card button:active {
+.call-waiting-copy-link:active,
+.call-waiting-regenerate-link:active {
   transform: scale(.96);
 }
 
-.call-waiting-link-card button:focus-visible {
+.call-waiting-copy-link:focus-visible,
+.call-waiting-regenerate-link:focus-visible {
   border-radius: 6px;
   outline: 3px solid rgba(139, 129, 221, .28);
   outline-offset: 4px;
+}
+
+.call-waiting-regenerate-link {
+  display: grid;
+  place-items: center;
+  justify-self: end;
+  width: max(40px, min(44px, 2.2917vw, 4.0741vh));
+  height: max(40px, min(44px, 2.2917vw, 4.0741vh));
+  border-radius: 50%;
+  color: #222;
+  transition-property: color, background-color, transform, opacity;
+  transition-duration: 160ms;
+  transition-timing-function: cubic-bezier(.2, 0, 0, 1);
+}
+
+.call-waiting-regenerate-link:hover:not(:disabled) {
+  background: rgba(255, 255, 255, .52);
+}
+
+.call-waiting-regenerate-link:disabled {
+  cursor: wait;
+  opacity: .45;
+}
+
+.call-waiting-regenerate-link svg {
+  width: min(28px, 1.4583vw, 2.5926vh);
+  height: min(28px, 1.4583vw, 2.5926vh);
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2;
 }
 
 .call-waiting-copy-icon {
@@ -899,18 +934,21 @@
   }
 
   .call-waiting-link-card {
-    align-items: flex-start;
-    flex-direction: column;
+    grid-template-columns: minmax(0, 1fr) 44px;
     gap: 10px;
     padding: 20px;
   }
 
-  .call-waiting-link-card button {
+  .call-waiting-link-card strong {
+    grid-column: 1 / -1;
+  }
+
+  .call-waiting-copy-link {
     width: 100%;
   }
 
   .call-waiting-link-card strong,
-  .call-waiting-link-card button,
+  .call-waiting-copy-link,
   .call-waiting-end-button {
     font-size: 18px;
   }

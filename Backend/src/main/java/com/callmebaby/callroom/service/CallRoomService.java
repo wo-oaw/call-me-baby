@@ -11,6 +11,7 @@ import java.util.UUID;
 
 import com.callmebaby.callroom.config.CallRoomProperties;
 import com.callmebaby.callroom.dto.CallInviteResponse;
+import com.callmebaby.callroom.dto.CallInviteLinkResponse;
 import com.callmebaby.callroom.dto.CallRoomCreateRequest;
 import com.callmebaby.callroom.dto.CallRoomCreateResponse;
 import com.callmebaby.callroom.dto.CallRoomLiveKitTokenResponse;
@@ -145,7 +146,8 @@ public class CallRoomService {
 
             String inviteToken = generateToken();
             Instant expiresAt = now().plus(properties.inviteTtl());
-            redisService.saveInvite(
+            redisService.rotateInvite(
+                    callRoomId,
                     inviteToken,
                     serialize(new InvitePayload(callRoomId, child.getId(), expiresAt))
             );
@@ -199,6 +201,29 @@ public class CallRoomService {
                 liveKitProperties.url(),
                 ParticipantRole.PARENT,
                 now().plus(properties.liveKitTokenTtl())
+        );
+    }
+
+    @Transactional(readOnly = true)
+    public CallInviteLinkResponse regenerateInvite(Integer parentId, Integer callRoomId) {
+        findActiveParent(parentId);
+        CallRoom callRoom = findOwnedCallRoom(parentId, callRoomId);
+        if (!isJoinable(callRoom.getRoomStatus())) {
+            throw new BusinessException(ErrorCode.INVALID_STATUS_TRANSITION);
+        }
+
+        String inviteToken = generateToken();
+        Instant expiresAt = now().plus(properties.inviteTtl());
+        redisService.rotateInvite(
+                callRoomId,
+                inviteToken,
+                serialize(new InvitePayload(callRoomId, callRoom.getChild().getId(), expiresAt))
+        );
+        return new CallInviteLinkResponse(
+                callRoomId,
+                inviteToken,
+                properties.inviteUri(inviteToken),
+                expiresAt
         );
     }
 
