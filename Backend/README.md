@@ -194,7 +194,7 @@ OAuth Client Secret, JWT secret, S3 secret, LiveKit secret을 YAML이나 Git에 
 
 Flyway 파일 [`V1__create_initial_tables.sql`](src/main/resources/db/migration/V1__create_initial_tables.sql)은 현재 연결된 DB 안에서 테이블만 생성합니다. `CREATE DATABASE`와 `USE`는 Flyway migration에 넣지 않으며, DB 생성은 Docker Compose 또는 운영 DB 관리 절차에서 수행합니다. 현재 운영 DB 이름은 `call_me_baby`입니다.
 
-현재 데이터 계층은 `parents`, `social_accounts`, `refresh_tokens`, `children`, `interests`, `child_interests`, `call_rooms`, `diaries` 8개 테이블을 기준으로 합니다. `Parent`에는 email·password·`terms_agreed`를 저장하지 않으며, OAuth provider와 provider 사용자 ID는 `social_accounts`에서 관리합니다. 그림일기 응답은 `body`만 제공하며 AI 생성 전에는 `NULL`일 수 있고 최대 320자입니다. 기존 DB의 `diaries.title` 컬럼은 호환성을 위해 유지합니다.
+현재 데이터 계층은 `parents`, `social_accounts`, `refresh_tokens`, `children`, `interests`, `child_interests`, `call_rooms`, `diaries` 8개 테이블을 기준으로 합니다. `Parent`에는 email·password·`terms_agreed`를 저장하지 않으며, OAuth provider와 provider 사용자 ID는 `social_accounts`에서 관리합니다. 그림일기 응답은 `body`만 제공하며 AI 생성 전에는 `NULL`일 수 있고 최대 500자입니다. 기존 DB의 `diaries.title` 컬럼은 호환성을 위해 유지합니다.
 
 ## 6. 현재 패키지 방향
 
@@ -241,7 +241,7 @@ src/main/java/com/callmebaby
 - OAuth exchange 응답에는 Access Token만 JSON으로 반환하고, Refresh Token은 `refresh_token` HttpOnly Cookie로 설정합니다.
 - OAuth 계정은 `provider + provider_user_id` 조합으로 조회하며 이메일로 자동 병합하지 않습니다. 서로 다른 provider 계정을 하나의 부모 계정으로 연결하거나 기존 부모 계정을 병합하는 기능은 제공하지 않습니다. 따라서 카카오·네이버·구글 계정은 각각 별도의 부모 계정으로 생성될 수 있으며, `(parent_id, provider)` unique 제약은 동일 provider의 중복 연결을 방어합니다.
 - `DELETE /api/parents/me`는 부모 데이터를 삭제하지 않고 `account_status=false`로 비활성화하며, 모든 Refresh Token을 폐기하고 Cookie를 삭제합니다.
-- 그림일기 응답은 `body`만 제공하며 최대 320자이고 AI 생성 전에는 `null`일 수 있습니다.
+- 그림일기 응답은 `body`만 제공하며 최대 500자이고 AI 생성 전에는 `null`일 수 있습니다.
 - 아이 생성 제한은 `app.child.max-count` 설정으로 관리하며 기본값은 부모당 최대 4명입니다. 아이 생성 서비스는 `ChildCreationPolicy`를 통해 제한을 검증합니다.
 - `/api/auth/refresh`와 `/api/auth/logout`은 request body 없이 `refresh_token` Cookie를 사용합니다.
 - Refresh Token 원문은 DB에 저장하지 않고 hash만 저장하며, 재발급 시 rotation합니다.

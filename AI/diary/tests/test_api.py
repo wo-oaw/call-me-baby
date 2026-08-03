@@ -39,5 +39,5 @@ def test_api_returns_alias_contract(monkeypatch, request_payload: dict) -> None:
     data = response.json()["data"]
     assert data["requestId"] == "diary-test-001"
     assert "title" not in data
-    assert data["characterCount"] <= data["gridCapacity"] == 320
+    assert data["characterCount"] <= data["gridCapacity"] == 500
     assert data["fallbackUsed"] is False

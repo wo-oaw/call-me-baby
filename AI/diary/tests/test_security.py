@@ -52,7 +52,7 @@ def test_prompt_requires_narrative_beats_and_short_ending(diary_request) -> None
 
     assert "무엇을 했는지" in system_message
     assert "기억에 남은 구체적인 장면" in system_message
-    assert "최대 3문장" in system_message
+    assert "최대 5문장" in system_message
     assert "사건을 여러 개 병렬로 요약하지 마세요" in user_message
     assert "정보가 적으면 한 문장만 반환하세요" in user_message
 
@@ -81,9 +81,9 @@ def test_redacts_personal_information() -> None:
 
 def test_fit_to_grid_prefers_sentence_boundary() -> None:
     """문장 경계 절삭 검증."""
-    text = "가" * 250 + "." + "나" * 100
+    text = "가" * 450 + "." + "나" * 100
     result = fit_to_grid(text)
-    assert len(result) == 251
+    assert len(result) == 451
     assert result.endswith(".")
 
 

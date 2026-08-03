@@ -23,7 +23,7 @@ import org.springframework.web.client.RestClientException;
 public class DiaryAiGenerator implements DiaryGenerator {
     private static final Logger log = LoggerFactory.getLogger(DiaryAiGenerator.class);
     private static final String GENERATE_PATH = "/internal/ai/diaries/generate";
-    private static final int MAX_BODY_CHARACTERS = 320;
+    private static final int MAX_BODY_CHARACTERS = 500;
 
     private final RestClient restClient;
     private final DiaryRegenerationSourceStore regenerationSourceStore;

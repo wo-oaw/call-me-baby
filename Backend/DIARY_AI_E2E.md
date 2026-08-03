@@ -59,7 +59,7 @@ $env:AI_INTERNAL_API_KEY = "32자 이상의 내부 전용 키"
 
 이미 사용한 `utteranceIndex`와 겹치면 중복 오류가 발생한다. 기존 발화 다음 번호를 `StartUtteranceIndex`로 지정한다. 기본 토픽은 `DINOSAURS`이며 다른 토픽을 확인할 때는 `TopicKey`, `ChildText`, `ParentText`, `ParentMemo`를 함께 변경한다.
 
-성공 결과에는 `diaryId`, `COMPLETED` 상태, Unicode 코드 포인트 수, 생성 API 지연, 일기 본문이 표시된다. 스크립트는 응답에 `title`이 있거나 `body`가 비어 있거나 320자를 초과하면 실패한다.
+성공 결과에는 `diaryId`, `COMPLETED` 상태, Unicode 코드 포인트 수, 생성 API 지연, 일기 본문이 표시된다. 스크립트는 응답에 `title`이 있거나 `body`가 비어 있거나 500자를 초과하면 실패한다.
 
 ## 1. 확정 STT 입력
 
@@ -110,7 +110,7 @@ Content-Type: application/json
 일기 상세 조회에서 다음을 확인한다.
 
 - 응답에 `title`이 없음
-- `body`가 비어 있지 않고 Unicode 코드 포인트 기준 320자 이하
+- `body`가 비어 있지 않고 Unicode 코드 포인트 기준 500자 이하
 - CHILD/PARENT STT와 부모 메모의 사실 범위를 벗어나지 않음
 - `CONTINUE` 토픽이 반영되고 `SKIP` 토픽이 강제로 포함되지 않음
 - 실패 시 `FAILED`, 재시도 후 성공 시 `COMPLETED`
@@ -124,6 +124,6 @@ Authorization: Bearer {PARENT_ACCESS_TOKEN}
 
 - STT가 비어 있으면 생성은 `FAILED`가 된다.
 - 토픽 AI 세션이 없거나 이미 정리된 경우 채택 토픽 없이 생성한다.
-- 그림일기 AI의 연결 실패, timeout, 잘못된 body, 320자 초과 응답은 `FAILED`가 된다.
+- 그림일기 AI의 연결 실패, timeout, 잘못된 body, 500자 초과 응답은 `FAILED`가 된다.
 - 같은 통화방의 생성 재요청은 중복으로 거절하며 `FAILED` 상태에서는 retry API를 사용한다.
 - 로그에는 STT와 메모 원문을 남기지 않고 ID, 지연, 오류 종류만 남긴다.
