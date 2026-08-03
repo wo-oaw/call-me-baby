@@ -4,9 +4,13 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.time.LocalDate;
 import java.util.Base64;
-import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
+import java.util.List;
+import java.util.concurrent.Callable;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 
@@ -35,6 +39,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
@@ -53,7 +58,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc
 @ActiveProfiles("dev")
 class CallRoomLiveKitIntegrationTest {
-    private final Map<String, String> invitePayloads = new HashMap<>();
+    private final Map<String, String> invitePayloads = new ConcurrentHashMap<>();
 
     @Autowired
     private MockMvc mockMvc;
@@ -86,6 +91,10 @@ class CallRoomLiveKitIntegrationTest {
             invitePayloads.put(invocation.getArgument(0), invocation.getArgument(1));
             return null;
         }).when(redisService).saveInvite(anyString(), anyString());
+        doAnswer(invocation -> {
+            invitePayloads.put(invocation.getArgument(1), invocation.getArgument(2));
+            return null;
+        }).when(redisService).rotateInvite(anyInt(), anyString(), anyString());
         when(redisService.findInvite(anyString()))
                 .thenAnswer(invocation -> java.util.Optional.ofNullable(
                         invitePayloads.get(invocation.getArgument(0))
@@ -129,6 +138,12 @@ class CallRoomLiveKitIntegrationTest {
                 joinResult.getResponse().getContentAsString(),
                 "livekitToken"
         );
+
+        mockMvc.perform(post("/api/call-invites/{inviteToken}/join", inviteToken))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.success").value(false))
+                .andExpect(jsonPath("$.error.code").value("CHILD_ALREADY_IN_CALL"));
+
         CallRoom activeRoom = callRoomRepository.findById(callRoomId).orElseThrow();
 
         assertThat(activeRoom.getRoomStatus()).isEqualTo(RoomStatus.ACTIVE);
@@ -209,6 +224,54 @@ class CallRoomLiveKitIntegrationTest {
                         .value("https://s3.example.com/integration-drawing.png"))
                 .andExpect(jsonPath("$.data.callStartedAt").isNotEmpty())
                 .andExpect(jsonPath("$.data.callEndedAt").isNotEmpty());
+    }
+
+    @Test
+    void allowsOnlyOneChildWhenTwoJoinRequestsArriveAtTheSameTime() throws Exception {
+        Parent parent = parentRepository.save(Parent.create("Concurrent Parent"));
+        Child child = childRepository.save(Child.create(
+                parent,
+                "Concurrent Child",
+                LocalDate.of(2020, 1, 1),
+                null,
+                null
+        ));
+
+        MvcResult createResult = mockMvc.perform(post("/api/call-rooms")
+                        .contentType(APPLICATION_JSON)
+                        .content("{\"childId\":%d}".formatted(child.getId()))
+                        .with(jwt().jwt(token -> token.subject(parent.getId().toString()))))
+                .andExpect(status().isCreated())
+                .andReturn();
+        String inviteToken = responseValue(
+                createResult.getResponse().getContentAsString(),
+                "inviteToken"
+        );
+
+        ExecutorService executor = Executors.newFixedThreadPool(2);
+        try {
+            List<Integer> statuses = executor.invokeAll(List.of(
+                    joinRequest(inviteToken),
+                    joinRequest(inviteToken)
+            )).stream().map(future -> {
+                try {
+                    return future.get();
+                } catch (Exception exception) {
+                    throw new AssertionError(exception);
+                }
+            }).toList();
+
+            assertThat(statuses).containsExactlyInAnyOrder(200, 409);
+        } finally {
+            executor.shutdownNow();
+        }
+    }
+
+    private Callable<Integer> joinRequest(String inviteToken) {
+        return () -> mockMvc.perform(post("/api/call-invites/{inviteToken}/join", inviteToken))
+                .andReturn()
+                .getResponse()
+                .getStatus();
     }
 
     @Test
