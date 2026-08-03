@@ -24,13 +24,6 @@ export type CallInviteInfo = {
   expiresAt?: string;
 };
 
-export type CallInviteLink = {
-  callRoomId: number;
-  inviteToken: string;
-  inviteUrl: string;
-  expiresAt: string;
-};
-
 export type GuestCallSession = {
   callRoomId: number;
   guestSessionToken: string;
@@ -141,25 +134,6 @@ function parseInviteInfo(value: unknown): CallInviteInfo {
     parentName: typeof value.parentName === "string" ? value.parentName : undefined,
     roomStatus: typeof value.roomStatus === "string" ? value.roomStatus : undefined,
     expiresAt: typeof value.expiresAt === "string" ? value.expiresAt : undefined,
-  };
-}
-
-function parseInviteLink(value: unknown): CallInviteLink {
-  if (
-    !isRecord(value) ||
-    typeof value.callRoomId !== "number" ||
-    typeof value.inviteToken !== "string" ||
-    typeof value.inviteUrl !== "string" ||
-    typeof value.expiresAt !== "string"
-  ) {
-    throw new CallRoomApiError("초대 링크 응답 형식을 확인해 주세요.", 200);
-  }
-
-  return {
-    callRoomId: value.callRoomId,
-    inviteToken: value.inviteToken,
-    inviteUrl: value.inviteUrl,
-    expiresAt: value.expiresAt,
   };
 }
 
@@ -321,15 +295,6 @@ export async function endCallRoom(callRoomId: number) {
     { method: "POST" },
     { requiresAuth: true },
   );
-}
-
-export async function regenerateCallInvite(callRoomId: number) {
-  const data = await requestData(
-    `/api/call-rooms/${callRoomId}/invite`,
-    { method: "POST" },
-    { requiresAuth: true },
-  );
-  return parseInviteLink(data);
 }
 
 export async function saveDrawingToDiary(
