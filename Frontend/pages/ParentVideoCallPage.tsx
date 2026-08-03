@@ -320,6 +320,7 @@ export function ParentVideoCallExperience({
     null,
   );
   const [announcement, setAnnouncement] = useState("");
+  const [drawingToolbarHost, setDrawingToolbarHost] = useState<HTMLDivElement | null>(null);
   const modeRef = useRef<CallMode>("call");
   const modeVersionRef = useRef<CallModeVersion>({
     revision: 0,
@@ -715,7 +716,6 @@ export function ParentVideoCallExperience({
     const pendingDrawingSave = drawingBoardRef.current?.saveIfNeeded();
     setEndCallPending(false);
     setEndingCall(true);
-    setPostCallOpen(true);
 
     void (async () => {
       try {
@@ -735,6 +735,7 @@ export function ParentVideoCallExperience({
         await room.disconnect().catch(() => {
           // 원격 참가자가 먼저 나간 경우 이미 연결이 닫혀 있을 수 있습니다.
         });
+        setPostCallOpen(true);
       }
     })();
   }, [isParentViewer, onBeforeEnd, onError, room]);
@@ -940,6 +941,7 @@ export function ParentVideoCallExperience({
         remoteMicrophoneOn={remoteMicrophoneOn}
         remoteName={remoteName}
         remoteProfileImage={remoteProfileImage}
+        toolbarHost={drawingToolbarHost}
         viewerRole={viewerRole}
       />
 
@@ -1035,7 +1037,7 @@ export function ParentVideoCallExperience({
           />
         </div>
 
-        <span aria-hidden="true" className="parent-call-toolbar-divider" />
+        <div className="parent-call-toolbar-palette" ref={setDrawingToolbarHost} />
 
         <div className="parent-call-toolbar-group is-feature-group">
           <CallControlButton

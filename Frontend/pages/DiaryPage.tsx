@@ -8,12 +8,14 @@ import {
 import { useNavigate } from "react-router-dom";
 import { getChildren, type Child } from "../api/children";
 import {
+  deleteDiary,
   DiaryApiError,
   getAllDiaries,
   type DiarySummary,
 } from "../api/diaries";
 import { useAuth } from "../auth/AuthContext";
 import { Button } from "../components/common/Button";
+import { ConfirmModal } from "../components/common/ConfirmModal";
 import { DiaryCard } from "../components/common/DiaryCard";
 import { EmptyState } from "../components/common/EmptyState";
 import { ErrorState } from "../components/common/ErrorState";
@@ -81,6 +83,13 @@ export function DiaryPage() {
   const [isCalendarOpen, setIsCalendarOpen] = useState(false);
   const [isYearMonthPickerOpen, setIsYearMonthPickerOpen] =
     useState(false);
+  const [isSelectionMode, setIsSelectionMode] = useState(false);
+  const [selectedDiaryIds, setSelectedDiaryIds] = useState<Set<number>>(
+    () => new Set(),
+  );
+  const [isDeleteConfirmOpen, setIsDeleteConfirmOpen] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [selectionError, setSelectionError] = useState<string | null>(null);
   const hasInitializedMonthRef = useRef(false);
 
   const loadChildren = useCallback(async () => {
@@ -194,6 +203,16 @@ export function DiaryPage() {
     [diaryItems, selectedDate, selectedMonth],
   );
 
+  useEffect(() => {
+    const visibleDiaryIds = new Set(diaries.map((diary) => diary.id));
+    setSelectedDiaryIds((current) => {
+      const next = new Set(
+        [...current].filter((diaryId) => visibleDiaryIds.has(diaryId)),
+      );
+      return next.size === current.size ? current : next;
+    });
+  }, [diaries]);
+
   const calendarDays = createCalendarDays(selectedMonth);
   const firstSelectableMonth = `${firstSelectableYear}-01`;
   const lastSelectableMonth = `${currentYear}-12`;
@@ -226,6 +245,78 @@ export function DiaryPage() {
     setSelectedMonth(date.slice(0, 7));
     setSelectedDate(date);
     setIsCalendarOpen(false);
+  };
+
+  const startSelection = () => {
+    setIsSelectionMode(true);
+    setSelectedDiaryIds(new Set());
+    setSelectionError(null);
+    setIsCalendarOpen(false);
+    setIsYearMonthPickerOpen(false);
+  };
+
+  const cancelSelection = () => {
+    if (isDeleting) return;
+    setIsSelectionMode(false);
+    setSelectedDiaryIds(new Set());
+    setSelectionError(null);
+    setIsDeleteConfirmOpen(false);
+  };
+
+  const toggleDiarySelection = (diaryId: number) => {
+    setSelectedDiaryIds((current) => {
+      const next = new Set(current);
+      if (next.has(diaryId)) next.delete(diaryId);
+      else next.add(diaryId);
+      return next;
+    });
+    setSelectionError(null);
+  };
+
+  const removeSelectedDiaries = async () => {
+    if (selectedDiaryIds.size === 0 || isDeleting) return;
+
+    const diaryIds = [...selectedDiaryIds];
+    setIsDeleting(true);
+    setSelectionError(null);
+
+    const results = await Promise.allSettled(
+      diaryIds.map((selectedDiaryId) => deleteDiary(selectedDiaryId)),
+    );
+    const deletedDiaryIds = new Set(
+      diaryIds.filter((_, index) => results[index].status === "fulfilled"),
+    );
+    const failures = results.filter(
+      (result): result is PromiseRejectedResult => result.status === "rejected",
+    );
+
+    if (deletedDiaryIds.size > 0) {
+      setDiaryItems((current) =>
+        current.filter((diary) => !deletedDiaryIds.has(diary.id)));
+    }
+
+    setIsDeleteConfirmOpen(false);
+    setIsDeleting(false);
+
+    if (failures.length === 0) {
+      setIsSelectionMode(false);
+      setSelectedDiaryIds(new Set());
+      return;
+    }
+
+    setSelectedDiaryIds(new Set(
+      diaryIds.filter((diaryId) => !deletedDiaryIds.has(diaryId)),
+    ));
+    setSelectionError(
+      deletedDiaryIds.size > 0
+        ? `${failures.length}개의 그림일기를 삭제하지 못했어요. 다시 시도해 주세요.`
+        : "선택한 그림일기를 삭제하지 못했어요. 다시 시도해 주세요.",
+    );
+
+    if (failures.some(({ reason }) =>
+      reason instanceof DiaryApiError && reason.status === 401)) {
+      void reloadUser();
+    }
   };
 
   if (isLoadingChildren) {
@@ -425,6 +516,45 @@ export function DiaryPage() {
               </div>
             )}
           </div>
+
+          <div className="diary-selection-actions">
+            {isSelectionMode ? (
+              <>
+                <button
+                  type="button"
+                  className="diary-selection-cancel"
+                  disabled={isDeleting}
+                  onClick={cancelSelection}
+                >
+                  선택취소
+                </button>
+                <button
+                  type="button"
+                  className="diary-selection-delete"
+                  disabled={selectedDiaryIds.size === 0 || isDeleting}
+                  onClick={() => setIsDeleteConfirmOpen(true)}
+                >
+                  {isDeleting
+                    ? "삭제 중..."
+                    : `삭제하기${selectedDiaryIds.size > 0 ? ` (${selectedDiaryIds.size})` : ""}`}
+                </button>
+              </>
+            ) : (
+              <button
+                type="button"
+                className="diary-selection-start"
+                disabled={diaries.length === 0 || isLoadingDiaries}
+                onClick={startSelection}
+              >
+                선택하기
+              </button>
+            )}
+            {selectionError && (
+              <p className="diary-selection-error" role="alert">
+                {selectionError}
+              </p>
+            )}
+          </div>
         </div>
 
         {isLoadingDiaries ? (
@@ -442,6 +572,9 @@ export function DiaryPage() {
                 key={diary.id}
                 diary={diary}
                 child={children.find((child) => child.id === diary.childId)}
+                isSelectionMode={isSelectionMode}
+                isSelected={selectedDiaryIds.has(diary.id)}
+                onSelect={toggleDiarySelection}
               />
             ))}
           </div>
@@ -481,6 +614,17 @@ export function DiaryPage() {
       >
         ↑
       </button>
+
+      <ConfirmModal
+        open={isDeleteConfirmOpen}
+        title={`선택한 그림일기 ${selectedDiaryIds.size}개를 삭제할까요?`}
+        description="삭제한 그림일기는 다시 복구할 수 없어요."
+        confirmLabel={isDeleting ? "삭제 중..." : "삭제"}
+        onCancel={() => {
+          if (!isDeleting) setIsDeleteConfirmOpen(false);
+        }}
+        onConfirm={() => void removeSelectedDiaries()}
+      />
     </div>
   );
 }

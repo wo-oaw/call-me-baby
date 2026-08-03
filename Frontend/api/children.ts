@@ -1,4 +1,4 @@
-import { refreshAccessToken } from "./auth";
+import { ensureCsrfToken, refreshAccessToken } from "./auth";
 import { getAccessToken, setAccessToken } from "../auth/authStorage";
 import { CHILD_CHARACTERS } from "../constants/figmaAssets";
 import { saveStoredChildren } from "../data/childrenStorage";
@@ -290,6 +290,12 @@ async function requestData(
       credentials: "include",
       headers: getHeaders(hasBody),
     });
+
+  const method = (init.method ?? "GET").toUpperCase();
+  if (!["GET", "HEAD", "OPTIONS"].includes(method)) {
+    await ensureCsrfToken();
+  }
+
   let response = await send();
 
   if (response.status === 401) {

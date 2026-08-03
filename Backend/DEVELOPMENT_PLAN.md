@@ -631,6 +631,13 @@ call:participants:{callRoomId}
 - [x] `GET /api/auth/csrf` 토큰 발급 API 추가
 - [x] 실제 배포 서버 Postman 통화방·LiveKit 토큰 테스트 절차 문서화
 
+#### S15P11B101-336 OAuth 자동 갱신 403 및 CSRF 쿠키 공통 도메인 수정
+
+- [x] 운영 `XSRF-TOKEN` Cookie에 `.callmebaby.kro.kr` 공통 도메인 적용
+- [x] CSRF Cookie의 `Path=/`, `Secure`, `SameSite=Lax` 환경변수 설정 지원
+- [x] 프론트의 refresh·logout·CSRF 보호 mutation 요청 전 CSRF Cookie 자동 준비
+- [x] CSRF Cookie 공통 도메인 및 refresh 회귀 테스트 추가
+
 구현 순서:
 
 1. 통화방 생성

@@ -682,11 +682,21 @@
   justify-content: flex-end;
 }
 
-.parent-call-toolbar-divider {
-  width: 1px;
-  height: 100px;
-  flex: 0 0 auto;
-  background: #e8e1d6;
+.parent-call-toolbar-palette {
+  min-width: 0;
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.parent-call-toolbar-palette > .call-drawing-toolbar {
+  max-width: 100%;
+  position: relative;
+  inset: auto;
+  z-index: auto;
+  justify-self: auto;
+  transform: none;
 }
 
 .parent-call-control {
@@ -4654,10 +4664,6 @@
     min-height: 98px;
   }
 
-  .parent-call-toolbar-divider {
-    height: 72px;
-  }
-
   .parent-call-toolbar-group.is-device-group .parent-call-control-icon img.is-microphone-icon {
     width: 34px;
     height: 44px;
@@ -4764,10 +4770,6 @@
 
   .parent-call-toolbar-group {
     flex: 0 0 auto;
-  }
-
-  .parent-call-toolbar-divider {
-    height: 46px;
   }
 
   .parent-call-control {
@@ -5013,10 +5015,6 @@
 
   .parent-call-toolbar-group {
     gap: 2px;
-  }
-
-  .parent-call-toolbar-divider {
-    height: 36px;
   }
 
   .call-drawing-sidebar {

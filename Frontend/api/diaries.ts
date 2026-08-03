@@ -280,9 +280,33 @@ export async function getDiaryDetail(
   );
 }
 
+export async function deleteDiary(
+  diaryId: number,
+  signal?: AbortSignal,
+): Promise<void> {
+  await diaryRequest(
+    `/api/diaries/${diaryId}`,
+    { method: "DELETE" },
+    signal,
+  );
+}
+
+export async function regenerateDiaryBody(
+  diaryId: number,
+  signal?: AbortSignal,
+): Promise<DiaryGenerationResult> {
+  return parseDiaryGenerationResult(
+    await diaryRequest(
+      `/api/diaries/${diaryId}/regenerate`,
+      { method: "POST" },
+      signal,
+    ),
+  );
+}
+
 export async function requestDiaryGeneration(
   callRoomId: number,
-  memoContent: string,
+  memoContent?: string | null,
   signal?: AbortSignal,
 ): Promise<DiaryGenerationResult> {
   return parseDiaryGenerationResult(
@@ -290,7 +314,10 @@ export async function requestDiaryGeneration(
       `/api/call-rooms/${callRoomId}/diary-generation`,
       {
         method: "POST",
-        body: JSON.stringify({ memoContent }),
+        body:
+          memoContent == null
+            ? undefined
+            : JSON.stringify({ memoContent }),
       },
       signal,
     ),
