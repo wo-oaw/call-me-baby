@@ -42,7 +42,8 @@ class CallRoomRedisServiceTest {
                 3600,
                 7200,
                 7200,
-                7200
+                7200,
+                300
         ));
 
         when(redisTemplate.opsForValue()).thenReturn(valueOperations);
@@ -212,6 +213,29 @@ class CallRoomRedisServiceTest {
         verify(valueOperations).set("call:canvas:15", "{\"version\":1}", Duration.ofSeconds(7200));
         verify(valueOperations).set("call:suggestions:15", "[{\"id\":\"sug-1\"}]", Duration.ofSeconds(7200));
         verify(valueOperations).set("call:stt:15", "{\"segments\":[]}", Duration.ofSeconds(7200));
+    }
+
+    @Test
+    void storesDiaryRegenerationSourceWithFiveMinuteTtl() {
+        service.saveDiaryRegenerationSource(25, "{\"transcript\":[]}");
+
+        verify(valueOperations).set(
+                "diary:regeneration:source:25",
+                "{\"transcript\":[]}",
+                Duration.ofSeconds(300)
+        );
+    }
+
+    @Test
+    void claimsDiaryRegenerationAtomically() {
+        when(redisTemplate.execute(
+                org.mockito.ArgumentMatchers.<RedisScript<Long>>any(),
+                eq(List.of("diary:regeneration:source:25", "diary:regeneration:used:25")),
+                eq("used")
+        )).thenReturn(1L);
+
+        assertThat(service.claimDiaryRegeneration(25))
+                .isEqualTo(CallRoomRedisService.DiaryRegenerationClaim.CLAIMED);
     }
 
     @Test

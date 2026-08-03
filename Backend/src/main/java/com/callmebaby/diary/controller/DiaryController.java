@@ -161,6 +161,22 @@ public class DiaryController {
     }
 
     /**
+     * Completed diary generation can be regenerated once while its short-lived Redis source exists.
+     */
+    @PostMapping("/diaries/{diaryId}/regenerate")
+    public ResponseEntity<ApiResponse<DiaryGenerationResponse>> regenerateDiary(
+            Authentication authentication,
+            @PathVariable Integer diaryId
+    ) {
+        DiaryGenerationResponse response = diaryCommandService.regenerateDiary(
+                currentParentId(authentication),
+                diaryId
+        );
+        return ResponseEntity.status(HttpStatus.ACCEPTED)
+                .body(ApiResponse.success(response));
+    }
+
+    /**
      * 완성된 그림일기를 확정합니다.
      *
      * @param authentication 현재 인증된 부모 정보

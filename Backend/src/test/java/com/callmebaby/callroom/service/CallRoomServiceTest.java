@@ -84,7 +84,8 @@ class CallRoomServiceTest {
                 3600,
                 7200,
                 7200,
-                7200
+                7200,
+                300
         );
         CallRoomNamingPolicy namingPolicy = new CallRoomNamingPolicy();
         service = new CallRoomService(

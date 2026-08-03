@@ -15,6 +15,8 @@ public class CallRoomRedisKeyPolicy {
     public static final String SUGGESTIONS_PREFIX = "call:suggestions:";
     public static final String STT_PREFIX = "call:stt:";
     public static final String PARTICIPANTS_PREFIX = "call:participants:";
+    public static final String DIARY_REGENERATION_SOURCE_PREFIX = "diary:regeneration:source:";
+    public static final String DIARY_REGENERATION_USED_PREFIX = "diary:regeneration:used:";
 
     private final CallRoomProperties properties;
 
@@ -50,6 +52,14 @@ public class CallRoomRedisKeyPolicy {
         return PARTICIPANTS_PREFIX + requirePositive("callRoomId", callRoomId);
     }
 
+    public String diaryRegenerationSourceKey(Integer diaryId) {
+        return DIARY_REGENERATION_SOURCE_PREFIX + requirePositive("diaryId", diaryId);
+    }
+
+    public String diaryRegenerationUsedKey(Integer diaryId) {
+        return DIARY_REGENERATION_USED_PREFIX + requirePositive("diaryId", diaryId);
+    }
+
     public Duration childLockTtl() {
         return properties.childLockTtl();
     }
@@ -76,6 +86,10 @@ public class CallRoomRedisKeyPolicy {
 
     public Duration sttTtl() {
         return properties.sttTtl();
+    }
+
+    public Duration diaryRegenerationTtl() {
+        return properties.diaryRegenerationTtl();
     }
 
     public Duration participantsTtl() {

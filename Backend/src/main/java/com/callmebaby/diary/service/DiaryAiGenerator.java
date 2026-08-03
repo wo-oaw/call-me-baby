@@ -6,7 +6,6 @@ import java.util.List;
 import com.callmebaby.common.exception.BusinessException;
 import com.callmebaby.common.exception.ErrorCode;
 import com.callmebaby.conversation.AiTopicClient;
-import com.callmebaby.conversation.SttTranscriptStore;
 import com.callmebaby.diary.config.DiaryAiProperties;
 import com.callmebaby.diary.entity.Diary;
 import org.slf4j.Logger;
@@ -27,15 +26,15 @@ public class DiaryAiGenerator implements DiaryGenerator {
     private static final int MAX_BODY_CHARACTERS = 320;
 
     private final RestClient restClient;
-    private final SttTranscriptStore sttTranscriptStore;
+    private final DiaryRegenerationSourceStore regenerationSourceStore;
     private final AiTopicClient aiTopicClient;
 
     public DiaryAiGenerator(
             DiaryAiProperties properties,
-            SttTranscriptStore sttTranscriptStore,
+            DiaryRegenerationSourceStore regenerationSourceStore,
             AiTopicClient aiTopicClient
     ) {
-        this.sttTranscriptStore = sttTranscriptStore;
+        this.regenerationSourceStore = regenerationSourceStore;
         this.aiTopicClient = aiTopicClient;
 
         SimpleClientHttpRequestFactory requestFactory = new SimpleClientHttpRequestFactory();
@@ -55,7 +54,7 @@ public class DiaryAiGenerator implements DiaryGenerator {
         Integer childId = diary.getCallRoom().getChild().getId();
         String requestId = "diary-" + diary.getId();
 
-        List<TranscriptUtterance> transcript = sttTranscriptStore.findTranscript(callRoomId).stream()
+        List<TranscriptUtterance> transcript = regenerationSourceStore.findOrCreate(diary).stream()
                 .map(item -> new TranscriptUtterance(item.utteranceIndex(), item.speaker(), item.text()))
                 .toList();
         if (transcript.isEmpty()) {
@@ -91,6 +90,7 @@ public class DiaryAiGenerator implements DiaryGenerator {
                     response.data().latencyMs(),
                     response.data().fallbackUsed()
             );
+            regenerationSourceStore.refresh(diary.getId());
             return new DiaryGenerationResult(response.data().body());
         } catch (RestClientException exception) {
             log.warn(

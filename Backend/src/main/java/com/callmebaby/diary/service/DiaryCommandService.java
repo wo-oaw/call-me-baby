@@ -28,26 +28,30 @@ public class DiaryCommandService {
     private final DiaryRepository diaryRepository;
     private final CallRoomRepository callRoomRepository;
     private final ApplicationEventPublisher eventPublisher;
+    private final DiaryRegenerationSourceStore regenerationSourceStore;
     private final Clock clock;
 
     @Autowired
     public DiaryCommandService(
             DiaryRepository diaryRepository,
             CallRoomRepository callRoomRepository,
-            ApplicationEventPublisher eventPublisher
+            ApplicationEventPublisher eventPublisher,
+            DiaryRegenerationSourceStore regenerationSourceStore
     ) {
-        this(diaryRepository, callRoomRepository, eventPublisher, Clock.systemUTC());
+        this(diaryRepository, callRoomRepository, eventPublisher, regenerationSourceStore, Clock.systemUTC());
     }
 
     DiaryCommandService(
             DiaryRepository diaryRepository,
             CallRoomRepository callRoomRepository,
             ApplicationEventPublisher eventPublisher,
+            DiaryRegenerationSourceStore regenerationSourceStore,
             Clock clock
     ) {
         this.diaryRepository = diaryRepository;
         this.callRoomRepository = callRoomRepository;
         this.eventPublisher = eventPublisher;
+        this.regenerationSourceStore = regenerationSourceStore;
         this.clock = clock;
     }
 
@@ -86,6 +90,29 @@ public class DiaryCommandService {
                 .orElseThrow(() -> new BusinessException(ErrorCode.RESOURCE_NOT_FOUND));
         if (diary.getDiaryStatus() != DiaryStatus.FAILED) {
             throw new BusinessException(ErrorCode.INVALID_STATUS_TRANSITION);
+        }
+
+        Instant requestedAt = clock.instant();
+        diary.retry();
+        diaryRepository.saveAndFlush(diary);
+        eventPublisher.publishEvent(new DiaryGenerationRequestedEvent(diary.getId()));
+        return DiaryGenerationResponse.of(diary, requestedAt);
+    }
+
+    @Transactional
+    public DiaryGenerationResponse regenerateDiary(Integer parentId, Integer diaryId) {
+        Diary diary = diaryRepository.findByIdAndCallRoom_Child_Parent_Id(diaryId, parentId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.RESOURCE_NOT_FOUND));
+        if (diary.getDiaryStatus() != DiaryStatus.COMPLETED) {
+            throw new BusinessException(ErrorCode.INVALID_STATUS_TRANSITION);
+        }
+
+        switch (regenerationSourceStore.claim(diaryId)) {
+            case CLAIMED -> {
+                // Continue with the state transition below.
+            }
+            case ALREADY_USED -> throw new BusinessException(ErrorCode.DIARY_REGENERATION_ALREADY_USED);
+            case SOURCE_EXPIRED -> throw new BusinessException(ErrorCode.DIARY_REGENERATION_EXPIRED);
         }
 
         Instant requestedAt = clock.instant();

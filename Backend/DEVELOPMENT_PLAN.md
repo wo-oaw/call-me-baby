@@ -976,6 +976,14 @@ OAuth 로그인
 - CORS와 Cookie 설정
 - Actuator health check
 
+### 그림일기 재생성 — 구현 완료
+
+- `POST /api/diaries/{diaryId}/regenerate` 추가
+- 초기 AI 생성에 사용한 전사문을 Redis에 300초 TTL로 임시 보관
+- Redis 원자 연산으로 재생성 요청을 일기별 최대 1회로 제한
+- `COMPLETED` 일기와 소유권만 허용하며, 전사문은 DB나 API 응답에 저장·노출하지 않음
+- OpenAPI와 Postman 테스트 안내 갱신
+
 ## 6. 5주 권장 일정
 
 | 주차 | 목표 |
