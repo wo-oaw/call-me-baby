@@ -70,6 +70,8 @@ GMS OpenAI 호환 API로 전환할 때는 코드 변경 없이 다음 값만 바
 
 GMS Key는 브라우저, 프론트엔드 코드, Git 저장소에 넣지 않는다. AI 서버 컨테이너의 환경변수나 Secret으로만 주입한다. GMS의 OpenAI 호환 경로는 기존 provider가 호출하는 `/chat/completions`와 연결되므로 별도 SDK가 필요하지 않다.
 
+GMS 모드의 `/health/ready`는 GMS가 지원하지 않는 `/models` 조회를 호출하지 않는다. 대신 `BASE_URL`, API Key, 모델명이 설정되어 있는지 확인한다. 실제 GMS 인증·모델명·요청 형식 오류는 일기 생성 요청에서 확인되므로, readiness가 `UP`이어도 생성 API의 성공 여부를 별도로 점검해야 한다.
+
 예시 환경변수:
 
 ```env

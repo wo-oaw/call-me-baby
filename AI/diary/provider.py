@@ -153,6 +153,19 @@ class OpenAICompatibleProvider:
 
     def health_check(self) -> bool:
         """모델 서버 상태 확인"""
+        # GMS는 /models 조회를 지원하지 않거나 모델명을 별도 요구할 수 있다.
+        # 실제 생성 요청에 사용할 설정이 준비되었는지만 확인하고,
+        # 모델 호출 여부는 생성 API에서 판단한다.
+        if self.config.provider_mode == "gms":
+            return all(
+                bool(value)
+                for value in (
+                    self.config.base_url,
+                    self.config.api_key,
+                    self.config.model,
+                )
+            )
+
         request = urllib.request.Request(
             f"{self.config.base_url}/models",
             headers=self._headers(),
