@@ -18,7 +18,7 @@ DIARY_JSON_SCHEMA = {
         "additionalProperties": False,
         "required": ["body"],
         "properties": {
-            "body": {"type": "string", "minLength": 1, "maxLength": 320},
+            "body": {"type": "string", "minLength": 1, "maxLength": 500},
         },
     },
 }

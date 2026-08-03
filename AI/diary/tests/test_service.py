@@ -40,7 +40,7 @@ def test_generates_valid_diary(diary_request) -> None:
 
     assert result.fallback_used is False
     assert result.safety_status == "PASSED"
-    assert result.character_count <= 320
+    assert result.character_count <= 500
     assert result.grounding_filtered_clause_count == 0
     assert len(provider.calls) == 1
 
@@ -66,7 +66,7 @@ def test_falls_back_after_provider_failure(diary_request) -> None:
     assert result.fallback_used is True
     assert result.safety_status == "FALLBACK"
     assert "공룡" in result.body
-    assert result.character_count <= 320
+    assert result.character_count <= 500
 
 
 def test_falls_back_when_repair_is_still_unsafe(diary_request) -> None:

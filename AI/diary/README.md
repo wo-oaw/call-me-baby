@@ -2,7 +2,7 @@
 
 Spring 연동과 품질 개선 후속 작업은 [HANDOFF.md](./HANDOFF.md)를 참고한다.
 
-통화 후 확정 STT, 부모가 통화 중 `CONTINUE`로 채택한 토픽, 부모 메모를 근거로 20칸 × 16줄 원고지에 들어가는 한국어 그림일기를 생성한다. 브라우저가 모델을 직접 호출하지 않고 Spring이 소유권과 통화 상태를 확인한 뒤 내부 AI API를 호출한다.
+통화 후 확정 STT, 부모가 통화 중 `CONTINUE`로 채택한 토픽, 부모 메모를 근거로 최대 500자의 한국어 그림일기를 생성한다. 브라우저가 모델을 직접 호출하지 않고 Spring이 소유권과 통화 상태를 확인한 뒤 내부 AI API를 호출한다.
 
 ## 모델 결정
 
@@ -29,7 +29,7 @@ Spring 소유권·ENDED 확인
   → 인젝션 제어문구·개인정보 제거
   → 비신뢰 인용 JSON으로 프롬프트 격리
   → 로컬 OpenAI 호환 모델 호출
-  → JSON Schema + 아동 안전 + 320자 검증
+  → JSON Schema + 아동 안전 + 500자 검증
   → 1회 형식 보정
   → 실패 시 결정론적 근거 기반 폴백
   → 본문/모델·프롬프트 버전/지연 반환
@@ -95,7 +95,7 @@ DIARY_LLM_JSON_SCHEMA_MODE=json_schema
 - `parentMemo`: 선택, 최대 5,000자
 - 같은 `utteranceIndex` 중복 금지
 
-응답 본문은 공백·문장부호를 포함한 NFC Unicode 코드 포인트 수가 최대 320이다. 프론트도 같은 규칙으로 20 × 16 셀에 순서대로 배치해야 한다.
+응답 본문은 공백·문장부호를 포함한 NFC Unicode 코드 포인트 수가 최대 500이다. 프론트는 같은 규칙으로 원고지 셀을 필요한 행만큼 동적으로 배치한다.
 
 ## 보안 전략
 
@@ -116,7 +116,7 @@ python -m pytest AI/diary/tests
 python -m AI.diary.benchmark --repeats 3 --output AI/diary/benchmark_result.json
 ```
 
-자동 측정값은 p50/p95/max 지연, 320자 통과율, 채택 토픽 포함률, 폴백률, 인젝션 탐지 수다. 자동 지표만으로 문체와 사실 충실도를 확정하지 않고, 각 결과를 두 명이 아래 기준으로 1~5점 블라인드 평가한다. 평가셋과 블라인드 배치 도구는 [evaluation/README.md](./evaluation/README.md)와 [quality_cases.json](./evaluation/quality_cases.json)에 있다.
+자동 측정값은 p50/p95/max 지연, 500자 통과율, 채택 토픽 포함률, 폴백률, 인젝션 탐지 수다. 자동 지표만으로 문체와 사실 충실도를 확정하지 않고, 각 결과를 두 명이 아래 기준으로 1~5점 블라인드 평가한다. 평가셋과 블라인드 배치 도구는 [evaluation/README.md](./evaluation/README.md)와 [quality_cases.json](./quality_cases.json)에 있다.
 
 1. STT·메모 밖 사실을 만들지 않았는가
 2. 채택 토픽과 아이 발화의 핵심을 반영했는가
@@ -130,7 +130,7 @@ python -m AI.diary.benchmark --repeats 3 --output AI/diary/benchmark_result.json
 - 환경: RTX 4050 Laptop GPU 6GB, llama.cpp Vulkan b10173, Q4_K_M
 - 고정 5케이스 × 3회, 워밍업 1회 제외
 - 평균 0.891초, p50 0.904초, p95/max 1.131초
-- 320자·채택 토픽 통과율 100%, 폴백 0%, 인젝션 3개 문구 × 3회 모두 제거, 민감정보 누출 0건
+- 500자·채택 토픽 통과율 100%, 폴백 0%, 인젝션 3개 문구 × 3회 모두 제거, 민감정보 누출 0건
 - 초기 프롬프트에서는 근거 없는 장면 보강이 관찰되어 문장/절별 문자 bigram 근거 후검증과 낮은 temperature(0.1)를 추가했다. 최종 15개 출력은 후검증 제거 0절이었다.
 
 상세 원문 결과는 `benchmark_result.json`에 저장한다. 5개 합성 케이스의 결과이므로 운영 품질을 확정하는 통계가 아니며, 실제 비식별 STT 검토셋과 사람 평가를 추가해야 한다.

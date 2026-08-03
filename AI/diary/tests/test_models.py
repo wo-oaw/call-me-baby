@@ -8,14 +8,14 @@ from pydantic import ValidationError
 from AI.diary.models import DiaryGenerationRequest, MAX_BODY_CELLS, ModelDiaryOutput
 
 
-def test_accepts_320_character_body() -> None:
-    """320자 본문 허용 검증."""
+def test_accepts_500_character_body() -> None:
+    """500자 본문 허용 검증."""
     output = ModelDiaryOutput(body="가" * MAX_BODY_CELLS)
-    assert len(output.body) == 320
+    assert len(output.body) == 500
 
 
 def test_rejects_body_over_grid_capacity() -> None:
-    """321자 본문 거절 검증."""
+    """501자 본문 거절 검증."""
     with pytest.raises(ValidationError):
         ModelDiaryOutput(body="가" * (MAX_BODY_CELLS + 1))
 
