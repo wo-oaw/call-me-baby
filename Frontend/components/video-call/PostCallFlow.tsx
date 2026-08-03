@@ -124,7 +124,7 @@ export function PostCallFlow({
   const savePostCall = async () => {
     const memoContent = memo.trim();
     if (!memoContent || saving) return;
-    if (!diaryId && !callRoomId) {
+    if (!callRoomId) {
       setSaveError("통화 정보를 확인하지 못했어요. 홈에서 다시 시도해 주세요.");
       return;
     }
@@ -132,31 +132,25 @@ export function PostCallFlow({
     setSaving(true);
     setSaveError(null);
     try {
-      if (diaryId) {
-        await saveDiaryMemo(diaryId, memoContent);
-      } else {
-        if (!callRoomId) {
-          throw new Error("통화 정보를 확인하지 못했어요. 홈에서 다시 시도해 주세요.");
+      try {
+        await requestDiaryGeneration(callRoomId, memoContent);
+      } catch (error) {
+        if (
+          !(error instanceof DiaryApiError) ||
+          error.status !== 409 ||
+          error.code !== "DUPLICATE_RESOURCE"
+        ) {
+          throw error;
         }
 
-        try {
-          await requestDiaryGeneration(callRoomId, memoContent);
-        } catch (error) {
-          if (
-            !(error instanceof DiaryApiError) ||
-            error.status !== 409 ||
-            error.code !== "DUPLICATE_RESOURCE"
-          ) {
-            throw error;
-          }
+        const memoDiaryId =
+          diaryId ??
+          (await getAllDiaries()).find((item) => item.callRoomId === callRoomId)
+            ?.id ??
+          null;
+        if (!memoDiaryId) throw error;
 
-          const diaries = await getAllDiaries();
-          const memoDiaryId =
-            diaries.find((item) => item.callRoomId === callRoomId)?.id ?? null;
-          if (!memoDiaryId) throw error;
-
-          await saveDiaryMemo(memoDiaryId, memoContent);
-        }
+        await saveDiaryMemo(memoDiaryId, memoContent);
       }
 
       if (childId && interestsReady) {
@@ -171,6 +165,37 @@ export function PostCallFlow({
         error instanceof Error
           ? error.message
           : "통화 메모와 관심사를 저장하지 못했어요. 잠시 후 다시 시도해 주세요.",
+      );
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const skipPostCall = async () => {
+    if (saving) return;
+    if (!callRoomId) {
+      setSaveError("통화 정보를 확인하지 못했어요. 홈에서 다시 시도해 주세요.");
+      return;
+    }
+
+    setSaving(true);
+    setSaveError(null);
+    try {
+      await requestDiaryGeneration(callRoomId);
+      onComplete();
+    } catch (error) {
+      if (
+        error instanceof DiaryApiError &&
+        error.status === 409 &&
+        error.code === "DUPLICATE_RESOURCE"
+      ) {
+        onComplete();
+        return;
+      }
+      setSaveError(
+        error instanceof Error
+          ? error.message
+          : "그림일기를 생성하지 못했어요. 잠시 후 다시 시도해 주세요.",
       );
     } finally {
       setSaving(false);
@@ -260,7 +285,14 @@ export function PostCallFlow({
         </div>
 
         <div className="post-call-actions">
-          <button className="is-skip" onClick={onComplete} type="button">건너뛰기</button>
+          <button
+            className="is-skip"
+            disabled={saving}
+            onClick={() => void skipPostCall()}
+            type="button"
+          >
+            건너뛰기
+          </button>
           <button
             className="is-save"
             disabled={!memo.trim() || saving}
