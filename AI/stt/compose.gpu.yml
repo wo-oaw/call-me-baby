@@ -1,5 +1,6 @@
 services:
   stt-api:
+    image: ${STT_API_IMAGE:-callmebaby-stt-api:dev}
     build:
       context: ../..
       dockerfile: AI/stt/Dockerfile.gpu
@@ -32,6 +33,7 @@ services:
     restart: unless-stopped
 
   stt-agent-manager:
+    image: ${STT_AGENT_MANAGER_IMAGE:-callmebaby-stt-agent-manager:dev}
     build:
       context: ../..
       dockerfile: AI/stt/Dockerfile.agent
