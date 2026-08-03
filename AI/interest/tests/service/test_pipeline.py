@@ -21,13 +21,15 @@ from topic_pipeline import (  # noqa: E402
 class FakeExtractor:
     def __init__(self, candidates: list[dict]) -> None:
         _, self.interests = load_catalog()
-        self.semantic_threshold = 0.84
+        self.semantic_threshold = 0.60
         self.hybrid_config = {
-            "version": "1.0.1",
-            "semanticCandidatePolicy": "TOP1_SCORE_AND_MARGIN",
-            "minSimilarity": 0.84,
+            "version": "1.1.0",
+            "semanticCandidatePolicy": "TOP1_THRESHOLD",
+            "minSimilarity": 0.60,
+            "singleMentionSemanticMinSimilarity": 0.70,
+            "relatedSimilarityThreshold": 0.84,
             "minTop1Top2Margin": 0.01,
-            "status": "MVP_ROUGH_THRESHOLD",
+            "status": "LOG_CALIBRATION",
         }
         self.candidates = candidates
 
@@ -212,7 +214,7 @@ class TopicPipelineTest(unittest.TestCase):
         self.assertEqual(UNRESOLVED, topic["relationToActive"])
         self.assertTrue(topic["realtimePromptEligible"])
         self.assertEqual(
-            "SUPPORTED_TOPIC_WITHOUT_PERSONALIZATION",
+            "DIRECT_MATCH",
             topic["realtimeEligibilityReason"],
         )
 
@@ -242,15 +244,43 @@ class TopicPipelineTest(unittest.TestCase):
     def test_threshold_status_is_exposed_for_observability(self) -> None:
         result = self.pipeline([]).analyze_event(event(), [])
 
-        self.assertEqual(0.84, result["analysisPolicy"]["semanticMinSimilarity"])
+        self.assertEqual(0.60, result["analysisPolicy"]["semanticMinSimilarity"])
+        self.assertEqual(
+            0.70,
+            result["analysisPolicy"]["singleMentionSemanticMinSimilarity"],
+        )
         self.assertEqual(
             0.01,
             result["analysisPolicy"]["semanticMinTop1Top2Margin"],
         )
-        self.assertEqual("1.0.1", result["analysisPolicy"]["configVersion"])
+        self.assertEqual("1.1.0", result["analysisPolicy"]["configVersion"])
         self.assertEqual(
-            "MVP_ROUGH_THRESHOLD",
+            "LOG_CALIBRATION",
             result["analysisPolicy"]["thresholdStatus"],
+        )
+
+    def test_medium_semantic_similarity_requires_repetition(self) -> None:
+        """중간 유사도 단일 발화 보류 확인"""
+        topic = self.pipeline(
+            [candidate("DINOSAURS", semantic_similarity=0.65)]
+        ).analyze_event(event(), [])["topics"][0]
+
+        self.assertFalse(topic["realtimePromptEligible"])
+        self.assertEqual(
+            "SEMANTIC_REPETITION_REQUIRED",
+            topic["realtimeEligibilityReason"],
+        )
+
+    def test_high_semantic_similarity_is_immediately_eligible(self) -> None:
+        """높은 유사도 단일 발화 허용 확인"""
+        topic = self.pipeline(
+            [candidate("DINOSAURS", semantic_similarity=0.70)]
+        ).analyze_event(event(), [])["topics"][0]
+
+        self.assertTrue(topic["realtimePromptEligible"])
+        self.assertEqual(
+            "HIGH_SEMANTIC_SIMILARITY",
+            topic["realtimeEligibilityReason"],
         )
 
     def test_semantic_ranking_evidence_is_preserved(self) -> None:

@@ -285,8 +285,8 @@ class AiTopicClientTest {
                           "success": true,
                           "data": {
                             "schemaVersion": "1.0",
-                            "policyVersion": "post-call-interest-v1",
-                            "scoreVersion": "post-call-interest-score-v1",
+                            "policyVersion": "post-call-interest-v2",
+                            "scoreVersion": "post-call-interest-score-v2",
                             "callRoomId": 15,
                             "childId": 7,
                             "evaluatedTopicCount": 2,
@@ -299,7 +299,7 @@ class AiTopicClientTest {
                                 "catalogInterestName": "공룡",
                                 "categoryName": "생명·자연·과학",
                                 "score": 0.9,
-                                "scoreVersion": "post-call-interest-score-v1",
+                                "scoreVersion": "post-call-interest-score-v2",
                                 "rank": 1,
                                 "eligibleReasons": ["PARENT_CONTINUE"],
                                 "evidence": []

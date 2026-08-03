@@ -44,8 +44,16 @@ class StubTopicPipeline:
         preference = event.get("testPreference", "UNKNOWN")
         relation = event.get("testRelationToActive", "NEW_UNRELATED")
         related_active = event.get("testRelatedActiveInterest")
-        eligible = preference != "NEGATIVE"
-        reason = "SUPPORTED_TOPIC" if eligible else "EXPLICIT_NEGATIVE"
+        match_types = event.get("testMatchTypes", ["DIRECT"])
+        similarity = event.get("testSemanticSimilarity", 0.9)
+        eligible = event.get(
+            "testRealtimePromptEligible",
+            preference != "NEGATIVE",
+        )
+        reason = event.get(
+            "testEligibilityReason",
+            "DIRECT_MATCH" if eligible else "EXPLICIT_NEGATIVE",
+        )
         return {
             "schemaVersion": "1.0",
             "inputPolicy": "CHILD_FINAL_STT_ONLY",
@@ -65,7 +73,7 @@ class StubTopicPipeline:
                     "relationToActive": relation,
                     "relatedActiveInterest": related_active,
                     "personalizationBoost": relation == "RELATED_TO_ACTIVE",
-                    "matchTypes": ["DIRECT"],
+                    "matchTypes": match_types,
                     "preference": preference,
                     "realtimePromptEligible": eligible,
                     "realtimeEligibilityReason": reason,
@@ -76,9 +84,9 @@ class StubTopicPipeline:
                     ),
                     "evidence": {
                         "text": event["text"],
-                        "semanticSimilarity": 0.9,
-                        "top1Similarity": 0.9,
-                        "top2Similarity": 0.88,
+                        "semanticSimilarity": similarity,
+                        "top1Similarity": similarity,
+                        "top2Similarity": similarity - 0.02,
                         "top1Top2Margin": 0.02,
                         "matchedAliases": [topic_name],
                         "preferenceEvidence": [],
@@ -121,7 +129,7 @@ class TopicSessionTest(unittest.TestCase):
         self.pipeline = StubTopicPipeline()
         self.manager = InMemoryTopicSessionManager(
             pipeline=self.pipeline,
-            cooldown_seconds=120,
+            cooldown_seconds=60,
             clock=self.clock,
         )
 
@@ -194,11 +202,36 @@ class TopicSessionTest(unittest.TestCase):
 
         self.assertFalse(during_topic["realtimePromptEligible"])
         self.assertEqual("TOPIC_COOLDOWN", during_topic["realtimeEligibilityReason"])
-        self.assertEqual(90, during_topic["cooldown"]["remainingSeconds"])
+        self.assertEqual(30, during_topic["cooldown"]["remainingSeconds"])
 
-        self.clock.advance(91)
+        self.clock.advance(31)
         after = self.process(event("evt-004", 4))
         self.assertTrue(after["analysis"]["topics"][0]["realtimePromptEligible"])
+
+    def test_medium_semantic_topic_becomes_eligible_after_two_utterances(self) -> None:
+        """중간 유사도 반복 발화 추천 확인"""
+        first_event = event("evt-semantic-1", 1)
+        first_event.update(
+            {
+                "testMatchTypes": ["SEMANTIC"],
+                "testSemanticSimilarity": 0.65,
+                "testRealtimePromptEligible": False,
+                "testEligibilityReason": "SEMANTIC_REPETITION_REQUIRED",
+            }
+        )
+        second_event = event("evt-semantic-2", 2)
+        second_event.update(first_event)
+        second_event["eventId"] = "evt-semantic-2"
+        second_event["utteranceIndex"] = 2
+
+        first = self.process(first_event)["analysis"]["topics"][0]
+        second = self.process(second_event)["analysis"]["topics"][0]
+
+        self.assertFalse(first["realtimePromptEligible"])
+        self.assertEqual(1, first["evidence"]["accumulatedUtteranceCount"])
+        self.assertTrue(second["realtimePromptEligible"])
+        self.assertEqual("REPEATED_SEMANTIC_TOPIC", second["realtimeEligibilityReason"])
+        self.assertEqual(2, second["evidence"]["accumulatedUtteranceCount"])
 
     def test_continue_and_skip_are_stored_per_prompt(self) -> None:
         self.process(event("evt-001", 1))
@@ -383,17 +416,23 @@ class TopicSessionTest(unittest.TestCase):
 
         result = self.manager.summarize_interest_candidates(101, 7)
 
-        self.assertEqual("post-call-interest-v1", result["policyVersion"])
+        self.assertEqual("post-call-interest-v2", result["policyVersion"])
         self.assertEqual(1, result["candidateCount"])
         candidate = result["candidates"][0]
         self.assertEqual("DINOSAURS", candidate["topicKey"])
         self.assertEqual(1, candidate["rank"])
         self.assertEqual(2, candidate["utteranceCount"])
         self.assertEqual(
-            ["PARENT_CONTINUE", "EXPLICIT_POSITIVE", "REPEATED_UTTERANCES"],
+            [
+                "DIRECT_MATCH",
+                "HIGH_SEMANTIC_SIMILARITY",
+                "PARENT_CONTINUE",
+                "EXPLICIT_POSITIVE",
+                "REPEATED_UTTERANCES",
+            ],
             candidate["eligibleReasons"],
         )
-        self.assertEqual(0.945, candidate["score"])
+        self.assertEqual(0.445, candidate["score"])
         self.assertEqual(["evt-001", "evt-002"], candidate["evidenceEventIds"])
         self.assertEqual("공룡 이야기", candidate["evidence"][0]["text"])
 
@@ -440,15 +479,17 @@ class TopicSessionTest(unittest.TestCase):
 
         result = self.manager.summarize_interest_candidates(101, 7)
 
-        self.assertEqual(0, result["candidateCount"])
+        self.assertEqual(1, result["candidateCount"])
         self.assertEqual(
             {
                 "EXPLICIT_NEGATIVE_ONLY": 1,
                 "SAME_AS_ACTIVE": 1,
-                "SKIP_ONLY": 1,
             },
             result["exclusionReasonCounts"],
         )
+        skip_candidate = result["candidates"][0]
+        self.assertEqual("SPACE_ASTRONOMY", skip_candidate["topicKey"])
+        self.assertEqual(0.045, skip_candidate["score"])
 
     def test_post_call_repeat_can_survive_skip_with_lower_score(self) -> None:
         for event_id, utterance_index in (("evt-001", 1), ("evt-002", 2)):
@@ -487,10 +528,15 @@ class TopicSessionTest(unittest.TestCase):
         self.assertEqual(1, result["candidateCount"])
         candidate = result["candidates"][0]
         self.assertEqual(
-            ["REPEATED_UTTERANCES", "RELATED_TO_ACTIVE", "PARENT_SKIP_PENALTY"],
+            [
+                "DIRECT_MATCH",
+                "HIGH_SEMANTIC_SIMILARITY",
+                "REPEATED_UTTERANCES",
+                "RELATED_TO_ACTIVE",
+            ],
             candidate["eligibleReasons"],
         )
-        self.assertEqual(0.195, candidate["score"])
+        self.assertEqual(0.345, candidate["score"])
 
     def test_session_is_bound_to_child_and_can_be_deleted(self) -> None:
         self.process(event("evt-001", 1))
@@ -525,7 +571,7 @@ class TopicSessionTest(unittest.TestCase):
 
         restored = InMemoryTopicSessionManager(
             pipeline=self.pipeline,
-            cooldown_seconds=120,
+            cooldown_seconds=60,
             clock=self.clock,
         )
         restored.restore_state(state)

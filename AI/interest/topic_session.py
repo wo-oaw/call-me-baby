@@ -79,7 +79,7 @@ class InMemoryTopicSessionManager:
     def __init__(
         self,
         pipeline: TopicPipeline | None = None,
-        cooldown_seconds: float = 120.0,
+        cooldown_seconds: float = 60.0,
         clock: Clock | None = None,
         question_service: QuestionService | None = None,
     ) -> None:
@@ -192,6 +192,48 @@ class InMemoryTopicSessionManager:
                 topic["promptText"] = None
 
     @staticmethod
+    def _apply_semantic_repetition(
+        analysis: dict[str, Any],
+        session: _SessionState,
+    ) -> None:
+        """중간 유사도 반복 발화 판정"""
+        for topic in analysis["topics"]:
+            state = session.topics.get(topic["topicKey"])
+            previous_count = (
+                len(state.utterance_preferences) if state is not None else 0
+            )
+            already_accumulated = (
+                state is not None
+                and analysis["utteranceIndex"] in state.utterance_preferences
+            )
+            accumulated_count = previous_count + (not already_accumulated)
+            topic["evidence"]["accumulatedUtteranceCount"] = accumulated_count
+            if (
+                topic["realtimeEligibilityReason"]
+                == "SEMANTIC_REPETITION_REQUIRED"
+                and accumulated_count >= 2
+            ):
+                topic["realtimePromptEligible"] = True
+                topic["realtimeEligibilityReason"] = "REPEATED_SEMANTIC_TOPIC"
+                topic["promptText"] = (
+                    f"{topic['topicName']} 이야기를 더 이어가 볼까요?"
+                )
+
+    @staticmethod
+    def _limit_realtime_prompt(analysis: dict[str, Any]) -> None:
+        """발화별 실시간 추천 한 건 제한"""
+        selected = False
+        for topic in analysis["topics"]:
+            if not topic["realtimePromptEligible"]:
+                continue
+            if not selected:
+                selected = True
+                continue
+            topic["realtimePromptEligible"] = False
+            topic["realtimeEligibilityReason"] = "LOWER_RANKED_TOPIC"
+            topic["promptText"] = None
+
+    @staticmethod
     def _preference_signal(topic: Mapping[str, Any]) -> str:
         if topic.get("realtimeEligibilityReason") == "PREFERENCE_CONFLICT":
             return "CONFLICT"
@@ -269,7 +311,9 @@ class InMemoryTopicSessionManager:
 
             analysis = self.pipeline.analyze_event(event, active_interests)
             now = self._now()
+            self._apply_semantic_repetition(analysis, session)
             self._apply_cooldown(analysis, session, now)
+            self._limit_realtime_prompt(analysis)
             for topic in analysis["topics"]:
                 self._accumulate_topic(session, analysis, topic)
             session.processed_events[event["eventId"]] = deepcopy(analysis)

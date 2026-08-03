@@ -50,6 +50,7 @@ class HybridInterestExtractor(MvpInterestExtractor):
         )
         if self.semantic_candidate_policy not in {
             "TOP3_THRESHOLD",
+            "TOP1_THRESHOLD",
             "TOP1_SCORE_AND_MARGIN",
         }:
             raise ValueError("unsupported semantic candidate policy")
@@ -127,11 +128,17 @@ class HybridInterestExtractor(MvpInterestExtractor):
                 interest = self.interests[semantic["interestKey"]]
                 candidate = candidates.get(interest.key)
                 if candidate is None:
-                    # E5-only 후보의 Top 1 점수와 margin 확인
+                    # 의미 기반 후보 순위 확인
+                    is_top1_match = semantic["rank"] == 1
                     is_conservative_match = (
-                        semantic["rank"] == 1
+                        is_top1_match
                         and margin >= self.semantic_min_margin
                     )
+                    if (
+                        self.semantic_candidate_policy == "TOP1_THRESHOLD"
+                        and not is_top1_match
+                    ):
+                        continue
                     if (
                         self.semantic_candidate_policy
                         == "TOP1_SCORE_AND_MARGIN"

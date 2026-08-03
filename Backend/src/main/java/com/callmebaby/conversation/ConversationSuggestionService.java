@@ -74,7 +74,6 @@ public class ConversationSuggestionService {
         this.clock = clock;
     }
 
-    /** 동일 STT 이벤트 재처리 시 같은 제안 유지 */
     // 실시간 토픽 추천 원자 저장
     public List<SuggestionResponse> saveTopicConfirmations(
             Integer callRoomId,
@@ -84,37 +83,36 @@ public class ConversationSuggestionService {
         return updateSuggestions(callRoomId, currentSuggestions -> {
             Map<String, StoredSuggestion> suggestions = indexed(currentSuggestions);
             List<StoredSuggestion> created = new ArrayList<>();
+            Optional<AiTopicClient.TopicCandidate> selectedTopic = analysis.topics().stream()
+                    .filter(this::isStorable)
+                    .findFirst();
 
-            for (AiTopicClient.TopicCandidate topic : analysis.topics()) {
-                if (!isStorable(topic)) {
-                    continue;
-                }
-
+            if (selectedTopic.isPresent()) {
+                AiTopicClient.TopicCandidate topic = selectedTopic.get();
                 String suggestionId = suggestionId(callRoomId, analysis.eventId(), topic.topicKey());
-                if (suggestions.containsKey(suggestionId)) {
-                    continue;
+                if (!suggestions.containsKey(suggestionId)
+                        && !hasAvailableTopic(suggestions.values().stream().toList(), topic.topicKey())) {
+                    StoredSuggestion suggestion = new StoredSuggestion(
+                            suggestionId,
+                            SuggestionType.TOPIC_CONFIRMATION,
+                            topic.promptText().trim(),
+                            topic.topicKey().trim(),
+                            childId,
+                            analysis.eventId(),
+                            SuggestionStatus.AVAILABLE,
+                            clock.instant(),
+                            null,
+                            null,
+                            null,
+                            null,
+                            null,
+                            null,
+                            null,
+                            null
+                    );
+                    suggestions.put(suggestionId, suggestion);
+                    created.add(suggestion);
                 }
-
-                StoredSuggestion suggestion = new StoredSuggestion(
-                        suggestionId,
-                        SuggestionType.TOPIC_CONFIRMATION,
-                        topic.promptText().trim(),
-                        topic.topicKey().trim(),
-                        childId,
-                        analysis.eventId(),
-                        SuggestionStatus.AVAILABLE,
-                        clock.instant(),
-                        null,
-                        null,
-                        null,
-                        null,
-                        null,
-                        null,
-                        null,
-                        null
-                );
-                suggestions.put(suggestionId, suggestion);
-                created.add(suggestion);
             }
 
             return new SuggestionMutation<>(
@@ -351,6 +349,17 @@ public class ConversationSuggestionService {
                 && !topic.topicKey().isBlank()
                 && topic.promptText() != null
                 && !topic.promptText().isBlank();
+    }
+
+    // 동일 토픽 미처리 추천 확인
+    private boolean hasAvailableTopic(
+            List<StoredSuggestion> suggestions,
+            String topicKey
+    ) {
+        return suggestions.stream()
+                .anyMatch(suggestion -> suggestion.suggestionType() == SuggestionType.TOPIC_CONFIRMATION
+                        && suggestion.status() == SuggestionStatus.AVAILABLE
+                        && suggestion.topicKey().equals(topicKey));
     }
 
     private void verifyOwnership(Integer parentId, Integer callRoomId) {

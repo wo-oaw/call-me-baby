@@ -80,7 +80,7 @@ class RedisTopicSessionTest(unittest.TestCase):
             self.redis,
             self.pipeline,
             session_ttl_seconds=60,
-            cooldown_seconds=120,
+            cooldown_seconds=60,
             clock=self.clock,
         )
 

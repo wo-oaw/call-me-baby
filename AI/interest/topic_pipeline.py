@@ -33,21 +33,34 @@ class TopicPipeline:
             for interest in self.interests.values()
         }
         self.relation_scorer = relation_scorer or self._score_catalog_relations
+        hybrid_config = getattr(self.extractor, "hybrid_config", {})
+        if not isinstance(hybrid_config, Mapping):
+            hybrid_config = {}
         threshold = (
             related_similarity_threshold
             if related_similarity_threshold is not None
-            else getattr(self.extractor, "semantic_threshold", None)
+            else hybrid_config.get(
+                "relatedSimilarityThreshold",
+                getattr(self.extractor, "semantic_threshold", None),
+            )
         )
         if not isinstance(threshold, (int, float)) or not 0 <= threshold <= 1:
             raise ValueError(
                 "related_similarity_threshold must be between 0 and 1"
             )
         self.related_similarity_threshold = float(threshold)
-        hybrid_config = getattr(self.extractor, "hybrid_config", {})
-        self.threshold_status = (
-            hybrid_config.get("status", "MVP_ROUGH_THRESHOLD")
-            if isinstance(hybrid_config, Mapping)
-            else "MVP_ROUGH_THRESHOLD"
+        self.threshold_status = hybrid_config.get(
+            "status",
+            "MVP_ROUGH_THRESHOLD",
+        )
+        self.semantic_min_similarity = float(
+            hybrid_config.get(
+                "minSimilarity",
+                getattr(self.extractor, "semantic_threshold", 0.60),
+            )
+        )
+        self.single_mention_semantic_min_similarity = float(
+            hybrid_config.get("singleMentionSemanticMinSimilarity", 0.70)
         )
 
     def _score_catalog_relations(
@@ -261,8 +274,8 @@ class TopicPipeline:
             "similarity": similarity,
         }
 
-    @staticmethod
     def _realtime_eligibility(
+        self,
         candidate: Mapping[str, Any],
         relation: str,
     ) -> tuple[bool, str]:
@@ -270,11 +283,19 @@ class TopicPipeline:
             return False, "PREFERENCE_CONFLICT"
         if candidate.get("preference") == "NEGATIVE":
             return False, "EXPLICIT_NEGATIVE"
-        if not candidate.get("matchTypes"):
+        match_types = set(candidate.get("matchTypes", []))
+        if not match_types:
             return False, "NO_SUPPORTED_MATCH"
+        if match_types & {"DIRECT", "CONTEXT_REQUIRED"}:
+            return True, "DIRECT_MATCH"
+        similarity = self._semantic_similarity(candidate)
+        if similarity is None or similarity < self.semantic_min_similarity:
+            return False, "LOW_SEMANTIC_SIMILARITY"
+        if similarity < self.single_mention_semantic_min_similarity:
+            return False, "SEMANTIC_REPETITION_REQUIRED"
         if relation == UNRESOLVED:
-            return True, "SUPPORTED_TOPIC_WITHOUT_PERSONALIZATION"
-        return True, "SUPPORTED_TOPIC"
+            return True, "HIGH_SEMANTIC_SIMILARITY_WITHOUT_PERSONALIZATION"
+        return True, "HIGH_SEMANTIC_SIMILARITY"
 
     def _to_topic(
         self,
@@ -384,6 +405,9 @@ class TopicPipeline:
                 "semanticMinSimilarity": hybrid_policy.get(
                     "semanticThreshold",
                     hybrid_config.get("minSimilarity"),
+                ),
+                "singleMentionSemanticMinSimilarity": (
+                    self.single_mention_semantic_min_similarity
                 ),
                 "semanticMinTop1Top2Margin": hybrid_policy.get(
                     "semanticMinMargin",

@@ -266,6 +266,48 @@ class ConversationSuggestionControllerTest {
         questionEvents.getRequest().getAsyncContext().complete();
     }
 
+    // 상위 토픽 한 건과 미처리 중복 방지 확인
+    @Test
+    void storesOnlyTopTopicAndDoesNotReplaceAvailableDuplicate() {
+        AiTopicClient.AnalyzeEventResult firstAnalysis = new AiTopicClient.AnalyzeEventResult(
+                false,
+                "stt-top-001",
+                List.of(
+                        new AiTopicClient.TopicCandidate(
+                                "DINOSAURS",
+                                "공룡",
+                                true,
+                                "DIRECT_MATCH",
+                                "공룡 이야기를 더 이어가 볼까요?"
+                        ),
+                        new AiTopicClient.TopicCandidate(
+                                "SPACE_ASTRONOMY",
+                                "우주",
+                                true,
+                                "HIGH_SEMANTIC_SIMILARITY",
+                                "우주 이야기를 더 이어가 볼까요?"
+                        )
+                )
+        );
+        AiTopicClient.AnalyzeEventResult nextAnalysis = new AiTopicClient.AnalyzeEventResult(
+                false,
+                "stt-top-002",
+                firstAnalysis.topics()
+        );
+
+        List<ConversationSuggestionService.SuggestionResponse> first = suggestionService
+                .saveTopicConfirmations(999, 7, firstAnalysis);
+        List<ConversationSuggestionService.SuggestionResponse> next = suggestionService
+                .saveTopicConfirmations(999, 7, nextAnalysis);
+
+        assertThat(first).hasSize(1);
+        assertThat(first.getFirst().topicKey()).isEqualTo("DINOSAURS");
+        assertThat(next).isEmpty();
+        assertThat(storedPayload.get())
+                .contains("DINOSAURS")
+                .doesNotContain("SPACE_ASTRONOMY");
+    }
+
     @Test
     void keepsTopicSelectionWhenQuestionGenerationFails() throws Exception {
         TestCall testCall = saveCall("Suggestion AI Failure");
