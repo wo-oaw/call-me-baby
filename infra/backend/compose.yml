@@ -131,19 +131,16 @@ services:
     image: ${DIARY_AI_IMAGE:?DIARY_AI_IMAGE is required}
     container_name: callmebaby-diary-ai
     restart: unless-stopped
-    depends_on:
-      qwen-llm:
-        condition: service_started
     environment:
       AI_INTERNAL_API_KEY: ${AI_INTERNAL_API_KEY:?AI_INTERNAL_API_KEY is required}
-      DIARY_LLM_PROVIDER_MODE: ${DIARY_LLM_PROVIDER_MODE:-local}
-      DIARY_LLM_BASE_URL: ${DIARY_LLM_BASE_URL:-http://qwen-llm:8080/v1}
-      DIARY_LLM_API_KEY: ${DIARY_LLM_API_KEY:-local-no-key}
-      DIARY_LLM_MODEL: ${DIARY_LLM_MODEL:-qwen3-4b-instruct-2507-q4_k_m}
-      DIARY_LLM_MODEL_REVISION: ${DIARY_LLM_MODEL_REVISION:-Q4_K_M}
+      DIARY_LLM_PROVIDER_MODE: ${DIARY_LLM_PROVIDER_MODE:-gms}
+      DIARY_LLM_BASE_URL: ${DIARY_LLM_BASE_URL:?DIARY_LLM_BASE_URL is required}
+      DIARY_LLM_API_KEY: ${DIARY_LLM_API_KEY:?DIARY_LLM_API_KEY is required}
+      DIARY_LLM_MODEL: ${DIARY_LLM_MODEL:-gpt-4.1}
+      DIARY_LLM_MODEL_REVISION: ${DIARY_LLM_MODEL_REVISION:-gms-gpt4.1}
       DIARY_LLM_TIMEOUT_SECONDS: ${DIARY_LLM_TIMEOUT_SECONDS:-45}
       DIARY_LLM_WARMUP_TIMEOUT_SECONDS: ${DIARY_LLM_WARMUP_TIMEOUT_SECONDS:-90}
-      DIARY_LLM_WARMUP_ON_START: ${DIARY_LLM_WARMUP_ON_START:-true}
+      DIARY_LLM_WARMUP_ON_START: ${DIARY_LLM_WARMUP_ON_START:-false}
       DIARY_LLM_TEMPERATURE: ${DIARY_LLM_TEMPERATURE:-0.1}
       DIARY_LLM_MAX_TOKENS: ${DIARY_LLM_MAX_TOKENS:-256}
       DIARY_LLM_JSON_SCHEMA_MODE: ${DIARY_LLM_JSON_SCHEMA_MODE:-json_schema}
@@ -153,26 +150,6 @@ services:
       timeout: 5s
       retries: 5
       start_period: 60s
-    networks:
-      - callmebaby
-
-  qwen-llm:
-    image: ${QWEN_LLM_IMAGE:-ghcr.io/ggml-org/llama.cpp:server}
-    container_name: callmebaby-qwen-llm
-    restart: unless-stopped
-    command:
-      - -m
-      - /models/${QWEN_MODEL_FILE:-Qwen_Qwen3-4B-Instruct-2507-Q4_K_M.gguf}
-      - --host
-      - 0.0.0.0
-      - --port
-      - "8080"
-      - --ctx-size
-      - "${QWEN_CTX_SIZE:-16384}"
-      - --threads
-      - "${QWEN_THREADS:-4}"
-    volumes:
-      - ${QWEN_MODEL_DIR:-/opt/callmebaby/models/diary}:/models:ro
     networks:
       - callmebaby
 
