@@ -495,7 +495,7 @@ Flyway migration과 Entity를 만든다.
 - [x] 9단계. LiveKit Data Packet 공동 그림판 백엔드 지원과 Redis 캔버스 스냅샷
 - [x] 10단계. S3 최종 그림 업로드·확정
 - [ ] 11단계. SSE 기반 AI 질문 추천 연결
-- [ ] 12단계. STT·그림·대화 내용을 이용한 그림일기 생성
+- [x] 12단계. STT·그림·대화 내용을 이용한 그림일기 생성
 - [ ] 13단계. 프론트·백엔드·AI·LiveKit 통합 테스트와 배포 검증
 
 </details>
@@ -518,6 +518,7 @@ Flyway migration과 Entity를 만든다.
 - [x] LiveKit Data Packet 발행 권한, 캔버스 스냅샷 저장·조회 API, Redis version 충돌 방지와 장애 테스트
 - [x] S3 최종 그림 presigned PUT URL 발급, object key 확정, 조회용 presigned GET URL 연동
 - [x] 그림일기·영상통화 연동 회귀 테스트 및 목록·상세 조회 계약 문서화
+- [x] 그림일기 생성 요청 즉시 반환, 커밋 후 백그라운드 생성, 실패·재시도 상태 처리
 
 </details>
 
@@ -527,7 +528,7 @@ Flyway migration과 Entity를 만든다.
 2. **공동 그림판**: 백엔드는 LiveKit Data Packet 발행 권한과 Redis snapshot 저장·조회·version 충돌 방지를 제공한다. 프론트는 LiveKit Data Packet으로 실시간 선 데이터를 전달하고, Redis snapshot을 재접속 복구에 사용한다.
 3. **최종 그림 저장**: 백엔드는 최종 이미지를 업로드할 presigned PUT URL 발급, S3 object key 확정, Diary 조회용 presigned GET URL 발급을 제공한다. 프론트는 통화 종료 전후에 최종 이미지를 S3에 직접 업로드하고 확정 API를 호출한다.
 4. **AI 질문 추천**: 우선 mock 이벤트와 SSE 연결을 완성한 뒤, 현재 AI topic pipeline/Redis session API를 실제 이벤트 생산자로 연결한다.
-5. **그림일기 생성**: 최종 그림과 STT/대화 데이터를 이용해 비동기 `PENDING → PROCESSING → COMPLETED/FAILED` 흐름을 완성한다.
+5. **그림일기 생성 (feat/#342 완료)**: 최종 그림과 STT/대화 데이터를 이용해 비동기 `PENDING → PROCESSING → COMPLETED/FAILED` 흐름을 제공한다. 생성 요청은 `202 Accepted`로 즉시 반환하고, 프론트는 상세 조회로 상태를 확인한다.
 6. **통합 검증·배포**: OAuth, 부모·아이 권한, 통화방 재시도/중복, LiveKit 재접속·Webhook, S3·AI 장애를 테스트하고 운영 환경을 검증한다.
 
 MVP에서 제외한 항목:
@@ -914,6 +915,8 @@ SSE 전송
 8. 실패 시 retry
 9. 부모 확정
 10. 아이별 목록·상세 조회
+
+생성 요청은 `PENDING` 일기를 저장하고 `202 Accepted`를 즉시 반환한다. DB 커밋 후 백그라운드 작업이 `PROCESSING`으로 전환하고, 결과에 따라 `COMPLETED` 또는 `FAILED`로 저장한다. `FAILED`에서 retry를 요청하면 다시 `PENDING`으로 전환한 뒤 같은 작업을 실행한다.
 
 중복 요청 처리:
 
