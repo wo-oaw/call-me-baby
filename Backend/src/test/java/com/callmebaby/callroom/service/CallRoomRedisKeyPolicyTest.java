@@ -34,6 +34,8 @@ class CallRoomRedisKeyPolicyTest {
         assertThat(policy.participantsKey(15)).isEqualTo("call:participants:15");
         assertThat(policy.diaryRegenerationSourceKey(25)).isEqualTo("diary:regeneration:source:25");
         assertThat(policy.diaryRegenerationUsedKey(25)).isEqualTo("diary:regeneration:used:25");
+        assertThat(policy.conversationSignalStreamKey()).isEqualTo("conversation:signals");
+        assertThat(policy.conversationSignalDeadStreamKey()).isEqualTo("conversation:signals:dead");
     }
 
     @Test
