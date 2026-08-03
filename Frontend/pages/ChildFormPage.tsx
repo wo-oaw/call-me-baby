@@ -99,8 +99,15 @@ export function ChildFormPage() {
   };
 
   const isFormComplete = Boolean(form.name.trim() && form.birthDate && form.gender);
+  const savedInterestNames = new Map(
+    child?.interestIds.map((id, index) => [id, child.tags[index]]) ?? [],
+  );
   const selectedInterestNames = form.interestIds
-    .map((id) => interestOptions.find((interest) => interest.id === id)?.name)
+    .map(
+      (id) =>
+        interestOptions.find((interest) => interest.id === id)?.name ??
+        savedInterestNames.get(id),
+    )
     .filter((name): name is string => Boolean(name));
 
   const handleInterestComplete = (interestIds: number[]) => {
