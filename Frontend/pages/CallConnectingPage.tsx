@@ -9,7 +9,9 @@ import {
   CallRoomApiError,
   clearCallSessionStorage,
   endCallRoom,
+  regenerateCallInvite,
   readParentCallSession,
+  saveParentCallSession,
   type CallRoomSession,
 } from "../api/callRooms";
 import cameraIcon from "../assets/parent-video-call/camera.svg";
@@ -154,6 +156,11 @@ function CallConnectingExperience({
   const [copyStatus, setCopyStatus] = useState<"idle" | "copied" | "error">(
     "idle",
   );
+  const [inviteLink, setInviteLink] = useState(callData.session.inviteUrl);
+  const [isRegenerating, setIsRegenerating] = useState(false);
+  const [regenerateStatus, setRegenerateStatus] = useState<
+    "idle" | "done" | "error"
+  >("idle");
   const profileImage =
     callData.childProfileImage || FIGMA_ASSETS.registerAvatar;
 
@@ -163,10 +170,38 @@ function CallConnectingExperience({
 
   const copyInviteLink = async () => {
     try {
-      await navigator.clipboard.writeText(callData.session.inviteUrl);
+      await navigator.clipboard.writeText(inviteLink);
       setCopyStatus("copied");
     } catch {
       setCopyStatus("error");
+    }
+  };
+
+  const regenerateInviteLink = async () => {
+    if (isRegenerating) return;
+
+    setIsRegenerating(true);
+    setRegenerateStatus("idle");
+    try {
+      const invite = await regenerateCallInvite(callData.session.callRoomId);
+      const nextSession = {
+        ...callData.session,
+        inviteToken: invite.inviteToken,
+        inviteUrl: invite.inviteUrl,
+        expiresAt: invite.expiresAt,
+      };
+      setInviteLink(invite.inviteUrl);
+      setCopyStatus("idle");
+      setRegenerateStatus("done");
+      saveParentCallSession({
+        session: nextSession,
+        childName: callData.childName,
+        childProfileImage: callData.childProfileImage,
+      });
+    } catch {
+      setRegenerateStatus("error");
+    } finally {
+      setIsRegenerating(false);
     }
   };
 
@@ -256,6 +291,7 @@ function CallConnectingExperience({
         <div className="call-waiting-link-card">
           <strong>영상통화 방 링크</strong>
           <button
+            className="call-waiting-copy-link"
             type="button"
             aria-label={
               copyStatus === "copied"
@@ -267,13 +303,33 @@ function CallConnectingExperience({
             <span className="call-waiting-copy-icon" aria-hidden="true">
               <img src={copyIcon} alt="" />
             </span>
-            <u>{callData.session.inviteUrl}</u>
+            <u>{inviteLink}</u>
+          </button>
+          <button
+            className="call-waiting-regenerate-link"
+            type="button"
+            aria-label="영상통화 방 링크 재생성"
+            disabled={isRegenerating}
+            onClick={() => void regenerateInviteLink()}
+            title="링크 재생성"
+          >
+            <svg aria-hidden="true" viewBox="0 0 24 24">
+              <path d="M20 6v5h-5" />
+              <path d="M4 18v-5h5" />
+              <path d="M6.1 9a7 7 0 0 1 11.5-2.6L20 9" />
+              <path d="m4 15 2.4 2.6A7 7 0 0 0 17.9 15" />
+            </svg>
           </button>
           <span className="sr-only" aria-live="polite">
             {copyStatus === "copied"
               ? "링크를 복사했어요."
               : copyStatus === "error"
                 ? "링크를 복사하지 못했어요."
+                : ""}
+            {regenerateStatus === "done"
+              ? "새 링크를 생성했어요. 기존 링크는 사용할 수 없어요."
+              : regenerateStatus === "error"
+                ? "링크를 재생성하지 못했어요."
                 : ""}
           </span>
         </div>

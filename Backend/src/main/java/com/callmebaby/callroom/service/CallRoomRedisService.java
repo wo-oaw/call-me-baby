@@ -34,6 +34,14 @@ public class CallRoomRedisService {
                     + "return 1",
             Long.class
     );
+    private static final DefaultRedisScript<Long> ROTATE_INVITE = new DefaultRedisScript<>(
+            "local oldToken = redis.call('get', KEYS[1]) "
+                    + "if oldToken then redis.call('del', ARGV[4] .. oldToken) end "
+                    + "redis.call('set', KEYS[2], ARGV[2], 'EX', ARGV[3]) "
+                    + "redis.call('set', KEYS[1], ARGV[1], 'EX', ARGV[3]) "
+                    + "return 1",
+            Long.class
+    );
 
     private final StringRedisTemplate redisTemplate;
     private final CallRoomRedisKeyPolicy keyPolicy;
@@ -100,6 +108,20 @@ public class CallRoomRedisService {
 
     public void saveInvite(String inviteToken, String payload) {
         setValue(keyPolicy.inviteKey(inviteToken), payload, keyPolicy.inviteTtl());
+    }
+
+    public void rotateInvite(Integer callRoomId, String inviteToken, String payload) {
+        withRedis(() -> {
+            redisTemplate.execute(
+                    ROTATE_INVITE,
+                    List.of(keyPolicy.roomInviteKey(callRoomId), keyPolicy.inviteKey(inviteToken)),
+                    requireValue("inviteToken", inviteToken),
+                    requireValue("payload", payload),
+                    String.valueOf(keyPolicy.inviteTtl().toSeconds()),
+                    CallRoomRedisKeyPolicy.INVITE_PREFIX
+            );
+            return null;
+        });
     }
 
     public Optional<String> findInvite(String inviteToken) {
