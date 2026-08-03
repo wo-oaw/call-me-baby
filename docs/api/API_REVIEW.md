@@ -174,6 +174,13 @@ social_accounts
 - 그림일기 confirm: `COMPLETED`에서만 허용
 - 최종 그림 확정: object key가 해당 통화방의 업로드 URL로 발급된 값인지 검증
 
+### 그림일기 재생성
+
+- `POST /api/diaries/{diaryId}/regenerate`는 보호자 본인의 `COMPLETED` 일기만 대상으로 합니다.
+- 초기 AI 생성에 사용한 전사문은 DB에 저장하지 않고 Redis `diary:regeneration:source:{diaryId}`에 300초 동안만 보관합니다.
+- 재생성 사용 키는 Redis 원자 연산으로 선점하므로 같은 일기는 최대 1회만 재생성할 수 있습니다.
+- 원본이 만료되면 `410 DIARY_REGENERATION_EXPIRED`, 이미 사용했으면 `409 DIARY_REGENERATION_ALREADY_USED`를 반환합니다.
+
 ## 그림일기 운영 정책
 
 - `CONFIRMED` 상태를 사용합니다.

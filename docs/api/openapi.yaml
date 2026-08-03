@@ -654,6 +654,20 @@ paths:
         '202': { $ref: '#/components/responses/DiaryStatusAccepted' }
         '400': { $ref: '#/components/responses/Error' }
         default: { $ref: '#/components/responses/Error' }
+  /diaries/{diaryId}/regenerate:
+    parameters:
+      - { $ref: '#/components/parameters/DiaryId' }
+    post:
+      tags: [Diaries]
+      operationId: regenerateDiary
+      summary: 그림일기 재생성
+      description: COMPLETED 그림일기를 Redis에 임시 보관한 전사문으로 5분 이내 한 번 재생성합니다.
+      responses:
+        '202': { $ref: '#/components/responses/DiaryStatusAccepted' }
+        '400': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '410': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
   /diaries/{diaryId}/confirm:
     parameters:
       - { $ref: '#/components/parameters/DiaryId' }

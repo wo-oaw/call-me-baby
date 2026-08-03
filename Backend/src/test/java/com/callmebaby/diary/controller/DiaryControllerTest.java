@@ -10,6 +10,7 @@ import com.callmebaby.child.entity.Child;
 import com.callmebaby.child.repository.ChildRepository;
 import com.callmebaby.diary.entity.Diary;
 import com.callmebaby.diary.repository.DiaryRepository;
+import com.callmebaby.diary.service.DiaryRegenerationSourceStore;
 import com.callmebaby.parent.entity.Parent;
 import com.callmebaby.parent.repository.ParentRepository;
 import org.junit.jupiter.api.Test;
@@ -55,6 +56,9 @@ class DiaryControllerTest {
 
     @MockitoBean
     private DrawingStorageService drawingStorageService;
+
+    @MockitoBean
+    private DiaryRegenerationSourceStore regenerationSourceStore;
 
     @Test
     void requestDiaryGenerationCreatesDiaryWithMemo() throws Exception {
@@ -312,6 +316,58 @@ class DiaryControllerTest {
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.success").value(false))
                 .andExpect(jsonPath("$.error.code").value("RESOURCE_NOT_FOUND"));
+    }
+
+    @Test
+    void regenerateDiaryAcceptsOnlyOnceForCompletedDiary() throws Exception {
+        Parent parent = parentRepository.save(Parent.create("Diary Regeneration Parent"));
+        Child child = childRepository.save(Child.create(
+                parent,
+                "Diary Regeneration Child",
+                LocalDate.of(2020, 1, 1),
+                null,
+                null
+        ));
+        Diary diary = saveDiary(child, LocalDate.of(2026, 7, 28), "First diary body");
+        when(regenerationSourceStore.claim(diary.getId()))
+                .thenReturn(DiaryRegenerationSourceStore.ClaimResult.CLAIMED)
+                .thenReturn(DiaryRegenerationSourceStore.ClaimResult.ALREADY_USED);
+
+        mockMvc.perform(post("/api/diaries/{diaryId}/regenerate", diary.getId())
+                        .with(jwt().jwt(token -> token.subject(parent.getId().toString())))
+                        .with(csrf()))
+                .andExpect(status().isAccepted())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data.diaryStatus").value("PENDING"));
+
+        mockMvc.perform(post("/api/diaries/{diaryId}/regenerate", diary.getId())
+                        .with(jwt().jwt(token -> token.subject(parent.getId().toString())))
+                        .with(csrf()))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.success").value(false))
+                .andExpect(jsonPath("$.error.code").value("DIARY_REGENERATION_ALREADY_USED"));
+    }
+
+    @Test
+    void regenerateDiaryReturnsGoneWhenRedisSourceExpired() throws Exception {
+        Parent parent = parentRepository.save(Parent.create("Expired Regeneration Parent"));
+        Child child = childRepository.save(Child.create(
+                parent,
+                "Expired Regeneration Child",
+                LocalDate.of(2020, 1, 1),
+                null,
+                null
+        ));
+        Diary diary = saveDiary(child, LocalDate.of(2026, 7, 28), "Expired diary body");
+        when(regenerationSourceStore.claim(diary.getId()))
+                .thenReturn(DiaryRegenerationSourceStore.ClaimResult.SOURCE_EXPIRED);
+
+        mockMvc.perform(post("/api/diaries/{diaryId}/regenerate", diary.getId())
+                        .with(jwt().jwt(token -> token.subject(parent.getId().toString())))
+                        .with(csrf()))
+                .andExpect(status().isGone())
+                .andExpect(jsonPath("$.success").value(false))
+                .andExpect(jsonPath("$.error.code").value("DIARY_REGENERATION_EXPIRED"));
     }
 
     @Test

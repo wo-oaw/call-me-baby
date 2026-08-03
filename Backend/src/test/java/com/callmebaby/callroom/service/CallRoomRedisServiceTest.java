@@ -42,7 +42,8 @@ class CallRoomRedisServiceTest {
                 3600,
                 7200,
                 7200,
-                7200
+                7200,
+                300
         ));
 
         when(redisTemplate.opsForValue()).thenReturn(valueOperations);
@@ -215,45 +216,26 @@ class CallRoomRedisServiceTest {
     }
 
     @Test
-    // 빈 추천 목록 CAS 저장 검증
-    void savesSuggestionsWhenExpectedValueIsMissing() {
-        when(redisTemplate.execute(
-                org.mockito.ArgumentMatchers.<RedisScript<Long>>any(),
-                eq(List.of("call:suggestions:15")),
-                eq("0"),
-                eq(""),
-                eq("{\"items\":[]}"),
-                eq("7200")
-        )).thenReturn(1L);
+    void storesDiaryRegenerationSourceWithFiveMinuteTtl() {
+        service.saveDiaryRegenerationSource(25, "{\"transcript\":[]}");
 
-        boolean saved = service.compareAndSetSuggestions(
-                15,
-                Optional.empty(),
-                "{\"items\":[]}"
+        verify(valueOperations).set(
+                "diary:regeneration:source:25",
+                "{\"transcript\":[]}",
+                Duration.ofSeconds(300)
         );
-
-        assertThat(saved).isTrue();
     }
 
     @Test
-    // 변경된 STT 목록 CAS 충돌 검증
-    void rejectsSttWhenExpectedValueChanged() {
+    void claimsDiaryRegenerationAtomically() {
         when(redisTemplate.execute(
                 org.mockito.ArgumentMatchers.<RedisScript<Long>>any(),
-                eq(List.of("call:stt:15")),
-                eq("1"),
-                eq("{\"items\":[1]}"),
-                eq("{\"items\":[1,2]}"),
-                eq("7200")
-        )).thenReturn(0L);
+                eq(List.of("diary:regeneration:source:25", "diary:regeneration:used:25")),
+                eq("used")
+        )).thenReturn(1L);
 
-        boolean saved = service.compareAndSetStt(
-                15,
-                Optional.of("{\"items\":[1]}"),
-                "{\"items\":[1,2]}"
-        );
-
-        assertThat(saved).isFalse();
+        assertThat(service.claimDiaryRegeneration(25))
+                .isEqualTo(CallRoomRedisService.DiaryRegenerationClaim.CLAIMED);
     }
 
     @Test

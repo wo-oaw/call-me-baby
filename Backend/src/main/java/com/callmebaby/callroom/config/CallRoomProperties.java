@@ -14,7 +14,8 @@ public record CallRoomProperties(
         long liveKitTokenExpirationSeconds,
         long canvasSnapshotExpirationSeconds,
         long suggestionsExpirationSeconds,
-        long sttExpirationSeconds
+        long sttExpirationSeconds,
+        long diaryRegenerationExpirationSeconds
 ) {
     public CallRoomProperties {
         inviteBaseUrl = normalizeInviteBaseUrl(inviteBaseUrl);
@@ -25,6 +26,7 @@ public record CallRoomProperties(
         validatePositive("canvas snapshot expiration", canvasSnapshotExpirationSeconds);
         validatePositive("suggestions expiration", suggestionsExpirationSeconds);
         validatePositive("STT expiration", sttExpirationSeconds);
+        validatePositive("diary regeneration expiration", diaryRegenerationExpirationSeconds);
     }
 
     public Duration childLockTtl() {
@@ -53,6 +55,10 @@ public record CallRoomProperties(
 
     public Duration sttTtl() {
         return Duration.ofSeconds(sttExpirationSeconds);
+    }
+
+    public Duration diaryRegenerationTtl() {
+        return Duration.ofSeconds(diaryRegenerationExpirationSeconds);
     }
 
     public URI inviteUri(String inviteToken) {

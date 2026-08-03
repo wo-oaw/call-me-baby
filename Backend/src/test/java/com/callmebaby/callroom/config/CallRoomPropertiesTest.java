@@ -20,7 +20,8 @@ class CallRoomPropertiesTest {
                 3600,
                 7200,
                 7200,
-                7200
+                7200,
+                300
         );
 
         assertThat(properties.inviteBaseUrl()).isEqualTo("http://localhost:5173/call/invites");
@@ -31,6 +32,7 @@ class CallRoomPropertiesTest {
         assertThat(properties.canvasSnapshotTtl()).isEqualTo(Duration.ofSeconds(7200));
         assertThat(properties.suggestionsTtl()).isEqualTo(Duration.ofSeconds(7200));
         assertThat(properties.sttTtl()).isEqualTo(Duration.ofSeconds(7200));
+        assertThat(properties.diaryRegenerationTtl()).isEqualTo(Duration.ofSeconds(300));
     }
 
     @Test
@@ -44,14 +46,14 @@ class CallRoomPropertiesTest {
 
     @Test
     void rejectsBlankInviteBaseUrl() {
-        assertThatThrownBy(() -> new CallRoomProperties(" ", 1, 1, 1, 1, 1, 1, 1))
+        assertThatThrownBy(() -> new CallRoomProperties(" ", 1, 1, 1, 1, 1, 1, 1, 300))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("invite base URL");
     }
 
     @Test
     void rejectsNonPositiveExpirationSeconds() {
-        assertThatThrownBy(() -> new CallRoomProperties("http://localhost:5173/call/invites", 0, 1, 1, 1, 1, 1, 1))
+        assertThatThrownBy(() -> new CallRoomProperties("http://localhost:5173/call/invites", 0, 1, 1, 1, 1, 1, 1, 300))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("child lock expiration");
     }
@@ -65,7 +67,8 @@ class CallRoomPropertiesTest {
                 3600,
                 7200,
                 7200,
-                7200
+                7200,
+                300
         );
     }
 }
