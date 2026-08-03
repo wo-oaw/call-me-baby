@@ -43,6 +43,41 @@ python -m pip install -r AI/stt/requirements.txt
 python -m AI.stt.main
 ```
 
+### 통화 생명주기 자동 관리
+
+운영에서는 Agent를 통화마다 수동 실행하지 않고 `stt-agent-manager`가 프로세스를 관리한다.
+Spring은 통화방 활성화와 종료 트랜잭션이 커밋된 뒤 전용 비동기 큐로 Manager를 호출한다.
+트랜잭션이 롤백되면 시작·종료 요청을 보내지 않으며, Manager 응답 대기는 통화 API 응답과 분리된다.
+전용 큐는 단일 실행기로 구성해 빠르게 시작·종료되는 통화에서도 요청 순서를 유지한다.
+
+```text
+통화방 활성화 커밋
+  → POST /internal/stt-agents
+  → STT_CALL_ROOM_ID와 STT_CHILD_ID를 주입한 Agent 실행
+
+통화방 종료 커밋
+  → POST /internal/stt-agents/{callRoomId}/stop
+  → SIGTERM 전송 후 제한 시간 초과 시 강제 종료
+```
+
+같은 통화방과 같은 아이의 중복 시작 요청은 현재 Agent를 반환한다.
+같은 통화방에 다른 아이 ID가 들어오면 잘못된 음성 연결을 막기 위해
+`409 STT_AGENT_CHILD_MISMATCH`를 반환한다.
+
+GPU 서버에서는 다음 서비스와 환경 변수를 함께 설정한다.
+
+```bash
+docker compose -f AI/stt/compose.gpu.yml up -d stt-api stt-agent-manager
+```
+
+- GPU 서버: `STT_AGENT_MANAGER_INTERNAL_API_KEY`, `STT_AGENT_SHUTDOWN_TIMEOUT_SECONDS`
+- Spring: `STT_AGENT_MANAGER_ENABLED=true`, `STT_AGENT_MANAGER_BASE_URL`, `STT_AGENT_MANAGER_INTERNAL_API_KEY`
+- 상태 확인: `GET /health/ready`
+- 실행 목록 확인: `GET /internal/stt-agents`
+- 시작 로그: `event=stt_agent_start_requested`
+- 종료 로그: `event=stt_agent_stop_requested`
+- 실패 로그: `event=stt_agent_start_failed`, `event=stt_agent_stop_failed`
+
 GPU 서버에서는 해당 GPU와 CUDA에 맞는 PyTorch 빌드를 먼저 설치하고 `torch.cuda.is_available()`과
 지원 아키텍처를 확인한다. V100을 사용할 때는 `torch.cuda.get_arch_list()`에 `sm_70`이 있어야 한다.
 
@@ -149,7 +184,7 @@ Agent·GPU API·Spring 로그를 같은 값으로 추적할 수 있다. 외부 �
 1. 배포된 LiveKit·STT·Spring 주소로 실제 통화 E2E 검증
 2. STT timeout과 Spring 5xx 상황에서 재시도·실패 격리 확인
 3. 장시간 통화에서 큐 적체와 지연시간 확인
-4. 통화 시작·종료에 맞춘 Agent 프로세스 자동 관리
+4. Manager 재시작 상황에서 실행 중 Agent 정합성 확인
 
 ## 공식 참고
 
