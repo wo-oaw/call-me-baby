@@ -76,6 +76,9 @@ let faceLandmarkerPromise: Promise<FaceLandmarker> | null = null;
 let lastDetectionTimestamp = 0;
 let faceLandmarkerConsumers = 0;
 
+export type FaceLandmarkerDelegate = "GPU" | "CPU" | "unknown";
+let faceLandmarkerDelegate: FaceLandmarkerDelegate = "unknown";
+
 export const FACE_TRACKING_CONFIDENCE = {
   detection: 0.55,
   presence: 0.55,
@@ -88,20 +91,24 @@ async function createFaceLandmarker() {
   );
   const vision = await FilesetResolver.forVisionTasks(WASM_ROOT);
 
-  return FaceLandmarker.createFromOptions(vision, {
-    baseOptions: {
-      delegate: "GPU",
-      modelAssetPath: FACE_LANDMARKER_MODEL,
-    },
-    minFaceDetectionConfidence: FACE_TRACKING_CONFIDENCE.detection,
-    minFacePresenceConfidence: FACE_TRACKING_CONFIDENCE.presence,
-    minTrackingConfidence: FACE_TRACKING_CONFIDENCE.tracking,
-    numFaces: 1,
-    outputFaceBlendshapes: true,
-    outputFacialTransformationMatrixes: true,
-    runningMode: "VIDEO",
-  }).catch(() =>
-    FaceLandmarker.createFromOptions(vision, {
+  try {
+    const landmarker = await FaceLandmarker.createFromOptions(vision, {
+      baseOptions: {
+        delegate: "GPU",
+        modelAssetPath: FACE_LANDMARKER_MODEL,
+      },
+      minFaceDetectionConfidence: FACE_TRACKING_CONFIDENCE.detection,
+      minFacePresenceConfidence: FACE_TRACKING_CONFIDENCE.presence,
+      minTrackingConfidence: FACE_TRACKING_CONFIDENCE.tracking,
+      numFaces: 1,
+      outputFaceBlendshapes: true,
+      outputFacialTransformationMatrixes: true,
+      runningMode: "VIDEO",
+    });
+    faceLandmarkerDelegate = "GPU";
+    return landmarker;
+  } catch {
+    const landmarker = await FaceLandmarker.createFromOptions(vision, {
       baseOptions: {
         delegate: "CPU",
         modelAssetPath: FACE_LANDMARKER_MODEL,
@@ -113,14 +120,21 @@ async function createFaceLandmarker() {
       outputFaceBlendshapes: true,
       outputFacialTransformationMatrixes: true,
       runningMode: "VIDEO",
-    }),
-  );
+    });
+    faceLandmarkerDelegate = "CPU";
+    return landmarker;
+  }
+}
+
+export function getFaceLandmarkerDelegate() {
+  return faceLandmarkerDelegate;
 }
 
 export function getFaceLandmarker() {
   if (!faceLandmarkerPromise) {
     faceLandmarkerPromise = createFaceLandmarker().catch((error) => {
       faceLandmarkerPromise = null;
+      faceLandmarkerDelegate = "unknown";
       throw error;
     });
   }
@@ -140,6 +154,7 @@ export function retainFaceLandmarker() {
       if (faceLandmarkerConsumers === 0 && faceLandmarkerPromise === current) {
         landmarker.close();
         faceLandmarkerPromise = null;
+        faceLandmarkerDelegate = "unknown";
       }
     }).catch(() => undefined);
   };
