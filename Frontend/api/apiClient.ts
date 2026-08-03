@@ -84,6 +84,33 @@ export async function requestApiData(
   init: RequestInit = {},
   options: { requiresAuth?: boolean } = {},
 ): Promise<unknown> {
+  const response = await requestApiResponse(path, init, options);
+  const body = await readBody(response);
+  const apiError = getApiError(body);
+  if (!response.ok) {
+    throw new ApiClientError(
+      apiError.message ?? "요청을 처리하지 못했습니다.",
+      response.status,
+      apiError.code,
+    );
+  }
+
+  if (response.status === 204) return null;
+  if (!isRecord(body) || body.success !== true || body.data === undefined) {
+    throw new ApiClientError(
+      "API 응답 형식을 확인해 주세요.",
+      response.status,
+    );
+  }
+  return body.data;
+}
+
+// 인증 응답 요청
+export async function requestApiResponse(
+  path: string,
+  init: RequestInit = {},
+  options: { requiresAuth?: boolean } = {},
+): Promise<Response> {
   const requiresAuth = options.requiresAuth ?? true;
   let accessToken = requiresAuth
     ? getAccessToken() ?? undefined
@@ -131,23 +158,5 @@ export async function requestApiData(
       expireAuthSession();
     }
   }
-
-  const body = await readBody(response);
-  const apiError = getApiError(body);
-  if (!response.ok) {
-    throw new ApiClientError(
-      apiError.message ?? "요청을 처리하지 못했습니다.",
-      response.status,
-      apiError.code,
-    );
-  }
-
-  if (response.status === 204) return null;
-  if (!isRecord(body) || body.success !== true || body.data === undefined) {
-    throw new ApiClientError(
-      "API 응답 형식을 확인해 주세요.",
-      response.status,
-    );
-  }
-  return body.data;
+  return response;
 }

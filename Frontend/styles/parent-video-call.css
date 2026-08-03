@@ -530,7 +530,6 @@
   width: fit-content;
   min-height: 40px;
   position: static;
-  margin-top: auto;
   justify-content: center;
   gap: 7px;
   padding: 0 14px;
@@ -542,6 +541,33 @@
   font-weight: 800;
   line-height: 1;
   box-shadow: none;
+}
+
+/* 대화 추천 선택 영역 */
+.conversation-pet-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: auto;
+}
+
+.conversation-pet-actions > button {
+  margin-top: 0;
+}
+
+.conversation-pet-panel .conversation-pet-accept {
+  min-height: 40px;
+  padding-inline: 16px;
+  border-color: #f1b900;
+  background: #ffc505;
+  color: #4e3900;
+  font-weight: 900;
+}
+
+.conversation-pet-panel .conversation-pet-error {
+  color: #a24a32;
+  font-size: 12px;
 }
 
 .conversation-pet-next > img {
