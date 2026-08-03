@@ -2043,17 +2043,16 @@
 }
 
 .call-sticker-palette.is-sticker-effects {
-  grid-template-columns: none;
-  grid-auto-flow: column;
-  grid-auto-columns: 64px;
+  display: flex;
   align-content: center;
-  justify-content: safe center;
+  align-items: center;
   gap: 8px;
-  padding: 8px 12px;
+  padding: 8px;
   scroll-snap-type: x proximity;
 }
 
 .call-sticker-palette.is-sticker-effects button {
+  flex: 1 0 64px;
   width: 64px;
   min-width: 64px;
   height: 64px;
