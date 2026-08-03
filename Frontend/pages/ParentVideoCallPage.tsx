@@ -1035,8 +1035,6 @@ export function ParentVideoCallExperience({
           />
         </div>
 
-        <span aria-hidden="true" className="parent-call-toolbar-divider" />
-
         <div className="parent-call-toolbar-group is-feature-group">
           <CallControlButton
             active={mode === "drawing"}
