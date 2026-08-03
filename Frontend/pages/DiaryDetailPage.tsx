@@ -142,13 +142,12 @@ export function DiaryDetailPage() {
   const story = diaryBody(diary.body);
   const memo = diary.memoContent?.trim() ?? "";
   const hasDrawing = Boolean(diary.drawingUrl?.trim());
-  const isDrawingOnly = hasDrawing && !storyContent && !memo;
+  const hasMemo = Boolean(memo);
   const isMemoOnly = !hasDrawing && Boolean(memo) && !storyContent;
   const isMemoFirst = isMemoOnly;
   const manuscriptCells = createManuscriptCells(story);
   const bookClassName = [
     "diary-detail-book-new",
-    isDrawingOnly ? "is-drawing-only" : "",
     isMemoOnly ? "is-memo-only" : "",
   ].filter(Boolean).join(" ");
 
@@ -173,7 +172,7 @@ export function DiaryDetailPage() {
       </header>
 
       <article className={bookClassName}>
-        {!isDrawingOnly && !isMemoFirst && (
+        {hasMemo && !isMemoFirst && (
           <button
             type="button"
             className={`diary-memo-index ${activePage === "memo" ? "is-active" : ""}`}
@@ -201,12 +200,11 @@ export function DiaryDetailPage() {
           </div>
         </section>
 
-        {!isDrawingOnly && (
-          <section
-            id="diary-writing-page"
-            className="diary-detail-writing"
-            aria-live="polite"
-          >
+        <section
+          id="diary-writing-page"
+          className="diary-detail-writing"
+          aria-live="polite"
+        >
             {isMemoFirst || activePage === "memo" ? (
               <div className="diary-memo-paper">
                 <img
@@ -242,8 +240,7 @@ export function DiaryDetailPage() {
                 aria-hidden="true"
               />
             )}
-          </section>
-        )}
+        </section>
 
         <div className="diary-book-rings" aria-hidden="true">
           <span /><span /><span /><span />

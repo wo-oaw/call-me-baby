@@ -794,18 +794,6 @@
   z-index: 1;
 }
 
-.diary-detail-book-new.is-drawing-only {
-  grid-template-columns: minmax(0, 1fr);
-}
-
-.diary-detail-book-new.is-drawing-only .diary-detail-art-side {
-  grid-column: 1 / -1;
-}
-
-.diary-detail-book-new.is-drawing-only .diary-detail-polaroid {
-  width: min(100%, 620px);
-}
-
 .diary-detail-art-side {
   display: grid;
   place-items: center;
