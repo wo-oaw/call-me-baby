@@ -16,6 +16,7 @@ import { LocalVideo } from "./LocalVideo";
 import { RemoteVideo } from "./RemoteVideo";
 import {
   detectTrackedFace,
+  getFaceLandmarkerDelegate,
   retainFaceLandmarker,
   type TrackedFace,
 } from "./faceLandmarker";
@@ -652,9 +653,12 @@ type StickerLayerProps = {
   ) => void;
 };
 
-const FACE_INFERENCE_INTERVAL_MS = { coarse: 80, fine: 56 } as const;
+const FACE_INFERENCE_INTERVAL_MS = { coarse: 48, fine: 32 } as const;
 const TRACKING_HOLD_MS = 180;
 const TRACKING_CLEAR_MS = 320;
+const TRACKING_SNAP_DISTANCE = 8;
+const TRACKING_SNAP_ROTATION = 18;
+const TRACKING_SNAP_SCALE_RATIO = 0.22;
 
 function isFilterDebugEnabled() {
   if (!import.meta.env.DEV || typeof window === "undefined") return false;
@@ -678,7 +682,7 @@ function smoothTrackedFace(
     next.center.x - previous.center.x,
     next.center.y - previous.center.y,
   );
-  const positionAlpha = Math.min(0.9, Math.max(0.5, 0.5 + movement * 0.11));
+  const positionAlpha = Math.min(0.94, Math.max(0.66, 0.66 + movement * 0.055));
   const smoothPoint = (
     from: { x: number; y: number },
     to: { x: number; y: number },
@@ -690,7 +694,7 @@ function smoothTrackedFace(
   return {
     browScale:
       previous.browScale + (next.browScale - previous.browScale) * 0.52,
-    brows: smoothPoint(previous.brows, next.brows, 0.54),
+    brows: smoothPoint(previous.brows, next.brows, 0.64),
     center: smoothPoint(previous.center, next.center, positionAlpha),
     centerX: previous.centerX + (next.centerX - previous.centerX) * positionAlpha,
     centerY: previous.centerY + (next.centerY - previous.centerY) * positionAlpha,
@@ -699,12 +703,12 @@ function smoothTrackedFace(
     debugLandmarks: next.debugLandmarks,
     eyes: smoothPoint(previous.eyes, next.eyes),
     faceHeight:
-      previous.faceHeight + (next.faceHeight - previous.faceHeight) * 0.42,
+      previous.faceHeight + (next.faceHeight - previous.faceHeight) * 0.58,
     faceWidth:
-      previous.faceWidth + (next.faceWidth - previous.faceWidth) * 0.42,
+      previous.faceWidth + (next.faceWidth - previous.faceWidth) * 0.58,
     faceWidthPixels:
       previous.faceWidthPixels +
-      (next.faceWidthPixels - previous.faceWidthPixels) * 0.44,
+      (next.faceWidthPixels - previous.faceWidthPixels) * 0.62,
     forehead: smoothPoint(previous.forehead, next.forehead),
     geometry: next.geometry,
     height: previous.height + (next.height - previous.height) * 0.42,
@@ -726,7 +730,7 @@ function smoothTrackedFace(
     mouthYawScale:
       previous.mouthYawScale + (next.mouthYawScale - previous.mouthYawScale) * 0.5,
     nose: smoothPoint(previous.nose, next.nose),
-    pitch: previous.pitch + (next.pitch - previous.pitch) * 0.42,
+    pitch: previous.pitch + (next.pitch - previous.pitch) * 0.58,
     rightEye: smoothPoint(previous.rightEye, next.rightEye),
     rightCheek: smoothPoint(previous.rightCheek, next.rightCheek, positionAlpha),
     rightFaceEdge: smoothPoint(previous.rightFaceEdge, next.rightFaceEdge, positionAlpha),
@@ -735,17 +739,37 @@ function smoothTrackedFace(
     rotation: lerpAngle(previous.rotation, next.rotation, alpha),
     scale: previous.scale + (next.scale - previous.scale) * alpha,
     upperLip: smoothPoint(previous.upperLip, next.upperLip, Math.max(0.7, positionAlpha)),
-    width: previous.width + (next.width - previous.width) * 0.42,
-    yaw: previous.yaw + (next.yaw - previous.yaw) * 0.46,
+    width: previous.width + (next.width - previous.width) * 0.58,
+    yaw: previous.yaw + (next.yaw - previous.yaw) * 0.62,
   };
+}
+
+function shouldSnapTrackedFace(previous: TrackedFace, next: TrackedFace) {
+  const centerDistance = Math.hypot(
+    next.center.x - previous.center.x,
+    next.center.y - previous.center.y,
+  );
+  const scaleRatio = Math.abs(next.faceWidthPixels - previous.faceWidthPixels)
+    / Math.max(1, previous.faceWidthPixels);
+  const rotationDelta = Math.abs(
+    ((next.rotation - previous.rotation + 540) % 360) - 180,
+  );
+
+  return (
+    centerDistance >= TRACKING_SNAP_DISTANCE ||
+    scaleRatio >= TRACKING_SNAP_SCALE_RATIO ||
+    rotationDelta >= TRACKING_SNAP_ROTATION
+  );
 }
 
 function FilterDebugOverlay({
   face,
   inferenceFps,
+  inferenceLatencyMs,
 }: {
   face: TrackedFace | null;
   inferenceFps: number;
+  inferenceLatencyMs: number;
 }) {
   const geometry = face?.geometry;
   return (
@@ -802,7 +826,8 @@ function FilterDebugOverlay({
       )}
       <output className="call-filter-debug-readout">
         <b>FILTER DEBUG</b>
-        <span>inference {inferenceFps} fps</span>
+        <span>inference {inferenceFps} fps · {inferenceLatencyMs} ms</span>
+        <span>delegate {getFaceLandmarkerDelegate()}</span>
         <span>face {face ? `${face.faceWidth.toFixed(1)}×${face.faceHeight.toFixed(1)}` : "—"}</span>
         <span>roll {face?.roll.toFixed(1) ?? "—"}°</span>
         <span>yaw {face?.yaw.toFixed(1) ?? "—"}°</span>
@@ -834,6 +859,7 @@ export function StickerLayer({
   const trackedFaceRef = useRef<TrackedFace | null>(null);
   const [faceTrackingVisible, setFaceTrackingVisible] = useState(false);
   const [inferenceFps, setInferenceFps] = useState(0);
+  const [inferenceLatencyMs, setInferenceLatencyMs] = useState(0);
   const [interactingStickerId, setInteractingStickerId] = useState<
     string | null
   >(null);
@@ -869,8 +895,10 @@ export function StickerLayer({
     let lastFaceRun = 0;
     let lastFaceVideoTime = -1;
     let lastFaceSeenAt = 0;
+    let shouldSnapOnNextFace = false;
     let fpsSampleStartedAt = performance.now();
     let inferenceCount = 0;
+    let inferenceDurationTotal = 0;
     const coarsePointer = window.matchMedia("(pointer: coarse)").matches;
     const faceInferenceInterval = coarsePointer
       ? FACE_INFERENCE_INTERVAL_MS.coarse
@@ -880,6 +908,7 @@ export function StickerLayer({
       : new ResizeObserver(() => {
         lastFaceRun = 0;
         lastFaceVideoTime = -1;
+        shouldSnapOnNextFace = true;
       });
     if (layerRef.current) resizeObserver?.observe(layerRef.current);
 
@@ -904,6 +933,7 @@ export function StickerLayer({
         setTrackedFace(null);
         setFaceTrackingVisible(false);
         lastFaceSeenAt = 0;
+        shouldSnapOnNextFace = false;
       }
       const canInfer = Boolean(
         layer &&
@@ -926,9 +956,11 @@ export function StickerLayer({
           lastFaceRun = now;
           lastFaceVideoTime = video.currentTime;
         }
+        const inferenceStartedAt = performance.now();
         const faceResult = await detectTrackedFace(video, layer, filterDebugEnabled)
           .then((value) => ({ status: "fulfilled" as const, value }))
           .catch(() => ({ status: "rejected" as const, value: null }));
+        inferenceDurationTotal += performance.now() - inferenceStartedAt;
         inferenceCount += 1;
         if (
           active &&
@@ -941,11 +973,20 @@ export function StickerLayer({
             const face = faceResult.status === "fulfilled" ? faceResult.value : null;
             if (face && face.confidence >= 0.5) {
               lastFaceSeenAt = detectedAt;
-              const smoothedFace = smoothTrackedFace(trackedFaceRef.current, face, 0.54);
+              const previousFace = trackedFaceRef.current;
+              const shouldSnap = Boolean(
+                previousFace &&
+                (shouldSnapOnNextFace || shouldSnapTrackedFace(previousFace, face)),
+              );
+              const smoothedFace = shouldSnap
+                ? face
+                : smoothTrackedFace(previousFace, face, 0.68);
+              shouldSnapOnNextFace = false;
               trackedFaceRef.current = smoothedFace;
               setTrackedFace(smoothedFace);
               setFaceTrackingVisible(true);
             } else if (lastFaceSeenAt > 0) {
+              shouldSnapOnNextFace = true;
               const missingFor = detectedAt - lastFaceSeenAt;
               if (missingFor >= TRACKING_HOLD_MS) setFaceTrackingVisible(false);
               if (missingFor >= TRACKING_CLEAR_MS) {
@@ -958,8 +999,12 @@ export function StickerLayer({
             setInferenceFps(
               Math.round((inferenceCount * 1000) / (detectedAt - fpsSampleStartedAt)),
             );
+            setInferenceLatencyMs(
+              Math.round(inferenceDurationTotal / Math.max(1, inferenceCount)),
+            );
             fpsSampleStartedAt = detectedAt;
             inferenceCount = 0;
+            inferenceDurationTotal = 0;
           }
         }
       }
@@ -1147,6 +1192,7 @@ export function StickerLayer({
         <FilterDebugOverlay
           face={trackedFace}
           inferenceFps={inferenceFps}
+          inferenceLatencyMs={inferenceLatencyMs}
         />
       )}
       {activeAnimalSticker && activeAnimalId && trackedFace && (

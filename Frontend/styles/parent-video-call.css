@@ -3116,9 +3116,6 @@
   display: block;
   pointer-events: none;
   transform-origin: center;
-  transition-property: left, top, width, transform;
-  transition-duration: 48ms;
-  transition-timing-function: linear;
 }
 
 .call-animal-face-shape {
