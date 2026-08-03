@@ -1,17 +1,19 @@
-export type AnimalFilterAnchor = "center" | "mouth";
+export const ANIMAL_FILTER_IDS = [
+  "animal-pig",
+  "animal-rabbit",
+  "animal-dog",
+  "animal-cat",
+  "animal-elephant",
+] as const;
+
+export type AnimalFilterId = (typeof ANIMAL_FILTER_IDS)[number];
 
 export type AnimalFilterConfig = {
-  id: string;
+  id: AnimalFilterId;
   emoji: string;
   label: string;
   name: string;
-  anchor: AnimalFilterAnchor;
-  faceAsset?: string;
-  earsAsset?: string;
-  noseAsset?: string;
-  mouthAsset?: string;
-  leftPawAsset?: string;
-  rightPawAsset?: string;
+  anchor: "center";
   baseScale: number;
   offsetX: number;
   offsetY: number;
@@ -29,14 +31,9 @@ export const ANIMAL_FILTER_CONFIGS: readonly AnimalFilterConfig[] = [
   { id: "animal-elephant", emoji: "🐘", label: "코끼리로 변신", name: "코끼리", anchor: "center", baseScale: 1.08, offsetX: 0, offsetY: 1, soundAsset: "/sounds/animals/elephant.wav", soundLabel: "뿌우" },
 ] as const;
 
-// 이전 통화 메시지와 저장 상태를 안전하게 읽기 위한 호환 ID입니다.
-export const LEGACY_ANIMAL_FILTER_IDS = new Set([
-  "animal-donkey",
-  "animal-bear",
-  "animal-fox",
-  "animal-panda",
-  "animal-tiger",
-]);
+export function isAnimalFilterId(optionId: string): optionId is AnimalFilterId {
+  return (ANIMAL_FILTER_IDS as readonly string[]).includes(optionId);
+}
 
 export function getAnimalFilterConfig(optionId: string) {
   return ANIMAL_FILTER_CONFIGS.find((filter) => filter.id === optionId);

@@ -2,20 +2,18 @@ import type { CSSProperties } from "react";
 import {
   ANIMAL_FILTER_CONFIGS,
   getAnimalFilterConfig,
-  LEGACY_ANIMAL_FILTER_IDS,
 } from "./animalFilterConfig";
 import { isBackgroundStickerEffect } from "./backgroundStickerConfig";
 
-const ANIMAL_FILTER_IDS = new Set(ANIMAL_FILTER_CONFIGS.map(({ id }) => id));
+const ANIMAL_FILTER_IDS = new Set<string>(ANIMAL_FILTER_CONFIGS.map(({ id }) => id));
 
 export function isAnimalFilter(optionId: string) {
-  return ANIMAL_FILTER_IDS.has(optionId) || LEGACY_ANIMAL_FILTER_IDS.has(optionId);
+  return ANIMAL_FILTER_IDS.has(optionId);
 }
 
 export function isFaceStickerEffect(optionId: string) {
   return isAnimalFilter(optionId);
 }
-
 export function getFaceStickerScale(optionId: string) {
   return getAnimalFilterConfig(optionId)?.baseScale ?? 1;
 }
@@ -206,7 +204,7 @@ function getAnimalKind(optionId: string) {
 }
 
 function getBackgroundKind(optionId: string) {
-  return optionId.replace("background-", "");
+  return optionId.replace(/^(background|animal)-/, "");
 }
 
 const BACKGROUND_PARTICLES = Array.from({ length: 8 }, (_, index) => index);
@@ -373,19 +371,6 @@ export function StickerEffectVisual({
       <span className="animal-nose"><i /><b /></span>
       <span className="animal-whiskers is-left"><i /><b /><em /></span>
       <span className="animal-whiskers is-right"><i /><b /><em /></span>
-    </span>
-  );
-}
-
-export function AnimalPawVisual({ optionId }: { optionId: string }) {
-  const animalKind = getAnimalKind(optionId);
-  return (
-    <span aria-hidden="true" className={`call-animal-paw is-${animalKind}`}>
-      <i className="is-palm" />
-      <i className="is-toe is-one" />
-      <i className="is-toe is-two" />
-      <i className="is-toe is-three" />
-      <i className="is-toe is-four" />
     </span>
   );
 }

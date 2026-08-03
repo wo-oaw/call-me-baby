@@ -1,6 +1,7 @@
 package com.callmebaby.diary.service;
 
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
@@ -16,34 +17,37 @@ import com.callmebaby.diary.entity.Diary;
 import com.callmebaby.diary.entity.DiaryStatus;
 import com.callmebaby.diary.repository.DiaryRepository;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class DiaryCommandService {
+    private static final Duration MINIMUM_DIARY_CALL_DURATION = Duration.ofMinutes(1);
+
     private final DiaryRepository diaryRepository;
     private final CallRoomRepository callRoomRepository;
-    private final DiaryGenerator diaryGenerator;
+    private final ApplicationEventPublisher eventPublisher;
     private final Clock clock;
 
     @Autowired
     public DiaryCommandService(
             DiaryRepository diaryRepository,
             CallRoomRepository callRoomRepository,
-            DiaryGenerator diaryGenerator
+            ApplicationEventPublisher eventPublisher
     ) {
-        this(diaryRepository, callRoomRepository, diaryGenerator, Clock.systemUTC());
+        this(diaryRepository, callRoomRepository, eventPublisher, Clock.systemUTC());
     }
 
     DiaryCommandService(
             DiaryRepository diaryRepository,
             CallRoomRepository callRoomRepository,
-            DiaryGenerator diaryGenerator,
+            ApplicationEventPublisher eventPublisher,
             Clock clock
     ) {
         this.diaryRepository = diaryRepository;
         this.callRoomRepository = callRoomRepository;
-        this.diaryGenerator = diaryGenerator;
+        this.eventPublisher = eventPublisher;
         this.clock = clock;
     }
 
@@ -57,6 +61,7 @@ public class DiaryCommandService {
                 .orElseThrow(() -> new BusinessException(ErrorCode.RESOURCE_NOT_FOUND));
         validateOwner(callRoom, parentId);
         validateEnded(callRoom);
+        validateMinimumCallDuration(callRoom);
 
         Instant requestedAt = clock.instant();
         Diary diary = diaryRepository.findByCallRoom_Id(callRoomId)
@@ -69,9 +74,8 @@ public class DiaryCommandService {
             diary.saveMemo(memoContent);
         }
 
-        diary.startProcessing();
         diaryRepository.saveAndFlush(diary);
-        runGeneration(diary);
+        eventPublisher.publishEvent(new DiaryGenerationRequestedEvent(diary.getId()));
 
         return DiaryGenerationResponse.of(diary, requestedAt);
     }
@@ -86,7 +90,8 @@ public class DiaryCommandService {
 
         Instant requestedAt = clock.instant();
         diary.retry();
-        runGeneration(diary);
+        diaryRepository.saveAndFlush(diary);
+        eventPublisher.publishEvent(new DiaryGenerationRequestedEvent(diary.getId()));
         return DiaryGenerationResponse.of(diary, requestedAt);
     }
 
@@ -123,17 +128,18 @@ public class DiaryCommandService {
         }
     }
 
-    private LocalDate diaryDate(Instant instant) {
-        return instant.atZone(ZoneOffset.UTC).toLocalDate();
+    private void validateMinimumCallDuration(CallRoom callRoom) {
+        Instant startedAt = callRoom.getStartedAt();
+        Instant endedAt = callRoom.getEndedAt();
+        if (startedAt == null
+                || endedAt == null
+                || endedAt.isBefore(startedAt)
+                || Duration.between(startedAt, endedAt).compareTo(MINIMUM_DIARY_CALL_DURATION) < 0) {
+            throw new BusinessException(ErrorCode.CALL_TOO_SHORT);
+        }
     }
 
-    private void runGeneration(Diary diary) {
-        // 그림일기 생성 상태 반영
-        try {
-            DiaryGenerationResult result = diaryGenerator.generate(diary);
-            diary.complete(result.body());
-        } catch (RuntimeException exception) {
-            diary.fail();
-        }
+    private LocalDate diaryDate(Instant instant) {
+        return instant.atZone(ZoneOffset.UTC).toLocalDate();
     }
 }

@@ -23,6 +23,7 @@ public enum ErrorCode {
     INVALID_LIVEKIT_WEBHOOK("INVALID_LIVEKIT_WEBHOOK", "LiveKit webhook verification failed.", HttpStatus.UNAUTHORIZED),
     INVALID_INTERNAL_API_KEY("INVALID_INTERNAL_API_KEY", "내부 API 인증에 실패했습니다.", HttpStatus.UNAUTHORIZED),
     AI_SERVICE_UNAVAILABLE("AI_SERVICE_UNAVAILABLE", "AI 서비스를 일시적으로 사용할 수 없습니다.", HttpStatus.SERVICE_UNAVAILABLE),
+    CALL_TOO_SHORT("CALL_TOO_SHORT", "통화 시간이 1분 미만이라 그림일기를 생성할 수 없습니다.", HttpStatus.BAD_REQUEST),
     TOO_MANY_REQUESTS("TOO_MANY_REQUESTS", "요청이 너무 많습니다.", HttpStatus.TOO_MANY_REQUESTS),
     INTERNAL_SERVER_ERROR("INTERNAL_SERVER_ERROR", "서버 내부 오류가 발생했습니다.", HttpStatus.INTERNAL_SERVER_ERROR);
 
