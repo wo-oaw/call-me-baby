@@ -34,4 +34,11 @@ public interface CallRoomRepository extends JpaRepository<CallRoom, Integer> {
     Optional<CallRoom> findByIdForUpdate(@Param("callRoomId") Integer callRoomId);
 
     Optional<CallRoom> findByIdAndChild_Parent_Id(Integer callRoomId, Integer parentId);
+
+    /** 통화방과 아이 및 부모 소유권 확인 */
+    boolean existsByIdAndChild_IdAndChild_Parent_Id(
+            Integer callRoomId,
+            Integer childId,
+            Integer parentId
+    );
 }

@@ -1,5 +1,6 @@
 package com.callmebaby.interest.service;
 
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -17,54 +18,35 @@ import com.callmebaby.interest.entity.ChildInterest;
 import com.callmebaby.interest.entity.ChildInterestSource;
 import com.callmebaby.interest.entity.ChildInterestStatus;
 import com.callmebaby.interest.entity.Interest;
-import com.callmebaby.interest.entity.PostCallInterestAnalysis;
-import com.callmebaby.interest.entity.PostCallInterestAnalysisCandidate;
-import com.callmebaby.interest.entity.PostCallInterestAnalysisStatus;
 import com.callmebaby.interest.repository.ChildInterestRepository;
 import com.callmebaby.interest.repository.InterestRepository;
-import com.callmebaby.interest.repository.PostCallInterestAnalysisCandidateRepository;
-import com.callmebaby.interest.repository.PostCallInterestAnalysisRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
-/** AI 후보와 분석 결과 저장 */
+/** AI 관심사 후보 DB 저장과 부모 결정 처리 */
 @Service
 public class PostCallInterestCandidateWriter {
     private final ChildRepository childRepository;
     private final InterestRepository interestRepository;
     private final ChildInterestRepository childInterestRepository;
-    private final PostCallInterestAnalysisRepository analysisRepository;
-    private final PostCallInterestAnalysisCandidateRepository analysisCandidateRepository;
 
-    /** 분석 결과 저장 구성 */
+    /** 관심사 후보 저장 구성 */
     public PostCallInterestCandidateWriter(
             ChildRepository childRepository,
             InterestRepository interestRepository,
-            ChildInterestRepository childInterestRepository,
-            PostCallInterestAnalysisRepository analysisRepository,
-            PostCallInterestAnalysisCandidateRepository analysisCandidateRepository
+            ChildInterestRepository childInterestRepository
     ) {
         this.childRepository = childRepository;
         this.interestRepository = interestRepository;
         this.childInterestRepository = childInterestRepository;
-        this.analysisRepository = analysisRepository;
-        this.analysisCandidateRepository = analysisCandidateRepository;
     }
 
-    /** 분석 결과 원자 저장 */
+    /** AI 후보 부모 확인 대기 저장 */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
-    public StoreResult store(
-            Integer callRoomId,
-            Integer childId,
-            List<PostCallInterestCandidate> candidates
-    ) {
-        PostCallInterestAnalysis analysis = analysisRepository
-                .findByCallRoomIdForUpdate(callRoomId)
-                .filter(item -> item.getStatus() == PostCallInterestAnalysisStatus.RUNNING)
-                .orElseThrow(() -> new BusinessException(ErrorCode.INVALID_REQUEST));
-        if (!analysis.getCallRoom().getChild().getId().equals(childId)) {
-            throw new BusinessException(ErrorCode.INVALID_REQUEST);
+    public StoreResult store(Integer childId, List<PostCallInterestCandidate> candidates) {
+        if (candidates.isEmpty()) {
+            return new StoreResult(0, 0, 0, List.of());
         }
 
         Child child = childRepository.findById(childId)
@@ -83,7 +65,7 @@ public class PostCallInterestCandidateWriter {
         int existingCount = 0;
         int missingCatalogCount = 0;
         List<ChildInterest> additions = new ArrayList<>();
-        List<PostCallInterestAnalysisCandidate> analysisCandidates = new ArrayList<>();
+        List<StoredCandidate> storedCandidates = new ArrayList<>();
         for (PostCallInterestCandidate candidate : candidates) {
             Interest interest = interestsByName.get(candidate.catalogInterestName());
             if (interest == null) {
@@ -94,34 +76,104 @@ public class PostCallInterestCandidateWriter {
                 existingCount++;
                 continue;
             }
-            boolean rejected = analysis.isDismissed();
             additions.add(ChildInterest.create(
                     child,
                     interest,
                     ChildInterestSource.AI,
-                    rejected ? ChildInterestStatus.REJECTED : ChildInterestStatus.PENDING,
+                    ChildInterestStatus.PENDING,
                     candidate.score()
             ));
-            analysisCandidates.add(PostCallInterestAnalysisCandidate.create(
-                    analysis,
-                    interest,
-                    candidate.score(),
-                    rejected
+            storedCandidates.add(new StoredCandidate(
+                    interest.getId(),
+                    interest.getName(),
+                    interest.getCategory(),
+                    candidate.score()
             ));
         }
 
         if (!additions.isEmpty()) {
             childInterestRepository.saveAll(additions);
-            analysisCandidateRepository.saveAll(analysisCandidates);
         }
-        analysis.succeed(java.time.Instant.now());
-        if (analysis.isDismissed()) {
-            analysis.review(java.time.Instant.now());
-        }
-        return new StoreResult(additions.size(), existingCount, missingCatalogCount);
+        return new StoreResult(
+                additions.size(),
+                existingCount,
+                missingCatalogCount,
+                List.copyOf(storedCandidates)
+        );
     }
 
-    /** 분석 저장 결과 */
-    public record StoreResult(int storedCount, int existingCount, int missingCatalogCount) {
+    /** 관심사 후보 승인과 거절 */
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void decide(
+            Integer childId,
+            Set<Integer> candidateIds,
+            Set<Integer> selectedIds
+    ) {
+        applyDecisions(childId, candidateIds, selectedIds);
+    }
+
+    /** 관심사 후보 전체 거절 */
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void reject(Integer childId, Set<Integer> candidateIds) {
+        applyDecisions(childId, candidateIds, Set.of());
+    }
+
+    /** 관심사 후보 상태 변경 */
+    private void applyDecisions(
+            Integer childId,
+            Set<Integer> candidateIds,
+            Set<Integer> selectedIds
+    ) {
+        if (candidateIds.isEmpty()) {
+            return;
+        }
+        if (!candidateIds.containsAll(selectedIds)) {
+            throw new BusinessException(ErrorCode.INVALID_REQUEST);
+        }
+
+        Map<Integer, ChildInterest> candidatesById = childInterestRepository
+                .findAllByChild_IdOrderByInterest_IdAsc(childId)
+                .stream()
+                .filter(item -> candidateIds.contains(item.getInterest().getId()))
+                .filter(item -> item.getSource() == ChildInterestSource.AI)
+                .collect(Collectors.toMap(item -> item.getInterest().getId(), item -> item));
+        if (candidatesById.size() != candidateIds.size()) {
+            throw new BusinessException(ErrorCode.RESOURCE_NOT_FOUND);
+        }
+
+        for (Integer candidateId : candidateIds) {
+            ChildInterest candidate = candidatesById.get(candidateId);
+            boolean approve = selectedIds.contains(candidateId);
+            ChildInterestStatus expectedStatus = approve
+                    ? ChildInterestStatus.ACTIVE
+                    : ChildInterestStatus.REJECTED;
+            if (candidate.getStatus() == ChildInterestStatus.PENDING) {
+                if (approve) {
+                    candidate.approve();
+                } else {
+                    candidate.reject();
+                }
+            } else if (candidate.getStatus() != expectedStatus) {
+                throw new BusinessException(ErrorCode.INVALID_REQUEST);
+            }
+        }
+    }
+
+    /** 저장된 관심사 후보 */
+    public record StoredCandidate(
+            Integer interestId,
+            String name,
+            String category,
+            BigDecimal confidence
+    ) {
+    }
+
+    /** 관심사 후보 저장 결과 */
+    public record StoreResult(
+            int storedCount,
+            int existingCount,
+            int missingCatalogCount,
+            List<StoredCandidate> storedCandidates
+    ) {
     }
 }

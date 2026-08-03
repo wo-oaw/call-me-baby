@@ -283,7 +283,7 @@ Topic AI의 통화 세션과 분석 근거는 Redis에 임시 저장하지만, �
 
 1. 통화 종료 트랜잭션 안에서 관심사 분석 작업을 `PENDING`으로 생성
 2. 커밋 이후 전용 실행 스레드에서 Topic AI 분석 수행
-3. 작업 상태를 `PENDING`, `RUNNING`, `SUCCEEDED`, `FAILED`로 DB에 저장
+3. 작업 상태를 `PENDING`, `RUNNING`, `SUCCEEDED`, `FAILED`로 Redis에 임시 저장
 4. 메모 화면에서 통화방별 작업 상태와 이번 통화 후보만 주기적으로 조회
 5. 선택한 후보를 `ACTIVE`, 선택하지 않은 후보를 `REJECTED`로 원자 처리
 6. 건너뛰기 또는 화면 이탈 신호를 저장해 늦게 완료된 후보도 `REJECTED`로 정리
@@ -299,13 +299,14 @@ Topic AI의 통화 세션과 분석 근거는 Redis에 임시 저장하지만, �
 
 ```text
 통화 종료 트랜잭션
-  → 통화별 분석 작업 PENDING 저장
   → 통화 종료 커밋과 응답
 
 interest-analysis 전용 실행기
+  → Redis 통화별 분석 상태 PENDING 생성
   → 분석 작업 RUNNING 변경
   → Topic AI 관심사 분석 호출
-  → 이번 통화의 새 후보와 작업 결과를 한 트랜잭션으로 저장
+  → 새 후보를 기존 child_interests에 PENDING 저장
+  → 이번 통화 후보 정보와 작업 결과를 Redis에 저장
   → SUCCEEDED 또는 FAILED 변경
 
 메모 화면
@@ -316,7 +317,17 @@ interest-analysis 전용 실행기
   → 미선택 후보 REJECTED 처리
 ```
 
-분석 작업과 후보 연결은 MySQL의 `post_call_interest_analyses`, `post_call_interest_analysis_candidates`에 저장한다. 실제 아이 관심사 후보는 기존 정책대로 `child_interests`에 저장한다. Redis는 Topic AI의 통화 세션과 분석 근거를 위한 임시 저장소이며, 완료 후보와 부모 결정의 최종 저장소가 아니다.
+분석 작업 상태와 이번 통화 후보 연결은 Redis 키 `call:interest-analysis:{callRoomId}`에 저장한다. 기본 TTL은 7,200초다. 부모가 선택하거나 화면을 종료하면 키를 즉시 삭제하고, 사용자가 화면을 떠난 채 요청이 끊겨도 TTL 이후 자동 삭제된다. 실제 아이 관심사 상태만 기존 `child_interests`에 저장한다.
+
+처음에는 MySQL에 `post_call_interest_analyses`, `post_call_interest_analysis_candidates` 두 테이블을 추가하는 구조를 구현했다. 그러나 현재 후보 확인 UI는 통화 직후 메모 화면 한 곳뿐이고 나중에 분석 이력을 다시 보는 기능이 없다. 조회 기간이 짧은 작업 상태를 영구 보관하면 테이블, 엔티티, 마이그레이션, 정리 정책을 계속 관리해야 하지만 제품 기능에는 사용되지 않는다. 따라서 비동기 작업의 신뢰성은 유지하면서 영구 저장 범위를 기존 아이 관심사로 제한했다.
+
+| 데이터 | 기존 DB 설계 | 수정한 Redis 설계 |
+| --- | --- | --- |
+| 분석 상태 | 신규 분석 작업 테이블 | Redis 임시 상태와 TTL |
+| 이번 통화 후보 연결 | 신규 후보 연결 테이블 | Redis 후보 목록 |
+| 부모 선택 결과 | `child_interests`와 신규 연결 테이블 | 기존 `child_interests`만 사용 |
+| 스키마 변경 | 신규 테이블 2개와 마이그레이션 필요 | 스키마 변경 없음 |
+| 만료 처리 | 별도 정리 배치 필요 | 2시간 TTL과 처리 직후 삭제 |
 
 전용 실행기는 기본 코어 2개, 최대 4개, 대기열 100개로 다이어리 실행기와 분리했다. Topic AI HTTP 호출 중에는 통화 종료 트랜잭션과 DB 트랜잭션을 유지하지 않는다. AI 결과 저장 시에만 짧은 새 트랜잭션을 사용한다.
 
@@ -324,7 +335,9 @@ interest-analysis 전용 실행기
 
 상태 조회 API는 아이 전체 후보가 아니라 `callRoomId`에 연결된 이번 통화 후보만 반환한다. 부모는 성공한 분석의 후보 중 선택한 ID만 보내고, 서버는 나머지를 같은 트랜잭션에서 거절한다. 동일 결정을 다시 보내면 기존 결과와 일치하는 경우 성공하도록 처리해 응답 유실 후 재시도도 안전하게 했다.
 
-건너뛰기는 그림일기 요청이 성공하거나 이미 생성된 것을 확인한 뒤 실제 화면을 나가기 직전에 분석 화면 종료 API를 호출한다. 그림일기 요청이 실패해 메모 화면에 남는 경우에는 후보를 먼저 거절하지 않아 다시 저장할 수 있다. 분석이 이미 성공했다면 남은 후보를 즉시 거절한다. 아직 `PENDING` 또는 `RUNNING`이면 종료 시각을 기록하고, AI 결과가 늦게 도착했을 때 후보를 `PENDING`으로 남기지 않고 바로 `REJECTED`로 저장한다. 브라우저 페이지 종료 시에도 `pagehide`에서 같은 종료 요청을 전송한다.
+건너뛰기는 그림일기 요청이 성공하거나 이미 생성된 것을 확인한 뒤 실제 화면을 나가기 직전에 분석 화면 종료 API를 호출한다. 그림일기 요청이 실패해 메모 화면에 남는 경우에는 후보를 먼저 거절하지 않아 다시 저장할 수 있다. 분석이 이미 성공했다면 남은 후보를 즉시 거절하고 Redis 키를 삭제한다. 아직 `PENDING` 또는 `RUNNING`이면 Redis에 종료 표시를 남긴다. AI 결과가 늦게 도착하면 새 후보를 바로 `REJECTED`로 변경한 뒤 Redis 키를 삭제한다. 브라우저 페이지 종료 시에도 `pagehide`에서 같은 종료 요청을 전송한다.
+
+후보 결정과 화면 종료 요청이 동시에 들어오는 경우에는 Redis CAS로 먼저 처리 권한을 확정한다. 후보 결정이 상태를 선점하면 화면 종료 요청은 후보를 다시 거절하지 않는다. DB 반영에 실패하면 선점 상태를 이전 상태로 되돌려 사용자가 다시 시도할 수 있게 한다.
 
 ### 12.4 API 계약
 
@@ -343,22 +356,25 @@ interest-analysis 전용 실행기
 | 통화 종료와 AI 분석 | 같은 요청 스레드에서 순차 실행 | 커밋 후 전용 실행기에서 수행 |
 | 화면 후보 조회 | 아이 전체 후보 최초 1회 조회 | 이번 통화 작업을 종료 상태까지 폴링 |
 | 후보 구분 | 이전 통화 `PENDING` 혼합 가능 | 통화방별 후보 연결로 분리 |
+| 분석 작업 저장 | 별도 기록 없음 | Redis에 상태와 후보를 2시간 임시 저장 |
+| DB 스키마 | 기존 스키마 | 신규 테이블 없이 기존 `child_interests` 유지 |
 | 미선택 후보 | `PENDING` 잔존 가능 | 결정 시 같은 트랜잭션에서 `REJECTED` |
 | 분석 중 화면 | 결과 도착 여부 확인 불가 | 메모 입력 유지와 분석 상태 표시 |
 | 건너뛰기 후 늦은 결과 | 나중에 `PENDING` 생성 가능 | 종료 표시 확인 후 바로 `REJECTED` 저장 |
-| 실패 확인 | 브라우저 오류 중심 | DB `FAILED`와 오류 코드 저장 |
+| 실패 확인 | 브라우저 오류 중심 | Redis `FAILED`와 오류 코드 제공 |
 | 실행 자원 | 통화 종료 요청과 공유 | 코어 2, 최대 4, 대기열 100 전용 실행기 |
 
 구조상 통화 종료 요청 스레드가 기다리는 Topic AI HTTP 시간은 제거됐다. 실제 운영 응답 시간과 p95는 배포 후 별도로 측정해야 하며, 로컬 테스트 수치를 운영 수치로 사용하지 않는다.
 
 ### 12.6 검증 결과
 
-- 전체 백엔드 테스트 238건 실행
+- 전체 백엔드 테스트 246건 실행
 - 실패 0건
 - 외부 Redis 환경이 필요한 테스트 7건 건너뜀
-- 통화별 후보 조회와 다른 부모 접근 차단 통합 테스트 통과
+- 통화별 후보 조회 API와 부모 식별 테스트 통과
 - 선택 후보 `ACTIVE`와 미선택 후보 `REJECTED` 일괄 처리 테스트 통과
 - 화면 종료 후 늦게 저장되는 후보의 자동 `REJECTED` 테스트 통과
+- 후보 결정과 화면 종료 동시 요청의 중복 처리 차단 테스트 통과
 - AI 실패 시 `FAILED` 상태와 오류 코드 기록 테스트 통과
 - 프론트 TypeScript 검사 통과
 - 프론트 생산 빌드 통과
@@ -367,9 +383,11 @@ interest-analysis 전용 실행기
 
 `AFTER_COMMIT`과 비동기는 다른 개념이다. 커밋 이후라는 실행 시점만 지정하면 원래 요청 스레드는 그대로 사용될 수 있으므로 별도 실행기 지정이 필요하다.
 
-비동기 작업은 성공 결과만 저장해서는 화면과 연결하기 어렵다. 요청 직후부터 조회 가능한 작업 ID 또는 통화방별 작업 레코드와 명시적인 중간·실패 상태가 필요하다.
+비동기 작업은 성공 결과만 저장해서는 화면과 연결하기 어렵다. 요청 직후부터 조회 가능한 통화방별 상태와 명시적인 중간·실패 상태가 필요하다. 다만 상태를 조회할 화면의 수명과 다시 볼 기능이 없다면 영구 DB 레코드가 필수는 아니다.
 
-후보 데이터의 저장 위치와 분석 근거의 저장 위치도 분리해서 봐야 한다. Topic AI 세션은 Redis에 임시 저장할 수 있지만 부모가 승인하거나 거절할 후보는 DB에 남겨야 서버 재시작과 화면 재조회에도 일관성을 유지할 수 있다.
+후보 데이터의 저장 위치와 분석 진행 상태의 저장 위치도 분리해서 봐야 한다. 부모 결정에 쓰이는 아이 관심사 상태는 기존 DB에 남기고, 이번 통화에서만 필요한 분석 상태와 후보 연결은 Redis TTL로 관리하면 현재 UI 요구에 맞는 최소 구조가 된다.
+
+Redis와 DB는 하나의 트랜잭션으로 묶이지 않는다. 따라서 Redis 상태를 먼저 선점한 뒤 DB 반영에 실패하면 상태를 복구하고, AI 결과 저장 뒤 Redis 기록에 실패하면 새 후보를 거절하는 보상 처리가 필요하다.
 
 ## 13. 관련 코드
 
@@ -378,8 +396,8 @@ interest-analysis 전용 실행기
 - `Backend/src/main/java/com/callmebaby/conversation/SttTranscriptStore.java`
 - `Backend/src/main/java/com/callmebaby/interest/service/PostCallInterestAnalysisProcessor.java`
 - `Backend/src/main/java/com/callmebaby/interest/service/PostCallInterestAnalysisService.java`
+- `Backend/src/main/java/com/callmebaby/interest/service/PostCallInterestAnalysisStore.java`
 - `Backend/src/main/java/com/callmebaby/interest/controller/PostCallInterestAnalysisController.java`
-- `Backend/src/main/resources/db/migration/V5__add_post_call_interest_analysis.sql`
 - `Frontend/components/video-call/PostCallFlow.tsx`
 - `Frontend/api/callRooms.ts`
 - `Backend/src/test/java/com/callmebaby/conversation/ConversationSuggestionServiceConcurrencyTest.java`

@@ -2,6 +2,7 @@ package com.callmebaby.interest.config;
 
 import java.util.concurrent.Executor;
 
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.scheduling.annotation.EnableAsync;
@@ -10,6 +11,7 @@ import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 /** 통화 후 관심사 분석 실행 설정 */
 @Configuration
 @EnableAsync
+@EnableConfigurationProperties(PostCallInterestAnalysisProperties.class)
 public class PostCallInterestAnalysisConfig {
 
     /** 관심사 분석 전용 실행기 */

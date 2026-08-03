@@ -409,6 +409,7 @@ paths:
       tags: [Interests]
       operationId: getPostCallInterestAnalysis
       summary: 통화 후 관심사 분석 상태 조회
+      description: 통화방별 Redis 임시 분석 상태와 후보 조회
       responses:
         '200': { $ref: '#/components/responses/PostCallInterestAnalysisSuccess' }
         '400': { $ref: '#/components/responses/Error' }
@@ -421,6 +422,7 @@ paths:
       tags: [Interests]
       operationId: decidePostCallInterestAnalysis
       summary: 통화 후 관심사 후보 일괄 결정
+      description: 선택 결과를 반영하고 통화방별 Redis 임시 상태 삭제
       requestBody:
         required: true
         content:
@@ -438,6 +440,7 @@ paths:
       tags: [Interests]
       operationId: dismissPostCallInterestAnalysis
       summary: 통화 후 관심사 분석 화면 종료
+      description: 미선택 후보를 정리하고 통화방별 Redis 임시 상태 삭제
       responses:
         '200': { $ref: '#/components/responses/PostCallInterestAnalysisSuccess' }
         '400': { $ref: '#/components/responses/Error' }

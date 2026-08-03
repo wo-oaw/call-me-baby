@@ -76,6 +76,8 @@ app:
       read-timeout: ${AI_READ_TIMEOUT:10s}
     agent:
       internal-api-key: ${REALTIME_AGENT_INTERNAL_API_KEY:dev-realtime-agent-key}
+  interest-analysis:
+    expiration-seconds: ${INTEREST_ANALYSIS_EXPIRATION_SECONDS:7200}
   stt-agent-manager:
     enabled: ${STT_AGENT_MANAGER_ENABLED:false}
     base-url: ${STT_AGENT_MANAGER_BASE_URL:http://localhost:8010}

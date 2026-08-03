@@ -4,21 +4,16 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.stream.StreamSupport;
 
 import com.callmebaby.child.entity.Child;
 import com.callmebaby.child.repository.ChildRepository;
-import com.callmebaby.callroom.entity.CallRoom;
 import com.callmebaby.conversation.AiTopicClient;
 import com.callmebaby.interest.entity.ChildInterest;
 import com.callmebaby.interest.entity.ChildInterestSource;
 import com.callmebaby.interest.entity.ChildInterestStatus;
 import com.callmebaby.interest.entity.Interest;
-import com.callmebaby.interest.entity.PostCallInterestAnalysis;
-import com.callmebaby.interest.entity.PostCallInterestAnalysisCandidate;
-import com.callmebaby.interest.entity.PostCallInterestCandidateDecision;
-import com.callmebaby.interest.repository.PostCallInterestAnalysisCandidateRepository;
-import com.callmebaby.interest.repository.PostCallInterestAnalysisRepository;
 import com.callmebaby.interest.repository.ChildInterestRepository;
 import com.callmebaby.interest.repository.InterestRepository;
 import com.callmebaby.parent.entity.Parent;
@@ -39,8 +34,6 @@ class PostCallInterestCandidateWriterTest {
     private ChildRepository childRepository;
     private InterestRepository interestRepository;
     private ChildInterestRepository childInterestRepository;
-    private PostCallInterestAnalysisRepository analysisRepository;
-    private PostCallInterestAnalysisCandidateRepository analysisCandidateRepository;
     private PostCallInterestCandidateWriter writer;
 
     /** 테스트 대상 준비 */
@@ -49,14 +42,10 @@ class PostCallInterestCandidateWriterTest {
         childRepository = mock(ChildRepository.class);
         interestRepository = mock(InterestRepository.class);
         childInterestRepository = mock(ChildInterestRepository.class);
-        analysisRepository = mock(PostCallInterestAnalysisRepository.class);
-        analysisCandidateRepository = mock(PostCallInterestAnalysisCandidateRepository.class);
         writer = new PostCallInterestCandidateWriter(
                 childRepository,
                 interestRepository,
-                childInterestRepository,
-                analysisRepository,
-                analysisCandidateRepository
+                childInterestRepository
         );
     }
 
@@ -65,7 +54,6 @@ class PostCallInterestCandidateWriterTest {
     @SuppressWarnings({"rawtypes", "unchecked"})
     void storesOnlyCandidatesFoundInActiveInterestCatalog() {
         Child child = child(7);
-        prepareAnalysis(child);
         Interest dinosaurs = interest(11, "공룡");
         when(childRepository.findById(7)).thenReturn(Optional.of(child));
         when(interestRepository.findAllByNameInAndActiveTrue(any()))
@@ -74,28 +62,36 @@ class PostCallInterestCandidateWriterTest {
                 .thenReturn(List.of());
 
         PostCallInterestCandidateWriter.StoreResult result = writer.store(
-                15,
                 7,
                 List.of(candidate("DINOSAURS", "공룡", "0.9"), candidate("SPACE", "우주", "0.7"))
         );
 
-        ArgumentCaptor<Iterable<ChildInterest>> captor = (ArgumentCaptor) ArgumentCaptor.forClass(Iterable.class);
+        ArgumentCaptor<Iterable<ChildInterest>> captor =
+                (ArgumentCaptor) ArgumentCaptor.forClass(Iterable.class);
         verify(childInterestRepository).saveAll(captor.capture());
-        List<ChildInterest> saved = StreamSupport.stream(captor.getValue().spliterator(), false).toList();
+        List<ChildInterest> saved = StreamSupport.stream(
+                captor.getValue().spliterator(),
+                false
+        ).toList();
         assertThat(saved).singleElement().satisfies(item -> {
             assertThat(item.getInterest().getName()).isEqualTo("공룡");
             assertThat(item.getSource()).isEqualTo(ChildInterestSource.AI);
             assertThat(item.getStatus()).isEqualTo(ChildInterestStatus.PENDING);
             assertThat(item.getConfidence()).isEqualByComparingTo("0.9");
         });
-        assertThat(result).isEqualTo(new PostCallInterestCandidateWriter.StoreResult(1, 0, 1));
+        assertThat(result.storedCount()).isEqualTo(1);
+        assertThat(result.existingCount()).isZero();
+        assertThat(result.missingCatalogCount()).isEqualTo(1);
+        assertThat(result.storedCandidates()).singleElement().satisfies(item -> {
+            assertThat(item.interestId()).isEqualTo(11);
+            assertThat(item.name()).isEqualTo("공룡");
+        });
     }
 
     /** 기존 부모 결정 보존 확인 */
     @Test
     void preservesExistingParentDecisionWithoutOverwriting() {
         Child child = child(7);
-        prepareAnalysis(child);
         Interest dinosaurs = interest(11, "공룡");
         ChildInterest rejected = ChildInterest.create(
                 child,
@@ -111,7 +107,6 @@ class PostCallInterestCandidateWriterTest {
                 .thenReturn(List.of(rejected));
 
         PostCallInterestCandidateWriter.StoreResult result = writer.store(
-                15,
                 7,
                 List.of(candidate("DINOSAURS", "공룡", "0.95"))
         );
@@ -119,43 +114,25 @@ class PostCallInterestCandidateWriterTest {
         verify(childInterestRepository, never()).saveAll(any());
         assertThat(rejected.getStatus()).isEqualTo(ChildInterestStatus.REJECTED);
         assertThat(rejected.getConfidence()).isEqualByComparingTo("0.6");
-        assertThat(result).isEqualTo(new PostCallInterestCandidateWriter.StoreResult(0, 1, 0));
+        assertThat(result.existingCount()).isEqualTo(1);
+        assertThat(result.storedCandidates()).isEmpty();
     }
 
-    /** 화면 종료 후 늦은 후보 자동 거절 확인 */
+    /** 부모 선택 일괄 반영 확인 */
     @Test
-    @SuppressWarnings({"rawtypes", "unchecked"})
-    void rejectsLateCandidatesAfterDismissal() {
+    void appliesSelectedAndRejectedCandidates() {
         Child child = child(7);
-        PostCallInterestAnalysis analysis = prepareAnalysis(child);
-        analysis.dismiss(java.time.Instant.parse("2026-08-03T00:00:02Z"));
         Interest dinosaurs = interest(11, "공룡");
-        when(childRepository.findById(7)).thenReturn(Optional.of(child));
-        when(interestRepository.findAllByNameInAndActiveTrue(any()))
-                .thenReturn(List.of(dinosaurs));
+        Interest space = interest(12, "우주");
+        ChildInterest first = pending(child, dinosaurs);
+        ChildInterest second = pending(child, space);
         when(childInterestRepository.findAllByChild_IdOrderByInterest_IdAsc(7))
-                .thenReturn(List.of());
+                .thenReturn(List.of(first, second));
 
-        writer.store(15, 7, List.of(candidate("DINOSAURS", "공룡", "0.9")));
+        writer.decide(7, Set.of(11, 12), Set.of(11));
 
-        ArgumentCaptor<Iterable<ChildInterest>> childCaptor =
-                (ArgumentCaptor) ArgumentCaptor.forClass(Iterable.class);
-        verify(childInterestRepository).saveAll(childCaptor.capture());
-        ChildInterest stored = StreamSupport.stream(
-                childCaptor.getValue().spliterator(),
-                false
-        ).findFirst().orElseThrow();
-        assertThat(stored.getStatus()).isEqualTo(ChildInterestStatus.REJECTED);
-
-        ArgumentCaptor<Iterable<PostCallInterestAnalysisCandidate>> candidateCaptor =
-                (ArgumentCaptor) ArgumentCaptor.forClass(Iterable.class);
-        verify(analysisCandidateRepository).saveAll(candidateCaptor.capture());
-        PostCallInterestAnalysisCandidate analysisCandidate = StreamSupport.stream(
-                candidateCaptor.getValue().spliterator(),
-                false
-        ).findFirst().orElseThrow();
-        assertThat(analysisCandidate.getDecision()).isEqualTo(PostCallInterestCandidateDecision.REJECTED);
-        assertThat(analysis.isReviewed()).isTrue();
+        assertThat(first.getStatus()).isEqualTo(ChildInterestStatus.ACTIVE);
+        assertThat(second.getStatus()).isEqualTo(ChildInterestStatus.REJECTED);
     }
 
     /** 아이 테스트 데이터 생성 */
@@ -167,25 +144,22 @@ class PostCallInterestCandidateWriterTest {
         return child;
     }
 
-    /** 실행 중 분석 작업 준비 */
-    private PostCallInterestAnalysis prepareAnalysis(Child child) {
-        CallRoom callRoom = CallRoom.create(child);
-        ReflectionTestUtils.setField(callRoom, "id", 15);
-        PostCallInterestAnalysis analysis = PostCallInterestAnalysis.pending(
-                callRoom,
-                java.time.Instant.parse("2026-08-03T00:00:00Z")
-        );
-        ReflectionTestUtils.setField(analysis, "id", 1L);
-        analysis.start(java.time.Instant.parse("2026-08-03T00:00:01Z"));
-        when(analysisRepository.findByCallRoomIdForUpdate(15)).thenReturn(Optional.of(analysis));
-        return analysis;
-    }
-
     /** 관심사 테스트 데이터 생성 */
     private Interest interest(Integer id, String name) {
         Interest interest = Interest.create(name, "생명·자연·과학", true);
         ReflectionTestUtils.setField(interest, "id", id);
         return interest;
+    }
+
+    /** 대기 후보 테스트 데이터 생성 */
+    private ChildInterest pending(Child child, Interest interest) {
+        return ChildInterest.create(
+                child,
+                interest,
+                ChildInterestSource.AI,
+                ChildInterestStatus.PENDING,
+                new BigDecimal("0.9")
+        );
     }
 
     /** AI 후보 테스트 데이터 생성 */

@@ -239,13 +239,19 @@ export function PostCallFlow({
         await saveDiaryMemo(memoDiaryId, memoContent);
       }
 
-      if (analysisStatus === "SUCCEEDED") {
+      if (analysisStatus === "SUCCEEDED" && !analysisFinalizedRef.current) {
         const selectedCandidateIds = selectedInterests.filter((interestId) =>
           analysisCandidateIds.includes(interestId),
         );
-        await decidePostCallInterestAnalysis(callRoomId, selectedCandidateIds);
         analysisFinalizedRef.current = true;
-      } else if (analysisStatus === "FAILED") {
+        try {
+          await decidePostCallInterestAnalysis(callRoomId, selectedCandidateIds);
+        } catch (error) {
+          analysisFinalizedRef.current = false;
+          throw error;
+        }
+      } else if (analysisStatus === "FAILED" && !analysisFinalizedRef.current) {
+        await dismissPostCallInterestAnalysis(callRoomId);
         analysisFinalizedRef.current = true;
       }
 

@@ -3,8 +3,7 @@ package com.callmebaby.interest.dto;
 import java.time.Instant;
 import java.util.List;
 
-import com.callmebaby.interest.entity.PostCallInterestAnalysis;
-import com.callmebaby.interest.entity.PostCallInterestAnalysisCandidate;
+import com.callmebaby.interest.service.PostCallInterestAnalysisState;
 
 /** 통화 후 관심사 분석 응답 */
 public record PostCallInterestAnalysisResponse(
@@ -20,21 +19,20 @@ public record PostCallInterestAnalysisResponse(
         List<PostCallInterestAnalysisCandidateResponse> candidates
 ) {
     /** 분석 응답 변환 */
-    public static PostCallInterestAnalysisResponse of(
-            PostCallInterestAnalysis analysis,
-            List<PostCallInterestAnalysisCandidate> candidates
-    ) {
+    public static PostCallInterestAnalysisResponse from(PostCallInterestAnalysisState analysis) {
         return new PostCallInterestAnalysisResponse(
-                analysis.getCallRoom().getId(),
-                analysis.getCallRoom().getChild().getId(),
-                analysis.getStatus().name(),
-                analysis.getErrorCode(),
-                analysis.isDismissed(),
-                analysis.isReviewed(),
-                analysis.getRequestedAt(),
-                analysis.getStartedAt(),
-                analysis.getCompletedAt(),
-                candidates.stream().map(PostCallInterestAnalysisCandidateResponse::from).toList()
+                analysis.callRoomId(),
+                analysis.childId(),
+                analysis.status().name(),
+                analysis.errorCode(),
+                analysis.dismissed(),
+                analysis.reviewed(),
+                analysis.requestedAt(),
+                analysis.startedAt(),
+                analysis.completedAt(),
+                analysis.candidates().stream()
+                        .map(PostCallInterestAnalysisCandidateResponse::from)
+                        .toList()
         );
     }
 }

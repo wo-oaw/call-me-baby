@@ -1,6 +1,7 @@
 package com.callmebaby.interest.service;
 
 import java.util.concurrent.TimeUnit;
+import java.util.Set;
 
 import com.callmebaby.callroom.service.CallRoomEndedEvent;
 import com.callmebaby.common.exception.BusinessException;
@@ -31,24 +32,32 @@ public class PostCallInterestAnalysisProcessor {
 
     /** 관심사 분석 처리 */
     public void process(CallRoomEndedEvent event) {
-        if (!analysisService.start(event.callRoomId())) {
-            return;
-        }
-
         long startedAt = System.nanoTime();
         String requestId = "not-issued";
+        PostCallInterestCandidateWriter.StoreResult stored = null;
         try {
+            analysisService.prepare(event.callRoomId(), event.childId());
+            if (!analysisService.start(event.callRoomId())) {
+                return;
+            }
             AiTopicClient.PostCallInterestCandidatesResult result =
                     aiTopicClient.summarizeInterestCandidates(
                             event.callRoomId(),
                             new AiTopicClient.PostCallInterestCandidatesRequest(event.childId())
                     );
             requestId = result.requestId();
-            PostCallInterestCandidateWriter.StoreResult stored = writer.store(
-                    event.callRoomId(),
+            stored = writer.store(
                     event.childId(),
                     result.candidates()
             );
+            PostCallInterestAnalysisState completed = analysisService.succeed(
+                    event.callRoomId(),
+                    stored.storedCandidates()
+            );
+            if (completed.dismissed()) {
+                writer.reject(event.childId(), candidateIds(stored));
+                analysisService.clear(event.callRoomId());
+            }
             log.info(
                     "event=post_call_interest_analysis_succeeded requestId={} callRoomId={} childId={} "
                             + "endSource={} durationMs={} candidateCount={} storedCount={} "
@@ -64,7 +73,8 @@ public class PostCallInterestAnalysisProcessor {
                     stored.missingCatalogCount()
             );
         } catch (BusinessException exception) {
-            analysisService.fail(event.callRoomId(), exception.errorCode().code());
+            cleanupStoredCandidates(event.childId(), stored);
+            recordFailure(event.callRoomId(), exception.errorCode().code());
             log.warn(
                     "event=post_call_interest_analysis_failed requestId={} callRoomId={} childId={} "
                             + "durationMs={} errorCode={} errorType={}",
@@ -76,7 +86,8 @@ public class PostCallInterestAnalysisProcessor {
                     exception.getClass().getSimpleName()
             );
         } catch (RuntimeException exception) {
-            analysisService.fail(event.callRoomId(), "UNEXPECTED_ERROR");
+            cleanupStoredCandidates(event.childId(), stored);
+            recordFailure(event.callRoomId(), "UNEXPECTED_ERROR");
             log.error(
                     "event=post_call_interest_analysis_failed requestId={} callRoomId={} childId={} "
                             + "durationMs={} errorCode=UNEXPECTED_ERROR errorType={}",
@@ -86,6 +97,49 @@ public class PostCallInterestAnalysisProcessor {
                     elapsedMillis(startedAt),
                     exception.getClass().getSimpleName(),
                     exception
+            );
+        }
+    }
+
+    /** 저장 후보 ID 조회 */
+    private Set<Integer> candidateIds(PostCallInterestCandidateWriter.StoreResult stored) {
+        return stored.storedCandidates().stream()
+                .map(PostCallInterestCandidateWriter.StoredCandidate::interestId)
+                .collect(java.util.stream.Collectors.toSet());
+    }
+
+    /** 중간 저장 후보 정리 */
+    private void cleanupStoredCandidates(
+            Integer childId,
+            PostCallInterestCandidateWriter.StoreResult stored
+    ) {
+        if (stored == null || stored.storedCandidates().isEmpty()) {
+            return;
+        }
+        try {
+            writer.reject(childId, candidateIds(stored));
+        } catch (RuntimeException cleanupException) {
+            log.error(
+                    "event=post_call_interest_cleanup_failed childId={} errorType={}",
+                    childId,
+                    cleanupException.getClass().getSimpleName(),
+                    cleanupException
+            );
+        }
+    }
+
+    /** 분석 실패 상태 기록 */
+    private void recordFailure(Integer callRoomId, String errorCode) {
+        try {
+            analysisService.fail(callRoomId, errorCode)
+                    .filter(PostCallInterestAnalysisState::dismissed)
+                    .ifPresent(state -> analysisService.clear(callRoomId));
+        } catch (RuntimeException stateException) {
+            log.error(
+                    "event=post_call_interest_failure_state_unavailable callRoomId={} errorType={}",
+                    callRoomId,
+                    stateException.getClass().getSimpleName(),
+                    stateException
             );
         }
     }

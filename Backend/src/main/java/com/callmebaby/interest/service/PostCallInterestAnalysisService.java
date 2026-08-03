@@ -3,100 +3,103 @@ package com.callmebaby.interest.service;
 import java.time.Instant;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 
-import com.callmebaby.callroom.entity.CallRoom;
 import com.callmebaby.callroom.repository.CallRoomRepository;
 import com.callmebaby.common.exception.BusinessException;
 import com.callmebaby.common.exception.ErrorCode;
 import com.callmebaby.interest.dto.PostCallInterestAnalysisResponse;
 import com.callmebaby.interest.dto.PostCallInterestDecisionRequest;
-import com.callmebaby.interest.entity.ChildInterest;
-import com.callmebaby.interest.entity.ChildInterestId;
-import com.callmebaby.interest.entity.ChildInterestSource;
-import com.callmebaby.interest.entity.ChildInterestStatus;
-import com.callmebaby.interest.entity.PostCallInterestAnalysis;
-import com.callmebaby.interest.entity.PostCallInterestAnalysisCandidate;
-import com.callmebaby.interest.entity.PostCallInterestAnalysisStatus;
-import com.callmebaby.interest.entity.PostCallInterestCandidateDecision;
-import com.callmebaby.interest.repository.ChildInterestRepository;
-import com.callmebaby.interest.repository.PostCallInterestAnalysisCandidateRepository;
-import com.callmebaby.interest.repository.PostCallInterestAnalysisRepository;
 import com.callmebaby.parent.entity.Parent;
 import com.callmebaby.parent.repository.ParentRepository;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Propagation;
-import org.springframework.transaction.annotation.Transactional;
 
-/** 통화 후 관심사 분석 상태 관리 */
+/** 통화 후 관심사 분석 Redis 상태 관리 */
 @Service
 public class PostCallInterestAnalysisService {
-    private final PostCallInterestAnalysisRepository analysisRepository;
-    private final PostCallInterestAnalysisCandidateRepository candidateRepository;
-    private final ChildInterestRepository childInterestRepository;
+    private final PostCallInterestAnalysisStore analysisStore;
+    private final PostCallInterestCandidateWriter candidateWriter;
     private final CallRoomRepository callRoomRepository;
     private final ParentRepository parentRepository;
 
     /** 분석 상태 관리 구성 */
     public PostCallInterestAnalysisService(
-            PostCallInterestAnalysisRepository analysisRepository,
-            PostCallInterestAnalysisCandidateRepository candidateRepository,
-            ChildInterestRepository childInterestRepository,
+            PostCallInterestAnalysisStore analysisStore,
+            PostCallInterestCandidateWriter candidateWriter,
             CallRoomRepository callRoomRepository,
             ParentRepository parentRepository
     ) {
-        this.analysisRepository = analysisRepository;
-        this.candidateRepository = candidateRepository;
-        this.childInterestRepository = childInterestRepository;
+        this.analysisStore = analysisStore;
+        this.candidateWriter = candidateWriter;
         this.callRoomRepository = callRoomRepository;
         this.parentRepository = parentRepository;
     }
 
     /** 분석 작업 준비 */
-    @Transactional
-    public void prepare(Integer callRoomId) {
-        if (analysisRepository.findByCallRoom_Id(callRoomId).isPresent()) {
-            return;
-        }
-        CallRoom callRoom = callRoomRepository.findById(callRoomId)
-                .orElseThrow(() -> new BusinessException(ErrorCode.RESOURCE_NOT_FOUND));
-        analysisRepository.save(PostCallInterestAnalysis.pending(callRoom, Instant.now()));
+    public void prepare(Integer callRoomId, Integer childId) {
+        analysisStore.createIfAbsent(PostCallInterestAnalysisState.pending(
+                callRoomId,
+                childId,
+                Instant.now()
+        ));
     }
 
     /** 분석 작업 시작 */
-    @Transactional(propagation = Propagation.REQUIRES_NEW)
     public boolean start(Integer callRoomId) {
-        PostCallInterestAnalysis analysis = findForUpdate(callRoomId);
-        return analysis.start(Instant.now());
+        return analysisStore.updateIf(
+                callRoomId,
+                state -> state.status() == PostCallInterestAnalysisStatus.PENDING,
+                state -> state.start(Instant.now())
+        ).isPresent();
+    }
+
+    /** 분석 작업 성공 */
+    public PostCallInterestAnalysisState succeed(
+            Integer callRoomId,
+            List<PostCallInterestCandidateWriter.StoredCandidate> candidates
+    ) {
+        List<PostCallInterestAnalysisCandidateState> candidateStates = candidates.stream()
+                .map(candidate -> PostCallInterestAnalysisCandidateState.pending(
+                        candidate.interestId(),
+                        candidate.name(),
+                        candidate.category(),
+                        candidate.confidence()
+                ))
+                .toList();
+        return analysisStore.updateIf(
+                callRoomId,
+                state -> state.status() == PostCallInterestAnalysisStatus.RUNNING,
+                state -> state.succeed(candidateStates, Instant.now())
+        ).orElseThrow(() -> new BusinessException(ErrorCode.INVALID_REQUEST));
     }
 
     /** 분석 작업 실패 */
-    @Transactional(propagation = Propagation.REQUIRES_NEW)
-    public void fail(Integer callRoomId, String errorCode) {
-        analysisRepository.findByCallRoomIdForUpdate(callRoomId)
-                .ifPresent(analysis -> analysis.fail(errorCode, Instant.now()));
+    public Optional<PostCallInterestAnalysisState> fail(Integer callRoomId, String errorCode) {
+        return analysisStore.updateIf(
+                callRoomId,
+                state -> state.status() == PostCallInterestAnalysisStatus.PENDING
+                        || state.status() == PostCallInterestAnalysisStatus.RUNNING,
+                state -> state.fail(errorCode, Instant.now())
+        );
     }
 
     /** 분석 상태 조회 */
-    @Transactional(readOnly = true)
     public PostCallInterestAnalysisResponse get(Integer parentId, Integer callRoomId) {
         findActiveParent(parentId);
-        PostCallInterestAnalysis analysis = analysisRepository
-                .findByCallRoom_IdAndCallRoom_Child_Parent_Id(callRoomId, parentId)
-                .orElseThrow(() -> new BusinessException(ErrorCode.RESOURCE_NOT_FOUND));
-        return toResponse(analysis);
+        return PostCallInterestAnalysisResponse.from(findOwnedState(parentId, callRoomId));
     }
 
     /** 분석 후보 일괄 결정 */
-    @Transactional
     public PostCallInterestAnalysisResponse decide(
             Integer parentId,
             Integer callRoomId,
             PostCallInterestDecisionRequest request
     ) {
         findActiveParent(parentId);
-        PostCallInterestAnalysis analysis = findOwnedForUpdate(parentId, callRoomId);
-        if (analysis.getStatus() != PostCallInterestAnalysisStatus.SUCCEEDED || analysis.isDismissed()) {
+        PostCallInterestAnalysisState state = findOwnedState(parentId, callRoomId);
+        if (state.status() != PostCallInterestAnalysisStatus.SUCCEEDED
+                || state.dismissed() || state.reviewed()) {
             throw new BusinessException(ErrorCode.INVALID_REQUEST);
         }
 
@@ -104,111 +107,91 @@ public class PostCallInterestAnalysisService {
         if (selectedIds.size() != request.selectedInterestIds().size()) {
             throw new BusinessException(ErrorCode.INVALID_REQUEST);
         }
-
-        List<PostCallInterestAnalysisCandidate> candidates = findCandidates(analysis);
-        Set<Integer> candidateIds = candidates.stream()
-                .map(candidate -> candidate.getInterest().getId())
-                .collect(java.util.stream.Collectors.toSet());
+        Set<Integer> candidateIds = candidateIds(state);
         if (!candidateIds.containsAll(selectedIds)) {
             throw new BusinessException(ErrorCode.INVALID_REQUEST);
         }
 
-        Integer childId = analysis.getCallRoom().getChild().getId();
-        for (PostCallInterestAnalysisCandidate candidate : candidates) {
-            boolean approve = selectedIds.contains(candidate.getInterest().getId());
-            decideCandidate(childId, candidate, approve);
+        PostCallInterestAnalysisState decided = analysisStore.updateIf(
+                callRoomId,
+                current -> current.equals(state),
+                current -> current.decide(selectedIds)
+        ).orElseThrow(() -> new BusinessException(ErrorCode.INVALID_REQUEST));
+        try {
+            candidateWriter.decide(state.childId(), candidateIds, selectedIds);
+            analysisStore.delete(callRoomId);
+            return PostCallInterestAnalysisResponse.from(decided);
+        } catch (RuntimeException exception) {
+            restoreDecisionState(callRoomId, state, decided, exception);
+            throw exception;
         }
-        analysis.review(Instant.now());
-        return PostCallInterestAnalysisResponse.of(analysis, candidates);
     }
 
     /** 분석 화면 종료 */
-    @Transactional
     public PostCallInterestAnalysisResponse dismiss(Integer parentId, Integer callRoomId) {
         findActiveParent(parentId);
-        PostCallInterestAnalysis analysis = findOwnedForUpdate(parentId, callRoomId);
-        if (analysis.isReviewed()) {
-            return toResponse(analysis);
-        }
+        findOwnedState(parentId, callRoomId);
+        PostCallInterestAnalysisState dismissed = analysisStore.updateIf(
+                callRoomId,
+                state -> !state.reviewed(),
+                PostCallInterestAnalysisState::dismiss
+        ).orElseGet(() -> analysisStore.find(callRoomId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.RESOURCE_NOT_FOUND)));
 
-        analysis.dismiss(Instant.now());
-        List<PostCallInterestAnalysisCandidate> candidates = findCandidates(analysis);
-        if (analysis.getStatus() == PostCallInterestAnalysisStatus.SUCCEEDED) {
-            Integer childId = analysis.getCallRoom().getChild().getId();
-            for (PostCallInterestAnalysisCandidate candidate : candidates) {
-                decideCandidate(childId, candidate, false);
-            }
-            analysis.review(Instant.now());
-        } else if (analysis.getStatus() == PostCallInterestAnalysisStatus.FAILED) {
-            analysis.review(Instant.now());
+        if (dismissed.dismissed()
+                && dismissed.status() == PostCallInterestAnalysisStatus.SUCCEEDED) {
+            candidateWriter.reject(dismissed.childId(), candidateIds(dismissed));
+            analysisStore.delete(callRoomId);
+        } else if (dismissed.dismissed()
+                && dismissed.status() == PostCallInterestAnalysisStatus.FAILED) {
+            analysisStore.delete(callRoomId);
         }
-        return PostCallInterestAnalysisResponse.of(analysis, candidates);
+        return PostCallInterestAnalysisResponse.from(dismissed);
     }
 
-    /** 개별 후보 결정 */
-    private void decideCandidate(
-            Integer childId,
-            PostCallInterestAnalysisCandidate candidate,
-            boolean approve
+    /** 분석 상태 삭제 */
+    public void clear(Integer callRoomId) {
+        analysisStore.delete(callRoomId);
+    }
+
+    /** 부모 소유 분석 상태 조회 */
+    private PostCallInterestAnalysisState findOwnedState(Integer parentId, Integer callRoomId) {
+        PostCallInterestAnalysisState state = analysisStore.find(callRoomId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.RESOURCE_NOT_FOUND));
+        boolean owned = callRoomRepository.existsByIdAndChild_IdAndChild_Parent_Id(
+                callRoomId,
+                state.childId(),
+                parentId
+        );
+        if (!owned) {
+            throw new BusinessException(ErrorCode.RESOURCE_NOT_FOUND);
+        }
+        return state;
+    }
+
+    /** 분석 후보 ID 조회 */
+    private Set<Integer> candidateIds(PostCallInterestAnalysisState state) {
+        return state.candidates().stream()
+                .map(PostCallInterestAnalysisCandidateState::interestId)
+                .collect(java.util.stream.Collectors.toSet());
+    }
+
+    /** 후보 결정 실패 상태 복구 */
+    private void restoreDecisionState(
+            Integer callRoomId,
+            PostCallInterestAnalysisState original,
+            PostCallInterestAnalysisState decided,
+            RuntimeException originalException
     ) {
-        PostCallInterestCandidateDecision expectedDecision = approve
-                ? PostCallInterestCandidateDecision.APPROVED
-                : PostCallInterestCandidateDecision.REJECTED;
-        if (candidate.getDecision() != null) {
-            if (candidate.getDecision() != expectedDecision) {
-                throw new BusinessException(ErrorCode.INVALID_REQUEST);
-            }
-            return;
+        try {
+            analysisStore.updateIf(
+                    callRoomId,
+                    state -> state.equals(decided),
+                    state -> original
+            );
+        } catch (RuntimeException restoreException) {
+            originalException.addSuppressed(restoreException);
         }
-
-        Integer interestId = candidate.getInterest().getId();
-        ChildInterest childInterest = childInterestRepository
-                .findById(new ChildInterestId(childId, interestId))
-                .filter(item -> item.getSource() == ChildInterestSource.AI)
-                .orElseThrow(() -> new BusinessException(ErrorCode.RESOURCE_NOT_FOUND));
-        ChildInterestStatus expectedStatus = approve
-                ? ChildInterestStatus.ACTIVE
-                : ChildInterestStatus.REJECTED;
-        if (childInterest.getStatus() == ChildInterestStatus.PENDING) {
-            if (approve) {
-                childInterest.approve();
-                candidate.approve();
-            } else {
-                childInterest.reject();
-                candidate.reject();
-            }
-            return;
-        }
-        if (childInterest.getStatus() != expectedStatus) {
-            throw new BusinessException(ErrorCode.INVALID_REQUEST);
-        }
-        if (approve) {
-            candidate.approve();
-        } else {
-            candidate.reject();
-        }
-    }
-
-    /** 분석 응답 생성 */
-    private PostCallInterestAnalysisResponse toResponse(PostCallInterestAnalysis analysis) {
-        return PostCallInterestAnalysisResponse.of(analysis, findCandidates(analysis));
-    }
-
-    /** 분석 후보 조회 */
-    private List<PostCallInterestAnalysisCandidate> findCandidates(PostCallInterestAnalysis analysis) {
-        return candidateRepository.findAllByAnalysis_IdOrderByInterest_IdAsc(analysis.getId());
-    }
-
-    /** 분석 작업 잠금 조회 */
-    private PostCallInterestAnalysis findForUpdate(Integer callRoomId) {
-        return analysisRepository.findByCallRoomIdForUpdate(callRoomId)
-                .orElseThrow(() -> new BusinessException(ErrorCode.RESOURCE_NOT_FOUND));
-    }
-
-    /** 부모 소유 분석 잠금 조회 */
-    private PostCallInterestAnalysis findOwnedForUpdate(Integer parentId, Integer callRoomId) {
-        return analysisRepository.findOwnedByCallRoomIdForUpdate(callRoomId, parentId)
-                .orElseThrow(() -> new BusinessException(ErrorCode.RESOURCE_NOT_FOUND));
     }
 
     /** 활성 부모 조회 */

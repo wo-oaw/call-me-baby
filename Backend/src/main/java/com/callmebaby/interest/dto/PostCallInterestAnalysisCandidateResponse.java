@@ -2,7 +2,7 @@ package com.callmebaby.interest.dto;
 
 import java.math.BigDecimal;
 
-import com.callmebaby.interest.entity.PostCallInterestAnalysisCandidate;
+import com.callmebaby.interest.service.PostCallInterestAnalysisCandidateState;
 
 /** 통화 후 관심사 분석 후보 응답 */
 public record PostCallInterestAnalysisCandidateResponse(
@@ -14,14 +14,14 @@ public record PostCallInterestAnalysisCandidateResponse(
 ) {
     /** 후보 응답 변환 */
     public static PostCallInterestAnalysisCandidateResponse from(
-            PostCallInterestAnalysisCandidate candidate
+            PostCallInterestAnalysisCandidateState candidate
     ) {
         return new PostCallInterestAnalysisCandidateResponse(
-                candidate.getInterest().getId(),
-                candidate.getInterest().getName(),
-                candidate.getInterest().getCategory(),
-                candidate.getConfidence(),
-                candidate.getDecision() == null ? null : candidate.getDecision().name()
+                candidate.interestId(),
+                candidate.name(),
+                candidate.category(),
+                candidate.confidence(),
+                candidate.decision() == null ? null : candidate.decision().name()
         );
     }
 }
