@@ -43,7 +43,6 @@ function isCallTooShortError(error: unknown): error is DiaryApiError {
     error.code === "CALL_TOO_SHORT"
   );
 }
-
 // 통화 후 메모와 관심사 처리
 export function PostCallFlow({
   callRoomId,
