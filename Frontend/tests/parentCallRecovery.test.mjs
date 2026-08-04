@@ -179,6 +179,47 @@ test("token recovery uses the existing Spring access-token refresh and retries",
   ]);
 });
 
+test("final Spring refresh failure is exposed as auth expiry", async () => {
+  let tokenRequestCount = 0;
+  let refreshRequestCount = 0;
+
+  globalThis.fetch = async (url) => {
+    const path = String(url);
+    if (path.endsWith("/api/auth/refresh")) {
+      refreshRequestCount += 1;
+      return new Response(
+        JSON.stringify({
+          success: false,
+          data: null,
+          error: { code: "INVALID_REFRESH_TOKEN", message: "expired" },
+        }),
+        { status: 401, headers: { "Content-Type": "application/json" } },
+      );
+    }
+    if (path.endsWith("/api/call-rooms/390/livekit-token")) {
+      tokenRequestCount += 1;
+      return new Response(
+        JSON.stringify({
+          success: false,
+          data: null,
+          error: { code: "UNAUTHORIZED", message: "expired" },
+        }),
+        { status: 401, headers: { "Content-Type": "application/json" } },
+      );
+    }
+    throw new Error(`Unexpected request: ${path}`);
+  };
+
+  await assert.rejects(reissueParentLiveKitToken(390), (error) => {
+    assert.equal(error.status, 401);
+    assert.equal(error.code, "AUTH_REFRESH_FAILED");
+    assert.equal(classifyParentCallRecoveryFailure(error), "AUTH_REFRESH_FAILED");
+    return true;
+  });
+  assert.equal(tokenRequestCount, 1);
+  assert.equal(refreshRequestCount, 1);
+});
+
 test("only the backend terminal status is classified as an ended room", () => {
   assert.equal(
     classifyParentCallRecoveryFailure({

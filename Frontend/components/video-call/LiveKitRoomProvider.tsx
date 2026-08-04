@@ -1,10 +1,12 @@
 import {
   LiveKitRoom,
   RoomAudioRenderer,
+  useRoomContext,
 } from "@livekit/components-react";
-import { useCallback, useEffect, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, type ReactNode } from "react";
 import type { DisconnectReason } from "livekit-client";
 import type { CallRole } from "../../api/callRooms";
+import { bindCallConnectionEvents } from "./callConnectionEvents";
 import "../../styles/livekit-call.css";
 
 type LiveKitRoomProviderProps = {
@@ -15,10 +17,39 @@ type LiveKitRoomProviderProps = {
   livekitUrl: string;
   livekitToken: string;
   children: ReactNode;
+  onConnecting?: () => void;
   onConnected?: () => void;
   onDisconnected?: (reason?: DisconnectReason) => void;
   onError?: (error: Error) => void;
+  onReconnected?: () => void;
+  onReconnecting?: () => void;
 };
+
+function CallConnectionEventBridge({
+  onReconnected,
+  onReconnecting,
+}: Pick<
+  LiveKitRoomProviderProps,
+  "onReconnected" | "onReconnecting"
+>) {
+  const room = useRoomContext();
+  const callbacksRef = useRef({ onReconnected, onReconnecting });
+
+  useEffect(() => {
+    callbacksRef.current = { onReconnected, onReconnecting };
+  }, [onReconnected, onReconnecting]);
+
+  useEffect(
+    () =>
+      bindCallConnectionEvents(room, {
+        onReconnected: () => callbacksRef.current.onReconnected?.(),
+        onReconnecting: () => callbacksRef.current.onReconnecting?.(),
+      }),
+    [room],
+  );
+
+  return null;
+}
 
 export function LiveKitRoomProvider({
   callRoomId,
@@ -28,10 +59,19 @@ export function LiveKitRoomProvider({
   livekitUrl,
   livekitToken,
   children,
+  onConnecting,
   onConnected,
   onDisconnected,
   onError,
+  onReconnected,
+  onReconnecting,
 }: LiveKitRoomProviderProps) {
+  const onConnectingRef = useRef(onConnecting);
+
+  useEffect(() => {
+    onConnectingRef.current = onConnecting;
+  }, [onConnecting]);
+
   useEffect(() => {
     console.info("[CallFlow] LiveKit provider rendered", {
       callRoomId,
@@ -49,7 +89,8 @@ export function LiveKitRoomProvider({
       livekitUrl,
       callRoomId,
     });
-  }, [callRoomId, connect, livekitUrl]);
+    onConnectingRef.current?.();
+  }, [callRoomId, connect, livekitToken, livekitUrl]);
 
   const handleConnected = useCallback(() => {
     console.info("[CallFlow] LiveKit connection succeeded", {
@@ -86,6 +127,10 @@ export function LiveKitRoomProvider({
         token={livekitToken}
         video
       >
+        <CallConnectionEventBridge
+          onReconnected={onReconnected}
+          onReconnecting={onReconnecting}
+        />
         <RoomAudioRenderer />
         {children}
       </LiveKitRoom>
