@@ -934,18 +934,6 @@
   transform: translateY(-2px);
 }
 
-.diary-detail-download {
-  border: 1px solid rgba(124, 151, 102, .24);
-  background: #91aa7e;
-  color: #fff;
-  box-shadow: 0 8px 18px rgba(92, 121, 70, .14);
-}
-
-.diary-detail-download:hover:not(:disabled) {
-  background: #7f9b6b;
-  transform: translateY(-2px);
-}
-
 .diary-detail-delete {
   border: 1px solid rgb(238 112 105 / 22%);
   background: #ee7069;
@@ -1040,17 +1028,56 @@
   font-size: clamp(16px, 1.3vw, 20px);
 }
 
-.diary-drawing-baby {
-  width: min(88%, 410px);
-  height: auto;
-  display: block;
+.diary-drawing-download {
+  width: 42px;
+  height: 42px;
+  display: grid;
+  place-items: center;
   position: absolute;
-  left: 50%;
-  bottom: -18px;
+  top: 30px;
+  right: 30px;
   z-index: 4;
-  pointer-events: none;
-  filter: drop-shadow(0 10px 12px rgba(92, 70, 40, .13));
-  transform: translateX(-50%);
+  border: 1px solid rgba(128, 102, 74, .16);
+  border-radius: 50%;
+  background: rgba(255, 255, 255, .94);
+  color: #80664a;
+  box-shadow: 0 6px 16px rgba(70, 60, 48, .16);
+  backdrop-filter: blur(6px);
+  transition: background-color .18s ease, box-shadow .18s ease, transform .18s ease;
+}
+
+.diary-drawing-download svg {
+  width: 21px;
+  height: 21px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2;
+}
+
+.diary-drawing-download:hover:not(:disabled) {
+  background: #fff3c4;
+  box-shadow: 0 8px 18px rgba(106, 80, 52, .2);
+  transform: translateY(-2px);
+}
+
+.diary-drawing-download:disabled {
+  cursor: default;
+  opacity: .48;
+}
+
+.diary-drawing-download-feedback {
+  margin-top: 7px;
+  color: #6a865f;
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 1.45;
+  text-align: right;
+}
+
+.diary-drawing-download-feedback.is-error {
+  color: #c4514b;
 }
 
 .diary-detail-writing {
@@ -1641,10 +1668,6 @@
     justify-self: center;
   }
 
-  .diary-drawing-baby {
-    width: min(86%, 380px);
-  }
-
   .diary-memo-index {
     width: 72px;
     height: 52px;
@@ -1769,10 +1792,6 @@
   .diary-memo-paper {
     height: 300px;
     min-height: 0;
-  }
-
-  .diary-drawing-baby {
-    display: none;
   }
 
   .diary-memo-index {
