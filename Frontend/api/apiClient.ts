@@ -145,7 +145,6 @@ export async function requestApiResponse(
 
   let response = await send();
   if (requiresAuth && response.status === 401) {
-    let refreshFailed = false;
     try {
       // Another request (or the proactive timer) may have refreshed the
       // token while this request was in flight. Reuse it before rotating the
@@ -162,10 +161,14 @@ export async function requestApiResponse(
       // Keep protected-route state in sync with the storage token. Otherwise
       // every follow-up request surfaces the backend's authentication message.
       expireAuthSession();
-      refreshFailed = true;
+      throw new ApiClientError(
+        "로그인 정보가 만료되었습니다.",
+        401,
+        "AUTH_REFRESH_FAILED",
+      );
     }
 
-    if (!refreshFailed && response.status === 401) {
+    if (response.status === 401) {
       expireAuthSession();
     }
   }

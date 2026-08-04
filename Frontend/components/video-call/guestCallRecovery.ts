@@ -1,4 +1,4 @@
-import { ConnectionError } from "livekit-client";
+import { isRecoverableLiveKitConnectionError } from "./callConnectionState";
 
 export const GUEST_RECONNECT_MAX_ATTEMPTS = 3;
 export const GUEST_RECONNECT_DELAYS_MS = [0, 1_000, 3_000] as const;
@@ -48,10 +48,5 @@ export function guestCallRecoveryMessage(failure: GuestCallRecoveryFailure) {
 }
 
 export function isRecoverableGuestLiveKitError(error: Error) {
-  return (
-    error instanceof ConnectionError ||
-    /token.*expired|expired.*token|invalid.*token|unauthorized/i.test(
-      error.message,
-    )
-  );
+  return isRecoverableLiveKitConnectionError(error);
 }

@@ -2,6 +2,8 @@ import { useRoomContext } from "@livekit/components-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { RoomEvent, type DisconnectReason } from "livekit-client";
 import type { GuestCallSession } from "../api/callRooms";
+import { CallConnectionOverlay } from "../components/video-call/CallConnectionOverlay";
+import type { CallConnectionState } from "../components/video-call/callConnectionState";
 import { LiveKitRoomProvider } from "../components/video-call/LiveKitRoomProvider";
 import {
   CALL_LIFECYCLE_DATA_TOPIC,
@@ -14,13 +16,18 @@ type ChildCallPageProps = {
   childName: string;
   childProfileImage?: string | null;
   connect?: boolean;
+  connectionState: CallConnectionState;
   parentName?: string;
-  recoveryError?: string | null;
   onBeforeEnd?: () => Promise<void>;
   onConnected?: () => void;
+  onConnecting?: () => void;
   onConnectionError?: (error: Error) => void;
   onDisconnected?: (reason?: DisconnectReason) => void;
   onEnd: () => void;
+  onHome?: () => void;
+  onRecheckInvite?: () => void;
+  onReconnected?: () => void;
+  onReconnecting?: () => void;
   onRetry?: () => void;
 };
 
@@ -29,13 +36,18 @@ export function ChildCallPage({
   childName,
   childProfileImage = null,
   connect = true,
+  connectionState,
   parentName,
-  recoveryError = null,
   onBeforeEnd,
   onConnected,
+  onConnecting,
   onConnectionError,
   onDisconnected,
   onEnd,
+  onHome,
+  onRecheckInvite,
+  onReconnected,
+  onReconnecting,
   onRetry,
 }: ChildCallPageProps) {
   const [error, setError] = useState<string | null>(null);
@@ -61,11 +73,11 @@ export function ChildCallPage({
           setError(null);
           onConnected?.();
         }}
+        onConnecting={onConnecting}
         onDisconnected={onDisconnected}
-        onError={(livekitError) => {
-          setError(livekitError.message);
-          onConnectionError?.(livekitError);
-        }}
+        onError={onConnectionError}
+        onReconnected={onReconnected}
+        onReconnecting={onReconnecting}
         role="CHILD"
       >
         <ChildCallExperience
@@ -77,14 +89,18 @@ export function ChildCallPage({
           parentName={parentName}
         />
       </LiveKitRoomProvider>
-      {(recoveryError || error) && (
+      {error && (
         <p className="role-call-toast" role="status">
-          {recoveryError ?? error}
-          {recoveryError && onRetry && (
-            <button onClick={onRetry} type="button">다시 연결</button>
-          )}
+          {error}
         </p>
       )}
+      <CallConnectionOverlay
+        homeLabel="탭 닫기"
+        onHome={onHome}
+        onRecheckInvite={onRecheckInvite}
+        onRetry={onRetry}
+        state={connectionState}
+      />
     </>
   );
 }
@@ -100,10 +116,15 @@ function ChildCallExperience({
   ChildCallPageProps,
   | "session"
   | "connect"
-  | "recoveryError"
+  | "connectionState"
   | "onConnected"
+  | "onConnecting"
   | "onConnectionError"
   | "onDisconnected"
+  | "onHome"
+  | "onRecheckInvite"
+  | "onReconnected"
+  | "onReconnecting"
   | "onRetry"
 > & {
   onError: (error: Error) => void;
