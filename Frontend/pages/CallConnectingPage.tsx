@@ -1,10 +1,12 @@
 import { useRemoteParticipants } from "@livekit/components-react";
-import { useEffect, useState } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import {
   CallRoomApiError,
   clearCallSessionStorage,
+  discardParentCallSession,
   endCallRoom,
+  isCallRoomSessionExpired,
   readParentCallSession,
   replaceActiveCallRoom,
   saveParentCallSession,
@@ -25,39 +27,92 @@ import { FIGMA_ASSETS } from "../constants/figmaAssets";
 import { ROUTES } from "../constants/routes";
 import { ParentVideoCallExperience } from "./ParentVideoCallPage";
 
-type ParentCallLocationState = {
-  session?: CallRoomSession;
-  childName?: string;
-  childProfileImage?: string | null;
-};
-
 type CallData = {
   session: CallRoomSession;
   childName: string;
   childProfileImage: string | null;
 };
 
+function isExpiredLiveKitTokenError(error: Error) {
+  return /token.*expired|expired.*token|invalid claims.*expired/i.test(
+    error.message,
+  );
+}
+
 export function CallConnectingPage() {
-  const location = useLocation();
   const navigate = useNavigate();
   const [error, setError] = useState<string | null>(null);
   const [childJoined, setChildJoined] = useState(false);
+  const [connectEnabled, setConnectEnabled] = useState(true);
   const [callData, setCallData] = useState<CallData | null>(() => {
-    const state = location.state as ParentCallLocationState | null;
-    if (state?.session && state.childName) {
-      return {
-        session: state.session,
-        childName: state.childName,
-        childProfileImage: state.childProfileImage ?? null,
-      };
+    const storedCallData = readParentCallSession();
+    if (
+      !storedCallData ||
+      isCallRoomSessionExpired(storedCallData.session)
+    ) {
+      discardParentCallSession(storedCallData?.session.callRoomId);
+      return null;
     }
 
-    return readParentCallSession();
+    return storedCallData;
   });
 
   useEffect(() => {
     if (!callData) navigate(ROUTES.call, { replace: true });
   }, [callData, navigate]);
+
+  useEffect(() => {
+    if (!callData) return;
+
+    const callRoomId = callData.session.callRoomId;
+    const validateRestoredSession = () => {
+      const storedCallData = readParentCallSession();
+      if (
+        !storedCallData ||
+        storedCallData.session.callRoomId !== callRoomId ||
+        isCallRoomSessionExpired(storedCallData.session)
+      ) {
+        discardParentCallSession(callRoomId);
+        setConnectEnabled(false);
+        navigate(ROUTES.call, { replace: true });
+      }
+    };
+    const discardSessionForHistoryNavigation = () => {
+      discardParentCallSession(callRoomId);
+      setConnectEnabled(false);
+      if (window.location.pathname === ROUTES.callConnecting) {
+        navigate(ROUTES.call, { replace: true });
+      }
+    };
+    const discardSessionForPageHide = () => {
+      discardParentCallSession(callRoomId);
+    };
+
+    window.addEventListener("pagehide", discardSessionForPageHide);
+    window.addEventListener("pageshow", validateRestoredSession);
+    window.addEventListener("popstate", discardSessionForHistoryNavigation);
+
+    return () => {
+      window.removeEventListener("pagehide", discardSessionForPageHide);
+      window.removeEventListener("pageshow", validateRestoredSession);
+      window.removeEventListener("popstate", discardSessionForHistoryNavigation);
+      if (window.location.pathname !== ROUTES.callConnecting) {
+        discardParentCallSession(callRoomId);
+      }
+    };
+  }, [callData, navigate]);
+
+  const handleLiveKitError = useCallback(
+    (livekitError: Error) => {
+      if (isExpiredLiveKitTokenError(livekitError)) {
+        discardParentCallSession(callData?.session.callRoomId);
+        setConnectEnabled(false);
+        setChildJoined(false);
+      }
+      setError(livekitError.message);
+    },
+    [callData?.session.callRoomId],
+  );
 
   if (!callData) return null;
 
@@ -109,11 +164,13 @@ export function CallConnectingPage() {
 
   const regenerateInvite = async () => {
     setError(null);
+    setConnectEnabled(false);
     const session = await replaceActiveCallRoom(callData.session.childId);
     const nextCallData = { ...callData, session };
     saveParentCallSession(nextCallData);
     setChildJoined(false);
     setCallData(nextCallData);
+    setConnectEnabled(true);
     return session.inviteUrl;
   };
 
@@ -121,9 +178,10 @@ export function CallConnectingPage() {
     <LiveKitRoomProvider
       key={callData.session.callRoomId}
       className={`call-connecting-root${childJoined ? " is-call-active" : ""}`}
+      connect={connectEnabled}
       livekitToken={callData.session.livekitToken}
       livekitUrl={callData.session.livekitUrl}
-      onError={(livekitError) => setError(livekitError.message)}
+      onError={handleLiveKitError}
       role="PARENT"
     >
       <CallConnectingExperience
@@ -170,6 +228,7 @@ function CallConnectingExperience({
   );
   const [inviteLink, setInviteLink] = useState(callData.session.inviteUrl);
   const [isRegenerating, setIsRegenerating] = useState(false);
+  const regenerateInFlightRef = useRef(false);
   const [regenerateStatus, setRegenerateStatus] = useState<
     "idle" | "done" | "error"
   >("idle");
@@ -190,8 +249,9 @@ function CallConnectingExperience({
   };
 
   const regenerateInviteLink = async () => {
-    if (isRegenerating) return;
+    if (regenerateInFlightRef.current) return;
 
+    regenerateInFlightRef.current = true;
     setIsRegenerating(true);
     setRegenerateStatus("idle");
     try {
@@ -207,6 +267,7 @@ function CallConnectingExperience({
           : new Error("링크를 재생성하지 못했어요."),
       );
     } finally {
+      regenerateInFlightRef.current = false;
       setIsRegenerating(false);
     }
   };

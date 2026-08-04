@@ -298,6 +298,7 @@ function parsePostCallInterestAnalysis(value: unknown): PostCallInterestAnalysis
 export const GUEST_SESSION_TOKEN_STORAGE_KEY = "callmebaby.guest-session-token";
 export const PARENT_CALL_SESSION_STORAGE_KEY = "callmebaby.parent-call-session";
 const ACTIVE_PARENT_CALL_STORAGE_KEY = "callmebaby.active-parent-call";
+const CALL_SESSION_EXPIRY_SKEW_MS = 5_000;
 
 type ActiveParentCall = {
   callRoomId: number;
@@ -522,19 +523,80 @@ export function saveParentCallSession(value: {
   }
 }
 
-export function readParentCallSession() {
+function readLiveKitTokenExpiresAt(livekitToken: string) {
   try {
-    const stored = sessionStorage.getItem(PARENT_CALL_SESSION_STORAGE_KEY);
-    return stored
-      ? (JSON.parse(stored) as {
-          session: CallRoomSession;
-          childName: string;
-          childProfileImage: string | null;
-        })
-      : null;
+    const payload = livekitToken.split(".")[1];
+    if (!payload) return null;
+
+    const normalizedPayload = payload.replace(/-/g, "+").replace(/_/g, "/");
+    const paddedPayload = normalizedPayload.padEnd(
+      normalizedPayload.length + ((4 - (normalizedPayload.length % 4)) % 4),
+      "=",
+    );
+    const parsed = JSON.parse(atob(paddedPayload)) as unknown;
+    if (!isRecord(parsed) || typeof parsed.exp !== "number") return null;
+
+    return parsed.exp * 1_000;
   } catch {
     return null;
   }
+}
+
+export function isCallRoomSessionExpired(
+  session: CallRoomSession,
+  now = Date.now(),
+) {
+  const sessionExpiresAt = Date.parse(session.expiresAt);
+  const tokenExpiresAt = readLiveKitTokenExpiresAt(session.livekitToken);
+  const expirations = [sessionExpiresAt, tokenExpiresAt].filter(
+    (value): value is number => value !== null && Number.isFinite(value),
+  );
+
+  return (
+    expirations.length === 0 ||
+    Math.min(...expirations) <= now + CALL_SESSION_EXPIRY_SKEW_MS
+  );
+}
+
+export function readParentCallSession() {
+  try {
+    const stored = sessionStorage.getItem(PARENT_CALL_SESSION_STORAGE_KEY);
+    if (!stored) return null;
+
+    const parsed = JSON.parse(stored) as unknown;
+    if (
+      !isRecord(parsed) ||
+      !isRecord(parsed.session) ||
+      typeof parsed.childName !== "string" ||
+      (parsed.childProfileImage !== null &&
+        typeof parsed.childProfileImage !== "string")
+    ) {
+      return null;
+    }
+
+    return {
+      session: parseCallRoomSession(parsed.session),
+      childName: parsed.childName,
+      childProfileImage: parsed.childProfileImage,
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function discardParentCallSession(callRoomId?: number) {
+  const storedSession = readParentCallSession();
+  if (
+    callRoomId !== undefined &&
+    storedSession &&
+    storedSession.session.callRoomId !== callRoomId
+  ) {
+    return;
+  }
+
+  // Keep ACTIVE_PARENT_CALL_STORAGE_KEY so replaceActiveCallRoom() can still
+  // end the abandoned backend room before creating the next one.
+  sessionStorage.removeItem(PARENT_CALL_SESSION_STORAGE_KEY);
 }
 
 export function clearCallSessionStorage() {
