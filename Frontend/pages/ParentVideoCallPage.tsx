@@ -3,7 +3,6 @@ import {
   useLocalParticipant,
   useRemoteParticipants,
   useRoomContext,
-  useTrackToggle,
 } from "@livekit/components-react";
 import {
   useCallback,
@@ -17,7 +16,6 @@ import { useNavigate } from "react-router-dom";
 import {
   ConnectionState,
   RoomEvent,
-  Track,
 } from "livekit-client";
 import {
   CallRoomApiError,
@@ -53,6 +51,10 @@ import {
   useCameraToggle,
   type CameraTransition,
 } from "../components/video-call/useCameraToggle";
+import {
+  useMicrophoneToggle,
+  useRemoteMicrophoneEnabled,
+} from "../components/video-call/useMicrophoneToggle";
 import {
   isConnectionAvailable,
   resolveConnectionStatus,
@@ -254,7 +256,7 @@ export function ParentVideoCallExperience({
 }: ParentVideoCallExperienceProps) {
   const navigate = useNavigate();
   const room = useRoomContext();
-  const microphone = useTrackToggle({ source: Track.Source.Microphone });
+  const microphone = useMicrophoneToggle();
   const camera = useCameraToggle();
   const { localParticipant } = useLocalParticipant();
   const remoteParticipants = useRemoteParticipants();
@@ -304,8 +306,9 @@ export function ParentVideoCallExperience({
   const remoteTileRef = useRef<HTMLDivElement | null>(null);
   const isMicEnabled = microphone.enabled;
   const isCameraEnabled = camera.enabled;
-  const remoteMicrophoneOn =
-    remoteParticipants[0]?.isMicrophoneEnabled ?? false;
+  const remoteMicrophoneOn = useRemoteMicrophoneEnabled(
+    remoteParticipants[0]?.identity,
+  );
   const remoteCameraEnabled =
     remoteParticipants[0]?.isCameraEnabled ?? true;
   const {
@@ -871,9 +874,10 @@ export function ParentVideoCallExperience({
         return;
       }
 
-      const wasEnabled = microphone.enabled;
-      await microphone.toggle();
-      setAnnouncement(`${label}가 ${wasEnabled ? "꺼졌어요" : "켜졌어요"}.`);
+      const actualEnabled = await microphone.toggle();
+      if (actualEnabled !== null) {
+        setAnnouncement(`${label}가 ${actualEnabled ? "켜졌어요" : "꺼졌어요"}.`);
+      }
     } catch (error) {
       const mediaError =
         error instanceof Error ? error : new Error(`${label} 상태를 바꾸지 못했어요.`);
@@ -1051,6 +1055,7 @@ export function ParentVideoCallExperience({
         <div className="parent-call-toolbar-group is-device-group">
           <CallControlButton
             active={isMicEnabled}
+            ariaDisabled={microphone.pending}
             controlClassName="is-microphone-control"
             icon={microphoneIcon}
             iconClassName="is-microphone-icon"
