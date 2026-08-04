@@ -375,11 +375,45 @@ pipeline {
                 }
             }
             post {
-                failure {
+                unsuccessful {
                     withCredentials([sshUserPrivateKey(credentialsId: env.EC2_SSH_CREDENTIALS_ID, keyFileVariable: 'SSH_KEY', usernameVariable: 'SSH_USER')]) {
-                        sh '''
-                            ssh -i "$SSH_KEY" -o StrictHostKeyChecking=no "$SSH_USER@$EC2_HOST" "docker compose -f '$DEPLOY_DIR/compose.yml' --env-file '$DEPLOY_DIR/.env' ps && docker compose -f '$DEPLOY_DIR/compose.yml' --env-file '$DEPLOY_DIR/.env' logs backend interest-ai diary-ai --tail=100"
-                        '''
+                        // 진단 수집 시간 제한
+                        timeout(time: 2, unit: 'MINUTES') {
+                            sh '''
+                                # 백엔드 배포 실패 진단 수집
+                                ssh -i "$SSH_KEY" -o StrictHostKeyChecking=no "$SSH_USER@$EC2_HOST" "
+                                    cd '$DEPLOY_DIR'
+
+                                    echo '=== container status ==='
+                                    docker compose --env-file '.env' -f 'compose.yml' ps -a || true
+
+                                    echo '=== container exit state ==='
+                                    docker inspect \
+                                        callmebaby-backend \
+                                        callmebaby-redis \
+                                        callmebaby-interest-ai \
+                                        callmebaby-diary-ai \
+                                        --format 'name={{.Name}} status={{.State.Status}} exitCode={{.State.ExitCode}} oomKilled={{.State.OOMKilled}} restartCount={{.RestartCount}} error={{.State.Error}}' \
+                                        || true
+
+                                    echo '=== container resource usage ==='
+                                    docker stats --no-stream \
+                                        callmebaby-backend \
+                                        callmebaby-redis \
+                                        callmebaby-interest-ai \
+                                        callmebaby-diary-ai \
+                                        || true
+
+                                    echo '=== recent container logs ==='
+                                    docker compose --env-file '.env' -f 'compose.yml' logs \
+                                        --no-color \
+                                        --timestamps \
+                                        --tail=200 \
+                                        backend redis interest-ai diary-ai \
+                                        || true
+                                "
+                            '''
+                        }
                     }
                 }
             }
