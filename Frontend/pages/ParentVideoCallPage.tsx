@@ -18,7 +18,6 @@ import {
   RoomEvent,
 } from "livekit-client";
 import {
-  CallRoomApiError,
   type CallRole,
   type CallRoomSession,
   type DrawingSaveResult,
@@ -104,10 +103,6 @@ type CallProfileMessage = {
 
 function isCallMode(value: unknown): value is CallMode {
   return value === "call" || value === "drawing" || value === "stickers";
-}
-
-function isUnauthorizedCallError(error: unknown) {
-  return error instanceof CallRoomApiError && error.status === 401;
 }
 
 function isNewerModeVersion(
@@ -290,6 +285,7 @@ export function ParentVideoCallExperience({
   const [endCallPending, setEndCallPending] = useState(false);
   const [endingCall, setEndingCall] = useState(false);
   const [postCallOpen, setPostCallOpen] = useState(false);
+  const [finalSaveRetryNeeded, setFinalSaveRetryNeeded] = useState(false);
   const [savedDrawing, setSavedDrawing] = useState<DrawingSaveResult | null>(
     null,
   );
@@ -763,29 +759,31 @@ export function ParentVideoCallExperience({
     if (!isParentViewer || callFinishStartedRef.current) return;
 
     callFinishStartedRef.current = true;
+    setFinalSaveRetryNeeded(false);
     const pendingDrawingSave = drawingBoardRef.current?.saveIfNeeded();
     setEndCallPending(false);
     setEndingCall(true);
 
     void (async () => {
       try {
-        try {
-          await pendingDrawingSave;
-        } catch (saveError) {
-          if (!isUnauthorizedCallError(saveError)) throw saveError;
-        }
+        await pendingDrawingSave;
         await onBeforeEnd?.();
+        await room.disconnect().catch(() => {
+          // 원격 참가자가 먼저 나간 경우 이미 연결이 닫혀 있을 수 있습니다.
+        });
+        setPostCallOpen(true);
       } catch (error) {
         const endError =
           error instanceof Error
             ? error
             : new Error("종료된 통화 정보를 정리하지 못했어요.");
         onError?.(endError);
-      } finally {
-        await room.disconnect().catch(() => {
-          // 원격 참가자가 먼저 나간 경우 이미 연결이 닫혀 있을 수 있습니다.
-        });
-        setPostCallOpen(true);
+        setAnnouncement(
+          "최종 그림을 저장하지 못했어요. 다시 시도한 뒤 통화를 종료해 주세요.",
+        );
+        setFinalSaveRetryNeeded(true);
+        callFinishStartedRef.current = false;
+        setEndingCall(false);
       }
     })();
   }, [isParentViewer, onBeforeEnd, onError, room]);
@@ -973,6 +971,14 @@ export function ParentVideoCallExperience({
           그림일기 #{savedDrawing.diaryId} 저장 완료
         </div>
       )}
+      {isParentViewer && finalSaveRetryNeeded && (
+        <div className="role-call-toast is-actionable" role="alert">
+          <span>최종 그림 저장에 실패했어요. 임시 그림은 보관되어 있습니다.</span>
+          <button onClick={() => setEndCallPending(true)} type="button">
+            저장 다시 시도
+          </button>
+        </div>
+      )}
 
       <div
         aria-label="통신 상태 바"
@@ -989,10 +995,13 @@ export function ParentVideoCallExperience({
 
       <DrawingBoard
         callRoomId={callRoomId}
+        childId={childId}
         cameraTransition={camera.transition}
         conversationPet={conversationPetPanel}
         conversationPetOpen={petOpen}
+        finalizing={endingCall}
         hidden={mode !== "drawing"}
+        interactionAvailable={connectionAvailable}
         localProfileImage={localProfileImage}
         microphoneOn={isMicEnabled}
         onSaved={(result) => {
@@ -1152,6 +1161,7 @@ export function ParentVideoCallExperience({
           setEndCallPending(false);
           void (async () => {
             callFinishStartedRef.current = true;
+            setFinalSaveRetryNeeded(false);
             setEndingCall(true);
             setAnnouncement(
               isParentViewer
@@ -1160,14 +1170,7 @@ export function ParentVideoCallExperience({
             );
             try {
               if (isParentViewer) {
-                try {
-                  await drawingBoardRef.current?.saveIfNeeded();
-                } catch (saveError) {
-                  if (!isUnauthorizedCallError(saveError)) throw saveError;
-                  setAnnouncement(
-                    "로그인 세션이 만료되어 그림 저장을 건너뛰고 통화를 종료할게요.",
-                  );
-                }
+                await drawingBoardRef.current?.saveIfNeeded();
               }
               await onBeforeEnd?.();
               await room.localParticipant.publishData(
@@ -1194,6 +1197,8 @@ export function ParentVideoCallExperience({
                   : new Error("통화를 종료하지 못했어요.");
               onError?.(endError);
               setAnnouncement(endError.message);
+              if (isParentViewer) setFinalSaveRetryNeeded(true);
+              callFinishStartedRef.current = false;
               setEndingCall(false);
             }
           })();

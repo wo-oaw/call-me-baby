@@ -1582,6 +1582,34 @@
   cursor: cell;
 }
 
+.call-drawing-canvas-wrap.is-locked .call-drawing-canvas {
+  cursor: wait;
+  pointer-events: none;
+}
+
+.call-drawing-lock {
+  position: absolute;
+  inset: 0;
+  z-index: 7;
+  display: grid;
+  place-content: center;
+  gap: 6px;
+  text-align: center;
+  color: #33412f;
+  background: rgba(255, 255, 255, 0.76);
+  backdrop-filter: blur(2px);
+}
+
+.call-drawing-lock strong {
+  font-size: 14px;
+}
+
+.call-drawing-lock span {
+  font-size: 11px;
+  font-weight: 700;
+  color: #667361;
+}
+
 .call-collab-pointer {
   --pointer-color: #242629;
   --pointer-x: 0px;
@@ -1668,6 +1696,7 @@
 .call-drawing-save-toast.is-error {
   border-color: #f1c7c3;
   color: #a63d35;
+  pointer-events: auto;
 }
 
 .call-drawing-save-toast.is-error span {
@@ -1681,6 +1710,17 @@
   place-items: center;
   border-radius: 50%;
   background: #dff3c4;
+}
+
+.call-drawing-save-toast button {
+  margin-left: 4px;
+  padding: 5px 8px;
+  border: 0;
+  border-radius: 8px;
+  color: #fff;
+  background: #a63d35;
+  font: inherit;
+  cursor: pointer;
 }
 
 /* Sticker mode */
