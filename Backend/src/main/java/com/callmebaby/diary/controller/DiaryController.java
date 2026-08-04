@@ -179,7 +179,7 @@ public class DiaryController {
     }
 
     /**
-     * AI가 생성한 그림일기의 제목 또는 본문을 보호자가 직접 수정합니다.
+     * AI가 생성한 그림일기의 본문을 보호자가 직접 수정합니다.
      */
     @PatchMapping("/diaries/{diaryId}")
     public ApiResponse<DiaryResponse> updateDiary(

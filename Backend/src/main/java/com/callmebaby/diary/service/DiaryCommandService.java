@@ -144,11 +144,11 @@ public class DiaryCommandService {
                 && diary.getDiaryStatus() != DiaryStatus.CONFIRMED) {
             throw new BusinessException(ErrorCode.INVALID_STATUS_TRANSITION);
         }
-        if (request.isEmpty() || request.hasBlankValue()) {
-            throw new BusinessException(ErrorCode.INVALID_REQUEST, "title or body must contain a value");
+        if (request.body() == null || request.body().isBlank()) {
+            throw new BusinessException(ErrorCode.INVALID_REQUEST, "body must contain a value");
         }
 
-        diary.updateContent(normalize(request.title()), normalize(request.body()));
+        diary.updateBody(normalize(request.body()));
     }
 
     @Transactional

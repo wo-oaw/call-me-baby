@@ -482,7 +482,6 @@ class DiaryControllerTest {
                 .andExpect(jsonPath("$.success").value(true))
                 .andExpect(jsonPath("$.data.totalElements").value(2))
                 .andExpect(jsonPath("$.data.items[0].id").value(newerDiary.getId()))
-                .andExpect(jsonPath("$.data.items[0].title").doesNotExist())
                 .andExpect(jsonPath("$.data.items[0].body").value("Newer Diary"))
                 .andExpect(jsonPath("$.data.items[0].drawingUrl").value("https://s3.example.com/newer-drawing.png"))
                 .andExpect(jsonPath("$.data.items[1].drawingUrl").value(nullValue()))
@@ -628,7 +627,6 @@ class DiaryControllerTest {
                 .andExpect(jsonPath("$.data.callRoomId").value(diary.getCallRoom().getId()))
                 .andExpect(jsonPath("$.data.childId").value(child.getId()))
                 .andExpect(jsonPath("$.data.childName").value("Diary Detail Child"))
-                .andExpect(jsonPath("$.data.title").value(nullValue()))
                 .andExpect(jsonPath("$.data.body").value("Detail Diary"))
                 .andExpect(jsonPath("$.data.drawingUrl").value("https://s3.example.com/detail-drawing.png"))
                 .andExpect(jsonPath("$.data.diaryStatus").value("COMPLETED"))
@@ -659,7 +657,7 @@ class DiaryControllerTest {
     }
 
     @Test
-    void updateDiaryAllowsOwnerToEditTitleAndBody() throws Exception {
+    void updateDiaryAllowsOwnerToEditBody() throws Exception {
         Parent parent = parentRepository.save(Parent.create("Diary Update Parent"));
         Child child = childRepository.save(Child.create(
                 parent,
@@ -672,37 +670,14 @@ class DiaryControllerTest {
 
         mockMvc.perform(patch("/api/diaries/{diaryId}", diary.getId())
                         .contentType(APPLICATION_JSON)
-                        .content("{\"title\":\"우리 가족의 하루\",\"body\":\"오늘은 함께 그림을 그렸다.\"}")
+                        .content("{\"body\":\"오늘은 함께 그림을 그렸다.\"}")
                         .with(jwt().jwt(token -> token.subject(parent.getId().toString())))
                         .with(csrf()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success").value(true))
                 .andExpect(jsonPath("$.data.id").value(diary.getId()))
-                .andExpect(jsonPath("$.data.title").value("우리 가족의 하루"))
                 .andExpect(jsonPath("$.data.body").value("오늘은 함께 그림을 그렸다."))
                 .andExpect(jsonPath("$.data.diaryStatus").value("COMPLETED"));
-    }
-
-    @Test
-    void updateDiaryAllowsUpdatingOnlyTitle() throws Exception {
-        Parent parent = parentRepository.save(Parent.create("Diary Title Update Parent"));
-        Child child = childRepository.save(Child.create(
-                parent,
-                "Diary Title Update Child",
-                LocalDate.of(2020, 1, 1),
-                null,
-                null
-        ));
-        Diary diary = saveDiary(child, LocalDate.of(2026, 7, 21), "Keep this body");
-
-        mockMvc.perform(patch("/api/diaries/{diaryId}", diary.getId())
-                        .contentType(APPLICATION_JSON)
-                        .content("{\"title\":\"직접 쓴 제목\"}")
-                        .with(jwt().jwt(token -> token.subject(parent.getId().toString())))
-                        .with(csrf()))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.title").value("직접 쓴 제목"))
-                .andExpect(jsonPath("$.data.body").value("Keep this body"));
     }
 
     @Test

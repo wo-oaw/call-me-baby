@@ -316,7 +316,7 @@ fetch 기반 SSE로 부모에게 전달
     ↓
     전사 + 그림 + 날짜 + 부모 메모
     ↓
-그림일기 제목·본문 생성
+그림일기 본문 생성
     ↓
 MySQL diaries 저장
 ```
@@ -346,7 +346,7 @@ MySQL diaries 저장
 - MySQL `utf8mb4` 사용
 - 시간은 UTC 기준으로 저장
 - `memo_content`는 `diaries`에 포함
-- 그림일기 제목은 AI 생성 결과로 저장하며 생성 전에는 `NULL`일 수 있음
+- 그림일기 본문은 AI 생성 결과로 저장하며 생성 전에는 `NULL`일 수 있음
 - 그림일기에 최종 토픽을 저장하거나 표시하지 않음
 
 ```sql
@@ -466,7 +466,6 @@ CREATE TABLE `call_rooms` (
 CREATE TABLE `diaries` (
     `id` INT NOT NULL AUTO_INCREMENT,
     `call_room_id` INT NOT NULL,
-    `title` VARCHAR(100) NULL,
     `body` TEXT NULL,
     `diary_date` DATE NOT NULL,
     `diary_status` ENUM(
@@ -661,7 +660,7 @@ WHERE is_default = TRUE
 |---|---|---|
 | 그림일기 목록 조회 | GET | `/children/{childId}/diaries` |
 | 그림일기 상세 조회 | GET | `/diaries/{diaryId}` |
-| 그림일기 제목·본문 수정 | PATCH | `/diaries/{diaryId}` |
+| 그림일기 본문 수정 | PATCH | `/diaries/{diaryId}` |
 | 그림일기 삭제 | DELETE | `/diaries/{diaryId}` |
 | 그림일기 생성 요청 | POST | `/call-rooms/{callRoomId}/diary-generation` |
 | 그림일기 생성 재시도 | POST | `/diaries/{diaryId}/retry` |

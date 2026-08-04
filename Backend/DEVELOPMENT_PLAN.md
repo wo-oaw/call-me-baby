@@ -378,7 +378,7 @@ Flyway migration과 Entity를 만든다.
 
 - OAuth 기준 SQL, API 문서, Java Entity·Repository·H2 테스트 동기화 완료
 - `Parent`에는 email·password·terms 동의 상태를 저장하지 않음
-- `Diary`에는 생성 전 `NULL`을 허용하는 `title VARCHAR(100)`과 `body TEXT`가 있음
+- `Diary`에는 생성 전 `NULL`을 허용하는 `body TEXT`가 있음
 - Flyway V1, JPA Entity·Repository, 관계·Unique 제약 검증 완료
 - 4단계 인증·부모 API 구현으로 진행 완료
 
@@ -1007,10 +1007,9 @@ OAuth 로그인
 
 ### 그림일기 직접 수정 — 구현 완료
 
-- `PATCH /api/diaries/{diaryId}`로 보호자가 제목 또는 본문을 직접 수정
-- 제목은 DB 스키마와 동일하게 최대 100자까지 허용
+- `PATCH /api/diaries/{diaryId}`로 보호자가 본문을 직접 수정
 - `COMPLETED`, `CONFIRMED` 상태의 본인 그림일기만 수정 가능
-- 목록·상세 응답에 DB의 `title` 컬럼을 포함
+- 목록·상세 응답은 그림일기 본문만 제공
 - 재생성 카운터의 2·3번째 성공 결과를 만료 오류로 잘못 매핑하던 버그 수정
 - 재생성 가능 시간 기본값을 5분에서 10분으로 변경
 

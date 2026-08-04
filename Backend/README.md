@@ -194,7 +194,7 @@ OAuth Client Secret, JWT secret, S3 secret, LiveKit secret을 YAML이나 Git에 
 
 Flyway 파일 [`V1__create_initial_tables.sql`](src/main/resources/db/migration/V1__create_initial_tables.sql)은 현재 연결된 DB 안에서 테이블만 생성합니다. `CREATE DATABASE`와 `USE`는 Flyway migration에 넣지 않으며, DB 생성은 Docker Compose 또는 운영 DB 관리 절차에서 수행합니다. 현재 운영 DB 이름은 `call_me_baby`입니다.
 
-현재 데이터 계층은 `parents`, `social_accounts`, `refresh_tokens`, `children`, `interests`, `child_interests`, `call_rooms`, `diaries` 8개 테이블을 기준으로 합니다. `Parent`에는 email·password·`terms_agreed`를 저장하지 않으며, OAuth provider와 provider 사용자 ID는 `social_accounts`에서 관리합니다. 그림일기 응답은 `body`만 제공하며 AI 생성 전에는 `NULL`일 수 있고 최대 500자입니다. 기존 DB의 `diaries.title` 컬럼은 호환성을 위해 유지합니다.
+현재 데이터 계층은 `parents`, `social_accounts`, `refresh_tokens`, `children`, `interests`, `child_interests`, `call_rooms`, `diaries` 8개 테이블을 기준으로 합니다. `Parent`에는 email·password·`terms_agreed`를 저장하지 않으며, OAuth provider와 provider 사용자 ID는 `social_accounts`에서 관리합니다. 그림일기 응답은 `body`만 제공하며 AI 생성 전에는 `NULL`일 수 있고 최대 500자입니다.
 
 ## 6. 현재 패키지 방향
 

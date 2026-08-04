@@ -1,18 +1,9 @@
 package com.callmebaby.diary.dto;
 
-import jakarta.validation.constraints.Size;
+import jakarta.validation.constraints.NotBlank;
 
 public record DiaryUpdateRequest(
-        @Size(max = 100, message = "title must be at most 100 characters")
-        String title,
+        @NotBlank(message = "body must not be blank")
         String body
 ) {
-    public boolean isEmpty() {
-        return title == null && body == null;
-    }
-
-    public boolean hasBlankValue() {
-        return title != null && title.isBlank()
-                || body != null && body.isBlank();
-    }
 }

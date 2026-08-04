@@ -675,7 +675,7 @@ paths:
     patch:
       tags: [Diaries]
       operationId: updateDiary
-      summary: 그림일기 제목·본문 수정
+      summary: 그림일기 본문 수정
       requestBody:
         required: true
         content:
@@ -1620,7 +1620,7 @@ components:
           items: { $ref: '#/components/schemas/Suggestion' }
     DiarySummary:
       type: object
-      required: [id, callRoomId, childId, childName, childProfileImageKey, diaryDate, title, body, diaryStatus, drawingUrl, hasMemo, callStartedAt, callEndedAt, callDurationSeconds]
+      required: [id, callRoomId, childId, childName, childProfileImageKey, diaryDate, body, diaryStatus, drawingUrl, hasMemo, callStartedAt, callEndedAt, callDurationSeconds]
       properties:
         id: { type: integer, format: int32, minimum: 1 }
         callRoomId: { type: integer, format: int32, minimum: 1 }
@@ -1628,7 +1628,6 @@ components:
         childName: { type: string, maxLength: 100 }
         childProfileImageKey: { type: [string, 'null'], maxLength: 500 }
         diaryDate: { type: string, format: date }
-        title: { type: [string, 'null'], maxLength: 100 }
         body: { type: [string, 'null'], maxLength: 500 }
         diaryStatus: { type: string, enum: [PENDING, PROCESSING, COMPLETED, FAILED, CONFIRMED] }
         drawingUrl: { type: [string, 'null'], format: uri }
@@ -1649,7 +1648,7 @@ components:
         totalPages: { type: integer, minimum: 0 }
     Diary:
       type: object
-      required: [id, callRoomId, childId, childName, childProfileImageKey, diaryDate, title, body, diaryStatus, drawingUrl, hasMemo, callStartedAt, callEndedAt, callDurationSeconds, memoContent]
+      required: [id, callRoomId, childId, childName, childProfileImageKey, diaryDate, body, diaryStatus, drawingUrl, hasMemo, callStartedAt, callEndedAt, callDurationSeconds, memoContent]
       properties:
         id: { type: integer, format: int32, minimum: 1 }
         callRoomId: { type: integer, format: int32, minimum: 1 }
@@ -1657,7 +1656,6 @@ components:
         childName: { type: string, maxLength: 100 }
         childProfileImageKey: { type: [string, 'null'], maxLength: 500 }
         diaryDate: { type: string, format: date }
-        title: { type: [string, 'null'], maxLength: 100 }
         body: { type: [string, 'null'], maxLength: 500 }
         diaryStatus: { type: string, enum: [PENDING, PROCESSING, COMPLETED, FAILED, CONFIRMED] }
         drawingUrl: { type: [string, 'null'], format: uri }
@@ -1787,10 +1785,9 @@ components:
         memoContent: { type: [string, 'null'], maxLength: 5000 }
     DiaryUpdateRequest:
       type: object
-      minProperties: 1
+      required: [body]
       properties:
-        title: { type: string, maxLength: 100 }
-        body: { type: string }
+        body: { type: string, minLength: 1, maxLength: 500 }
     MemoRequest:
       type: object
       required: [memoContent]
