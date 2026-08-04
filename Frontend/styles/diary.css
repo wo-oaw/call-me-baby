@@ -1110,6 +1110,7 @@
   color: #998b7a;
   font-size: 11px;
   font-weight: 700;
+  font-variant-numeric: tabular-nums;
 }
 
 .diary-story-editor-footer > div {
@@ -1340,6 +1341,14 @@
   right: 15%;
   bottom: 3%;
   left: 15%;
+}
+
+.diary-memo-count {
+  color: #80664a;
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
 }
 
 .diary-memo-save {

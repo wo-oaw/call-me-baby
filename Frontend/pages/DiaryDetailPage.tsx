@@ -18,6 +18,10 @@ import { ErrorState } from "../components/common/ErrorState";
 import { Loading } from "../components/common/Loading";
 import { DiaryImage } from "../components/diary/DiaryImage";
 import { ROUTES } from "../constants/routes";
+import {
+  MAX_DIARY_BODY_LENGTH,
+  MAX_MEMO_LENGTH,
+} from "../constants/textLimits";
 import diaryDrawingBaby from "../src/assets/drawing/total-size.png";
 import {
   diaryBody,
@@ -521,10 +525,11 @@ export function DiaryDetailPage() {
                     부모님이 남긴 메모
                   </label>
                   <textarea
+                    aria-describedby="diary-memo-count"
                     id="diary-memo-content"
                     name="memoContent"
                     value={memoDraft}
-                    maxLength={5000}
+                    maxLength={MAX_MEMO_LENGTH}
                     placeholder="오늘의 기억을 남겨 주세요…"
                     autoComplete="off"
                     onChange={(event) => {
@@ -534,6 +539,9 @@ export function DiaryDetailPage() {
                     }}
                   />
                   <div className="diary-memo-controls">
+                    <span className="diary-memo-count" id="diary-memo-count">
+                      {memoDraft.length}/{MAX_MEMO_LENGTH}
+                    </span>
                     <button
                       type="submit"
                       className="diary-memo-save"
@@ -563,10 +571,11 @@ export function DiaryDetailPage() {
                   >
                     <label htmlFor="diary-story-body">그림일기 내용 수정</label>
                     <textarea
+                      aria-describedby="diary-story-count"
                       id="diary-story-body"
                       name="body"
                       value={storyDraft}
-                      maxLength={5000}
+                      maxLength={MAX_DIARY_BODY_LENGTH}
                       autoFocus
                       onChange={(event) => {
                         setStoryDraft(event.target.value);
@@ -574,7 +583,9 @@ export function DiaryDetailPage() {
                       }}
                     />
                     <div className="diary-story-editor-footer">
-                      <span>{storyDraft.length.toLocaleString()} / 5,000자</span>
+                      <span id="diary-story-count">
+                        {storyDraft.length}/{MAX_DIARY_BODY_LENGTH}자
+                      </span>
                       <div>
                         <button
                           type="button"

@@ -91,6 +91,29 @@ body {
 }
 
 button, input, textarea, select { color: inherit; }
+
+.text-input-with-count {
+  position: relative;
+  min-width: 0;
+}
+
+.child-register-field .text-input-with-count > input,
+.child-edit-field .text-input-with-count > input {
+  padding-right: 58px;
+}
+
+.text-input-count {
+  position: absolute;
+  right: 16px;
+  bottom: 50%;
+  color: #8a8a8f;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+  pointer-events: none;
+  transform: translateY(50%);
+  font-variant-numeric: tabular-nums;
+}
 button { cursor: pointer; }
 button:disabled { cursor: not-allowed; }
 

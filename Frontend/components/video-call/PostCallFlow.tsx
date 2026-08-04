@@ -13,6 +13,7 @@ import {
 } from "../../api/callRooms";
 import postCallCharacter from "../../assets/video-call/post-call/friends.png";
 import memoSavedImage from "../../assets/video-call/post-call/memo-saved.webp";
+import { MAX_MEMO_LENGTH } from "../../constants/textLimits";
 import {
   DiaryApiError,
   getAllDiaries,
@@ -30,7 +31,6 @@ type PostCallFlowProps = {
   onComplete: () => void;
 };
 
-const MAX_MEMO_LENGTH = 320;
 const MAX_INTERESTS = 5;
 const CALL_TOO_SHORT_MESSAGE =
   "통화가 1분 미만이어서 그림일기를 생성하지 않았습니다.";

@@ -4,6 +4,7 @@ import type {
   InterestOption,
 } from "../../api/children";
 import { FIGMA_ASSETS } from "../../constants/figmaAssets";
+import { MAX_CHILD_NAME_LENGTH } from "../../constants/textLimits";
 import { CharacterPickerModal } from "./CharacterPickerModal";
 import { InterestPickerModal } from "./InterestPickerModal";
 
@@ -171,14 +172,20 @@ export function ChildRegisterModal({
           <form className="child-register-form" onSubmit={handleSubmit}>
           <label className="child-register-field">
             <span>아이 이름</span>
-            <input
-              value={form.name}
-              onChange={(event) => updateField("name", event.target.value)}
-              placeholder="닉네임"
-              maxLength={10}
-              autoFocus
-              required
-            />
+            <div className="text-input-with-count">
+              <input
+                aria-describedby="child-register-name-count"
+                value={form.name}
+                onChange={(event) => updateField("name", event.target.value)}
+                placeholder="닉네임"
+                maxLength={MAX_CHILD_NAME_LENGTH}
+                autoFocus
+                required
+              />
+              <span className="text-input-count" id="child-register-name-count">
+                {form.name.length}/{MAX_CHILD_NAME_LENGTH}
+              </span>
+            </div>
           </label>
 
           <div className="child-register-field">
