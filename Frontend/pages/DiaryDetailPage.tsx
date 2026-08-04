@@ -68,6 +68,8 @@ export function DiaryDetailPage() {
   const [isRegenerateConfirmOpen, setIsRegenerateConfirmOpen] = useState(false);
   const [isRegenerating, setIsRegenerating] = useState(false);
   const [regenerateError, setRegenerateError] = useState<string | null>(null);
+  const [remainingRegenerationAttempts, setRemainingRegenerationAttempts] =
+    useState(3);
   const [isEditingStory, setIsEditingStory] = useState(false);
   const [storyDraft, setStoryDraft] = useState("");
   const [isSavingStory, setIsSavingStory] = useState(false);
@@ -147,6 +149,10 @@ export function DiaryDetailPage() {
   useEffect(() => {
     setStoryPageIndex(0);
   }, [diary?.body]);
+
+  useEffect(() => {
+    setRemainingRegenerationAttempts(3);
+  }, [numericDiaryId]);
 
   useEffect(() => {
     if (
@@ -240,6 +246,8 @@ export function DiaryDetailPage() {
         throw new Error("이야기를 다시 만들지 못했어요. 잠시 후 다시 시도해 주세요.");
       }
 
+      setRemainingRegenerationAttempts((current) => Math.max(0, current - 1));
+
       const refreshedDiary = await getDiaryDetail(numericDiaryId);
       setDiary(refreshedDiary);
       setStoryDraft(
@@ -257,6 +265,12 @@ export function DiaryDetailPage() {
       setIsRegenerateConfirmOpen(false);
     } catch (requestError) {
       setIsRegenerateConfirmOpen(false);
+      if (
+        requestError instanceof DiaryApiError &&
+        requestError.code === "DIARY_REGENERATION_LIMIT_EXCEEDED"
+      ) {
+        setRemainingRegenerationAttempts(0);
+      }
       setRegenerateError(
         requestError instanceof Error
           ? requestError.message
@@ -437,12 +451,18 @@ export function DiaryDetailPage() {
   const savedMemo = diary.memoContent ?? "";
   const isMemoDirty = memoDraft !== savedMemo;
   const canRegenerateStory =
-    diary.diaryStatus === "COMPLETED";
+    diary.diaryStatus === "COMPLETED" && remainingRegenerationAttempts > 0;
   const canEditStory =
     diary.diaryStatus === "COMPLETED" || diary.diaryStatus === "CONFIRMED";
   const isStoryDirty = storyDraft.trim() !== story;
   const manuscriptPages = createManuscriptPages(story);
   const manuscriptCells = manuscriptPages[storyPageIndex] ?? manuscriptPages[0];
+  const regenerationHint =
+    remainingRegenerationAttempts === 3
+      ? "이야기는 최대 3회까지 다시 만들 수 있어요."
+      : remainingRegenerationAttempts > 0
+        ? `이야기는 ${remainingRegenerationAttempts}회 더 다시 만들 수 있어요.`
+        : "이야기를 다시 만들 수 있는 횟수를 모두 사용했어요.";
 
   return (
     <div className="diary-detail-page">
@@ -515,8 +535,8 @@ export function DiaryDetailPage() {
               삭제하기
             </button>
           </div>
-          <p className="diary-detail-regenerate-hint">
-            이야기는 최대 3회까지 다시 만들 수 있어요.
+          <p className="diary-detail-regenerate-hint" aria-live="polite">
+            {regenerationHint}
           </p>
           {(deleteError || regenerateError || storySaveMessage) && (
             <p
@@ -549,29 +569,31 @@ export function DiaryDetailPage() {
         <section className="diary-detail-art-side">
           <div className="diary-detail-polaroid">
             <span className="diary-tape" aria-hidden="true" />
-            <button
-              type="button"
-              className="diary-drawing-download"
-              disabled={!diary.drawingUrl || isDownloading}
-              aria-label={
-                isDownloading
-                  ? "함께 그린 그림 저장 중"
-                  : "함께 그린 그림을 PNG로 저장"
-              }
-              title="그림 PNG 저장"
-              onClick={() => void downloadDiary()}
-            >
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M12 3v11m0 0 4-4m-4 4-4-4M5 18v2h14v-2" />
-              </svg>
-            </button>
             <DiaryImage
               alt={`${diary.childName}와 함께 만든 그림일기 그림`}
               src={diary.drawingUrl}
             />
-            <strong>
-              {formatDiaryDate(diary.diaryDate, diary.callStartedAt)}
-            </strong>
+            <div className="diary-detail-polaroid-footer">
+              <strong>
+                {formatDiaryDate(diary.diaryDate, diary.callStartedAt)}
+              </strong>
+              <button
+                type="button"
+                className="diary-drawing-download"
+                disabled={!diary.drawingUrl || isDownloading}
+                aria-label={
+                  isDownloading
+                    ? "함께 그린 그림 저장 중"
+                    : "함께 그린 그림을 PNG로 저장"
+                }
+                title="그림 PNG 저장"
+                onClick={() => void downloadDiary()}
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M12 3v11m0 0 4-4m-4 4-4-4M5 18v2h14v-2" />
+                </svg>
+              </button>
+            </div>
             {(downloadError || downloadMessage) && (
               <p
                 className={`diary-drawing-download-feedback ${
@@ -754,7 +776,7 @@ export function DiaryDetailPage() {
       <ConfirmModal
         open={isRegenerateConfirmOpen}
         title="이야기를 다시 만들까요?"
-        description="이야기는 최대 3회까지 다시 만들 수 있어요. 현재 이야기는 새로 만든 이야기로 바뀌며 되돌릴 수 없어요."
+        description={`${regenerationHint} 현재 이야기는 새로 만든 이야기로 바뀌며 되돌릴 수 없어요.`}
         confirmLabel={isRegenerating ? "만드는 중..." : "다시 만들기"}
         onCancel={() => {
           if (!isRegenerating) setIsRegenerateConfirmOpen(false);
