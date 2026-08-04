@@ -1,0 +1,81 @@
+services:
+  stt-api:
+    image: ${STT_API_IMAGE:-callmebaby-stt-api:dev}
+    build:
+      context: ../..
+      dockerfile: AI/stt/Dockerfile.gpu
+    ports:
+      - "127.0.0.1:8001:8001"
+    gpus: all
+    environment:
+      STT_MODEL_PATH: /models/whisper-small-child-ko-v2-merged
+      STT_MODEL_BACKEND: transformers
+      STT_MODEL_DEVICE: cuda:0
+      STT_COMPUTE_TYPE: float16
+      STT_BEAM_SIZE: 1
+      STT_LOCAL_FILES_ONLY: "true"
+      STT_INTERNAL_API_KEY: ${STT_INTERNAL_API_KEY}
+      STT_ENABLE_DOCS: "false"
+      CUDA_VISIBLE_DEVICES: ${CUDA_VISIBLE_DEVICES:-0}
+    volumes:
+      - ${STT_MODEL_HOST_PATH}:/models/whisper-small-child-ko-v2-merged:ro
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/health/ready', timeout=3)\""]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    restart: unless-stopped
+
+  stt-agent-manager:
+    image: ${STT_AGENT_MANAGER_IMAGE:-callmebaby-stt-agent-manager:dev}
+    build:
+      context: ../..
+      dockerfile: AI/stt/Dockerfile.agent
+    ports:
+      - "${STT_AGENT_MANAGER_BIND_ADDRESS:-127.0.0.1}:${STT_AGENT_MANAGER_PORT:-8010}:8010"
+    depends_on:
+      stt-api:
+        condition: service_healthy
+    environment:
+      STT_AGENT_MANAGER_INTERNAL_API_KEY: ${STT_AGENT_MANAGER_INTERNAL_API_KEY}
+      STT_AGENT_SHUTDOWN_TIMEOUT_SECONDS: ${STT_AGENT_SHUTDOWN_TIMEOUT_SECONDS:-10}
+      LIVEKIT_URL: ${LIVEKIT_URL}
+      LIVEKIT_API_KEY: ${LIVEKIT_API_KEY}
+      LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET}
+      STT_API_BASE_URL: ${STT_API_BASE_URL:-http://stt-api:8001}
+      STT_INTERNAL_API_KEY: ${STT_INTERNAL_API_KEY}
+      BACKEND_API_BASE_URL: ${BACKEND_API_BASE_URL}
+      BACKEND_INTERNAL_API_KEY: ${BACKEND_INTERNAL_API_KEY}
+      STT_API_TIMEOUT_SECONDS: ${STT_API_TIMEOUT_SECONDS:-30}
+      BACKEND_API_TIMEOUT_SECONDS: ${BACKEND_API_TIMEOUT_SECONDS:-5}
+      STT_BRIDGE_MAX_RETRIES: ${STT_BRIDGE_MAX_RETRIES:-2}
+      STT_BRIDGE_RETRY_BACKOFF_SECONDS: ${STT_BRIDGE_RETRY_BACKOFF_SECONDS:-0.25}
+      STT_BRIDGE_QUEUE_MAXSIZE: ${STT_BRIDGE_QUEUE_MAXSIZE:-8}
+      STT_AGENT_TOKEN_TTL_SECONDS: ${STT_AGENT_TOKEN_TTL_SECONDS:-600}
+      STT_AUDIO_SAMPLE_RATE: ${STT_AUDIO_SAMPLE_RATE:-16000}
+      STT_AUDIO_CHANNELS: ${STT_AUDIO_CHANNELS:-1}
+      STT_AUDIO_FRAME_SIZE_MS: ${STT_AUDIO_FRAME_SIZE_MS:-20}
+      STT_VAD_AGGRESSIVENESS: ${STT_VAD_AGGRESSIVENESS:-2}
+      STT_VAD_SPEECH_START_MS: ${STT_VAD_SPEECH_START_MS:-60}
+      STT_VAD_SILENCE_END_MS: ${STT_VAD_SILENCE_END_MS:-600}
+      STT_VAD_MIN_SPEECH_MS: ${STT_VAD_MIN_SPEECH_MS:-200}
+      STT_VAD_PRE_ROLL_MS: ${STT_VAD_PRE_ROLL_MS:-200}
+      STT_VAD_MAX_UTTERANCE_MS: ${STT_VAD_MAX_UTTERANCE_MS:-15000}
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8010/health/ready', timeout=3)\""]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    restart: unless-stopped

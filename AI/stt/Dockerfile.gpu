@@ -1,0 +1,18 @@
+FROM pytorch/pytorch:2.11.0-cuda12.6-cudnn9-runtime
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1
+
+WORKDIR /app
+
+RUN apt-get update \
+    && apt-get install --yes --no-install-recommends libsndfile1 \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY AI/stt/requirements-gpu.txt /tmp/requirements.txt
+RUN pip install --break-system-packages --no-cache-dir -r /tmp/requirements.txt
+
+COPY AI /app/AI
+
+EXPOSE 8001
+CMD ["python", "-m", "uvicorn", "AI.stt.api:create_default_app", "--factory", "--host", "0.0.0.0", "--port", "8001", "--workers", "1"]

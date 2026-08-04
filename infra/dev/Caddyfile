@@ -1,0 +1,12 @@
+{
+    auto_https disable_redirects
+}
+
+https://{$DEV_HOST}:8443 {
+    tls internal
+
+    @livekit path /rtc/*
+    reverse_proxy @livekit livekit:7880
+
+    reverse_proxy host.docker.internal:8080
+}

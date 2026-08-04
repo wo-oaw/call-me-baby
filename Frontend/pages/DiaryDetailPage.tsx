@@ -1,0 +1,519 @@
+import { useEffect, useState } from "react";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import {
+  deleteDiary,
+  deleteDiaryMemo,
+  DiaryApiError,
+  getDiaryDetail,
+  regenerateDiaryBody,
+  saveDiaryMemo,
+  type DiaryDetail,
+} from "../api/diaries";
+import { useAuth } from "../auth/AuthContext";
+import { Button } from "../components/common/Button";
+import { ConfirmModal } from "../components/common/ConfirmModal";
+import { EmptyState } from "../components/common/EmptyState";
+import { ErrorState } from "../components/common/ErrorState";
+import { Loading } from "../components/common/Loading";
+import { DiaryImage } from "../components/diary/DiaryImage";
+import { ROUTES } from "../constants/routes";
+import diaryDrawingBaby from "../src/assets/drawing/total-size.png";
+import {
+  diaryBody,
+  formatCallDuration,
+  formatDiaryDate,
+} from "../utils/diaryFormat";
+
+const MANUSCRIPT_COLUMNS = 14;
+const MANUSCRIPT_MIN_ROWS = 9;
+
+function createManuscriptCells(story: string) {
+  const characters = Array.from(story.replace(/\r?\n/g, " "));
+  const requiredRows = Math.ceil(characters.length / MANUSCRIPT_COLUMNS);
+  const rowCount = Math.max(MANUSCRIPT_MIN_ROWS, requiredRows);
+
+  return Array.from(
+    { length: rowCount * MANUSCRIPT_COLUMNS },
+    (_, index) => characters[index] ?? " ",
+  );
+}
+
+export function DiaryDetailPage() {
+  const { diaryId } = useParams();
+  const navigate = useNavigate();
+  const { reloadUser } = useAuth();
+  const numericDiaryId = Number(diaryId);
+  const isValidDiaryId =
+    Number.isInteger(numericDiaryId) && numericDiaryId > 0;
+  const [activePage, setActivePage] = useState<"diary" | "memo">("diary");
+  const [diary, setDiary] = useState<DiaryDetail | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [isNotFound, setIsNotFound] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
+  const [isDeleteConfirmOpen, setIsDeleteConfirmOpen] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [isRegenerateConfirmOpen, setIsRegenerateConfirmOpen] = useState(false);
+  const [isRegenerating, setIsRegenerating] = useState(false);
+  const [regenerateError, setRegenerateError] = useState<string | null>(null);
+  const [memoDraft, setMemoDraft] = useState("");
+  const [isSavingMemo, setIsSavingMemo] = useState(false);
+  const [memoSaveError, setMemoSaveError] = useState<string | null>(null);
+  const [memoSaveMessage, setMemoSaveMessage] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!isValidDiaryId) {
+      setDiary(null);
+      setError(null);
+      setIsNotFound(true);
+      setIsLoading(false);
+      return;
+    }
+
+    const controller = new AbortController();
+    setIsLoading(true);
+    setError(null);
+    setIsNotFound(false);
+
+    void getDiaryDetail(numericDiaryId, controller.signal)
+      .then((result) => {
+        setDiary(result);
+        setMemoDraft(result.memoContent ?? "");
+        setMemoSaveError(null);
+        setMemoSaveMessage(null);
+        setActivePage("diary");
+      })
+      .catch((requestError: unknown) => {
+        if (
+          requestError instanceof DOMException &&
+          requestError.name === "AbortError"
+        ) {
+          return;
+        }
+        if (
+          requestError instanceof DiaryApiError &&
+          requestError.status === 401
+        ) {
+          void reloadUser();
+          return;
+        }
+        if (
+          requestError instanceof DiaryApiError &&
+          requestError.status === 404
+        ) {
+          setIsNotFound(true);
+          return;
+        }
+        setError(
+          requestError instanceof Error
+            ? requestError.message
+            : "그림일기를 불러오지 못했습니다.",
+        );
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setIsLoading(false);
+      });
+
+    return () => controller.abort();
+  }, [isValidDiaryId, numericDiaryId, reloadKey, reloadUser]);
+
+  useEffect(() => {
+    if (
+      !isValidDiaryId ||
+      (diary?.diaryStatus !== "PENDING" &&
+        diary?.diaryStatus !== "PROCESSING")
+    ) {
+      return;
+    }
+
+    const controller = new AbortController();
+    let timeoutId: ReturnType<typeof setTimeout>;
+    let pollCount = 0;
+    const maxPollCount = 40;
+
+    const pollDiary = () => {
+      timeoutId = setTimeout(() => {
+        void getDiaryDetail(numericDiaryId, controller.signal)
+          .then((result) => {
+            if (controller.signal.aborted) return;
+
+            setDiary(result);
+            pollCount += 1;
+            if (
+              pollCount < maxPollCount &&
+              (result.diaryStatus === "PENDING" ||
+                result.diaryStatus === "PROCESSING")
+            ) {
+              pollDiary();
+            }
+          })
+          .catch((requestError: unknown) => {
+            if (
+              controller.signal.aborted ||
+              (requestError instanceof DOMException &&
+                requestError.name === "AbortError")
+            ) {
+              return;
+            }
+
+            pollCount += 1;
+            if (pollCount < maxPollCount) pollDiary();
+          });
+      }, 1500);
+    };
+
+    pollDiary();
+
+    return () => {
+      controller.abort();
+      clearTimeout(timeoutId);
+    };
+  }, [diary?.diaryStatus, isValidDiaryId, numericDiaryId]);
+
+  const removeDiary = async () => {
+    if (!isValidDiaryId || isDeleting) return;
+
+    setIsDeleting(true);
+    setDeleteError(null);
+
+    try {
+      await deleteDiary(numericDiaryId);
+      navigate(ROUTES.diary, { replace: true });
+    } catch (requestError) {
+      setIsDeleteConfirmOpen(false);
+      setDeleteError(
+        requestError instanceof Error
+          ? requestError.message
+          : "그림일기를 삭제하지 못했어요.",
+      );
+      if (
+        requestError instanceof DiaryApiError &&
+        requestError.status === 401
+      ) {
+        void reloadUser();
+      }
+    } finally {
+      setIsDeleting(false);
+    }
+  };
+
+  const remakeStory = async () => {
+    if (!isValidDiaryId || isRegenerating) return;
+
+    setIsRegenerating(true);
+    setRegenerateError(null);
+
+    try {
+      const generation = await regenerateDiaryBody(numericDiaryId);
+      if (generation.diaryStatus === "FAILED") {
+        throw new Error("이야기를 다시 만들지 못했어요. 잠시 후 다시 시도해 주세요.");
+      }
+
+      const refreshedDiary = await getDiaryDetail(numericDiaryId);
+      setDiary(refreshedDiary);
+      setMemoDraft(refreshedDiary.memoContent ?? "");
+      setMemoSaveError(null);
+      setMemoSaveMessage(null);
+      setActivePage("diary");
+      setIsRegenerateConfirmOpen(false);
+    } catch (requestError) {
+      setIsRegenerateConfirmOpen(false);
+      setRegenerateError(
+        requestError instanceof Error
+          ? requestError.message
+          : "이야기를 다시 만들지 못했어요.",
+      );
+      if (
+        requestError instanceof DiaryApiError &&
+        requestError.status === 401
+      ) {
+        void reloadUser();
+      }
+    } finally {
+      setIsRegenerating(false);
+    }
+  };
+
+  const updateMemo = async () => {
+    if (!isValidDiaryId || !diary || isSavingMemo) return;
+
+    const savedMemo = diary.memoContent ?? "";
+    if (memoDraft === savedMemo) return;
+
+    setIsSavingMemo(true);
+    setMemoSaveError(null);
+    setMemoSaveMessage(null);
+
+    try {
+      let updatedMemo: string | null;
+
+      if (memoDraft.trim().length === 0) {
+        await deleteDiaryMemo(numericDiaryId);
+        updatedMemo = null;
+      } else {
+        const result = await saveDiaryMemo(numericDiaryId, memoDraft);
+        updatedMemo = result.memoContent;
+      }
+
+      setDiary((current) =>
+        current
+          ? {
+              ...current,
+              memoContent: updatedMemo,
+              hasMemo: Boolean(updatedMemo?.trim()),
+            }
+          : current,
+      );
+      setMemoDraft(updatedMemo ?? "");
+      setMemoSaveMessage("메모를 수정했어요.");
+    } catch (requestError) {
+      setMemoSaveError(
+        requestError instanceof Error
+          ? requestError.message
+          : "메모를 수정하지 못했어요. 다시 시도해 주세요.",
+      );
+      if (
+        requestError instanceof DiaryApiError &&
+        requestError.status === 401
+      ) {
+        void reloadUser();
+      }
+    } finally {
+      setIsSavingMemo(false);
+    }
+  };
+
+  if (isLoading) {
+    return <Loading label="그림일기를 펼치는 중이에요." />;
+  }
+
+  if (isNotFound) {
+    return (
+      <EmptyState
+        title="해당 그림일기를 찾을 수 없어요."
+        description="삭제되었거나 접근할 수 없는 그림일기예요."
+        action={<Button to={ROUTES.diary}>목록으로 돌아가기</Button>}
+      />
+    );
+  }
+
+  if (error) {
+    return (
+      <ErrorState
+        title="그림일기를 불러오지 못했어요."
+        description={error}
+        onRetry={() => setReloadKey((current) => current + 1)}
+      />
+    );
+  }
+
+  if (!diary) {
+    return (
+      <EmptyState
+        title="해당 그림일기를 찾을 수 없어요."
+        action={<Button to={ROUTES.diary}>목록으로 돌아가기</Button>}
+      />
+    );
+  }
+
+  const story = diaryBody(diary.body);
+  const savedMemo = diary.memoContent ?? "";
+  const isMemoDirty = memoDraft !== savedMemo;
+  const canRegenerateStory =
+    diary.diaryStatus === "COMPLETED" || diary.diaryStatus === "CONFIRMED";
+  const manuscriptCells = createManuscriptCells(story);
+
+  return (
+    <div className="diary-detail-page">
+      <header className="diary-detail-heading">
+        <Link
+          className="diary-detail-back"
+          to={ROUTES.diary}
+          aria-label="그림일기 목록으로 돌아가기"
+        >
+          <span aria-hidden="true" />
+        </Link>
+        <div className="diary-detail-heading-copy">
+          <h1>{diary.childName}의 그림일기</h1>
+          <p className="diary-detail-call-meta">
+            <span>
+              {formatDiaryDate(diary.diaryDate, diary.callStartedAt)}
+            </span>
+            <span>통화 {formatCallDuration(diary.callDurationSeconds)}</span>
+          </p>
+        </div>
+        <div className="diary-detail-actions">
+          <button
+            type="button"
+            className="diary-detail-delete"
+            disabled={isDeleting}
+            onClick={() => {
+              setDeleteError(null);
+              setIsDeleteConfirmOpen(true);
+            }}
+          >
+            삭제하기
+          </button>
+          {deleteError && (
+            <p className="diary-detail-delete-error" role="alert">
+              {deleteError}
+            </p>
+          )}
+        </div>
+      </header>
+
+      <article className="diary-detail-book-new">
+        <button
+          type="button"
+          className={`diary-memo-index ${activePage === "memo" ? "is-active" : ""}`}
+          aria-controls="diary-writing-page"
+          aria-expanded={activePage === "memo"}
+          onClick={() =>
+            setActivePage((current) =>
+              current === "memo" ? "diary" : "memo")}
+        >
+          <span aria-hidden="true">♥</span>
+          메모
+        </button>
+
+        <section className="diary-detail-art-side">
+          <div className="diary-detail-polaroid">
+            <span className="diary-tape" aria-hidden="true" />
+            <DiaryImage
+              alt={`${diary.childName}와 함께 만든 그림일기 그림`}
+              src={diary.drawingUrl}
+            />
+            <strong>
+              {formatDiaryDate(diary.diaryDate, diary.callStartedAt)}
+            </strong>
+          </div>
+        </section>
+
+        <section
+          id="diary-writing-page"
+          className="diary-detail-writing"
+          aria-live="polite"
+        >
+            {activePage === "memo" ? (
+              <div className="diary-memo-paper">
+                <img
+                  className="diary-memo-image"
+                  src="/images/parent-memo-note.png"
+                  alt=""
+                  aria-hidden="true"
+                  width={541}
+                  height={461}
+                />
+                <form
+                  className="diary-memo-writing"
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    void updateMemo();
+                  }}
+                >
+                  <label className="diary-page-label" htmlFor="diary-memo-content">
+                    부모님이 남긴 메모
+                  </label>
+                  <textarea
+                    id="diary-memo-content"
+                    name="memoContent"
+                    value={memoDraft}
+                    maxLength={5000}
+                    placeholder="오늘의 기억을 남겨 주세요…"
+                    autoComplete="off"
+                    onChange={(event) => {
+                      setMemoDraft(event.target.value);
+                      setMemoSaveError(null);
+                      setMemoSaveMessage(null);
+                    }}
+                  />
+                  <div className="diary-memo-controls">
+                    <button
+                      type="submit"
+                      className="diary-memo-save"
+                      disabled={!isMemoDirty || isSavingMemo}
+                    >
+                      {isSavingMemo ? "수정 중…" : "수정하기"}
+                    </button>
+                    <p
+                      className={memoSaveError ? "is-error" : ""}
+                      role={memoSaveError ? "alert" : "status"}
+                      aria-live="polite"
+                    >
+                      {memoSaveError ?? memoSaveMessage}
+                    </p>
+                  </div>
+                </form>
+              </div>
+            ) : (
+              <div className="diary-story-content">
+                <div className="diary-story-paper">
+                  <p className="diary-story-accessible">{story}</p>
+                  <div className="diary-manuscript-grid" aria-hidden="true">
+                    {manuscriptCells.map((character, index) => (
+                      <span key={index}>
+                        {character === " " ? "\u00a0" : character}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+                <div className="diary-regenerate-controls">
+                  <button
+                    type="button"
+                    className="diary-regenerate-button"
+                    disabled={!canRegenerateStory || isRegenerating || isDeleting}
+                    onClick={() => {
+                      setRegenerateError(null);
+                      setIsRegenerateConfirmOpen(true);
+                    }}
+                  >
+                    {isRegenerating ? "이야기 만드는 중..." : "이야기 다시 만들기"}
+                  </button>
+                  {regenerateError && (
+                    <p className="diary-regenerate-error" role="alert">
+                      {regenerateError}
+                    </p>
+                  )}
+                </div>
+              </div>
+            )}
+            {activePage === "diary" && (
+              <img
+                className="diary-drawing-baby"
+                src={diaryDrawingBaby}
+                alt=""
+                aria-hidden="true"
+              />
+            )}
+        </section>
+
+        <div className="diary-book-rings" aria-hidden="true">
+          <span /><span /><span /><span />
+        </div>
+      </article>
+
+      <ConfirmModal
+        open={isRegenerateConfirmOpen}
+        title="이야기를 다시 만들까요?"
+        description="이야기는 딱 한 번만 다시 만들 수 있어요. 현재 이야기는 새로 만든 이야기로 바뀌며 되돌릴 수 없어요."
+        confirmLabel={isRegenerating ? "만드는 중..." : "다시 만들기"}
+        onCancel={() => {
+          if (!isRegenerating) setIsRegenerateConfirmOpen(false);
+        }}
+        onConfirm={() => void remakeStory()}
+      />
+
+      <ConfirmModal
+        open={isDeleteConfirmOpen}
+        title="이 그림일기를 삭제할까요?"
+        description="삭제한 그림일기는 다시 복구할 수 없어요."
+        confirmLabel={isDeleting ? "삭제 중..." : "삭제"}
+        onCancel={() => {
+          if (!isDeleting) setIsDeleteConfirmOpen(false);
+        }}
+        onConfirm={() => void removeDiary()}
+      />
+    </div>
+  );
+}

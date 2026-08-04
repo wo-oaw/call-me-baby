@@ -7,17 +7,20 @@ info:
     identifier: Proprietary
   description: |
     CallMeBaby의 프론트엔드와 Spring Boot 백엔드가 공유하는 API 계약입니다.
-    일반 API는 JSON request/response를 사용하며, S3 파일 업로드만 presigned URL에 바이너리를 PUT합니다.
+    일반 API는 JSON request/response를 사용하며, OAuth 인증 완료 후 Refresh Token은 HttpOnly Cookie로 전달합니다.
+    S3 파일 업로드만 presigned URL에 바이너리를 PUT합니다.
 servers:
-  - url: /api/v1
-    description: API base path
+  - url: http://localhost:8080/api
+    description: Local API base path for Postman testing
 tags:
   - name: Auth
-    description: 회원가입, 로그인, 토큰, 비밀번호 관리
+    description: 카카오·네이버·구글 OAuth 로그인과 토큰 관리
   - name: Parent
     description: 로그인한 부모 계정 관리
   - name: Children
     description: 아이 프로필 관리
+  - name: Profile Images
+    description: Default profile image presigned URL API
   - name: Interests
     description: 기본 관심사와 아이별 관심사 관리
   - name: Call Rooms
@@ -33,111 +36,94 @@ tags:
 security:
   - bearerAuth: []
 paths:
-  /auth/signup:
-    post:
+  /auth/oauth/{provider}/authorize:
+    parameters:
+      - { $ref: '#/components/parameters/OAuthProvider' }
+    get:
       tags: [Auth]
-      operationId: signup
-      summary: 회원가입
+      operationId: startOAuthLogin
+      summary: OAuth 로그인 시작
       security: []
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: '#/components/schemas/SignupRequest' }
       responses:
-        '201': { $ref: '#/components/responses/AuthSuccess' }
+        '302': { $ref: '#/components/responses/OAuthRedirect' }
         '400': { $ref: '#/components/responses/Error' }
         default: { $ref: '#/components/responses/Error' }
-  /auth/login:
+  /auth/oauth/{provider}/callback:
+    parameters:
+      - { $ref: '#/components/parameters/OAuthProvider' }
+      - name: code
+        in: query
+        required: false
+        schema: { type: string }
+      - name: state
+        in: query
+        required: false
+        schema: { type: string }
+      - name: error
+        in: query
+        required: false
+        schema: { type: string }
+    get:
+      tags: [Auth]
+      operationId: handleOAuthCallback
+      summary: OAuth callback 처리
+      security: []
+      responses:
+        '302': { $ref: '#/components/responses/OAuthRedirect' }
+        '400': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+  /auth/oauth/exchange:
     post:
       tags: [Auth]
-      operationId: login
-      summary: 로그인
+      operationId: exchangeOAuthLoginCode
+      summary: OAuth 로그인 완료 및 자체 토큰 발급
+      description: callback이 전달한 일회용 loginCode를 Access Token과 Refresh Token으로 교환합니다.
       security: []
       requestBody:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/LoginRequest' }
+            schema: { $ref: '#/components/schemas/OAuthExchangeRequest' }
       responses:
         '200': { $ref: '#/components/responses/AuthSuccess' }
         '400': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+  /auth/csrf:
+    get:
+      tags: [Auth]
+      operationId: getCsrfToken
+      summary: CSRF 토큰 발급
+      description: Postman 또는 브라우저 클라이언트가 CookieCsrfTokenRepository 기반 요청을 준비할 때 XSRF-TOKEN Cookie와 요청 헤더 이름을 확인합니다.
+      security: []
+      responses:
+        '200': { $ref: '#/components/responses/CsrfTokenSuccess' }
         default: { $ref: '#/components/responses/Error' }
   /auth/refresh:
     post:
       tags: [Auth]
       operationId: refreshAccessToken
       summary: 액세스 토큰 재발급
-      security: []
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: '#/components/schemas/RefreshTokenRequest' }
+      description: HttpOnly refresh_token cookie를 검증하고 기존 토큰을 폐기한 뒤 회전된 새 Cookie와 Access Token을 발급합니다. 이미 폐기된 토큰의 재사용은 REFRESH_TOKEN_REUSED 오류로 거절합니다.
+      security:
+        - refreshTokenCookie: []
       responses:
         '200': { $ref: '#/components/responses/TokenSuccess' }
         '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
         default: { $ref: '#/components/responses/Error' }
   /auth/logout:
     post:
       tags: [Auth]
       operationId: logout
       summary: 로그아웃
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: '#/components/schemas/RefreshTokenRequest' }
+      description: HttpOnly refresh_token cookie를 폐기 상태로 기록하고 Cookie를 만료시킵니다.
+      security:
+        - refreshTokenCookie: []
       responses:
-        '204': { $ref: '#/components/responses/NoContent' }
+        '204': { $ref: '#/components/responses/LogoutSuccess' }
         '400': { $ref: '#/components/responses/Error' }
         default: { $ref: '#/components/responses/Error' }
-  /auth/password-reset/requests:
-    post:
-      tags: [Auth]
-      operationId: requestPasswordReset
-      summary: 비밀번호 재설정 요청
-      security: []
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: '#/components/schemas/EmailRequest' }
-      responses:
-        '202': { $ref: '#/components/responses/PasswordResetRequestAccepted' }
-        '400': { $ref: '#/components/responses/Error' }
-        default: { $ref: '#/components/responses/Error' }
-  /auth/password-reset/verifications:
-    post:
-      tags: [Auth]
-      operationId: verifyPasswordResetCode
-      summary: 비밀번호 재설정 인증번호 확인
-      security: []
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: '#/components/schemas/PasswordResetVerificationRequest' }
-      responses:
-        '200': { $ref: '#/components/responses/PasswordResetVerificationSuccess' }
-        '400': { $ref: '#/components/responses/Error' }
-        default: { $ref: '#/components/responses/Error' }
-  /auth/password-resets:
-    post:
-      tags: [Auth]
-      operationId: resetPassword
-      summary: 비밀번호 재설정
-      security: []
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: '#/components/schemas/PasswordResetRequest' }
-      responses:
-        '204': { $ref: '#/components/responses/NoContent' }
-        '400': { $ref: '#/components/responses/Error' }
-        default: { $ref: '#/components/responses/Error' }
-
   /parents/me:
     get:
       tags: [Parent]
@@ -163,29 +149,12 @@ paths:
     delete:
       tags: [Parent]
       operationId: deleteMyAccount
-      summary: 회원 탈퇴
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: '#/components/schemas/PasswordOnlyRequest' }
+      summary: 회원 탈퇴 및 계정 비활성화
+      description: 계정 데이터를 보존한 채 accountStatus를 false로 변경하고 모든 Refresh Token을 폐기합니다.
       responses:
         '204': { $ref: '#/components/responses/NoContent' }
         '400': { $ref: '#/components/responses/Error' }
-        default: { $ref: '#/components/responses/Error' }
-  /parents/me/password:
-    patch:
-      tags: [Parent]
-      operationId: changeMyPassword
-      summary: 로그인 상태 비밀번호 변경
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: '#/components/schemas/ChangePasswordRequest' }
-      responses:
-        '204': { $ref: '#/components/responses/NoContent' }
-        '400': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
         default: { $ref: '#/components/responses/Error' }
 
   /children:
@@ -208,15 +177,6 @@ paths:
             schema: { $ref: '#/components/schemas/ChildCreateRequest' }
       responses:
         '201': { $ref: '#/components/responses/ChildSuccess' }
-        '400': { $ref: '#/components/responses/Error' }
-        default: { $ref: '#/components/responses/Error' }
-  /children/callable:
-    get:
-      tags: [Children]
-      operationId: getCallableChildren
-      summary: 통화 가능한 아이 조회
-      responses:
-        '200': { $ref: '#/components/responses/CallableChildrenSuccess' }
         '400': { $ref: '#/components/responses/Error' }
         default: { $ref: '#/components/responses/Error' }
   /children/{childId}:
@@ -249,6 +209,17 @@ paths:
       summary: 아이 삭제
       responses:
         '204': { $ref: '#/components/responses/NoContent' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+  /profile-images/defaults:
+    get:
+      tags: [Profile Images]
+      operationId: getDefaultProfileImages
+      summary: Get default profile images
+      description: Returns server-allowed default profile image object keys with short-lived S3 presigned GET URLs.
+      responses:
+        '200': { $ref: '#/components/responses/DefaultProfileImageListSuccess' }
         '400': { $ref: '#/components/responses/Error' }
         default: { $ref: '#/components/responses/Error' }
   /interests:
@@ -322,6 +293,7 @@ paths:
         '400': { $ref: '#/components/responses/Error' }
         default: { $ref: '#/components/responses/Error' }
   /children/{childId}/drawing-topics:
+    description: 현재 백엔드 Controller 미구현. 그림 주제 기능 구현 단계에서 추가합니다.
     parameters:
       - { $ref: '#/components/parameters/ChildId' }
     get:
@@ -346,6 +318,22 @@ paths:
       responses:
         '201': { $ref: '#/components/responses/CallRoomCreateSuccess' }
         '400': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+  /call-rooms/{callRoomId}/retry:
+    parameters:
+      - { $ref: '#/components/parameters/CallRoomId' }
+    post:
+      tags: [Call Rooms]
+      operationId: retryCallRoom
+      summary: 통화방 초대 링크 재생성
+      description: 인증된 보호자가 소유한 WAITING, CANCELLED 또는 FAILED 통화방의 초대 링크를 새로 발급합니다. ACTIVE 통화방이나 다른 진행 중인 통화방이 있으면 재생성하지 않습니다.
+      security:
+        - bearerAuth: []
+      responses:
+        '201': { $ref: '#/components/responses/CallRoomCreateSuccess' }
+        '400': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
         default: { $ref: '#/components/responses/Error' }
   /call-rooms/{callRoomId}:
     parameters:
@@ -381,6 +369,7 @@ paths:
       responses:
         '200': { $ref: '#/components/responses/ChildJoinSuccess' }
         '400': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
         default: { $ref: '#/components/responses/Error' }
   /call-rooms/{callRoomId}/livekit-token:
     parameters:
@@ -389,6 +378,9 @@ paths:
       tags: [Call Rooms]
       operationId: issueLiveKitToken
       summary: LiveKit 토큰 재발급
+      description: 인증된 부모가 자신이 소유한 대기 중 또는 진행 중인 통화방에 다시 입장할 때 부모용 LiveKit 토큰을 재발급합니다.
+      security:
+        - bearerAuth: []
       responses:
         '200': { $ref: '#/components/responses/LiveKitTokenSuccess' }
         '400': { $ref: '#/components/responses/Error' }
@@ -424,6 +416,51 @@ paths:
       responses:
         '200': { $ref: '#/components/responses/CallRoomStatusSuccess' }
         '400': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /call-rooms/{callRoomId}/interest-analysis:
+    parameters:
+      - { $ref: '#/components/parameters/CallRoomId' }
+    get:
+      tags: [Interests]
+      operationId: getPostCallInterestAnalysis
+      summary: 통화 후 관심사 분석 상태 조회
+      description: 통화방별 Redis 임시 분석 상태와 후보 조회
+      responses:
+        '200': { $ref: '#/components/responses/PostCallInterestAnalysisSuccess' }
+        '400': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+  /call-rooms/{callRoomId}/interest-analysis/decision:
+    parameters:
+      - { $ref: '#/components/parameters/CallRoomId' }
+    put:
+      tags: [Interests]
+      operationId: decidePostCallInterestAnalysis
+      summary: 통화 후 관심사 후보 일괄 결정
+      description: 선택 결과를 반영하고 통화방별 Redis 임시 상태 삭제
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PostCallInterestDecisionRequest' }
+      responses:
+        '200': { $ref: '#/components/responses/PostCallInterestAnalysisSuccess' }
+        '400': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+  /call-rooms/{callRoomId}/interest-analysis/dismiss:
+    parameters:
+      - { $ref: '#/components/parameters/CallRoomId' }
+    post:
+      tags: [Interests]
+      operationId: dismissPostCallInterestAnalysis
+      summary: 통화 후 관심사 분석 화면 종료
+      description: 미선택 후보를 정리하고 통화방별 Redis 임시 상태 삭제
+      responses:
+        '200': { $ref: '#/components/responses/PostCallInterestAnalysisSuccess' }
+        '400': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
         default: { $ref: '#/components/responses/Error' }
 
   /call-rooms/{callRoomId}/drawing-topic:
@@ -518,11 +555,27 @@ paths:
       tags: [Conversation Suggestions]
       operationId: updateConversationSuggestion
       summary: 제안 선택·숨기기
+      description: 부모 화면에서 노출 기록을 완료한 제안만 선택하거나 숨길 수 있습니다.
       requestBody:
         required: true
         content:
           application/json:
             schema: { $ref: '#/components/schemas/SuggestionStatusRequest' }
+      responses:
+        '200': { $ref: '#/components/responses/SuggestionSuccess' }
+        '400': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+  /call-rooms/{callRoomId}/conversation-suggestions/{suggestionId}/exposure:
+    parameters:
+      - { $ref: '#/components/parameters/CallRoomId' }
+      - { $ref: '#/components/parameters/SuggestionId' }
+    post:
+      tags: [Conversation Suggestions]
+      operationId: markConversationSuggestionExposed
+      summary: 제안 화면 노출 기록
+      description: |
+        부모 화면에 제안이 실제로 렌더링된 뒤 호출합니다.
+        Spring은 이 요청을 AI 내부 `/prompts`에 전달하며 suggestionId를 promptId 멱등 키로 사용합니다.
       responses:
         '200': { $ref: '#/components/responses/SuggestionSuccess' }
         '400': { $ref: '#/components/responses/Error' }
@@ -538,7 +591,64 @@ paths:
         '200': { $ref: '#/components/responses/SuggestionListSuccess' }
         '400': { $ref: '#/components/responses/Error' }
         default: { $ref: '#/components/responses/Error' }
+  /call-rooms/{callRoomId}/events:
+    parameters:
+      - { $ref: '#/components/parameters/CallRoomId' }
+    get:
+      tags: [Conversation Suggestions]
+      operationId: subscribeCallRoomEvents
+      summary: 통화방 실시간 이벤트 구독
+      description: |
+        부모 참가자가 fetch streaming 방식으로 연결하는 SSE endpoint입니다.
+        새 AI 대화 제안은 이 연결을 통해 전달하며, 질문 선택·숨기기는 REST API를 사용합니다.
+        브라우저 기본 EventSource 대신 Authorization Bearer header를 설정할 수 있는 fetch 기반 클라이언트를 사용합니다.
+      responses:
+        '200':
+          description: 통화방 실시간 이벤트 스트림
+          content:
+            text/event-stream:
+              schema: { type: string }
+              examples:
+                conversationSuggestionCreated:
+                  value: |
+                    id: evt-1001
+                    event: CONVERSATION_SUGGESTION_CREATED
+                    data: {"callRoomId":15,"suggestionId":"sug_101","suggestionType":"TOPIC_CONFIRMATION","question":"공룡 이야기를 더 이어가 볼까요?","topicKey":"DINOSAURS"}
 
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /diaries:
+    get:
+      tags: [Diaries]
+      operationId: getParentDiaries
+      summary: 보호자의 그림일기 목록 조회
+      description: 인증된 보호자가 소유한 모든 아이의 그림일기를 조회합니다. childId와 date는 각각 또는 함께 사용할 수 있습니다.
+      parameters:
+        - name: childId
+          in: query
+          required: false
+          schema: { type: integer, format: int32, minimum: 1 }
+        - name: date
+          in: query
+          required: false
+          schema: { type: string, format: date }
+        - name: page
+          in: query
+          required: false
+          schema: { type: integer, minimum: 0, default: 0 }
+        - name: size
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+      responses:
+        '200': { $ref: '#/components/responses/DiaryListSuccess' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
   /children/{childId}/diaries:
     parameters:
       - { $ref: '#/components/parameters/ChildId' }
@@ -562,6 +672,20 @@ paths:
   /diaries/{diaryId}:
     parameters:
       - { $ref: '#/components/parameters/DiaryId' }
+    patch:
+      tags: [Diaries]
+      operationId: updateDiary
+      summary: 그림일기 본문 수정
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DiaryUpdateRequest' }
+      responses:
+        '200': { $ref: '#/components/responses/DiarySuccess' }
+        '400': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
     get:
       tags: [Diaries]
       operationId: getDiary
@@ -604,6 +728,20 @@ paths:
       responses:
         '202': { $ref: '#/components/responses/DiaryStatusAccepted' }
         '400': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+  /diaries/{diaryId}/regenerate:
+    parameters:
+      - { $ref: '#/components/parameters/DiaryId' }
+    post:
+      tags: [Diaries]
+      operationId: regenerateDiary
+      description: COMPLETED 그림일기의 전사문을 Redis에 임시 보관하고 10분 이내 최대 3회 재생성합니다.
+      summary: 그림일기 재생성
+      responses:
+        '202': { $ref: '#/components/responses/DiaryStatusAccepted' }
+        '400': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '410': { $ref: '#/components/responses/Error' }
         default: { $ref: '#/components/responses/Error' }
   /diaries/{diaryId}/confirm:
     parameters:
@@ -654,6 +792,7 @@ paths:
       tags: [Internal]
       operationId: receiveLiveKitWebhook
       summary: LiveKit Webhook 수신
+      description: LiveKit 서버가 서명한 이벤트를 검증하고 call-room-{callRoomId}의 참가자·통화 상태를 동기화합니다. 지원 이벤트는 participant_joined, participant_left, room_finished입니다.
       security: []
       parameters:
         - name: Authorization
@@ -665,7 +804,13 @@ paths:
         required: true
         content:
           application/json:
-            schema: { type: object, additionalProperties: true }
+            schema:
+              type: object
+              additionalProperties: true
+              properties:
+                event: { type: string, enum: [participant_joined, participant_left, room_finished] }
+                room: { type: object, additionalProperties: true }
+                participant: { type: object, additionalProperties: true }
       responses:
         '204': { $ref: '#/components/responses/NoContent' }
         '400': { $ref: '#/components/responses/Error' }
@@ -678,7 +823,7 @@ paths:
       summary: 서버 상태 확인
       security: []
       servers:
-        - url: /
+        - url: http://localhost:8080/
           description: Spring Boot Actuator base path
       responses:
         '200':
@@ -696,7 +841,17 @@ components:
       scheme: bearer
       bearerFormat: JWT
       description: 부모 Access Token 또는 아이 guestSessionToken
+    refreshTokenCookie:
+      type: apiKey
+      in: cookie
+      name: refresh_token
+      description: HttpOnly·Secure·SameSite Cookie로 전달되는 Refresh Token입니다. API request body나 JSON response에 원문을 포함하지 않습니다.
   parameters:
+    OAuthProvider:
+      name: provider
+      in: path
+      required: true
+      schema: { type: string, enum: [KAKAO, NAVER, GOOGLE] }
     ChildId:
       name: childId
       in: path
@@ -733,28 +888,47 @@ components:
       content:
         application/json:
           schema: { $ref: '#/components/schemas/ErrorResponse' }
+    OAuthRedirect:
+      description: OAuth provider 또는 프론트 callback으로 redirect합니다.
+      headers:
+        Location:
+          description: Redirect target
+          schema: { type: string, format: uri }
     NoContent:
       description: No response body
     AuthSuccess:
-      description: 회원 정보와 인증 토큰
+      description: 회원 정보와 Access Token. Refresh Token은 Set-Cookie response header로 전달됩니다.
+      headers:
+        Set-Cookie:
+          description: HttpOnly refresh_token cookie
+          schema: { type: string }
       content:
         application/json:
           schema: { $ref: '#/components/schemas/AuthResponse' }
+    CsrfTokenSuccess:
+      description: CSRF 토큰과 요청 헤더 이름. 응답과 함께 XSRF-TOKEN Cookie가 발급됩니다.
+      headers:
+        Set-Cookie:
+          description: JavaScript 또는 Postman이 읽을 수 있는 XSRF-TOKEN cookie
+          schema: { type: string }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/CsrfTokenResponse' }
     TokenSuccess:
-      description: 액세스 토큰 재발급 결과
+      description: 새 Access Token. Refresh Token rotation 결과는 Set-Cookie response header로 전달됩니다.
+      headers:
+        Set-Cookie:
+          description: HttpOnly refresh_token cookie
+          schema: { type: string }
       content:
         application/json:
           schema: { $ref: '#/components/schemas/TokenResponse' }
-    PasswordResetRequestAccepted:
-      description: 비밀번호 재설정 요청 접수 결과
-      content:
-        application/json:
-          schema: { $ref: '#/components/schemas/PasswordResetRequestResponse' }
-    PasswordResetVerificationSuccess:
-      description: 비밀번호 재설정 인증 결과
-      content:
-        application/json:
-          schema: { $ref: '#/components/schemas/PasswordResetVerificationResponse' }
+    LogoutSuccess:
+      description: Refresh Token 폐기 및 Cookie 삭제 완료
+      headers:
+        Set-Cookie:
+          description: 만료된 refresh_token cookie
+          schema: { type: string }
     ParentSuccess:
       description: 부모 정보
       content:
@@ -770,11 +944,11 @@ components:
       content:
         application/json:
           schema: { $ref: '#/components/schemas/ChildListResponse' }
-    CallableChildrenSuccess:
-      description: 통화 가능한 아이 목록
+    DefaultProfileImageListSuccess:
+      description: Default profile image list
       content:
         application/json:
-          schema: { $ref: '#/components/schemas/CallableChildrenResponse' }
+          schema: { $ref: '#/components/schemas/DefaultProfileImageListResponse' }
     InterestListSuccess:
       description: 관심사 목록
       content:
@@ -795,6 +969,11 @@ components:
       content:
         application/json:
           schema: { $ref: '#/components/schemas/InterestSuggestionResponse' }
+    PostCallInterestAnalysisSuccess:
+      description: 통화 후 관심사 분석 상태와 후보
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/PostCallInterestAnalysisResponse' }
     DrawingTopicsSuccess:
       description: 그림 주제 목록
       content:
@@ -909,6 +1088,18 @@ components:
           required: [data]
           properties:
             data: { $ref: '#/components/schemas/AuthData' }
+    CsrfTokenResponse:
+      allOf:
+        - $ref: '#/components/schemas/ApiSuccessBase'
+        - type: object
+          required: [data]
+          properties:
+            data:
+              type: object
+              required: [token, headerName]
+              properties:
+                token: { type: string }
+                headerName: { type: string, example: X-XSRF-TOKEN }
     TokenResponse:
       allOf:
         - $ref: '#/components/schemas/ApiSuccessBase'
@@ -916,20 +1107,6 @@ components:
           required: [data]
           properties:
             data: { $ref: '#/components/schemas/TokenData' }
-    PasswordResetRequestResponse:
-      allOf:
-        - $ref: '#/components/schemas/ApiSuccessBase'
-        - type: object
-          required: [data]
-          properties:
-            data: { $ref: '#/components/schemas/PasswordResetRequestData' }
-    PasswordResetVerificationResponse:
-      allOf:
-        - $ref: '#/components/schemas/ApiSuccessBase'
-        - type: object
-          required: [data]
-          properties:
-            data: { $ref: '#/components/schemas/PasswordResetVerificationData' }
     ParentResponse:
       allOf:
         - $ref: '#/components/schemas/ApiSuccessBase'
@@ -951,13 +1128,13 @@ components:
           required: [data]
           properties:
             data: { $ref: '#/components/schemas/ChildListData' }
-    CallableChildrenResponse:
+    DefaultProfileImageListResponse:
       allOf:
         - $ref: '#/components/schemas/ApiSuccessBase'
         - type: object
           required: [data]
           properties:
-            data: { $ref: '#/components/schemas/CallableChildrenData' }
+            data: { $ref: '#/components/schemas/DefaultProfileImageListData' }
     InterestListResponse:
       allOf:
         - $ref: '#/components/schemas/ApiSuccessBase'
@@ -986,6 +1163,13 @@ components:
           required: [data]
           properties:
             data: { $ref: '#/components/schemas/InterestSuggestion' }
+    PostCallInterestAnalysisResponse:
+      allOf:
+        - $ref: '#/components/schemas/ApiSuccessBase'
+        - type: object
+          required: [data]
+          properties:
+            data: { $ref: '#/components/schemas/PostCallInterestAnalysis' }
     DrawingTopicsResponse:
       allOf:
         - $ref: '#/components/schemas/ApiSuccessBase'
@@ -1137,42 +1321,30 @@ components:
             details: { type: [object, array, string, 'null'] }
     AuthData:
       type: object
-      required: [parent, accessToken, refreshToken, accessTokenExpiresIn, refreshTokenExpiresIn]
+      required: [parent, accessToken, accessTokenExpiresIn, refreshTokenExpiresIn]
       properties:
         parent: { $ref: '#/components/schemas/Parent' }
         accessToken: { type: string }
-        refreshToken: { type: string }
         accessTokenExpiresIn: { type: integer, minimum: 1 }
         refreshTokenExpiresIn: { type: integer, minimum: 1 }
     TokenData:
       type: object
-      required: [accessToken, refreshToken, accessTokenExpiresIn, refreshTokenExpiresIn]
+      required: [accessToken, accessTokenExpiresIn, refreshTokenExpiresIn]
       properties:
         accessToken: { type: string }
-        refreshToken: { type: string }
         accessTokenExpiresIn: { type: integer, minimum: 1 }
         refreshTokenExpiresIn: { type: integer, minimum: 1 }
-    PasswordResetRequestData:
-      type: object
-      required: [requestId, expiresIn, message]
-      properties:
-        requestId: { type: string }
-        expiresIn: { type: integer, minimum: 1 }
-        message: { type: string }
-    PasswordResetVerificationData:
-      type: object
-      required: [passwordResetToken, expiresIn]
-      properties:
-        passwordResetToken: { type: string }
-        expiresIn: { type: integer, minimum: 1 }
     Parent:
       type: object
-      required: [id, email, name, accountStatus]
+      required: [id, name, accountStatus, provider]
       properties:
         id: { type: integer, format: int32, minimum: 1 }
-        email: { type: string, format: email }
         name: { type: string }
         accountStatus: { type: boolean }
+        provider:
+          type: [string, 'null']
+          enum: [kakao, naver, google, null]
+          description: 부모 계정을 생성하거나 로그인한 OAuth provider
     InterestSummary:
       type: object
       required: [id, name, source]
@@ -1183,17 +1355,14 @@ components:
         source: { type: string, enum: [DEFAULT, USER, AI] }
     Child:
       type: object
-      required: [id, name, birthDate, interests, callable]
+      description: 아이 CRUD API가 현재 반환하는 아이 프로필입니다. 관심사는 별도 관심사 API로 조회합니다.
+      required: [id, name, birthDate]
       properties:
         id: { type: integer, format: int32, minimum: 1 }
         name: { type: string }
         birthDate: { type: string, format: date }
         gender: { type: [string, 'null'], enum: [MALE, FEMALE, null] }
-        profileImageUrl: { type: [string, 'null'], format: uri }
-        interests:
-          type: array
-          items: { $ref: '#/components/schemas/InterestSummary' }
-        callable: { type: boolean }
+        profileImageKey: { type: [string, 'null'], maxLength: 500 }
     ChildListData:
       type: object
       required: [items]
@@ -1201,23 +1370,28 @@ components:
         items:
           type: array
           items: { $ref: '#/components/schemas/Child' }
-    CallableChild:
+    DefaultProfileImage:
       type: object
-      required: [id, name, callable, reason, activeCallRoomId]
+      required: [profileImageKey, profileImageUrl, expiresAt]
       properties:
-        id: { type: integer, format: int32, minimum: 1 }
-        name: { type: string }
-        profileImageUrl: { type: [string, 'null'], format: uri }
-        callable: { type: boolean }
-        reason: { type: [string, 'null'] }
-        activeCallRoomId: { type: [integer, 'null'], format: int32 }
-    CallableChildrenData:
+        profileImageKey:
+          type: string
+          maxLength: 500
+          example: profiles/default/profile-image-01.png
+        profileImageUrl:
+          type: string
+          format: uri
+          description: Short-lived S3 presigned GET URL
+        expiresAt:
+          type: string
+          format: date-time
+    DefaultProfileImageListData:
       type: object
       required: [items]
       properties:
         items:
           type: array
-          items: { $ref: '#/components/schemas/CallableChild' }
+          items: { $ref: '#/components/schemas/DefaultProfileImage' }
     Interest:
       type: object
       required: [id, name, isDefault, isActive]
@@ -1259,7 +1433,7 @@ components:
         interestId: { type: integer, format: int32, minimum: 1 }
         name: { type: string }
         category: { type: [string, 'null'] }
-        confidence: { type: number, minimum: 0, maximum: 1 }
+        confidence: { type: [number, 'null'], minimum: 0, maximum: 1 }
         status: { type: string, enum: [PENDING, ACTIVE, REJECTED] }
         source: { type: string, const: AI }
     InterestSuggestionListData:
@@ -1269,6 +1443,31 @@ components:
         items:
           type: array
           items: { $ref: '#/components/schemas/InterestSuggestion' }
+    PostCallInterestAnalysisCandidate:
+      type: object
+      required: [interestId, name, category, confidence, decision]
+      properties:
+        interestId: { type: integer, format: int32, minimum: 1 }
+        name: { type: string }
+        category: { type: [string, 'null'] }
+        confidence: { type: [number, 'null'], minimum: 0, maximum: 1 }
+        decision: { type: [string, 'null'], enum: [APPROVED, REJECTED, null] }
+    PostCallInterestAnalysis:
+      type: object
+      required: [callRoomId, childId, status, dismissed, reviewed, requestedAt, candidates]
+      properties:
+        callRoomId: { type: integer, format: int32, minimum: 1 }
+        childId: { type: integer, format: int32, minimum: 1 }
+        status: { type: string, enum: [PENDING, RUNNING, SUCCEEDED, FAILED] }
+        errorCode: { type: [string, 'null'] }
+        dismissed: { type: boolean }
+        reviewed: { type: boolean }
+        requestedAt: { type: string, format: date-time }
+        startedAt: { type: [string, 'null'], format: date-time }
+        completedAt: { type: [string, 'null'], format: date-time }
+        candidates:
+          type: array
+          items: { $ref: '#/components/schemas/PostCallInterestAnalysisCandidate' }
     DrawingTopic:
       type: object
       required: [topicId, title, prompt]
@@ -1403,10 +1602,12 @@ components:
         confirmedAt: { type: string, format: date-time }
     Suggestion:
       type: object
-      required: [suggestionId, question, status]
+      required: [suggestionId, suggestionType, question, status]
       properties:
         suggestionId: { type: string }
+        suggestionType: { type: string, enum: [TOPIC_CONFIRMATION, QUESTION] }
         question: { type: string }
+        topicKey: { type: [string, 'null'] }
         status: { type: string, enum: [AVAILABLE, SELECTED, HIDDEN] }
         createdAt: { type: [string, 'null'], format: date-time }
         selectedAt: { type: [string, 'null'], format: date-time }
@@ -1419,15 +1620,21 @@ components:
           items: { $ref: '#/components/schemas/Suggestion' }
     DiarySummary:
       type: object
-      required: [id, callRoomId, diaryDate, diaryStatus, hasMemo]
+      required: [id, callRoomId, childId, childName, childProfileImageKey, diaryDate, body, diaryStatus, drawingUrl, hasMemo, callStartedAt, callEndedAt, callDurationSeconds]
       properties:
         id: { type: integer, format: int32, minimum: 1 }
         callRoomId: { type: integer, format: int32, minimum: 1 }
+        childId: { type: integer, format: int32, minimum: 1 }
+        childName: { type: string, maxLength: 100 }
+        childProfileImageKey: { type: [string, 'null'], maxLength: 500 }
         diaryDate: { type: string, format: date }
-        body: { type: [string, 'null'] }
+        body: { type: [string, 'null'], maxLength: 500 }
         diaryStatus: { type: string, enum: [PENDING, PROCESSING, COMPLETED, FAILED, CONFIRMED] }
         drawingUrl: { type: [string, 'null'], format: uri }
         hasMemo: { type: boolean }
+        callStartedAt: { type: [string, 'null'], format: date-time }
+        callEndedAt: { type: [string, 'null'], format: date-time }
+        callDurationSeconds: { type: [integer, 'null'], minimum: 0 }
     DiaryListData:
       type: object
       required: [items, page, size, totalElements, totalPages]
@@ -1441,16 +1648,22 @@ components:
         totalPages: { type: integer, minimum: 0 }
     Diary:
       type: object
-      required: [id, callRoomId, childId, diaryDate, diaryStatus, hasMemo]
+      required: [id, callRoomId, childId, childName, childProfileImageKey, diaryDate, body, diaryStatus, drawingUrl, hasMemo, callStartedAt, callEndedAt, callDurationSeconds, memoContent]
       properties:
         id: { type: integer, format: int32, minimum: 1 }
         callRoomId: { type: integer, format: int32, minimum: 1 }
         childId: { type: integer, format: int32, minimum: 1 }
+        childName: { type: string, maxLength: 100 }
+        childProfileImageKey: { type: [string, 'null'], maxLength: 500 }
         diaryDate: { type: string, format: date }
-        body: { type: [string, 'null'] }
+        body: { type: [string, 'null'], maxLength: 500 }
         diaryStatus: { type: string, enum: [PENDING, PROCESSING, COMPLETED, FAILED, CONFIRMED] }
         drawingUrl: { type: [string, 'null'], format: uri }
         hasMemo: { type: boolean }
+        callStartedAt: { type: [string, 'null'], format: date-time }
+        callEndedAt: { type: [string, 'null'], format: date-time }
+        callDurationSeconds: { type: [integer, 'null'], minimum: 0 }
+        memoContent: { type: [string, 'null'], maxLength: 5000 }
     DiaryGenerationData:
       type: object
       required: [diaryId, callRoomId, diaryStatus, requestedAt]
@@ -1473,68 +1686,29 @@ components:
       properties:
         diaryId: { type: integer, format: int32, minimum: 1 }
         memoContent: { type: [string, 'null'] }
-    SignupRequest:
+    OAuthExchangeRequest:
       type: object
-      required: [email, password, name, termsAgreed]
+      required: [loginCode]
       properties:
-        email: { type: string, format: email }
-        password: { type: string, format: password, minLength: 8 }
-        name: { type: string, minLength: 1, maxLength: 100 }
-        termsAgreed: { type: boolean, const: true }
-    LoginRequest:
-      type: object
-      required: [email, password]
-      properties:
-        email: { type: string, format: email }
-        password: { type: string, format: password }
-    RefreshTokenRequest:
-      type: object
-      required: [refreshToken]
-      properties:
-        refreshToken: { type: string, minLength: 1 }
-    EmailRequest:
-      type: object
-      required: [email]
-      properties:
-        email: { type: string, format: email }
-    PasswordResetVerificationRequest:
-      type: object
-      required: [requestId, email, verificationCode]
-      properties:
-        requestId: { type: string }
-        email: { type: string, format: email }
-        verificationCode: { type: string, minLength: 6, maxLength: 6 }
-    PasswordResetRequest:
-      type: object
-      required: [passwordResetToken, newPassword]
-      properties:
-        passwordResetToken: { type: string }
-        newPassword: { type: string, format: password, minLength: 8 }
+        loginCode: { type: string, minLength: 32 }
+        termsAgreed:
+          type: boolean
+          description: 신규 OAuth 가입인 경우 true가 필요하며 기존 회원 로그인에서는 생략할 수 있습니다.
     ParentPatchRequest:
       type: object
       minProperties: 1
+      required: [name]
       properties:
-        email: { type: string, format: email }
         name: { type: string, minLength: 1, maxLength: 100 }
-    PasswordOnlyRequest:
-      type: object
-      required: [password]
-      properties:
-        password: { type: string, format: password }
-    ChangePasswordRequest:
-      type: object
-      required: [currentPassword, newPassword]
-      properties:
-        currentPassword: { type: string, format: password }
-        newPassword: { type: string, format: password, minLength: 8 }
     ChildCreateRequest:
       type: object
       required: [name, birthDate]
+      description: 부모 계정 하나당 아이는 최대 4명까지 등록할 수 있습니다.
       properties:
         name: { type: string, minLength: 1, maxLength: 100 }
         birthDate: { type: string, format: date }
         gender: { type: [string, 'null'], enum: [MALE, FEMALE, null] }
-        profileImageKey: { type: [string, 'null'], maxLength: 100, description: MVP에서는 서버 허용 목록에 있는 고정 프로필 이미지 식별자만 허용 }
+        profileImageKey: { type: [string, 'null'], maxLength: 500, description: MVP에서는 서버 허용 목록에 있는 고정 프로필 이미지 식별자만 허용 }
     ChildPatchRequest:
       type: object
       minProperties: 1
@@ -1542,7 +1716,7 @@ components:
         name: { type: string, minLength: 1, maxLength: 100 }
         birthDate: { type: string, format: date }
         gender: { type: [string, 'null'], enum: [MALE, FEMALE, null] }
-        profileImageKey: { type: [string, 'null'], maxLength: 100, description: MVP에서는 서버 허용 목록에 있는 고정 프로필 이미지 식별자만 허용 }
+        profileImageKey: { type: [string, 'null'], maxLength: 500, description: MVP에서는 서버 허용 목록에 있는 고정 프로필 이미지 식별자만 허용 }
     ReplaceInterestsRequest:
       type: object
       required: [interestIds]
@@ -1556,6 +1730,15 @@ components:
       required: [decision]
       properties:
         decision: { type: string, enum: [APPROVE, REJECT] }
+    PostCallInterestDecisionRequest:
+      type: object
+      required: [selectedInterestIds]
+      properties:
+        selectedInterestIds:
+          type: array
+          maxItems: 5
+          uniqueItems: true
+          items: { type: integer, format: int32, minimum: 1 }
     CallRoomCreateRequest:
       type: object
       required: [childId]
@@ -1584,7 +1767,7 @@ components:
       properties:
         fileName: { type: string, minLength: 1, maxLength: 255 }
         contentType: { type: string, enum: [image/png, image/jpeg] }
-        contentLength: { type: integer, minimum: 1 }
+        contentLength: { type: integer, minimum: 1, maximum: 10485760 }
     ConfirmDrawingRequest:
       type: object
       required: [objectKey, contentType]
@@ -1600,6 +1783,11 @@ components:
       type: object
       properties:
         memoContent: { type: [string, 'null'], maxLength: 5000 }
+    DiaryUpdateRequest:
+      type: object
+      required: [body]
+      properties:
+        body: { type: string, minLength: 1, maxLength: 500 }
     MemoRequest:
       type: object
       required: [memoContent]

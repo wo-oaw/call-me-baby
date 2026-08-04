@@ -1,0 +1,166 @@
+.call-invite-page {
+  min-height: 100svh;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  color: #2d2935;
+  background:
+    radial-gradient(circle at 18% 18%, rgba(224, 207, 255, 0.56), transparent 27%),
+    radial-gradient(circle at 83% 82%, rgba(255, 226, 157, 0.56), transparent 30%),
+    #faf8f2;
+  font-family: "Pretendard", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+}
+
+.call-invite-card {
+  width: min(100%, 470px);
+  display: grid;
+  justify-items: center;
+  padding: 44px 42px 39px;
+  border: 1px solid rgba(157, 128, 196, 0.16);
+  border-radius: 30px;
+  background: rgba(255, 255, 255, 0.82);
+  box-shadow: 0 25px 80px rgba(97, 74, 118, 0.15);
+  text-align: center;
+  backdrop-filter: blur(18px);
+}
+
+.call-invite-card-mark {
+  width: 66px;
+  height: 66px;
+  display: grid;
+  place-items: center;
+  margin-bottom: 20px;
+  border-radius: 24px 24px 24px 8px;
+  background: #efe6ff;
+  color: #8964c5;
+  font-size: 31px;
+  box-shadow: 0 10px 22px rgba(121, 83, 172, 0.12);
+}
+
+.call-invite-card h1 {
+  max-width: 340px;
+  margin-top: 10px;
+  font-size: clamp(25px, 5vw, 35px);
+  line-height: 1.16;
+  letter-spacing: -0.07em;
+  text-wrap: balance;
+}
+
+.call-invite-card > p {
+  margin-top: 12px;
+  color: #908996;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.call-invite-profile {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  margin-top: 28px;
+  padding: 14px;
+  border-radius: 18px;
+  background: #faf7ff;
+  text-align: left;
+}
+
+.call-invite-avatar {
+  width: 56px;
+  height: 56px;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 18px;
+  background: #e9ddfc;
+  color: #835bbf;
+  font-size: 21px;
+  font-weight: 900;
+}
+
+.call-invite-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.call-invite-profile div:last-child {
+  display: grid;
+  gap: 5px;
+}
+
+.call-invite-profile small {
+  color: #a198a8;
+  font-size: 10px;
+}
+
+.call-invite-profile strong {
+  color: #3b3442;
+  font-size: 17px;
+}
+
+.call-invite-expiry {
+  width: 100%;
+  margin-top: 13px !important;
+  color: #9b8f80 !important;
+  font-size: 11px !important;
+  text-align: left;
+}
+
+.call-invite-join {
+  width: 100%;
+  min-height: 56px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 22px;
+  padding: 0 18px 0 20px;
+  border-radius: 16px;
+  background: #302c38;
+  color: #fff;
+  font-size: 14px;
+  font-weight: 850;
+  box-shadow: 0 13px 24px rgba(49, 39, 59, 0.18);
+  transition-property: background, transform;
+  transition-duration: 160ms;
+}
+
+.call-invite-join:hover:not(:disabled) {
+  background: #55436c;
+  transform: translateY(-1px);
+}
+
+.call-invite-join:disabled {
+  opacity: 0.56;
+}
+
+.call-invite-join span {
+  color: #f2ce63;
+  font-size: 22px;
+}
+
+.call-invite-hint {
+  max-width: 330px;
+  font-size: 11px !important;
+}
+
+.call-invite-error {
+  color: #c74d5b !important;
+}
+
+@media (max-width: 480px) {
+  .call-invite-page {
+    padding: 14px;
+  }
+
+  .call-invite-card {
+    padding: 35px 22px 28px;
+    border-radius: 24px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .call-invite-join {
+    transition: none;
+  }
+}

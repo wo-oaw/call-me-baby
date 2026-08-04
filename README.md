@@ -10,10 +10,17 @@
 - OpenAPI 계약 파일 작성 완료
 - endpoint별 request schema와 response schema 작성 완료
 - 공통 응답 envelope·오류·인증·저장 규칙 검토 완료
-- Spring Boot 백엔드 소스 코드는 아직 구현 전
-- React 프론트엔드 소스 코드는 아직 구현 전
-- AI Worker 및 실시간 WebSocket/SSE 이벤트 계약은 아직 구현 전
-- JPA Entity, Repository, Redis 설정, S3 연동, LiveKit 연동은 아직 구현 전
+- Spring Boot 백엔드 기본 프로젝트 생성 완료: `Backend/`
+- 백엔드 공통 기반과 OAuth 기반 JPA Entity·Repository 구현 완료
+- OAuth 기준 Flyway V1 migration과 API 문서 수정 완료
+- OAuth 기준 `SocialAccount` Entity·Repository와 기존 JPA 동기화 완료
+- 프론트엔드는 화면·라우팅·API 연결을 진행 중이며 부모·아이 실제 LiveKit 통화 화면 연결이 남아 있음
+- AI topic pipeline과 Redis session API는 AI 영역에 구현되어 있으나 Spring SSE와 프론트 실시간 연결은 아직 남아 있음
+- JPA Entity, Repository, Flyway V1 migration 구현 완료
+- Redis key/TTL과 통화방·LiveKit Token·Webhook 연동은 구현 완료
+- S3 연동과 LiveKit Data Packet 기반 공동 그림판은 아직 구현 전
+- 개발 프로파일에서 H2 in-memory로 애플리케이션 실행 확인 완료
+- 개발 프로파일의 Redis health check는 Redis 미실행 상태에서도 기본 실행을 확인할 수 있도록 임시 비활성화
 
 ### 현재 문서 기준
 
@@ -23,18 +30,23 @@ API를 구현하거나 프론트 API client를 만들 때는 다음 순서로 �
 2. [`docs/api/API_REVIEW.md`](./docs/api/API_REVIEW.md): 공통 규칙, 보안·정합성 검토, 구현 전 결정사항
 3. 이 README: 프로젝트 전체 설계, ERD, 기술 스택, MVP 범위와 작업 원칙
 
+협업 규칙과 브랜치·커밋·MR·코드 컨벤션은 [`CONTRIBUTING.md`](./CONTRIBUTING.md)를 확인합니다.
+
 `openapi.yaml`의 `operationId`는 코드에서 사용할 영문 메소드명이고, `summary`는 Swagger 화면에 표시할 한글 기능명입니다. API 계약을 변경할 때는 OpenAPI를 먼저 수정하고, 공통 규칙이나 상태 전이는 `API_REVIEW.md`에도 반영합니다.
 
 ### 현재 API 계약 범위
 
-- OpenAPI operation 49개
-- 일반 API base path: `/api/v1`
+- OpenAPI operation 47개
+- 일반 API base path: `/api`
 - Actuator health check: `/actuator/health`
 - 일반 성공 응답: `{ "success": true, "data": {}, "error": null }`
 - 일반 오류 응답: `{ "success": false, "data": null, "error": { "code": "...", "message": "...", "details": null } }`
 - 204 응답은 body 없음
 - 이미지 원본은 JSON이나 DB에 저장하지 않고 S3 presigned URL로 처리
 - Access Token은 DB에 저장하지 않고 Refresh Token은 hash만 저장
+- Access Token은 JSON으로 반환하고 Refresh Token은 `refresh_token` HttpOnly Cookie로 전달
+- 회원가입·로그인은 카카오·네이버·구글 OAuth Authorization Code 흐름으로 처리
+- OAuth 제공자 사용자 식별자는 `provider + providerUserId` 조합으로 처리하고 이메일로 자동 계정 통합하지 않음
 
 ### 다음 Codex가 작업을 시작할 때
 
@@ -45,7 +57,7 @@ API를 구현하거나 프론트 API client를 만들 때는 다음 순서로 �
 - 새로운 테이블이나 기술을 제안할 때 `필수 / 선택 / MVP 제외`를 구분합니다.
 - API 구현 시 OpenAPI의 request/response schema와 status code를 기준으로 DTO와 Controller를 작성합니다.
 - 프론트 구현 시 `operationId`를 API client 함수명과 연결하고, 응답 타입은 OpenAPI schema에서 생성하거나 동일하게 유지합니다.
-- 구현 전 `API_REVIEW.md`에 적힌 Refresh Token, 프로필 이미지, SSE/WebSocket, LiveKit Webhook, S3 URL 정책의 결정 여부를 확인합니다.
+- 구현 전 `API_REVIEW.md`에 적힌 OAuth callback·state, Refresh Token Cookie·CSRF, 프로필 이미지, SSE/WebSocket, LiveKit Webhook, S3 URL 정책을 확인합니다.
 - 변경 후 OpenAPI lint와 관련 테스트를 실행하고, 문서와 구현의 불일치를 기록합니다.
 
 이 섹션과 원문 본문의 내용이 충돌하면, 현재 저장소의 실제 파일과 `docs/api/openapi.yaml`·`docs/api/API_REVIEW.md`를 우선 확인합니다.
@@ -96,10 +108,11 @@ Next.js는 사용하지 않는다. 프론트는 React SPA로 구현한다.
 | 기술 | 버전·방향 |
 |---|---|
 | Java | 21 LTS |
-| Spring Boot | 3.5.16 |
-| Gradle | 8.14.5 |
-| 인증 | Spring Security + JWT |
+| Spring Boot | 4.1.0 |
+| Gradle | Gradle Wrapper 9.5.1 |
+| 인증 | Spring Security OAuth2 Client + 자체 JWT |
 | ORM | Spring Data JPA |
+| 개발 DB | H2 in-memory |
 | DB | MySQL 8.4 LTS |
 | 캐시 | Redis 7.4.x |
 | 파일 저장 | Amazon S3 |
@@ -117,7 +130,8 @@ AI 기능도 백엔드 영역에서 처리한다. MVP에서는 Spring Boot가 �
 ```text
 React + TypeScript + Vite
 ├─ REST API ───────────────> Spring Boot
-├─ WebSocket 또는 SSE ─────> Spring Boot
+├─ SSE (fetch streaming) ──> Spring Boot
+├─ Data Packet ────────────> LiveKit Cloud
 └─ WebRTC ─────────────────> LiveKit Cloud
                                   │
                                   └─ 아이 음성 Track
@@ -181,7 +195,6 @@ drawing_analyses
 media_objects
 ai_jobs
 consents
-user_social_accounts
 parent_memos
 ```
 
@@ -190,6 +203,7 @@ parent_memos
 | 데이터 | 저장 위치 |
 |---|---|
 | 부모 계정 | MySQL |
+| OAuth 계정 연결(`provider`, `provider_user_id`) | MySQL |
 | Refresh Token Hash | MySQL |
 | 아이 프로필 | MySQL |
 | 관심사 사전 | MySQL |
@@ -203,12 +217,13 @@ parent_memos
 
 - Access Token은 DB에 저장하지 않는다.
 - Refresh Token은 원문이 아닌 Hash만 DB에 저장한다.
-- 로그아웃 시 Refresh Token을 삭제한다.
+- 로그아웃 시 현재 기기의 Refresh Token을 삭제한다.
+- 카카오·네이버·구글 Access Token과 Refresh Token은 MVP에서 저장하지 않는다.
 - 초대 링크 Token은 Hash 또는 안전한 임의 값을 Redis에 TTL과 함께 저장한다.
 
 ### 약관 동의
 
-모든 핵심 데이터 처리가 서비스 사용에 필수라는 전제로 회원가입 시 필수 약관 전체 동의를 받는다.
+OAuth 제공자 동의 화면은 우리 서비스 약관 동의를 대신하지 않는다. OAuth 최초 가입 완료 단계에서 서비스 필수 약관 전체 동의를 별도로 받고, 서버는 동의하지 않은 신규 가입을 거절한다. MVP에서는 동의 이력을 별도 컬럼이나 테이블에 저장하지 않는다.
 
 현재 MVP ERD에는 아이별 `consent` 테이블을 두지 않는다. 다만 실제 출시 전에는 약관 버전과 동의 증빙에 대한 법률 검토가 필요하다.
 
@@ -244,6 +259,10 @@ TTL: 최대 통화 시간
 ```text
 SET call:lock:child:3 15 NX EX 7200
 ```
+
+부모만 LiveKit에 연결된 상태는 `WAITING`으로 유지한다. 아이 참여 API는 통화방 행을
+`PESSIMISTIC_WRITE`로 잠근 뒤 `WAITING`인 경우에만 `ACTIVE`로 전환하고 아이용 LiveKit 토큰을
+발급한다. 이미 `ACTIVE`인 방의 추가 아이 참여 요청은 `409 CHILD_ALREADY_IN_CALL`로 거부한다.
 
 - 성공: 통화방 생성
 - 실패: 이미 해당 아이가 통화 중
@@ -291,13 +310,13 @@ Streaming STT
     ↓
 부모 질문 2~3개 생성
     ↓
-WebSocket 또는 SSE로 부모에게 전달
+fetch 기반 SSE로 부모에게 전달
     ↓
 통화 종료
     ↓
-전사 + 그림 + 날짜 + 부모 메모
+    전사 + 그림 + 날짜 + 부모 메모
     ↓
-그림일기 생성
+그림일기 본문 생성
     ↓
 MySQL diaries 저장
 ```
@@ -327,19 +346,33 @@ MySQL diaries 저장
 - MySQL `utf8mb4` 사용
 - 시간은 UTC 기준으로 저장
 - `memo_content`는 `diaries`에 포함
-- 그림일기 제목은 만들지 않음
+- 그림일기 본문은 AI 생성 결과로 저장하며 생성 전에는 `NULL`일 수 있음
 - 그림일기에 최종 토픽을 저장하거나 표시하지 않음
 
 ```sql
 CREATE TABLE `parents` (
     `id` INT NOT NULL AUTO_INCREMENT,
-    `email` VARCHAR(255) NOT NULL,
-    `password_hash` VARCHAR(255) NOT NULL,
     `name` VARCHAR(100) NOT NULL,
     `account_status` BOOLEAN NOT NULL DEFAULT TRUE,
 
+    PRIMARY KEY (`id`)
+);
+
+CREATE TABLE `social_accounts` (
+    `id` INT NOT NULL AUTO_INCREMENT,
+    `parent_id` INT NOT NULL,
+    `provider` ENUM('KAKAO', 'NAVER', 'GOOGLE') NOT NULL,
+    `provider_user_id` VARCHAR(255) NOT NULL,
+
     PRIMARY KEY (`id`),
-    UNIQUE KEY `UK_parents_email` (`email`)
+    UNIQUE KEY `UK_social_accounts_provider_user` (`provider`, `provider_user_id`),
+    UNIQUE KEY `UK_social_accounts_parent_provider` (`parent_id`, `provider`),
+    KEY `IX_social_accounts_parent_id` (`parent_id`),
+
+    CONSTRAINT `FK_parents_TO_social_accounts`
+        FOREIGN KEY (`parent_id`)
+        REFERENCES `parents` (`id`)
+        ON DELETE CASCADE
 );
 
 CREATE TABLE `refresh_tokens` (
@@ -391,6 +424,7 @@ CREATE TABLE `child_interests` (
         NOT NULL DEFAULT 'USER',
     `status` ENUM('PENDING', 'ACTIVE', 'REJECTED')
         NOT NULL DEFAULT 'ACTIVE',
+    `confidence` DECIMAL(5, 4) NULL,
 
     PRIMARY KEY (`child_id`, `interest_id`),
 
@@ -476,7 +510,7 @@ child_id=7, interest_id=2
 다음 요청은 `interests` 테이블을 수정하는 것이 아니다.
 
 ```http
-PUT /api/v1/children/7/interests
+PUT /api/children/7/interests
 ```
 
 ```json
@@ -518,7 +552,7 @@ WHERE is_default = TRUE
 기본 API Prefix:
 
 ```text
-/api/v1
+/api
 ```
 
 ---
@@ -529,34 +563,31 @@ WHERE is_default = TRUE
 
 | 기능 | Method | URL |
 |---|---|---|
-| 회원가입 | POST | `/auth/signup` |
-| 로그인 | POST | `/auth/login` |
+| OAuth 로그인 시작 | GET | `/auth/oauth/{provider}/authorize` |
+| OAuth callback | GET | `/auth/oauth/{provider}/callback` |
+| OAuth 로그인 완료·토큰 발급 | POST | `/auth/oauth/exchange` |
 | 토큰 재발급 | POST | `/auth/refresh` |
 | 로그아웃 | POST | `/auth/logout` |
-| 비밀번호 재설정 요청 | POST | `/auth/password-reset/requests` |
-| 인증번호 확인 | POST | `/auth/password-reset/verifications` |
-| 비밀번호 재설정 | POST | `/auth/password-resets` |
 | 회원 정보 조회 | GET | `/parents/me` |
 | 회원 정보 수정 | PATCH | `/parents/me` |
-| 로그인 상태 비밀번호 변경 | PATCH | `/parents/me/password` |
 | 회원 탈퇴 | DELETE | `/parents/me` |
 
 ### 아이 및 관심사
 
-| 기능 | Method | URL |
-|---|---|---|
-| 아이 목록 조회 | GET | `/children` |
-| 아이 생성 | POST | `/children` |
-| 아이 상세 조회 | GET | `/children/{childId}` |
-| 아이 수정 | PATCH | `/children/{childId}` |
-| 아이 삭제 | DELETE | `/children/{childId}` |
-| 통화 가능한 아이 조회 | GET | `/children/callable` |
-| 기본 관심사 조회 | GET | `/interests?default=true&active=true` |
-| 아이 관심사 조회 | GET | `/children/{childId}/interests` |
-| 아이 관심사 전체 변경 | PUT | `/children/{childId}/interests` |
-| AI 발견 관심사 조회 | GET | `/children/{childId}/interest-suggestions` |
-| AI 발견 관심사 승인·거절 | PATCH | `/children/{childId}/interest-suggestions/{interestId}` |
-| 오늘의 그림 주제 조회 | GET | `/children/{childId}/drawing-topics` |
+| 기능 | Method | URL | 구현 상태 |
+|---|---|---|---|
+| 아이 목록 조회 | GET | `/children` | 구현 완료 |
+| 아이 생성 | POST | `/children` | 구현 완료 |
+| 아이 상세 조회 | GET | `/children/{childId}` | 구현 완료 |
+| 아이 수정 | PATCH | `/children/{childId}` | 구현 완료 |
+| 아이 삭제 | DELETE | `/children/{childId}` | 구현 완료 |
+| 통화 가능한 아이 사전 조회 | - | - | MVP 제외. 일반 `/children`에서 선택 후 통화방 생성 단계에서 검증 |
+| 기본 관심사 조회 | GET | `/interests?default=true&active=true` | 구현 완료 |
+| 아이 관심사 조회 | GET | `/children/{childId}/interests` | 구현 완료 |
+| 아이 관심사 전체 변경 | PUT | `/children/{childId}/interests` | 구현 완료 |
+| AI 발견 관심사 조회 | GET | `/children/{childId}/interest-suggestions` | 구현 완료 |
+| AI 발견 관심사 승인·거절 | PATCH | `/children/{childId}/interest-suggestions/{interestId}` | 구현 완료 |
+| 오늘의 그림 주제 조회 | GET | `/children/{childId}/drawing-topics` | 향후 구현 |
 
 프로필 이미지가 프론트의 고정 이미지라면 별도의 이미지 목록 API를 만들지 않는다.
 
@@ -565,6 +596,7 @@ WHERE is_default = TRUE
 | 기능 | Method | URL |
 |---|---|---|
 | 통화방 생성 | POST | `/call-rooms` |
+| 통화방 초대 링크 재생성 | POST | `/call-rooms/{callRoomId}/retry` |
 | 통화방 정보 조회 | GET | `/call-rooms/{callRoomId}` |
 | 초대 링크 유효성 확인 | GET | `/call-invites/{inviteToken}` |
 | 아이의 통화방 참여 | POST | `/call-invites/{inviteToken}/join` |
@@ -595,6 +627,7 @@ WHERE is_default = TRUE
 | 최종 그림 확정 | PUT | `/call-rooms/{callRoomId}/drawing` |
 
 그림 주제와 캔버스 스냅샷은 Redis에 저장한다. 그림 주제를 `call_rooms`에 영구 저장하지 않는다.
+공동 그림 이벤트는 LiveKit Data Packet의 `canvas` topic으로 전달하고, 캔버스 스냅샷만 REST·Redis에 저장한다.
 
 ### AI 대화 제안
 
@@ -603,6 +636,7 @@ WHERE is_default = TRUE
 | 현재 대화 제안 조회 | GET | `/call-rooms/{callRoomId}/conversation-suggestions` |
 | 제안 선택·숨기기 | PATCH | `/call-rooms/{callRoomId}/conversation-suggestions/{suggestionId}` |
 | 사용한 제안 목록 조회 | GET | `/call-rooms/{callRoomId}/used-suggestions` |
+| 실시간 AI 이벤트 구독 | GET | `/call-rooms/{callRoomId}/events` |
 
 상태 예시:
 
@@ -618,7 +652,7 @@ WHERE is_default = TRUE
 }
 ```
 
-새로운 질문의 자동 전달은 REST Polling이 아니라 WebSocket 또는 SSE를 사용한다.
+새로운 질문은 fetch 기반 SSE로 전달한다. 공동 그림판은 LiveKit Data Packet을 사용한다.
 
 ### 그림일기
 
@@ -626,6 +660,7 @@ WHERE is_default = TRUE
 |---|---|---|
 | 그림일기 목록 조회 | GET | `/children/{childId}/diaries` |
 | 그림일기 상세 조회 | GET | `/diaries/{diaryId}` |
+| 그림일기 본문 수정 | PATCH | `/diaries/{diaryId}` |
 | 그림일기 삭제 | DELETE | `/diaries/{diaryId}` |
 | 그림일기 생성 요청 | POST | `/call-rooms/{callRoomId}/diary-generation` |
 | 그림일기 생성 재시도 | POST | `/diaries/{diaryId}/retry` |
@@ -652,7 +687,8 @@ WHERE is_default = TRUE
 | 통화방 참여 토큰 별도 발급 | 참여 API 응답에 통합 |
 | 통화방 재접속 API | 제거, LiveKit 자동 재연결 사용 |
 | 통화방 취소 DELETE | `POST /cancel` 사용 |
-| 비밀번호 재설정 PATCH | 일회용 작업이므로 POST 사용 |
+| 이메일·비밀번호 회원가입·로그인 | OAuth 로그인으로 통합 |
+| 비밀번호 재설정·변경 | OAuth 전용 서비스이므로 제거 |
 | 메모 POST와 PATCH | PUT 하나로 통합 |
 | 토픽 선택과 숨기기 API 분리 | 상태 변경 PATCH로 통합 |
 | 프로필 이미지 목록 API | 고정 이미지면 제거 |
@@ -674,9 +710,20 @@ WHERE is_default = TRUE
 8. AI Worker를 Spring Boot 내부에 둘지 별도 Python 서버로 분리할지
 9. 배포 환경과 CI/CD 방식
 
+OAuth 인증 방식은 다음과 같이 확정했다.
+
+- 카카오·네이버·구글 OAuth만 사용한다.
+- 백엔드 Authorization Code 흐름으로 provider 토큰을 교환한다.
+- OAuth callback에서 provider 사용자 정보를 확인한 뒤 `social_accounts`를 조회·생성한다.
+- OAuth provider의 Access Token과 Refresh Token은 MVP에서 저장하지 않는다.
+- OAuth callback query에는 자체 Access Token을 넣지 않고, 일회용 로그인 코드로 교환한다.
+- 이메일은 프로필 정보일 뿐 로그인 식별자가 아니며, 이메일로 자동 계정 통합하지 않는다.
+- OAuth 최초 가입 시 서비스 약관 동의를 별도로 받고, 동의하지 않으면 계정을 생성하지 않는다. MVP에서는 동의 이력을 저장하지 않는다.
+
 MVP에서는 다음 방향을 우선한다.
 
 - 초대 링크 사용
+- 카카오·네이버·구글 OAuth 로그인
 - Spring Boot에서 외부 AI API 호출
 - LiveKit Cloud 사용
 - 일기 본문 직접 수정 기능 제외
@@ -699,27 +746,41 @@ MVP에서는 다음 방향을 우선한다.
 9. 이미지 원본을 DB에 넣지 않고 S3 Object Key만 저장한다.
 10. 프론트에서 LiveKit API Secret을 사용하지 않는다.
 11. 동일 아이 중복 통화는 Redis 잠금으로 방지한다.
-12. 5주 MVP 범위를 넘어서는 기능은 명확하게 선택 사항이라고 표시한다.
-13. 기존 설계에 문제가 있다면 무조건 동의하지 말고 구체적인 실패 상황을 들어 지적한다.
-14. 설계를 평가할 때 구현 가능성, 중복 요청, 보안, 재접속, 데이터 정합성을 꼼꼼히 확인한다.
+12. OAuth provider Client Secret은 백엔드에만 둔다.
+13. OAuth 로그인 사용자는 `provider + provider_user_id`로 식별하고 이메일로 자동 병합하지 않는다.
+14. OAuth provider 동의와 서비스 약관 동의를 구분한다.
+15. 5주 MVP 범위를 넘어서는 기능은 명확하게 선택 사항이라고 표시한다.
+16. 기존 설계에 문제가 있다면 무조건 동의하지 말고 구체적인 실패 상황을 들어 지적한다.
+17. 설계를 평가할 때 구현 가능성, 중복 요청, 보안, 재접속, 데이터 정합성을 꼼꼼히 확인한다.
 
 ---
 
-## 14. 현재 기준 다음 작업 후보
+## 14. 현재 기준 개발 현황과 다음 순서
 
-새 Codex에서는 다음 작업부터 이어갈 수 있다.
+### 완료된 작업
 
-1. ~~전체 API 명세 확정~~ 완료: `docs/api/openapi.yaml`
-2. ~~API별 Request/Response schema 작성~~ 완료: OpenAPI request/response schema에 반영
-3. ~~공통 성공·오류 응답 규격 작성~~ 완료: `docs/api/API_REVIEW.md`와 OpenAPI에 반영
-4. Spring Boot 프로젝트와 패키지 구조 생성
-5. JPA Entity·Repository 및 Flyway migration 작성
-6. Redis Key 규칙과 TTL 구현
-7. 공통 예외 처리·JWT 인증·Refresh Token rotation 구현
-8. 아이·관심사·통화방 Controller/Service 구현
-9. S3 presigned upload와 최종 그림 확정 구현
-10. LiveKit 참여 Token 및 Webhook 구현
-11. SSE 또는 WebSocket 이벤트 계약 확정 및 AI 질문 추천 연결
-12. 그림일기 비동기 생성·재시도·확정 흐름 구현
+- [x] Spring 공통 기반, 공통 응답·예외 처리, 프로필 구성
+- [x] MySQL/H2 JPA Entity·Repository·Flyway migration
+- [x] 카카오·네이버·구글 OAuth callback·provider adapter·계정 upsert
+- [x] JWT 인증, Refresh Token rotation·재사용 감지·로그아웃
+- [x] 부모 API와 인증·소유권·비활성화·탈퇴 테스트
+- [x] 아이 CRUD, 부모별 최대 4명 제한, 인증·소유권 테스트
+- [x] 기본 관심사·아이 관심사·AI 발견 관심사 API
+- [x] Redis 기반 통화방 lock·초대 링크·게스트 세션·상태 저장
+- [x] 통화방 CRUD 흐름, 부모·아이 LiveKit Token, Webhook 상태 동기화, 2인 통합 테스트
+- [x] Bearer 통화방 API CSRF 예외와 Cookie refresh/logout CSRF 보호
+- [x] 초대 URL 환경변수화 및 MVP 통화방 정책 문서화
+
+### 앞으로의 구현 순서
+
+1. **부모·아이 실제 LiveKit 화면 연결**: 통화방 생성/초대 참여 응답의 URL과 Token으로 역할별 화면을 입장시킨다.
+2. **공동 그림판**: LiveKit Data Packet 이벤트와 Redis snapshot/version을 연결한다.
+3. **S3 최종 그림 저장**: presigned URL 발급, object key 연결, 최종 그림 확정을 구현한다.
+4. **SSE AI 질문 추천**: mock SSE부터 연결하고 AI topic pipeline/Redis session을 실제 이벤트 생산자로 연결한다.
+5. **그림일기 생성**: STT·대화·최종 그림을 이용한 비동기 생성과 재시도/확정 상태를 구현한다.
+6. **통합 테스트·배포 검증**: OAuth, 권한, 중복 통화, LiveKit 재접속/Webhook, S3·AI 장애를 검증한다.
+
+MVP에서는 `GET /children/callable`을 만들지 않는다. 부모는 일반 아이 목록에서 선택하고,
+통화방 생성 Service의 아이별 Redis lock으로 중복 통화를 최종 방어한다.
 
 새로운 작업을 시작하기 전에 이 문서와 충돌하는 부분이 있다면 임의로 변경하지 말고 충돌 내용을 먼저 알려 주세요.

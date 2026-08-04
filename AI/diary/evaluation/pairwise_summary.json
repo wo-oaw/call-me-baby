@@ -1,0 +1,27 @@
+{
+  "evaluationVersion": "blind-v1",
+  "datasetVersion": "diary-quality-v2",
+  "ratedCount": 18,
+  "candidates": {
+    "local-qwen-v2": {
+      "wins": 1,
+      "losses": 16,
+      "ties": 1,
+      "ratedCaseCount": 18,
+      "winRate": 0.059,
+      "preferenceShare": 0.083
+    },
+    "gms-gpt41-v2": {
+      "wins": 16,
+      "losses": 1,
+      "ties": 1,
+      "ratedCaseCount": 18,
+      "winRate": 0.941,
+      "preferenceShare": 0.917
+    }
+  },
+  "limitations": [
+    "사람이 직접 선택한 단일 평가자의 비교 결과입니다.",
+    "실제 사용자 데이터가 아닌 합성 평가셋이면 운영 품질 결론으로 사용하지 않습니다."
+  ]
+}

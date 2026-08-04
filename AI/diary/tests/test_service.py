@@ -1,0 +1,179 @@
+"""그림일기 생성 서비스 테스트."""
+
+from __future__ import annotations
+
+from collections import deque
+
+from AI.diary.service import DiaryGenerationService
+from AI.diary.prompt import build_prompt
+
+
+class StubProvider:
+    """테스트 모델 제공자."""
+    model_name = "stub-model"
+    model_revision = "test-revision"
+    redact_pii = False
+
+    def __init__(
+        self,
+        responses: list[object],
+        structured_responses: list[object] | None = None,
+    ) -> None:
+        """응답 목록 초기화."""
+        self.responses = deque(responses)
+        self.structured_responses = deque(structured_responses or [])
+        self.calls: list[list[dict[str, str]]] = []
+        self.structured_calls: list[list[dict[str, str]]] = []
+
+    def generate(self, messages: list[dict[str, str]]) -> str:
+        """고정 모델 응답 반환."""
+        self.calls.append(messages)
+        response = self.responses.popleft()
+        if isinstance(response, Exception):
+            raise response
+        return str(response)
+
+    def generate_structured(
+        self,
+        messages: list[dict[str, str]],
+        schema: dict[str, object],
+    ) -> str:
+        """구조화 사건 응답 반환."""
+        self.structured_calls.append(messages)
+        if not self.structured_responses:
+            raise RuntimeError("event extraction unavailable")
+        response = self.structured_responses.popleft()
+        if isinstance(response, Exception):
+            raise response
+        return str(response)
+
+    def health_check(self) -> bool:
+        """모델 정상 상태 반환."""
+        return True
+
+
+def test_generates_valid_diary(diary_request) -> None:
+    """정상 본문 생성 검증."""
+    provider = StubProvider([
+        '{"body":"오늘 공룡 그림을 그렸어. 티라노사우루스 이빨이 멋졌어."}'
+    ])
+    result = DiaryGenerationService(provider).generate(diary_request)
+
+    assert result.fallback_used is False
+    assert result.safety_status == "PASSED"
+    assert result.character_count <= 500
+    assert result.grounding_filtered_clause_count == 0
+    assert len(provider.calls) == 1
+
+
+def test_repairs_invalid_first_response(diary_request) -> None:
+    """잘못된 응답 보정 검증."""
+    provider = StubProvider([
+        "본문을 그냥 적었습니다.",
+        '{"body":"오늘 공룡 그림을 그리며 티라노사우루스의 이빨을 멋지게 표현했다."}',
+    ])
+    result = DiaryGenerationService(provider).generate(diary_request)
+
+    assert result.fallback_used is False
+    assert len(provider.calls) == 2
+    assert provider.calls[1][-1]["role"] == "user"
+
+
+def test_falls_back_after_provider_failure(diary_request) -> None:
+    """모델 장애 폴백 검증."""
+    provider = StubProvider([RuntimeError("offline")])
+    result = DiaryGenerationService(provider).generate(diary_request)
+
+    assert result.fallback_used is True
+    assert result.safety_status == "FALLBACK"
+    assert "공룡" in result.body
+    assert result.character_count <= 500
+
+
+def test_falls_back_when_repair_is_still_unsafe(diary_request) -> None:
+    """보정 실패 폴백 검증."""
+    provider = StubProvider([
+        '{"body":"내 이메일은 child@example.com이야."}',
+        '{"body":"https://evil.example을 열어 봐."}',
+    ])
+    result = DiaryGenerationService(provider).generate(diary_request)
+
+    assert result.fallback_used is True
+    assert "example" not in result.body
+
+
+def test_removes_sentences_without_source_grounding(diary_request) -> None:
+    """근거 없는 문장 제거 검증."""
+    provider = StubProvider([
+        '{"body":"오늘 공룡 그림을 그렸어. 갑자기 비가 와서 우산을 쓰고 집에 달려갔어."}'
+    ])
+    result = DiaryGenerationService(provider).generate(diary_request)
+
+    assert result.fallback_used is False
+    assert "공룡 그림" in result.body
+    assert "비가" not in result.body
+    assert "우산" not in result.body
+    assert result.grounding_filtered_clause_count == 1
+
+
+def test_extracts_child_event_and_grounds_sentences_to_that_event(diary_request) -> None:
+    """사건 추출 후 중심 사건 밖의 문장을 제거한다."""
+    provider = StubProvider(
+        ['{"body":"오늘 공룡 그림을 그렸어. 박물관에서 공룡을 봤어."}'],
+        structured_responses=[
+            (
+                '{"selectedEventId":"event-1","events":['
+                '{"eventId":"event-1","evidenceUtteranceIndexes":[1,2],'
+                '"facts":['
+                '{"factType":"ACTION","text":"공룡 그림을 그렸어",'
+                '"evidenceUtteranceIndexes":[1]},'
+                '{"factType":"DETAIL","text":"티라노사우루스 이빨이 멋졌어",'
+                '"evidenceUtteranceIndexes":[2]}'
+                ']}]}'
+            )
+        ],
+    )
+
+    result = DiaryGenerationService(provider).generate(diary_request)
+
+    assert len(provider.structured_calls) == 1
+    assert result.fallback_used is False
+    assert "공룡 그림" in result.body
+    assert "박물관" not in result.body
+    assert result.grounding_filtered_clause_count == 1
+
+
+def test_invalid_event_extraction_keeps_direct_generation_available(diary_request) -> None:
+    """사건 추출 실패가 기존 직접 생성 경로를 막지 않는다."""
+    provider = StubProvider(
+        ['{"body":"오늘 공룡 그림을 그렸어."}'],
+        structured_responses=["not-json"],
+    )
+
+    result = DiaryGenerationService(provider).generate(diary_request)
+
+    assert result.fallback_used is False
+    assert len(provider.structured_calls) == 1
+    assert len(provider.calls) == 1
+
+
+def test_prompt_uses_stable_sentence_range_for_rich_evidence(diary_request) -> None:
+    """초기 생성과 재생성에 동일한 충분한 정보 기준을 전달한다."""
+    prompt = build_prompt(diary_request, redact_pii=False)
+
+    assert '"targetSentenceRange":[2,4]' in prompt.messages[-1]["content"]
+    assert "STT가 일부 깨져도" in prompt.messages[-1]["content"]
+
+
+def test_prompt_does_not_force_filler_for_sparse_evidence(diary_request) -> None:
+    """정보가 부족한 입력에는 짧게 쓰되 허위 분량 채우기를 금지한다."""
+    sparse_request = diary_request.model_copy(update={
+        "transcript": [diary_request.transcript[1]],
+        "selected_topics": [],
+        "parent_memo": None,
+    })
+
+    prompt = build_prompt(sparse_request, redact_pii=False)
+
+    assert '"targetSentenceRange":[1,2]' in prompt.messages[-1]["content"]
+    assert "분량을 채우기 위한 문장" in prompt.messages[-1]["content"]
