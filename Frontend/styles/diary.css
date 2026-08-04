@@ -1480,6 +1480,7 @@
 }
 
 .diary-memo-writing.is-editing textarea {
+  bottom: 27%;
   outline-color: rgba(155, 128, 95, .32);
   background: rgba(255, 255, 255, .48);
 }
@@ -1504,6 +1505,14 @@
   bottom: 6%;
   left: 15%;
   z-index: 2;
+}
+
+.diary-memo-controls-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
 }
 
 .diary-memo-save {

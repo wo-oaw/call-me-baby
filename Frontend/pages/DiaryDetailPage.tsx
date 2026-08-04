@@ -730,50 +730,54 @@ export function DiaryDetailPage() {
                     </div>
                   )}
                   <div className="diary-memo-controls">
-                    <button
-                      type="button"
-                      className={`diary-memo-save ${isEditingMemo ? "is-editing" : ""}`}
-                      disabled={isSavingMemo || (isEditingMemo && isMemoOverLimit)}
-                      onClick={() => {
-                        if (isEditingMemo) {
-                          void updateMemo();
-                          return;
-                        }
-                        startEditingMemo();
-                      }}
-                    >
-                      <svg viewBox="0 0 20 20" aria-hidden="true">
-                        {isEditingMemo ? (
-                          <path d="M4 10.5 8 14.5 16 5.5" />
-                        ) : (
-                          <path d="m4 14.5.8-3.4 7.8-7.8a1.7 1.7 0 0 1 2.4 0l1.7 1.7a1.7 1.7 0 0 1 0 2.4l-7.8 7.8-3.4.8.5-1.5Z" />
-                        )}
-                      </svg>
-                      {isSavingMemo
-                        ? "저장 중…"
-                        : isEditingMemo
-                          ? "저장하기"
-                          : "수정하기"}
-                    </button>
-                    {isEditingMemo && (
-                      <span
-                        id="diary-memo-count"
-                        className={`diary-memo-count ${isMemoOverLimit ? "is-error" : ""}`}
+                    <div className="diary-memo-controls-row">
+                      {isEditingMemo && (
+                        <span
+                          id="diary-memo-count"
+                          className={`diary-memo-count ${isMemoOverLimit ? "is-error" : ""}`}
+                          aria-live="polite"
+                        >
+                          {memoDraft.length} / {MAX_MEMO_LENGTH}자
+                        </span>
+                      )}
+                      <button
+                        type="button"
+                        className={`diary-memo-save ${isEditingMemo ? "is-editing" : ""}`}
+                        disabled={isSavingMemo || (isEditingMemo && isMemoOverLimit)}
+                        onClick={() => {
+                          if (isEditingMemo) {
+                            void updateMemo();
+                            return;
+                          }
+                          startEditingMemo();
+                        }}
+                      >
+                        <svg viewBox="0 0 20 20" aria-hidden="true">
+                          {isEditingMemo ? (
+                            <path d="M4 10.5 8 14.5 16 5.5" />
+                          ) : (
+                            <path d="m4 14.5.8-3.4 7.8-7.8a1.7 1.7 0 0 1 2.4 0l1.7 1.7a1.7 1.7 0 0 1 0 2.4l-7.8 7.8-3.4.8.5-1.5Z" />
+                          )}
+                        </svg>
+                        {isSavingMemo
+                          ? "저장 중…"
+                          : isEditingMemo
+                            ? "저장하기"
+                            : "수정하기"}
+                      </button>
+                    </div>
+                    {(memoSaveError || memoSaveMessage || isMemoOverLimit) && (
+                      <p
+                        id={isMemoOverLimit ? "diary-memo-limit-error" : undefined}
+                        className={memoSaveError || isMemoOverLimit ? "is-error" : ""}
+                        role={memoSaveError || isMemoOverLimit ? "alert" : "status"}
                         aria-live="polite"
                       >
-                        {memoDraft.length} / {MAX_MEMO_LENGTH}자
-                      </span>
+                        {isMemoOverLimit
+                          ? `작성 가능한 글자 수를 초과했어요. (공백 포함 최대 ${MAX_MEMO_LENGTH}자)`
+                          : memoSaveError ?? memoSaveMessage}
+                      </p>
                     )}
-                    <p
-                      id={isMemoOverLimit ? "diary-memo-limit-error" : undefined}
-                      className={memoSaveError || isMemoOverLimit ? "is-error" : ""}
-                      role={memoSaveError || isMemoOverLimit ? "alert" : "status"}
-                      aria-live="polite"
-                    >
-                      {isMemoOverLimit
-                        ? `작성 가능한 글자 수를 초과했어요. (공백 포함 최대 ${MAX_MEMO_LENGTH}자)`
-                        : memoSaveError ?? memoSaveMessage}
-                    </p>
                   </div>
                 </div>
               </div>
