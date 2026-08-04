@@ -11,6 +11,11 @@ EC2의 `infra/backend/.env`에 프론트엔드의 초대 경로를 설정합니�
 CALL_ROOM_INVITE_BASE_URL=https://www.callmebaby.kro.kr/call/invites
 ```
 
+새로고침 재접속을 위한 통화방 종료 유예 시간은
+`CALL_ROOM_RECONNECTION_GRACE_EXPIRATION_SECONDS`로 설정합니다(기본값 45초).
+LiveKit 참가자가 일시적으로 모두 나가면 이 시간 동안 Redis에 종료 대기 상태를
+보관하고, 재접속이 없을 때만 백엔드 스케줄러가 통화방을 종료합니다.
+
 `infra/backend/compose.yml`은 이 값을 백엔드 컨테이너의 환경변수로 전달합니다.
 값이 없으면 Compose가 실행되지 않도록 필수값으로 처리되어 있습니다.
 

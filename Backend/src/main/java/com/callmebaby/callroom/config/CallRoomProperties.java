@@ -16,7 +16,8 @@ public record CallRoomProperties(
         long suggestionsExpirationSeconds,
         long sttExpirationSeconds,
         long diaryRegenerationExpirationSeconds,
-        int diaryRegenerationMaxAttempts
+        int diaryRegenerationMaxAttempts,
+        long reconnectionGraceExpirationSeconds
 ) {
     public CallRoomProperties {
         inviteBaseUrl = normalizeInviteBaseUrl(inviteBaseUrl);
@@ -29,6 +30,7 @@ public record CallRoomProperties(
         validatePositive("STT expiration", sttExpirationSeconds);
         validatePositive("diary regeneration expiration", diaryRegenerationExpirationSeconds);
         validatePositive("diary regeneration max attempts", diaryRegenerationMaxAttempts);
+        validatePositive("reconnection grace expiration", reconnectionGraceExpirationSeconds);
     }
 
     public Duration childLockTtl() {
@@ -65,6 +67,10 @@ public record CallRoomProperties(
 
     public int diaryRegenerationMaxAttempts() {
         return diaryRegenerationMaxAttempts;
+    }
+
+    public Duration reconnectionGraceTtl() {
+        return Duration.ofSeconds(reconnectionGraceExpirationSeconds);
     }
 
     public URI inviteUri(String inviteToken) {

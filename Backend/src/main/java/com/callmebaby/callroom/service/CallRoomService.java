@@ -258,7 +258,11 @@ public class CallRoomService {
         CallRoom callRoom = callRoomRepository.findByIdAndChild_Id(invite.callRoomId(), invite.childId())
                 .orElseThrow(() -> new BusinessException(ErrorCode.RESOURCE_NOT_FOUND));
 
-        if (callRoom.getRoomStatus() == RoomStatus.ACTIVE) {
+        if (callRoom.getRoomStatus() == RoomStatus.ACTIVE
+                && redisService.isParticipantPresent(
+                callRoom.getId(),
+                namingPolicy.childIdentity(callRoom.getChild().getId(), callRoom.getId())
+        )) {
             throw new BusinessException(ErrorCode.CHILD_ALREADY_IN_CALL);
         }
 
@@ -282,7 +286,11 @@ public class CallRoomService {
         CallRoom callRoom = callRoomRepository.findByIdAndChild_IdForUpdate(invite.callRoomId(), invite.childId())
                 .orElseThrow(() -> new BusinessException(ErrorCode.RESOURCE_NOT_FOUND));
 
-        if (callRoom.getRoomStatus() == RoomStatus.ACTIVE) {
+        if (callRoom.getRoomStatus() == RoomStatus.ACTIVE
+                && redisService.isParticipantPresent(
+                callRoom.getId(),
+                namingPolicy.childIdentity(callRoom.getChild().getId(), callRoom.getId())
+        )) {
             throw new BusinessException(ErrorCode.CHILD_ALREADY_IN_CALL);
         }
 
@@ -292,11 +300,12 @@ public class CallRoomService {
 
         boolean startedByChildJoin = callRoom.getRoomStatus() == RoomStatus.WAITING;
         Instant joinedAt = now();
-        callRoom.activate(joinedAt);
-        callRoomRepository.save(callRoom);
         if (startedByChildJoin) {
+            callRoom.activate(joinedAt);
+            callRoomRepository.save(callRoom);
             publishCallRoomActivated(callRoom, CallRoomActivatedEvent.StartSource.CHILD_JOIN_REQUEST);
         }
+        redisService.cancelReconnectionTermination(callRoom.getId());
 
         String guestSessionToken = generateToken();
         Instant expiresAt = joinedAt.plus(properties.guestSessionTtl());
@@ -310,6 +319,10 @@ public class CallRoomService {
                 ParticipantRole.CHILD,
                 callRoom.getChild().getId(),
                 callRoom.getChild().getName()
+        );
+        redisService.markParticipantJoined(
+                callRoom.getId(),
+                namingPolicy.childIdentity(callRoom.getChild().getId(), callRoom.getId())
         );
         return new ChildJoinResponse(
                 callRoom.getId(),
@@ -425,6 +438,7 @@ public class CallRoomService {
         CallRoom callRoom = findOwnedCallRoom(parentId, callRoomId);
         callRoom.cancel(now());
         releaseChildLock(callRoom);
+        redisService.cancelReconnectionTermination(callRoom.getId());
         redisService.clearParticipants(callRoom.getId());
         return toStatusResponse(callRoom);
     }
@@ -436,6 +450,7 @@ public class CallRoomService {
         boolean analyzeAfterEnd = callRoom.getRoomStatus() == RoomStatus.ACTIVE;
         callRoom.end(now());
         releaseChildLock(callRoom);
+        redisService.cancelReconnectionTermination(callRoom.getId());
         redisService.clearParticipants(callRoom.getId());
         if (analyzeAfterEnd) {
             publishCallRoomEnded(callRoom, CallRoomEndedEvent.EndSource.PARENT_REQUEST);
@@ -449,6 +464,9 @@ public class CallRoomService {
         if (callRoom == null || isTerminal(callRoom.getRoomStatus())) {
             return;
         }
+
+        // A participant joining again during the grace period cancels the pending end.
+        redisService.cancelReconnectionTermination(callRoomId);
 
         if (callRoom.getRoomStatus() == RoomStatus.WAITING
                 && isChildParticipant(callRoom, participantIdentity)) {
@@ -472,7 +490,7 @@ public class CallRoomService {
 
         redisService.markParticipantLeft(callRoomId, participantIdentity);
         if (remainingParticipants == 0) {
-            finishFromWebhook(callRoom);
+            scheduleReconnectionTermination(callRoom);
         }
     }
 
@@ -483,7 +501,39 @@ public class CallRoomService {
             return;
         }
 
+        scheduleReconnectionTermination(callRoom);
+    }
+
+    /**
+     * Finalizes a room after the LiveKit disconnect grace period has expired.
+     * The database row is locked before checking Redis so a reconnect webhook that
+     * wins the row lock can cancel the pending termination safely.
+     */
+    @Transactional
+    public void finishExpiredReconnectionGrace(Integer callRoomId) {
+        CallRoom callRoom = findCallRoomForWebhook(callRoomId);
+        if (callRoom == null) {
+            redisService.cancelReconnectionTermination(callRoomId);
+            return;
+        }
+
+        if (isTerminal(callRoom.getRoomStatus())) {
+            redisService.cancelReconnectionTermination(callRoomId);
+            return;
+        }
+
+        if (!redisService.hasPendingReconnectionTermination(callRoomId)) {
+            // The per-room key can expire before the index set is cleaned up.
+            redisService.cancelReconnectionTermination(callRoomId);
+            return;
+        }
+
+        if (!redisService.isReconnectionTerminationExpired(callRoomId, now())) {
+            return;
+        }
+
         finishFromWebhook(callRoom);
+        redisService.cancelReconnectionTermination(callRoomId);
     }
 
     private Parent findActiveParent(Integer parentId) {
@@ -507,6 +557,16 @@ public class CallRoomService {
     private boolean isChildParticipant(CallRoom callRoom, String participantIdentity) {
         return namingPolicy.childIdentity(callRoom.getChild().getId(), callRoom.getId())
                 .equals(participantIdentity);
+    }
+
+    private void scheduleReconnectionTermination(CallRoom callRoom) {
+        if (callRoom.getRoomStatus() == RoomStatus.WAITING
+                || callRoom.getRoomStatus() == RoomStatus.ACTIVE) {
+            redisService.scheduleReconnectionTermination(
+                    callRoom.getId(),
+                    now().plus(properties.reconnectionGraceTtl())
+            );
+        }
     }
 
     private void finishFromWebhook(CallRoom callRoom) {
