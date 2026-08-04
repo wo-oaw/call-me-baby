@@ -48,7 +48,9 @@ pipeline {
         string(name: 'STT_AGENT_MANAGER_IMAGE', defaultValue: 'wooaw/callmebaby-stt-agent-manager', description: 'Docker Hub STT Agent Manager image name without tag')
         string(name: 'EC2_HOST', defaultValue: 'i15B101.p.ssafy.io', description: 'EC2 host or domain')
         string(name: 'DEPLOY_DIR', defaultValue: '/opt/callmebaby/backend', description: 'Deployment directory on EC2')
+        string(name: 'COMPOSE_FILE', defaultValue: 'infra/backend/compose.yml', description: 'Compose file to copy to the EC2 deployment directory')
         string(name: 'HEALTH_URL', defaultValue: 'http://localhost:8080/actuator/health', description: 'Health check URL from EC2')
+        string(name: 'CONTAINER_NAME_PREFIX', defaultValue: 'callmebaby', description: 'Container name prefix used for deployment diagnostics')
         string(name: 'GCP_STT_HOST', defaultValue: '34.16.240.194', description: 'GCP STT GPU server host or IP')
         string(name: 'GCP_STT_DEPLOY_DIR', defaultValue: '/opt/callmebaby/repo', description: 'Repository directory on GCP STT server')
         string(name: 'GCP_STT_ENV_FILE', defaultValue: '/opt/callmebaby/stt/.env', description: 'STT env file path on GCP STT server')
@@ -338,7 +340,7 @@ pipeline {
             steps {
                 withCredentials([sshUserPrivateKey(credentialsId: env.EC2_SSH_CREDENTIALS_ID, keyFileVariable: 'SSH_KEY', usernameVariable: 'SSH_USER')]) {
                     sh '''
-                        scp -i "$SSH_KEY" -o StrictHostKeyChecking=no infra/backend/compose.yml "$SSH_USER@$EC2_HOST:$DEPLOY_DIR/compose.yml"
+                        scp -i "$SSH_KEY" -o StrictHostKeyChecking=no "$COMPOSE_FILE" "$SSH_USER@$EC2_HOST:$DEPLOY_DIR/compose.yml"
                         ssh -i "$SSH_KEY" -o StrictHostKeyChecking=no "$SSH_USER@$EC2_HOST" "cd '$DEPLOY_DIR' && INTEREST_AI_IMAGE='$INTEREST_AI_LATEST_TAG' DIARY_AI_IMAGE='$DIARY_AI_LATEST_TAG' docker compose pull && INTEREST_AI_IMAGE='$INTEREST_AI_LATEST_TAG' DIARY_AI_IMAGE='$DIARY_AI_LATEST_TAG' docker compose up -d"
                     '''
                 }
@@ -389,19 +391,19 @@ pipeline {
 
                                     echo '=== container exit state ==='
                                     docker inspect \
-                                        callmebaby-backend \
-                                        callmebaby-redis \
-                                        callmebaby-interest-ai \
-                                        callmebaby-diary-ai \
+                                        $CONTAINER_NAME_PREFIX-backend \
+                                        $CONTAINER_NAME_PREFIX-redis \
+                                        $CONTAINER_NAME_PREFIX-interest-ai \
+                                        $CONTAINER_NAME_PREFIX-diary-ai \
                                         --format 'name={{.Name}} status={{.State.Status}} exitCode={{.State.ExitCode}} oomKilled={{.State.OOMKilled}} restartCount={{.RestartCount}} error={{.State.Error}}' \
                                         || true
 
                                     echo '=== container resource usage ==='
                                     docker stats --no-stream \
-                                        callmebaby-backend \
-                                        callmebaby-redis \
-                                        callmebaby-interest-ai \
-                                        callmebaby-diary-ai \
+                                        $CONTAINER_NAME_PREFIX-backend \
+                                        $CONTAINER_NAME_PREFIX-redis \
+                                        $CONTAINER_NAME_PREFIX-interest-ai \
+                                        $CONTAINER_NAME_PREFIX-diary-ai \
                                         || true
 
                                     echo '=== recent container logs ==='
