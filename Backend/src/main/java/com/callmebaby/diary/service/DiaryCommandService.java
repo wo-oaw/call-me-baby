@@ -13,6 +13,7 @@ import com.callmebaby.common.exception.BusinessException;
 import com.callmebaby.common.exception.ErrorCode;
 import com.callmebaby.diary.dto.DiaryGenerationResponse;
 import com.callmebaby.diary.dto.DiaryStatusResponse;
+import com.callmebaby.diary.dto.DiaryUpdateRequest;
 import com.callmebaby.diary.entity.Diary;
 import com.callmebaby.diary.entity.DiaryStatus;
 import com.callmebaby.diary.repository.DiaryRepository;
@@ -136,6 +137,21 @@ public class DiaryCommandService {
     }
 
     @Transactional
+    public void updateDiary(Integer parentId, Integer diaryId, DiaryUpdateRequest request) {
+        Diary diary = diaryRepository.findByIdAndCallRoom_Child_Parent_Id(diaryId, parentId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.RESOURCE_NOT_FOUND));
+        if (diary.getDiaryStatus() != DiaryStatus.COMPLETED
+                && diary.getDiaryStatus() != DiaryStatus.CONFIRMED) {
+            throw new BusinessException(ErrorCode.INVALID_STATUS_TRANSITION);
+        }
+        if (request.body() == null || request.body().isBlank()) {
+            throw new BusinessException(ErrorCode.INVALID_REQUEST, "body must contain a value");
+        }
+
+        diary.updateBody(normalize(request.body()));
+    }
+
+    @Transactional
     public void deleteDiary(Integer parentId, Integer diaryId) {
         Diary diary = diaryRepository.findByIdAndCallRoom_Child_Parent_Id(diaryId, parentId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.RESOURCE_NOT_FOUND));
@@ -168,5 +184,9 @@ public class DiaryCommandService {
 
     private LocalDate diaryDate(Instant instant) {
         return instant.atZone(ZoneOffset.UTC).toLocalDate();
+    }
+
+    private String normalize(String value) {
+        return value == null ? null : value.trim();
     }
 }
