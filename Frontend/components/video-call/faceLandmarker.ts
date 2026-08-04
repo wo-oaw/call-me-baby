@@ -76,9 +76,18 @@ const WASM_ROOT =
 const FACE_LANDMARKER_MODEL =
   "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task";
 
+type FaceInferenceInputMode = "downscaled" | "original";
+
+const FACE_INFERENCE_INPUT_MODE = "downscaled" as FaceInferenceInputMode;
+const FACE_INFERENCE_MAX_WIDTH = 480;
+const FACE_INFERENCE_MAX_HEIGHT = 270;
+
 let faceLandmarkerPromise: Promise<FaceLandmarker> | null = null;
 let lastDetectionTimestamp = 0;
 let faceLandmarkerConsumers = 0;
+let faceInferenceCanvas: HTMLCanvasElement | null = null;
+let faceInferenceContext: CanvasRenderingContext2D | null = null;
+let faceInferenceDownscaleDisabled = false;
 
 export type FaceLandmarkerDelegate = "GPU" | "CPU" | "unknown";
 let faceLandmarkerDelegate: FaceLandmarkerDelegate = "unknown";
@@ -264,6 +273,63 @@ export function createCoverPointMapper(
   return (point) => mapWithGeometry(point, geometry);
 }
 
+function resolveFaceInferenceSource(
+  video: HTMLVideoElement,
+): HTMLVideoElement | HTMLCanvasElement {
+  if (
+    FACE_INFERENCE_INPUT_MODE === "original" ||
+    faceInferenceDownscaleDisabled
+  ) {
+    return video;
+  }
+
+  const sourceWidth = video.videoWidth;
+  const sourceHeight = video.videoHeight;
+  if (sourceWidth <= 0 || sourceHeight <= 0) return video;
+
+  const scale = Math.min(
+    1,
+    FACE_INFERENCE_MAX_WIDTH / sourceWidth,
+    FACE_INFERENCE_MAX_HEIGHT / sourceHeight,
+  );
+  if (scale >= 1) return video;
+
+  const targetWidth = Math.max(1, Math.floor(sourceWidth * scale));
+  const targetHeight = Math.max(1, Math.floor(sourceHeight * scale));
+
+  try {
+    if (!faceInferenceCanvas) {
+      faceInferenceCanvas = document.createElement("canvas");
+    }
+    if (!faceInferenceContext) {
+      faceInferenceContext = faceInferenceCanvas.getContext("2d");
+    }
+    if (!faceInferenceContext) {
+      throw new Error("Unable to create the face inference canvas context.");
+    }
+
+    if (
+      faceInferenceCanvas.width !== targetWidth ||
+      faceInferenceCanvas.height !== targetHeight
+    ) {
+      faceInferenceCanvas.width = targetWidth;
+      faceInferenceCanvas.height = targetHeight;
+    }
+
+    faceInferenceContext.drawImage(
+      video,
+      0,
+      0,
+      targetWidth,
+      targetHeight,
+    );
+    return faceInferenceCanvas;
+  } catch {
+    faceInferenceDownscaleDisabled = true;
+    return video;
+  }
+}
+
 export async function detectTrackedFace(
   video: HTMLVideoElement,
   overlay: HTMLElement,
@@ -275,9 +341,22 @@ export async function detectTrackedFace(
   const timestamp = Math.max(performance.now(), lastDetectionTimestamp + 1);
   lastDetectionTimestamp = timestamp;
   const inferenceStartedAt = PERF_MEASUREMENT_ENABLED ? performance.now() : 0;
+  const inferenceSource = resolveFaceInferenceSource(video);
   let result: ReturnType<FaceLandmarker["detectForVideo"]>;
   try {
-    result = landmarker.detectForVideo(video, timestamp);
+    try {
+      result = landmarker.detectForVideo(inferenceSource, timestamp);
+    } catch (error) {
+      if (inferenceSource === video) throw error;
+
+      faceInferenceDownscaleDisabled = true;
+      const fallbackTimestamp = Math.max(
+        performance.now(),
+        lastDetectionTimestamp + 1,
+      );
+      lastDetectionTimestamp = fallbackTimestamp;
+      result = landmarker.detectForVideo(video, fallbackTimestamp);
+    }
   } catch (error) {
     if (PERF_MEASUREMENT_ENABLED) {
       recordFaceInferencePerfSample({
