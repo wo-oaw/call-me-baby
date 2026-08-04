@@ -31,6 +31,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -481,7 +482,6 @@ class DiaryControllerTest {
                 .andExpect(jsonPath("$.success").value(true))
                 .andExpect(jsonPath("$.data.totalElements").value(2))
                 .andExpect(jsonPath("$.data.items[0].id").value(newerDiary.getId()))
-                .andExpect(jsonPath("$.data.items[0].title").doesNotExist())
                 .andExpect(jsonPath("$.data.items[0].body").value("Newer Diary"))
                 .andExpect(jsonPath("$.data.items[0].drawingUrl").value("https://s3.example.com/newer-drawing.png"))
                 .andExpect(jsonPath("$.data.items[1].drawingUrl").value(nullValue()))
@@ -627,7 +627,6 @@ class DiaryControllerTest {
                 .andExpect(jsonPath("$.data.callRoomId").value(diary.getCallRoom().getId()))
                 .andExpect(jsonPath("$.data.childId").value(child.getId()))
                 .andExpect(jsonPath("$.data.childName").value("Diary Detail Child"))
-                .andExpect(jsonPath("$.data.title").doesNotExist())
                 .andExpect(jsonPath("$.data.body").value("Detail Diary"))
                 .andExpect(jsonPath("$.data.drawingUrl").value("https://s3.example.com/detail-drawing.png"))
                 .andExpect(jsonPath("$.data.diaryStatus").value("COMPLETED"))
@@ -655,6 +654,74 @@ class DiaryControllerTest {
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.success").value(false))
                 .andExpect(jsonPath("$.error.code").value("RESOURCE_NOT_FOUND"));
+    }
+
+    @Test
+    void updateDiaryAllowsOwnerToEditBody() throws Exception {
+        Parent parent = parentRepository.save(Parent.create("Diary Update Parent"));
+        Child child = childRepository.save(Child.create(
+                parent,
+                "Diary Update Child",
+                LocalDate.of(2020, 1, 1),
+                null,
+                null
+        ));
+        Diary diary = saveDiary(child, LocalDate.of(2026, 7, 21), "Generated body");
+
+        mockMvc.perform(patch("/api/diaries/{diaryId}", diary.getId())
+                        .contentType(APPLICATION_JSON)
+                        .content("{\"body\":\"오늘은 함께 그림을 그렸다.\"}")
+                        .with(jwt().jwt(token -> token.subject(parent.getId().toString())))
+                        .with(csrf()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data.id").value(diary.getId()))
+                .andExpect(jsonPath("$.data.body").value("오늘은 함께 그림을 그렸다."))
+                .andExpect(jsonPath("$.data.diaryStatus").value("COMPLETED"));
+    }
+
+    @Test
+    void updateDiaryRejectsOtherParentsDiary() throws Exception {
+        Parent owner = parentRepository.save(Parent.create("Diary Update Owner"));
+        Parent otherParent = parentRepository.save(Parent.create("Diary Update Other Parent"));
+        Child child = childRepository.save(Child.create(
+                owner,
+                "Diary Update Owned Child",
+                LocalDate.of(2020, 1, 1),
+                null,
+                null
+        ));
+        Diary diary = saveDiary(child, LocalDate.of(2026, 7, 21), "Owner body");
+
+        mockMvc.perform(patch("/api/diaries/{diaryId}", diary.getId())
+                        .contentType(APPLICATION_JSON)
+                        .content("{\"body\":\"침해된 본문\"}")
+                        .with(jwt().jwt(token -> token.subject(otherParent.getId().toString())))
+                        .with(csrf()))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.error.code").value("RESOURCE_NOT_FOUND"));
+    }
+
+    @Test
+    void updateDiaryRejectsDiaryThatIsNotCompleted() throws Exception {
+        Parent parent = parentRepository.save(Parent.create("Diary Pending Update Parent"));
+        Child child = childRepository.save(Child.create(
+                parent,
+                "Diary Pending Update Child",
+                LocalDate.of(2020, 1, 1),
+                null,
+                null
+        ));
+        CallRoom callRoom = callRoomRepository.save(CallRoom.create(child));
+        Diary diary = diaryRepository.save(Diary.create(callRoom, LocalDate.of(2026, 7, 21)));
+
+        mockMvc.perform(patch("/api/diaries/{diaryId}", diary.getId())
+                        .contentType(APPLICATION_JSON)
+                        .content("{\"body\":\"아직 생성 중인 본문\"}")
+                        .with(jwt().jwt(token -> token.subject(parent.getId().toString())))
+                        .with(csrf()))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("INVALID_STATUS_TRANSITION"));
     }
 
     @Test

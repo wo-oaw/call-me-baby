@@ -21,7 +21,7 @@ class CallRoomPropertiesTest {
                 7200,
                 7200,
                 7200,
-                300,
+                600,
                 3
         );
 
@@ -33,7 +33,7 @@ class CallRoomPropertiesTest {
         assertThat(properties.canvasSnapshotTtl()).isEqualTo(Duration.ofSeconds(7200));
         assertThat(properties.suggestionsTtl()).isEqualTo(Duration.ofSeconds(7200));
         assertThat(properties.sttTtl()).isEqualTo(Duration.ofSeconds(7200));
-        assertThat(properties.diaryRegenerationTtl()).isEqualTo(Duration.ofSeconds(300));
+        assertThat(properties.diaryRegenerationTtl()).isEqualTo(Duration.ofSeconds(600));
         assertThat(properties.diaryRegenerationMaxAttempts()).isEqualTo(3);
     }
 
@@ -70,7 +70,7 @@ class CallRoomPropertiesTest {
                 7200,
                 7200,
                 7200,
-                300,
+                600,
                 3
         );
     }

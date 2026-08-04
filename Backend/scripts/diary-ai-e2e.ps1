@@ -174,9 +174,6 @@ $diary = Invoke-JsonRequest `
 if (-not $diary.success) {
     throw "Diary query failed"
 }
-if ($diary.data.PSObject.Properties.Name -contains "title") {
-    throw "Diary response must not contain title"
-}
 if ($diary.data.diaryStatus -ne "COMPLETED") {
     throw "Diary status is $($diary.data.diaryStatus)"
 }

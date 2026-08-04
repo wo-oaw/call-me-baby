@@ -19,7 +19,7 @@ class CallRoomRedisKeyPolicyTest {
             7200,
             7200,
             7200,
-            300,
+            600,
             3
     ));
 
@@ -44,7 +44,7 @@ class CallRoomRedisKeyPolicyTest {
         assertThat(policy.canvasSnapshotTtl()).isEqualTo(Duration.ofSeconds(7200));
         assertThat(policy.suggestionsTtl()).isEqualTo(Duration.ofSeconds(7200));
         assertThat(policy.sttTtl()).isEqualTo(Duration.ofSeconds(7200));
-        assertThat(policy.diaryRegenerationTtl()).isEqualTo(Duration.ofSeconds(300));
+        assertThat(policy.diaryRegenerationTtl()).isEqualTo(Duration.ofSeconds(600));
         assertThat(policy.diaryRegenerationMaxAttempts()).isEqualTo(3);
     }
 
