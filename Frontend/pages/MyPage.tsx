@@ -199,19 +199,6 @@ export function MyPage() {
                   </article>
                 ))}
               </div>
-
-              <div className="mypage-help">
-                <span aria-hidden="true">?</span>
-                <div>
-                  <h3>도움이 필요하신가요?</h3>
-                  <p>자주 묻는 질문을 확인하거나 1:1 문의를 남겨주세요.</p>
-                  <small>아이 안전 관련 문의는 우선적으로 안내해 드려요.</small>
-                </div>
-                <div className="mypage-help-actions">
-                  <button type="button">자주 묻는 질문</button>
-                  <button type="button">1:1 문의</button>
-                </div>
-              </div>
             </div>
           )}
 

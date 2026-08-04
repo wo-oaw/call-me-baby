@@ -16,7 +16,6 @@ import {
 import { useNavigate } from "react-router-dom";
 import {
   ConnectionState,
-  ConnectionQuality as LiveKitConnectionQuality,
   RoomEvent,
   Track,
 } from "livekit-client";
@@ -36,9 +35,6 @@ import resetAltIcon from "../assets/parent-video-call/reset-alt.svg";
 import speakerIcon from "../assets/parent-video-call/speaker.svg";
 import stickerIcon from "../assets/parent-video-call/sticker-feature.svg";
 import conversationPet from "../assets/video-call/conversation-pet.webp";
-import connectionExcellentIcon from "../assets/video-call/connection/green.png";
-import connectionGoodIcon from "../assets/video-call/connection/yellow.png";
-import connectionPoorIcon from "../assets/video-call/connection/red.png";
 import { ConfirmModal } from "../components/common/ConfirmModal";
 import {
   DrawingBoard,
@@ -46,12 +42,17 @@ import {
 } from "../components/video-call/DrawingBoard";
 import { LiveKitRoomProvider } from "../components/video-call/LiveKitRoomProvider";
 import { LocalVideo } from "../components/video-call/LocalVideo";
+import { ConnectionIndicator } from "../components/video-call/ConnectionIndicator";
 import { MediaStatusBadge } from "../components/video-call/ParentMediaStatus";
 import { PostCallFlow } from "../components/video-call/PostCallFlow";
 import { RemoteVideo } from "../components/video-call/RemoteVideo";
 import { playStickerEffectSound } from "../components/video-call/StickerEffectVisual";
 import { PerformanceMeasurementPanel } from "../components/video-call/PerformanceMeasurementPanel";
 import { PERF_MEASUREMENT_ENABLED } from "../components/video-call/performanceMeasurement";
+import {
+  isConnectionAvailable,
+  resolveConnectionStatus,
+} from "../components/video-call/connectionStatus";
 import {
   CALL_LIFECYCLE_DATA_TOPIC,
   createCallEndedPayload,
@@ -72,14 +73,6 @@ import "../styles/parent-video-call.css";
 import type { ConversationSuggestion } from "../api/conversationSuggestions";
 
 type CallMode = "call" | "drawing" | "stickers";
-type ConnectionQuality = "excellent" | "good" | "poor";
-type ConnectionStatus =
-  | ConnectionQuality
-  | "connecting"
-  | "disconnected"
-  | "reconnecting"
-  | "remote-disconnected"
-  | "restored";
 type CallModeVersion = {
   revision: number;
   source: CallRole;
@@ -144,51 +137,6 @@ type ControlButtonProps = {
   visibleLabel?: string;
 };
 
-const CONNECTION_STATUS_DETAILS: Record<
-  ConnectionStatus,
-  { icon: string; label: string }
-> = {
-  excellent: { icon: connectionExcellentIcon, label: "쾌적" },
-  good: { icon: connectionGoodIcon, label: "양호" },
-  poor: { icon: connectionPoorIcon, label: "불량" },
-  connecting: { icon: connectionGoodIcon, label: "연결 중이에요…" },
-  disconnected: { icon: connectionPoorIcon, label: "연결이 끊어졌어요" },
-  reconnecting: {
-    icon: connectionGoodIcon,
-    label: "다시 연결하는 중이에요…",
-  },
-  "remote-disconnected": {
-    icon: connectionPoorIcon,
-    label: "상대방의 연결이 끊어졌어요",
-  },
-  restored: { icon: connectionExcellentIcon, label: "연결이 복구됐어요" },
-};
-
-function normalizeConnectionQuality(
-  quality: LiveKitConnectionQuality,
-): ConnectionQuality {
-  if (quality === LiveKitConnectionQuality.Excellent) return "excellent";
-  if (quality === LiveKitConnectionQuality.Good) return "good";
-  return "poor";
-}
-
-function getCombinedConnectionQuality(
-  roomState: ConnectionState,
-  localQuality: LiveKitConnectionQuality,
-  remoteQualities: LiveKitConnectionQuality[],
-): ConnectionQuality {
-  if (roomState !== ConnectionState.Connected || remoteQualities.length === 0) {
-    return "poor";
-  }
-
-  const qualities = [localQuality, ...remoteQualities].map(
-    normalizeConnectionQuality,
-  );
-  if (qualities.includes("poor")) return "poor";
-  if (qualities.includes("good")) return "good";
-  return "excellent";
-}
-
 function CallControlButton({
   active = true,
   controlClassName = "",
@@ -223,23 +171,6 @@ function CallControlButton({
         {tooltip}
       </span>
     </button>
-  );
-}
-
-function ConnectionIndicator({ status }: { status: ConnectionStatus }) {
-  const { icon, label } = CONNECTION_STATUS_DETAILS[status];
-
-  return (
-    <div
-      aria-atomic="true"
-      aria-live="polite"
-      className={`parent-call-connection-indicator is-${status}`}
-      data-connection-status={status}
-      role="status"
-    >
-      <img alt="" aria-hidden="true" src={icon} />
-      <span className="parent-call-connection-label">{label}</span>
-    </div>
   );
 }
 
@@ -378,35 +309,20 @@ export function ParentVideoCallExperience({
     exposeSuggestion,
     decideSuggestion,
   } = useConversationSuggestions(callRoomId, isParentViewer);
-  const connectionQuality = getCombinedConnectionQuality(
-    roomConnectionState,
-    quality,
-    remoteParticipants.map((participant) => participant.connectionQuality),
+  const remoteConnectionQualities = remoteParticipants.map(
+    (participant) => participant.connectionQuality,
   );
-  const localConnectionLost = quality === LiveKitConnectionQuality.Lost;
-  const remoteConnectionLost =
-    remoteParticipants.length === 0 ||
-    remoteParticipants.some(
-      (participant) =>
-        participant.connectionQuality === LiveKitConnectionQuality.Lost,
-    );
-  const connectionAvailable =
-    roomConnectionState === ConnectionState.Connected &&
-    !localConnectionLost &&
-    !remoteConnectionLost;
-  const connectionStatus: ConnectionStatus = connectionRecovered
-    ? "restored"
-    : roomConnectionState === ConnectionState.Connecting
-      ? "connecting"
-      : roomConnectionState === ConnectionState.Reconnecting ||
-          roomConnectionState === ConnectionState.SignalReconnecting
-        ? "reconnecting"
-        : roomConnectionState === ConnectionState.Disconnected ||
-            localConnectionLost
-          ? "disconnected"
-          : remoteConnectionLost
-            ? "remote-disconnected"
-            : connectionQuality;
+  const connectionAvailable = isConnectionAvailable({
+    localQuality: quality,
+    remoteQualities: remoteConnectionQualities,
+    roomState: roomConnectionState,
+  });
+  const connectionStatus = resolveConnectionStatus({
+    localQuality: quality,
+    recovered: connectionRecovered,
+    remoteQualities: remoteConnectionQualities,
+    roomState: roomConnectionState,
+  });
 
   useEffect(() => {
     const handleConnectionStateChanged = (state: ConnectionState) => {
