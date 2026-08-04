@@ -65,12 +65,6 @@ class ConversationSuggestionControllerTest {
     @Autowired
     private ConversationSuggestionEventBroker eventBroker;
 
-    @Autowired
-    private ConversationSignalProcessor signalProcessor;
-
-    @Autowired
-    private tools.jackson.databind.ObjectMapper objectMapper;
-
     @MockitoBean
     private CallRoomRedisService redisService;
 
@@ -78,12 +72,10 @@ class ConversationSuggestionControllerTest {
     private AiTopicClient aiTopicClient;
 
     private final AtomicReference<String> storedPayload = new AtomicReference<>();
-    private final AtomicReference<String> queuedSignalPayload = new AtomicReference<>();
 
     @BeforeEach
     void setUpRedisStorage() {
         storedPayload.set(null);
-        queuedSignalPayload.set(null);
         when(redisService.findSuggestions(org.mockito.ArgumentMatchers.anyInt()))
                 .thenAnswer(invocation -> Optional.ofNullable(storedPayload.get()));
         // 추천 목록 CAS 동작 모사
@@ -99,26 +91,6 @@ class ConversationSuggestionControllerTest {
                 return false;
             }
             return storedPayload.compareAndSet(current, updated);
-        });
-        // 추천 상태와 신호 원자 저장 모사
-        when(redisService.compareAndSetSuggestionsAndEnqueue(
-                org.mockito.ArgumentMatchers.anyInt(),
-                org.mockito.ArgumentMatchers.any(),
-                anyString(),
-                anyString()
-        )).thenAnswer(invocation -> {
-            Optional<String> expected = invocation.getArgument(1);
-            String updated = invocation.getArgument(2);
-            String signal = invocation.getArgument(3);
-            String current = storedPayload.get();
-            if (!Objects.equals(current, expected.orElse(null))) {
-                return false;
-            }
-            boolean saved = storedPayload.compareAndSet(current, updated);
-            if (saved) {
-                queuedSignalPayload.set(signal);
-            }
-            return saved;
         });
     }
 
@@ -164,10 +136,6 @@ class ConversationSuggestionControllerTest {
                         .with(jwt().jwt(token -> token.subject(testCall.parent().getId().toString())))
                         .with(csrf()))
                 .andExpect(status().isOk());
-        org.mockito.Mockito.verifyNoInteractions(aiTopicClient);
-        ConversationSignalEvent exposureSignal = queuedSignal();
-        assertThat(exposureSignal.type()).isEqualTo(ConversationSignalEvent.SignalType.EXPOSURE);
-        signalProcessor.process(exposureSignal);
         verify(aiTopicClient).markPromptExposed(
                 eq(testCall.callRoom().getId()),
                 org.mockito.ArgumentMatchers.argThat(prompt ->
@@ -197,9 +165,6 @@ class ConversationSuggestionControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.status").value("SELECTED"))
                 .andExpect(jsonPath("$.data.selectedAt").isNotEmpty());
-        ConversationSignalEvent decisionSignal = queuedSignal();
-        assertThat(decisionSignal.type()).isEqualTo(ConversationSignalEvent.SignalType.DECISION);
-        signalProcessor.process(decisionSignal);
         verify(aiTopicClient).recordDecision(
                 eq(testCall.callRoom().getId()),
                 org.mockito.ArgumentMatchers.argThat(decision ->
@@ -245,7 +210,7 @@ class ConversationSuggestionControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"status\":\"SELECTED\"}"))
                 .andExpect(status().isOk());
-        verify(aiTopicClient, times(1)).generateQuestions(
+        verify(aiTopicClient, times(2)).generateQuestions(
                 eq(testCall.callRoom().getId()),
                 org.mockito.ArgumentMatchers.argThat(request ->
                         request.promptId().equals(suggestionId)
@@ -287,7 +252,7 @@ class ConversationSuggestionControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.status").value("SELECTED"));
 
-        verify(aiTopicClient, times(2)).markPromptExposed(anyInt(), any());
+        verify(aiTopicClient, times(1)).markPromptExposed(anyInt(), any());
         verify(aiTopicClient, times(1)).recordDecision(anyInt(), any());
 
         mockMvc.perform(get(
@@ -377,10 +342,6 @@ class ConversationSuggestionControllerTest {
                         .content("{\"status\":\"SELECTED\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.status").value("SELECTED"));
-
-        org.assertj.core.api.Assertions.assertThatThrownBy(() ->
-                signalProcessor.process(queuedSignal())
-        ).isInstanceOf(BusinessException.class);
 
         mockMvc.perform(get(
                                 "/api/call-rooms/{callRoomId}/conversation-suggestions",
@@ -540,14 +501,6 @@ class ConversationSuggestionControllerTest {
                         )
                 ),
                 new AiTopicClient.QuestionSafetyResult(true, List.of("LENGTH"))
-        );
-    }
-
-    /** 적재 신호 역직렬화 */
-    private ConversationSignalEvent queuedSignal() throws Exception {
-        return objectMapper.readValue(
-                Objects.requireNonNull(queuedSignalPayload.get()),
-                ConversationSignalEvent.class
         );
     }
 

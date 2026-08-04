@@ -38,18 +38,6 @@ public class CallRoomRedisService {
                     + "return 1",
             Long.class
     );
-    private static final DefaultRedisScript<Long> COMPARE_SET_AND_ENQUEUE_SIGNAL = new DefaultRedisScript<>(
-            "local current = redis.call('get', KEYS[1]) "
-                    + "if ARGV[1] == '0' then "
-                    + "if current then return 0 end "
-                    + "else "
-                    + "if not current or current ~= ARGV[2] then return 0 end "
-                    + "end "
-                    + "redis.call('set', KEYS[1], ARGV[3], 'EX', ARGV[4]) "
-                    + "redis.call('xadd', KEYS[2], '*', 'payload', ARGV[5]) "
-                    + "return 1",
-            Long.class
-    );
     private static final DefaultRedisScript<Long> SAVE_CANVAS_IF_VERSION_NEWER = new DefaultRedisScript<>(
             "local current = redis.call('get', KEYS[1]) "
                     + "local requestedVersion = tonumber(ARGV[1]) "
@@ -232,31 +220,6 @@ public class CallRoomRedisService {
                 payload,
                 keyPolicy.suggestionsTtl()
         );
-    }
-
-    /** 추천 상태와 비동기 신호 원자 저장 */
-    public boolean compareAndSetSuggestionsAndEnqueue(
-            Integer callRoomId,
-            Optional<String> expectedPayload,
-            String payload,
-            String signalPayload
-    ) {
-        return withRedis(() -> {
-            Optional<String> expected = expectedPayload == null ? Optional.empty() : expectedPayload;
-            Long saved = redisTemplate.execute(
-                    COMPARE_SET_AND_ENQUEUE_SIGNAL,
-                    List.of(
-                            keyPolicy.suggestionsKey(callRoomId),
-                            keyPolicy.conversationSignalStreamKey()
-                    ),
-                    expected.isPresent() ? "1" : "0",
-                    expected.orElse(""),
-                    requireValue("payload", payload),
-                    String.valueOf(keyPolicy.suggestionsTtl().toSeconds()),
-                    requireValue("signalPayload", signalPayload)
-            );
-            return Long.valueOf(1L).equals(saved);
-        });
     }
 
     public Optional<String> findSuggestions(Integer callRoomId) {

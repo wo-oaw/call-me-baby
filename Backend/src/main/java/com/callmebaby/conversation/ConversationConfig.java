@@ -6,16 +6,11 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
-import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.web.client.RestClient;
 
 /** 실시간 토픽 AI 호출 Client 구성 */
 @Configuration
-@EnableScheduling
-@EnableConfigurationProperties({
-        TopicIntegrationProperties.class,
-        ConversationSignalQueueProperties.class
-})
+@EnableConfigurationProperties(TopicIntegrationProperties.class)
 public class ConversationConfig {
 
     @Bean
