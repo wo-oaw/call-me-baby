@@ -2,11 +2,13 @@ package com.callmebaby.callroom.controller;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.Base64;
 import java.util.Map;
 import java.util.Optional;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
@@ -18,6 +20,7 @@ import com.callmebaby.callroom.entity.CallRoom;
 import com.callmebaby.callroom.entity.RoomStatus;
 import com.callmebaby.callroom.repository.CallRoomRepository;
 import com.callmebaby.callroom.service.CallRoomRedisService;
+import com.callmebaby.callroom.service.CallRoomService;
 import com.callmebaby.callroom.service.DrawingStorageService;
 import com.callmebaby.child.entity.Child;
 import com.callmebaby.child.repository.ChildRepository;
@@ -39,6 +42,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
@@ -58,6 +62,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @ActiveProfiles("dev")
 class CallRoomLiveKitIntegrationTest {
     private final Map<String, String> invitePayloads = new ConcurrentHashMap<>();
+    private final Map<String, String> guestSessionPayloads = new ConcurrentHashMap<>();
+    private final Set<String> participantIdentities = ConcurrentHashMap.newKeySet();
 
     @Autowired
     private MockMvc mockMvc;
@@ -70,6 +76,9 @@ class CallRoomLiveKitIntegrationTest {
 
     @Autowired
     private CallRoomRepository callRoomRepository;
+
+    @Autowired
+    private CallRoomService callRoomService;
 
     @Autowired
     private DiaryRepository diaryRepository;
@@ -86,6 +95,8 @@ class CallRoomLiveKitIntegrationTest {
     @BeforeEach
     void setUp() {
         invitePayloads.clear();
+        guestSessionPayloads.clear();
+        participantIdentities.clear();
         doAnswer(invocation -> {
             invitePayloads.put(invocation.getArgument(0), invocation.getArgument(1));
             return null;
@@ -94,6 +105,24 @@ class CallRoomLiveKitIntegrationTest {
                 .thenAnswer(invocation -> java.util.Optional.ofNullable(
                         invitePayloads.get(invocation.getArgument(0))
                 ));
+        doAnswer(invocation -> {
+            guestSessionPayloads.put(invocation.getArgument(0), invocation.getArgument(1));
+            return null;
+        }).when(redisService).saveGuestSession(anyString(), anyString());
+        when(redisService.findGuestSession(anyString()))
+                .thenAnswer(invocation -> java.util.Optional.ofNullable(
+                        guestSessionPayloads.get(invocation.getArgument(0))
+                ));
+        when(redisService.isParticipantPresent(any(Integer.class), anyString()))
+                .thenAnswer(invocation -> participantIdentities.contains(invocation.getArgument(1)));
+        doAnswer(invocation -> {
+            participantIdentities.add(invocation.getArgument(1));
+            return null;
+        }).when(redisService).markParticipantJoined(any(Integer.class), anyString());
+        doAnswer(invocation -> {
+            participantIdentities.remove(invocation.getArgument(1));
+            return null;
+        }).when(redisService).markParticipantLeft(any(Integer.class), anyString());
     }
 
     @Test
@@ -134,6 +163,22 @@ class CallRoomLiveKitIntegrationTest {
                 "livekitToken"
         );
 
+        String childIdentity = "child-%d-room-%d".formatted(child.getId(), callRoomId);
+        callRoomService.synchronizeParticipantLeft(callRoomId, childIdentity, 1);
+
+        MvcResult reconnectResult = mockMvc.perform(post("/api/call-invites/{inviteToken}/join", inviteToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data.callRoomId").value(callRoomId))
+                .andExpect(jsonPath("$.data.participantRole").value("CHILD"))
+                .andReturn();
+        String reconnectToken = responseValue(
+                reconnectResult.getResponse().getContentAsString(),
+                "livekitToken"
+        );
+
+        when(redisService.isParticipantPresent(callRoomId, childIdentity)).thenReturn(true);
+
         mockMvc.perform(post("/api/call-invites/{inviteToken}/join", inviteToken))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.success").value(false))
@@ -152,6 +197,9 @@ class CallRoomLiveKitIntegrationTest {
                 .contains("\"room\":\"call-room-%d\"".formatted(callRoomId))
                 .contains("\"canPublishData\":true");
         assertThat(parentToken).isNotEqualTo(childToken);
+        assertThat(tokenPayload(reconnectToken))
+                .contains("\"sub\":\"child-%d-room-%d\"".formatted(child.getId(), callRoomId))
+                .contains("\"room\":\"call-room-%d\"".formatted(callRoomId));
 
         String roomFinishedBody = "{\"event\":\"room_finished\","
                 + "\"room\":{\"name\":\"call-room-" + callRoomId + "\"}}";
@@ -160,6 +208,14 @@ class CallRoomLiveKitIntegrationTest {
                         .content(roomFinishedBody)
                         .header("Authorization", authorizationFor(roomFinishedBody)))
                 .andExpect(status().isNoContent());
+
+        CallRoom activeRoomAfterWebhook = callRoomRepository.findById(callRoomId).orElseThrow();
+        assertThat(activeRoomAfterWebhook.getRoomStatus()).isEqualTo(RoomStatus.ACTIVE);
+
+        when(redisService.isReconnectionTerminationExpired(eq(callRoomId), any(Instant.class)))
+                .thenReturn(true);
+        when(redisService.hasPendingReconnectionTermination(callRoomId)).thenReturn(true);
+        callRoomService.finishExpiredReconnectionGrace(callRoomId);
 
         CallRoom endedRoom = callRoomRepository.findById(callRoomId).orElseThrow();
         assertThat(endedRoom.getRoomStatus()).isEqualTo(RoomStatus.ENDED);
@@ -219,6 +275,46 @@ class CallRoomLiveKitIntegrationTest {
                         .value("https://s3.example.com/integration-drawing.png"))
                 .andExpect(jsonPath("$.data.callStartedAt").isNotEmpty())
                 .andExpect(jsonPath("$.data.callEndedAt").isNotEmpty());
+    }
+
+    @Test
+    void reissuesChildLiveKitTokenFromGuestSessionHeaderAfterJoin() throws Exception {
+        Parent parent = parentRepository.save(Parent.create("Guest Session Parent"));
+        Child child = childRepository.save(Child.create(
+                parent,
+                "Child",
+                LocalDate.of(2020, 1, 1),
+                null,
+                null
+        ));
+
+        MvcResult createResult = mockMvc.perform(post("/api/call-rooms")
+                        .contentType(APPLICATION_JSON)
+                        .content("{\"childId\":%d}".formatted(child.getId()))
+                        .with(jwt().jwt(token -> token.subject(parent.getId().toString()))))
+                .andExpect(status().isCreated())
+                .andReturn();
+        String createBody = createResult.getResponse().getContentAsString();
+        String inviteToken = responseValue(createBody, "inviteToken");
+        Integer callRoomId = Integer.valueOf(responseValue(createBody, "callRoomId"));
+
+        MvcResult joinResult = mockMvc.perform(post("/api/call-invites/{inviteToken}/join", inviteToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.participantRole").value("CHILD"))
+                .andReturn();
+        String guestSessionToken = responseValue(
+                joinResult.getResponse().getContentAsString(),
+                "guestSessionToken"
+        );
+
+        mockMvc.perform(post("/api/call-invites/guest-session/livekit-token")
+                        .header("X-Guest-Session-Token", guestSessionToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data.callRoomId").value(callRoomId))
+                .andExpect(jsonPath("$.data.participantRole").value("CHILD"))
+                .andExpect(jsonPath("$.data.livekitToken").isNotEmpty())
+                .andExpect(jsonPath("$.data.livekitUrl").value(liveKitProperties.url()));
     }
 
     @Test

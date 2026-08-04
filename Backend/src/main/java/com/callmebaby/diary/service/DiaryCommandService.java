@@ -62,14 +62,13 @@ public class DiaryCommandService {
             Integer callRoomId,
             String memoContent
     ) {
-        CallRoom callRoom = callRoomRepository.findById(callRoomId)
+        CallRoom callRoom = callRoomRepository.findByIdAndChild_Parent_IdForUpdate(callRoomId, parentId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.RESOURCE_NOT_FOUND));
-        validateOwner(callRoom, parentId);
         validateEnded(callRoom);
         validateMinimumCallDuration(callRoom);
 
         Instant requestedAt = clock.instant();
-        Diary diary = diaryRepository.findByCallRoom_Id(callRoomId)
+        Diary diary = diaryRepository.findByCallRoom_IdForUpdate(callRoomId)
                 .orElseGet(() -> Diary.create(callRoom, diaryDate(requestedAt)));
         if (diary.getDiaryStatus() != DiaryStatus.PENDING) {
             throw new BusinessException(ErrorCode.DUPLICATE_RESOURCE);
@@ -158,13 +157,6 @@ public class DiaryCommandService {
         Diary diary = diaryRepository.findByIdAndCallRoom_Child_Parent_Id(diaryId, parentId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.RESOURCE_NOT_FOUND));
         diaryRepository.delete(diary);
-    }
-
-    private void validateOwner(CallRoom callRoom, Integer parentId) {
-        Integer ownerParentId = callRoom.getChild().getParent().getId();
-        if (!ownerParentId.equals(parentId)) {
-            throw new BusinessException(ErrorCode.RESOURCE_NOT_FOUND);
-        }
     }
 
     private void validateEnded(CallRoom callRoom) {

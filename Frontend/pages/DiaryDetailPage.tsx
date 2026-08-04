@@ -32,6 +32,7 @@ import { downloadDiaryDrawingAsPng } from "../utils/diaryDownload";
 const MANUSCRIPT_COLUMNS = 14;
 const MANUSCRIPT_ROWS_PER_PAGE = 12;
 const MANUSCRIPT_PAGE_SIZE = MANUSCRIPT_COLUMNS * MANUSCRIPT_ROWS_PER_PAGE;
+const DIARY_REGENERATION_WINDOW_MS = 10 * 60 * 1000;
 
 function createManuscriptPages(story: string) {
   const characters = Array.from(story.replace(/\r?\n/g, " "));
@@ -70,6 +71,7 @@ export function DiaryDetailPage() {
   const [regenerateError, setRegenerateError] = useState<string | null>(null);
   const [remainingRegenerationAttempts, setRemainingRegenerationAttempts] =
     useState(3);
+  const [isRegenerationExpired, setIsRegenerationExpired] = useState(false);
   const [isEditingStory, setIsEditingStory] = useState(false);
   const [storyDraft, setStoryDraft] = useState("");
   const [isSavingStory, setIsSavingStory] = useState(false);
@@ -155,6 +157,33 @@ export function DiaryDetailPage() {
   useEffect(() => {
     setRemainingRegenerationAttempts(3);
   }, [numericDiaryId]);
+
+  useEffect(() => {
+    if (!diary?.callEndedAt) {
+      setIsRegenerationExpired(false);
+      return;
+    }
+
+    const callEndedAt = Date.parse(diary.callEndedAt);
+    if (Number.isNaN(callEndedAt)) {
+      setIsRegenerationExpired(false);
+      return;
+    }
+
+    const expiresAt = callEndedAt + DIARY_REGENERATION_WINDOW_MS;
+    const remainingMs = expiresAt - Date.now();
+    if (remainingMs <= 0) {
+      setIsRegenerationExpired(true);
+      return;
+    }
+
+    setIsRegenerationExpired(false);
+    const timeoutId = window.setTimeout(
+      () => setIsRegenerationExpired(true),
+      remainingMs,
+    );
+    return () => window.clearTimeout(timeoutId);
+  }, [diary?.callEndedAt]);
 
   useEffect(() => {
     if (
@@ -273,6 +302,12 @@ export function DiaryDetailPage() {
         requestError.code === "DIARY_REGENERATION_LIMIT_EXCEEDED"
       ) {
         setRemainingRegenerationAttempts(0);
+      }
+      if (
+        requestError instanceof DiaryApiError &&
+        requestError.code === "DIARY_REGENERATION_EXPIRED"
+      ) {
+        setIsRegenerationExpired(true);
       }
       setRegenerateError(
         requestError instanceof Error
@@ -474,14 +509,17 @@ export function DiaryDetailPage() {
   const savedMemo = diary.memoContent ?? "";
   const isMemoOverLimit = memoDraft.length > MAX_MEMO_LENGTH;
   const canRegenerateStory =
-    diary.diaryStatus === "COMPLETED" && remainingRegenerationAttempts > 0;
+    diary.diaryStatus === "COMPLETED" &&
+    remainingRegenerationAttempts > 0 &&
+    !isRegenerationExpired;
   const canEditStory =
     diary.diaryStatus === "COMPLETED" || diary.diaryStatus === "CONFIRMED";
   const isStoryDirty = storyDraft.trim() !== story;
   const manuscriptPages = createManuscriptPages(story);
   const manuscriptCells = manuscriptPages[storyPageIndex] ?? manuscriptPages[0];
-  const regenerationHint =
-    remainingRegenerationAttempts === 3
+  const regenerationHint = isRegenerationExpired
+    ? "통화 종료 후 시간이 지나 이야기를 다시 만들 수 없어요."
+    : remainingRegenerationAttempts === 3
       ? "이야기는 최대 3회까지 다시 만들 수 있어요."
       : remainingRegenerationAttempts > 0
         ? `이야기는 ${remainingRegenerationAttempts}회 더 다시 만들 수 있어요.`

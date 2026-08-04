@@ -8,6 +8,7 @@ public record CallRoomEndedEvent(
 ) {
     public enum EndSource {
         PARENT_REQUEST,
-        LIVEKIT_WEBHOOK
+        LIVEKIT_WEBHOOK,
+        RECONNECTION_GRACE_EXPIRY
     }
 }

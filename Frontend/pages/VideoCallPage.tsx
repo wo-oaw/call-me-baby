@@ -9,6 +9,23 @@ import { FIGMA_ASSETS } from "../constants/figmaAssets";
 import { ROUTES } from "../constants/routes";
 import "../styles/call-selection.css";
 
+const CHILD_NAME_LINE_LENGTH = 8;
+
+function splitChildName(name: string) {
+  const characters = Array.from(name);
+
+  return Array.from(
+    { length: Math.ceil(characters.length / CHILD_NAME_LINE_LENGTH) },
+    (_, index) =>
+      characters
+        .slice(
+          index * CHILD_NAME_LINE_LENGTH,
+          (index + 1) * CHILD_NAME_LINE_LENGTH,
+        )
+        .join(""),
+  );
+}
+
 export function VideoCallPage() {
   const navigate = useNavigate();
   const [children, setChildren] = useState<Child[]>([]);
@@ -122,7 +139,11 @@ export function VideoCallPage() {
                     alt=""
                   />
                 </span>
-                <strong>{child.name}</strong>
+                <strong>
+                  {splitChildName(child.name).map((line, lineIndex) => (
+                    <span key={`${child.id}-name-${lineIndex}`}>{line}</span>
+                  ))}
+                </strong>
               </button>
             );
           })}

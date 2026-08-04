@@ -3,6 +3,7 @@ package com.callmebaby.common.exception;
 import org.springframework.http.HttpStatus;
 
 public enum ErrorCode {
+    INVALID_GUEST_SESSION("INVALID_GUEST_SESSION", "Invalid or expired guest session.", HttpStatus.UNAUTHORIZED),
     SOCIAL_LOGIN_FAILED("SOCIAL_LOGIN_FAILED", "소셜 로그인에 실패했습니다.", HttpStatus.BAD_REQUEST),
     INVALID_OAUTH_STATE("INVALID_OAUTH_STATE", "OAuth state가 유효하지 않거나 만료되었습니다.", HttpStatus.BAD_REQUEST),
     INVALID_OAUTH_LOGIN_CODE("INVALID_OAUTH_LOGIN_CODE", "OAuth 로그인 코드가 유효하지 않거나 만료되었습니다.", HttpStatus.BAD_REQUEST),

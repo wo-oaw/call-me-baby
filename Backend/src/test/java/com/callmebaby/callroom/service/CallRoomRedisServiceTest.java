@@ -1,8 +1,10 @@
 package com.callmebaby.callroom.service;
 
 import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 import com.callmebaby.callroom.config.CallRoomProperties;
 import com.callmebaby.common.exception.BusinessException;
@@ -47,7 +49,8 @@ class CallRoomRedisServiceTest {
                 7200,
                 7200,
                 600,
-                3
+                3,
+                45
         ));
 
         when(redisTemplate.opsForValue()).thenReturn(valueOperations);
@@ -358,6 +361,61 @@ class CallRoomRedisServiceTest {
 
         verify(setOperations).remove("call:participants:15", "child-3-room-15");
         verify(redisTemplate).delete("call:participants:15");
+    }
+
+    @Test
+    void checksWhetherParticipantIsStillPresentBeforeAllowingReconnect() {
+        when(setOperations.isMember("call:participants:15", "child-3-room-15"))
+                .thenReturn(true);
+
+        assertThat(service.isParticipantPresent(15, "child-3-room-15")).isTrue();
+    }
+
+    @Test
+    void schedulesAndCancelsReconnectionTerminationAtomically() {
+        when(redisTemplate.execute(
+                org.mockito.ArgumentMatchers.<RedisScript<Long>>any(),
+                eq(List.of("call:reconnect:pending:15", "call:reconnect:pending:index")),
+                eq("15"),
+                eq("1785283245000"),
+                eq("3645")
+        )).thenReturn(1L);
+
+        service.scheduleReconnectionTermination(
+                15,
+                Instant.parse("2026-07-29T00:00:45Z")
+        );
+
+        verify(redisTemplate).execute(
+                org.mockito.ArgumentMatchers.<RedisScript<Long>>any(),
+                eq(List.of("call:reconnect:pending:15", "call:reconnect:pending:index")),
+                eq("15"),
+                eq("1785283245000"),
+                eq("3645")
+        );
+
+        when(redisTemplate.execute(
+                org.mockito.ArgumentMatchers.<RedisScript<Long>>any(),
+                eq(List.of("call:reconnect:pending:15", "call:reconnect:pending:index")),
+                eq("15")
+        )).thenReturn(2L);
+
+        assertThat(service.cancelReconnectionTermination(15)).isTrue();
+    }
+
+    @Test
+    void readsPendingReconnectionIndexAndChecksDeadline() {
+        when(setOperations.members("call:reconnect:pending:index"))
+                .thenReturn(Set.of("15", "invalid", "-1"));
+        when(valueOperations.get("call:reconnect:pending:15"))
+                .thenReturn("1785283245000");
+
+        assertThat(service.findPendingReconnectionCallRoomIds()).containsExactly(15);
+        assertThat(service.isReconnectionTerminationExpired(
+                15,
+                Instant.parse("2026-07-29T00:00:45Z")
+        )).isTrue();
+        assertThat(service.hasPendingReconnectionTermination(15)).isTrue();
     }
 
     @Test

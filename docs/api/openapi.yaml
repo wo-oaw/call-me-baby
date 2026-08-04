@@ -371,6 +371,27 @@ paths:
         '400': { $ref: '#/components/responses/Error' }
         '409': { $ref: '#/components/responses/Error' }
         default: { $ref: '#/components/responses/Error' }
+  /call-invites/guest-session/livekit-token:
+    post:
+      tags: [Call Rooms]
+      operationId: issueGuestLiveKitToken
+      summary: 아이 게스트 세션 기반 LiveKit 토큰 재발급
+      description: |
+        The child sends the guest session token returned by the invite join endpoint
+        in the X-Guest-Session-Token header after a page refresh or network reconnect.
+        The server validates the Redis session, its call-room/child binding, and that
+        the room is WAITING or ACTIVE before issuing a CHILD LiveKit token.
+      security: []
+      parameters:
+        - in: header
+          name: X-Guest-Session-Token
+          required: true
+          schema: { type: string, minLength: 1 }
+      responses:
+        '200': { $ref: '#/components/responses/LiveKitTokenSuccess' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
   /call-rooms/{callRoomId}/livekit-token:
     parameters:
       - { $ref: '#/components/parameters/CallRoomId' }
@@ -792,7 +813,13 @@ paths:
       tags: [Internal]
       operationId: receiveLiveKitWebhook
       summary: LiveKit Webhook 수신
-      description: LiveKit 서버가 서명한 이벤트를 검증하고 call-room-{callRoomId}의 참가자·통화 상태를 동기화합니다. 지원 이벤트는 participant_joined, participant_left, room_finished입니다.
+      description: |
+        LiveKit 서버가 서명한 이벤트를 검증하고 call-room-{callRoomId}의 참가자·통화 상태를 동기화합니다.
+        지원 이벤트는 participant_joined, participant_left, room_finished입니다.
+        participant_left 또는 room_finished 뒤에는 재접속 유예가 시작되며,
+        유예 안에 participant_joined가 오면 종료를 취소합니다. 유예가 만료된 경우에만
+        WAITING/ACTIVE 방을 ENDED로 확정합니다. Webhook은 일반 Bearer/CSRF 인증을 사용하지 않고
+        LiveKit Authorization 서명을 검증합니다.
       security: []
       parameters:
         - name: Authorization

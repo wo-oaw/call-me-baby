@@ -97,7 +97,7 @@
 
 .call-target-card {
   width: var(--call-card-width);
-  height: var(--call-card-height);
+  min-height: var(--call-card-height);
   display: flex;
   flex: 0 0 var(--call-card-width);
   flex-direction: column;
@@ -158,7 +158,10 @@
   font-weight: 500;
   line-height: var(--call-name-line);
   letter-spacing: -.02em;
-  white-space: nowrap;
+}
+
+.call-target-card strong > span {
+  display: block;
 }
 
 .call-target-action {
