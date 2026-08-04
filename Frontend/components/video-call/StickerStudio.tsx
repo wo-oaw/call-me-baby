@@ -4,6 +4,7 @@ import {
   useState,
   type CSSProperties,
   type KeyboardEvent as ReactKeyboardEvent,
+  type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from "react";
@@ -520,14 +521,11 @@ export function StickerStudio({
 
   const placeSticker = (
     target: StickerTarget,
-    event: ReactPointerEvent<HTMLDivElement>,
+    event: ReactMouseEvent<HTMLDivElement>,
   ) => {
     const eventTarget = event.target as HTMLElement;
     if (eventTarget.closest("[data-sticker-remove]")) return;
-    if (
-      stickerMode === "select" &&
-      eventTarget.closest("[data-sticker-interactive]")
-    ) {
+    if (eventTarget.closest("[data-sticker-interactive]")) {
       return;
     }
 
@@ -741,7 +739,7 @@ type StickerVideoTileProps = {
   label: string;
   microphoneOn: boolean;
   profileImage?: string | null;
-  onPlace: (event: ReactPointerEvent<HTMLDivElement>) => void;
+  onPlace: (event: ReactMouseEvent<HTMLDivElement>) => void;
   onPlaceAtCenter: () => void;
   target: StickerTarget;
 };
@@ -772,7 +770,7 @@ function StickerVideoTile({
       className="call-sticker-video"
       data-livekit-video-slot={isLocal ? "local" : "remote"}
       onKeyDown={placeWithKeyboard}
-      onPointerDown={onPlace}
+      onClick={onPlace}
       role="group"
       tabIndex={0}
     >
@@ -1564,12 +1562,12 @@ export function StickerLayer({
       )}
       {stickers.map((sticker) => {
         if (isAnimalFilter(sticker.optionId)) return null;
+        const selectable = mode !== "animal";
         const selected =
-          interactive &&
           selectedSticker?.category === "background" &&
           sticker.id === selectedSticker.stickerId;
         const canDelete = selected && Boolean(onDelete);
-        const canResize = selected && Boolean(onUpdate);
+        const canResize = interactive && selected && Boolean(onUpdate);
         const x = sticker.x + sticker.offsetX;
         const y = sticker.y + sticker.offsetY;
         return (
@@ -1583,7 +1581,7 @@ export function StickerLayer({
             data-placed-sticker={sticker.id}
             key={sticker.id}
             onKeyDown={(event) => {
-              if (!interactive) return;
+              if (!selectable) return;
               if (event.key === "Enter" || event.key === " ") {
                 event.preventDefault();
                 onSelectBackground?.(sticker.id);
@@ -1597,7 +1595,10 @@ export function StickerLayer({
               onSelectBackground?.(sticker.id);
             }}
             onPointerCancel={stopDrag}
-            onPointerDown={(event) => startDrag(event, sticker)}
+            onPointerDown={(event) => {
+              event.stopPropagation();
+              startDrag(event, sticker);
+            }}
             onLostPointerCapture={stopDrag}
             onPointerMove={moveSticker}
             onPointerUp={stopDrag}
@@ -1607,8 +1608,8 @@ export function StickerLayer({
               left: `${x}%`,
               top: `${y}%`,
             } as CSSProperties}
-            role={interactive ? "button" : undefined}
-            tabIndex={interactive ? 0 : -1}
+            role={selectable ? "button" : undefined}
+            tabIndex={selectable ? 0 : -1}
           >
             <StickerEffectVisual
               emoji={sticker.emoji}
