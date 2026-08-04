@@ -304,6 +304,23 @@ export async function regenerateDiaryBody(
   );
 }
 
+export async function updateDiaryBody(
+  diaryId: number,
+  body: string,
+  signal?: AbortSignal,
+): Promise<DiaryDetail> {
+  return parseDiaryDetail(
+    await diaryRequest(
+      `/api/diaries/${diaryId}`,
+      {
+        method: "PATCH",
+        body: JSON.stringify({ body }),
+      },
+      signal,
+    ),
+  );
+}
+
 export async function requestDiaryGeneration(
   callRoomId: number,
   memoContent?: string | null,
