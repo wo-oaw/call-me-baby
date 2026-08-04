@@ -62,6 +62,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @ActiveProfiles("dev")
 class CallRoomLiveKitIntegrationTest {
     private final Map<String, String> invitePayloads = new ConcurrentHashMap<>();
+    private final Map<String, String> guestSessionPayloads = new ConcurrentHashMap<>();
     private final Set<String> participantIdentities = ConcurrentHashMap.newKeySet();
 
     @Autowired
@@ -94,6 +95,7 @@ class CallRoomLiveKitIntegrationTest {
     @BeforeEach
     void setUp() {
         invitePayloads.clear();
+        guestSessionPayloads.clear();
         participantIdentities.clear();
         doAnswer(invocation -> {
             invitePayloads.put(invocation.getArgument(0), invocation.getArgument(1));
@@ -102,6 +104,14 @@ class CallRoomLiveKitIntegrationTest {
         when(redisService.findInvite(anyString()))
                 .thenAnswer(invocation -> java.util.Optional.ofNullable(
                         invitePayloads.get(invocation.getArgument(0))
+                ));
+        doAnswer(invocation -> {
+            guestSessionPayloads.put(invocation.getArgument(0), invocation.getArgument(1));
+            return null;
+        }).when(redisService).saveGuestSession(anyString(), anyString());
+        when(redisService.findGuestSession(anyString()))
+                .thenAnswer(invocation -> java.util.Optional.ofNullable(
+                        guestSessionPayloads.get(invocation.getArgument(0))
                 ));
         when(redisService.isParticipantPresent(any(Integer.class), anyString()))
                 .thenAnswer(invocation -> participantIdentities.contains(invocation.getArgument(1)));
@@ -265,6 +275,46 @@ class CallRoomLiveKitIntegrationTest {
                         .value("https://s3.example.com/integration-drawing.png"))
                 .andExpect(jsonPath("$.data.callStartedAt").isNotEmpty())
                 .andExpect(jsonPath("$.data.callEndedAt").isNotEmpty());
+    }
+
+    @Test
+    void reissuesChildLiveKitTokenFromGuestSessionHeaderAfterJoin() throws Exception {
+        Parent parent = parentRepository.save(Parent.create("Guest Session Parent"));
+        Child child = childRepository.save(Child.create(
+                parent,
+                "Child",
+                LocalDate.of(2020, 1, 1),
+                null,
+                null
+        ));
+
+        MvcResult createResult = mockMvc.perform(post("/api/call-rooms")
+                        .contentType(APPLICATION_JSON)
+                        .content("{\"childId\":%d}".formatted(child.getId()))
+                        .with(jwt().jwt(token -> token.subject(parent.getId().toString()))))
+                .andExpect(status().isCreated())
+                .andReturn();
+        String createBody = createResult.getResponse().getContentAsString();
+        String inviteToken = responseValue(createBody, "inviteToken");
+        Integer callRoomId = Integer.valueOf(responseValue(createBody, "callRoomId"));
+
+        MvcResult joinResult = mockMvc.perform(post("/api/call-invites/{inviteToken}/join", inviteToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.participantRole").value("CHILD"))
+                .andReturn();
+        String guestSessionToken = responseValue(
+                joinResult.getResponse().getContentAsString(),
+                "guestSessionToken"
+        );
+
+        mockMvc.perform(post("/api/call-invites/guest-session/livekit-token")
+                        .header("X-Guest-Session-Token", guestSessionToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data.callRoomId").value(callRoomId))
+                .andExpect(jsonPath("$.data.participantRole").value("CHILD"))
+                .andExpect(jsonPath("$.data.livekitToken").isNotEmpty())
+                .andExpect(jsonPath("$.data.livekitUrl").value(liveKitProperties.url()));
     }
 
     @Test

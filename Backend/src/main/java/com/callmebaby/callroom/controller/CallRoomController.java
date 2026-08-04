@@ -29,6 +29,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -36,6 +37,8 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/api")
 public class CallRoomController {
+    private static final String GUEST_SESSION_TOKEN_HEADER = "X-Guest-Session-Token";
+
     private final CallRoomService callRoomService;
 
     public CallRoomController(CallRoomService callRoomService) {
@@ -90,6 +93,13 @@ public class CallRoomController {
     @PostMapping("/call-invites/{inviteToken}/join")
     public ApiResponse<ChildJoinResponse> joinCallRoom(@PathVariable String inviteToken) {
         return ApiResponse.success(callRoomService.joinCallRoom(inviteToken));
+    }
+
+    @PostMapping("/call-invites/guest-session/livekit-token")
+    public ApiResponse<CallRoomLiveKitTokenResponse> issueGuestLiveKitToken(
+            @RequestHeader(GUEST_SESSION_TOKEN_HEADER) String guestSessionToken
+    ) {
+        return ApiResponse.success(callRoomService.issueGuestLiveKitToken(guestSessionToken));
     }
 
     @PutMapping("/call-rooms/{callRoomId}/canvas-snapshot")

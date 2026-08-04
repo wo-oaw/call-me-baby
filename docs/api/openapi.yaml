@@ -371,6 +371,27 @@ paths:
         '400': { $ref: '#/components/responses/Error' }
         '409': { $ref: '#/components/responses/Error' }
         default: { $ref: '#/components/responses/Error' }
+  /call-invites/guest-session/livekit-token:
+    post:
+      tags: [Call Rooms]
+      operationId: issueGuestLiveKitToken
+      summary: 아이 게스트 세션 기반 LiveKit 토큰 재발급
+      description: |
+        The child sends the guest session token returned by the invite join endpoint
+        in the X-Guest-Session-Token header after a page refresh or network reconnect.
+        The server validates the Redis session, its call-room/child binding, and that
+        the room is WAITING or ACTIVE before issuing a CHILD LiveKit token.
+      security: []
+      parameters:
+        - in: header
+          name: X-Guest-Session-Token
+          required: true
+          schema: { type: string, minLength: 1 }
+      responses:
+        '200': { $ref: '#/components/responses/LiveKitTokenSuccess' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
   /call-rooms/{callRoomId}/livekit-token:
     parameters:
       - { $ref: '#/components/parameters/CallRoomId' }
