@@ -17,6 +17,20 @@ LiveKit 참가자가 일시적으로 모두 나가면 이 시간 동안 Redis에
 보관하고, 재접속이 없을 때만 백엔드 스케줄러가 통화방을 종료합니다.
 
 `infra/backend/compose.yml`은 이 값을 백엔드 컨테이너의 환경변수로 전달합니다.
+
+재접속 회귀를 운영에서 확인할 때는 다음 Redis 키를 사용합니다.
+
+```bash
+docker exec callmebaby-redis redis-cli TTL call:reconnect:pending:<callRoomId>
+docker exec callmebaby-redis redis-cli SMEMBERS call:participants:<callRoomId>
+docker exec callmebaby-redis redis-cli GET call:reconnect:pending:<callRoomId>
+docker logs --since 10m callmebaby-backend 2>&1 | grep -E 'webhook|reconnect|ERROR'
+```
+
+`participant_left` 또는 `room_finished` 직후에는 개별 대기 키의 TTL이 남아 있어야 하며,
+그 안에 `participant_joined`가 수신되면 대기 키가 취소됩니다. 유예가 만료된 경우에만
+DB 통화방이 `ENDED`가 되고 참가자 Set과 아이별 통화 lock이 정리됩니다. 상세 시나리오는
+[`docs/postman/CALL_ROOM_TEST.md`](../../docs/postman/CALL_ROOM_TEST.md)를 참고합니다.
 값이 없으면 Compose가 실행되지 않도록 필수값으로 처리되어 있습니다.
 
 ## 설정 변경 후 반영

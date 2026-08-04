@@ -110,7 +110,35 @@ POST {{baseUrl}}/api/call-invites/{{inviteToken}}/join
 
 Postman은 토큰 발급과 API 검증에 사용하고, 실제 영상·음성 송수신은 프론트 LiveKit SDK 또는 테스트 페이지에서 확인합니다.
 
-## 7. 상태 확인과 종료
+## 7. 새로고침·네트워크 재접속 회귀 확인
+
+통화 중 부모 또는 아이 브라우저를 새로고침하거나 네트워크를 잠시 끊었다가 복구해 다음 순서로 확인합니다.
+
+1. 부모와 아이가 모두 입장한 뒤 `GET {{baseUrl}}/api/call-rooms/{{callRoomId}}`에서 `ACTIVE`인지 확인합니다.
+2. 한쪽을 새로고침합니다. 프론트는 부모라면 `POST /api/call-rooms/{{callRoomId}}/livekit-token`, 아이면 `POST /api/call-invites/guest-session/livekit-token`으로 토큰을 재발급한 뒤 같은 `livekitUrl`과 방으로 재접속해야 합니다.
+3. 재접속 유예 안에 복귀하면 방은 계속 `ACTIVE`이고, 그림일기 생성·종료 이벤트가 실행되지 않아야 합니다.
+4. 양쪽을 모두 닫고 유예 시간 동안 재접속하지 않으면 방이 `ENDED`로 확정되고, 그 이후에는 새 LiveKit 토큰을 발급할 수 없어야 합니다.
+
+중복·순서가 뒤섞인 Webhook도 확인합니다. 같은 `participant_left`를 두 번 보내거나 `room_finished` 뒤에 `participant_joined`를 보내도 유예 안에 복귀한 경우 방이 종료되면 안 됩니다. 이미 `ENDED`인 방에 늦게 도착한 `participant_joined`가 방을 되살려서도 안 됩니다.
+
+## 8. Redis와 로그 확인
+
+EC2에서 통화방 ID를 실제 숫자로 바꿔 실행합니다.
+
+```bash
+docker exec callmebaby-redis redis-cli TTL call:reconnect:pending:<callRoomId>
+docker exec callmebaby-redis redis-cli GET call:reconnect:pending:<callRoomId>
+docker exec callmebaby-redis redis-cli SMEMBERS call:participants:<callRoomId>
+docker exec callmebaby-redis redis-cli SISMEMBER call:reconnect:pending:index <callRoomId>
+docker logs --since 10m callmebaby-backend 2>&1 | grep -E 'LiveKit|webhook|reconnect|diary|ERROR'
+```
+
+- 재접속 유예 중에는 `call:reconnect:pending:<callRoomId>`의 TTL이 0보다 큰 값이어야 합니다.
+- 재접속에 성공하면 해당 키가 없어지고 참가자 identity가 `call:participants:<callRoomId>`에 다시 기록됩니다.
+- 유예 만료 후에는 방 상태가 `ENDED`, 대기 키와 참가자 Set이 정리되어야 합니다.
+- `call:reconnect:pending:index`에 방 ID가 남아 있어도 개별 대기 키가 이미 만료된 경우가 있으므로, 최종 판단은 개별 키 TTL과 DB 상태를 함께 확인합니다.
+
+## 9. 상태 확인과 종료
 
 ```http
 GET {{baseUrl}}/api/call-rooms/{{callRoomId}}
@@ -128,7 +156,7 @@ Authorization: Bearer {{accessToken}}
 
 정상 종료 후 상태는 `ENDED`입니다. 두 클라이언트가 연결을 끊은 뒤 LiveKit의 `room_finished` Webhook이 전달되어도 `ENDED`로 동기화되어야 합니다.
 
-## 8. 최종 그림과 그림일기 조회 연동 확인
+## 10. 최종 그림과 그림일기 조회 연동 확인
 
 최종 그림 확정 응답의 `diaryId`를 저장한 뒤 보호자 그림일기 목록·상세 조회를 확인합니다.
 

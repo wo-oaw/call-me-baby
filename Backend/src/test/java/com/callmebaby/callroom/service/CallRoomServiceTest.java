@@ -765,6 +765,82 @@ class CallRoomServiceTest {
         verify(redisService).markParticipantLeft(15, "child-3-room-15");
     }
 
+    @Test
+    void reconnectsWaitingRoomBeforeGraceExpiresWithoutActivatingIt() {
+        Parent parent = saveParent(1, "Parent");
+        Child child = saveChild(3, parent, "Child");
+        CallRoom callRoom = saveCallRoom(15, child);
+        when(callRoomRepository.findByIdForUpdate(15)).thenReturn(Optional.of(callRoom));
+        when(redisService.hasParticipants(15)).thenReturn(false);
+
+        service.synchronizeParticipantLeft(15, "parent-1-room-15", 0);
+        service.synchronizeParticipantJoined(15, "parent-1-room-15");
+
+        assertThat(callRoom.getRoomStatus()).isEqualTo(RoomStatus.WAITING);
+        assertThat(callRoom.getStartedAt()).isNull();
+        verify(redisService).scheduleReconnectionTermination(15, NOW.plusSeconds(45));
+        verify(redisService).cancelReconnectionTermination(15);
+        verify(redisService).markParticipantJoined(15, "parent-1-room-15");
+        verifyNoInteractions(eventPublisher);
+    }
+
+    @Test
+    void reconnectsActiveRoomBeforeGraceExpiresWithoutEndingIt() {
+        Parent parent = saveParent(1, "Parent");
+        Child child = saveChild(3, parent, "Child");
+        CallRoom callRoom = saveCallRoom(15, child);
+        callRoom.activate(NOW);
+        when(callRoomRepository.findByIdForUpdate(15)).thenReturn(Optional.of(callRoom));
+        when(redisService.hasParticipants(15)).thenReturn(false);
+
+        service.synchronizeParticipantLeft(15, "child-3-room-15", 0);
+        service.synchronizeParticipantJoined(15, "child-3-room-15");
+
+        assertThat(callRoom.getRoomStatus()).isEqualTo(RoomStatus.ACTIVE);
+        assertThat(callRoom.getStartedAt()).isEqualTo(NOW);
+        assertThat(callRoom.getEndedAt()).isNull();
+        verify(redisService).scheduleReconnectionTermination(15, NOW.plusSeconds(45));
+        verify(redisService).cancelReconnectionTermination(15);
+        verifyNoInteractions(eventPublisher);
+    }
+
+    @Test
+    void duplicateRoomFinishedWebhookAfterReconnectDoesNotEndActiveRoom() {
+        Parent parent = saveParent(1, "Parent");
+        Child child = saveChild(3, parent, "Child");
+        CallRoom callRoom = saveCallRoom(15, child);
+        callRoom.activate(NOW);
+        when(callRoomRepository.findByIdForUpdate(15)).thenReturn(Optional.of(callRoom));
+        when(redisService.hasPendingReconnectionTermination(15)).thenReturn(false);
+
+        service.synchronizeRoomFinished(15);
+        service.synchronizeRoomFinished(15);
+        service.synchronizeParticipantJoined(15, "child-3-room-15");
+        service.finishExpiredReconnectionGrace(15);
+
+        assertThat(callRoom.getRoomStatus()).isEqualTo(RoomStatus.ACTIVE);
+        assertThat(callRoom.getEndedAt()).isNull();
+        verify(redisService, org.mockito.Mockito.times(2))
+                .scheduleReconnectionTermination(15, NOW.plusSeconds(45));
+        verify(redisService, org.mockito.Mockito.times(2)).cancelReconnectionTermination(15);
+        verifyNoInteractions(eventPublisher);
+    }
+
+    @Test
+    void reconnectAfterEndedRoomDoesNotResurrectRoomOrUpdateParticipants() {
+        Parent parent = saveParent(1, "Parent");
+        Child child = saveChild(3, parent, "Child");
+        CallRoom callRoom = saveCallRoom(15, child);
+        callRoom.end(NOW);
+        when(callRoomRepository.findByIdForUpdate(15)).thenReturn(Optional.of(callRoom));
+
+        service.synchronizeParticipantJoined(15, "child-3-room-15");
+
+        assertThat(callRoom.getRoomStatus()).isEqualTo(RoomStatus.ENDED);
+        assertThat(callRoom.getEndedAt()).isEqualTo(NOW);
+        verifyNoInteractions(redisService, eventPublisher);
+    }
+
     private Parent saveParent(Integer id, String name) {
         Parent parent = Parent.create(name);
         ReflectionTestUtils.setField(parent, "id", id);
