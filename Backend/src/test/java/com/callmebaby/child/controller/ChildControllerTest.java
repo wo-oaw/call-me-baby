@@ -48,10 +48,10 @@ class ChildControllerTest {
 
     @Test
     void getsOnlyAuthenticatedParentsChildren() throws Exception {
-        Parent parent = saveParent("Child List Parent");
+        Parent parent = saveParent("Child");
         Parent otherParent = saveParent("Other List Parent");
         Child child = saveChild(parent, "My Child", LocalDate.of(2020, 1, 1));
-        saveChild(otherParent, "Other Child", LocalDate.of(2021, 1, 1));
+        saveChild(otherParent, "Child", LocalDate.of(2021, 1, 1));
 
         mockMvc.perform(get("/api/children")
                         .with(jwt().jwt(token -> token.subject(parent.getId().toString()))))
@@ -64,13 +64,13 @@ class ChildControllerTest {
 
     @Test
     void createsChildForAuthenticatedParent() throws Exception {
-        Parent parent = saveParent("Child Create Parent");
+        Parent parent = saveParent("Child");
 
         mockMvc.perform(post("/api/children")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
-                                  "name": "Created Child",
+                                  "name": "Child",
                                   "birthDate": "2020-05-12",
                                   "gender": "FEMALE",
                                   "profileImageKey": "children/created.png"
@@ -81,7 +81,7 @@ class ChildControllerTest {
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.success").value(true))
                 .andExpect(jsonPath("$.data.id").isNumber())
-                .andExpect(jsonPath("$.data.name").value("Created Child"))
+                .andExpect(jsonPath("$.data.name").value("Child"))
                 .andExpect(jsonPath("$.data.birthDate").value("2020-05-12"))
                 .andExpect(jsonPath("$.data.gender").value("FEMALE"))
                 .andExpect(jsonPath("$.data.profileImageKey").value("children/created.png"));
@@ -89,16 +89,16 @@ class ChildControllerTest {
 
     @Test
     void rejectsFifthChildForSameParent() throws Exception {
-        Parent parent = saveParent("Child Limit Parent");
+        Parent parent = saveParent("Child");
         for (int index = 0; index < 4; index++) {
-            saveChild(parent, "Existing Child " + index, LocalDate.of(2020, 1, index + 1));
+            saveChild(parent, "Child" + index, LocalDate.of(2020, 1, index + 1));
         }
 
         mockMvc.perform(post("/api/children")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
-                                  "name": "Fifth Child",
+                                  "name": "Child",
                                   "birthDate": "2020-05-12"
                                 }
                                 """)
@@ -111,7 +111,7 @@ class ChildControllerTest {
 
     @Test
     void rejectsInvalidCreateRequest() throws Exception {
-        Parent parent = saveParent("Child Validation Parent");
+        Parent parent = saveParent("Child");
 
         mockMvc.perform(post("/api/children")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -125,22 +125,22 @@ class ChildControllerTest {
 
     @Test
     void getsChildDetailWhenOwnedByParent() throws Exception {
-        Parent parent = saveParent("Child Detail Parent");
-        Child child = saveChild(parent, "Detail Child", LocalDate.of(2019, 4, 3));
+        Parent parent = saveParent("Child");
+        Child child = saveChild(parent, "Child", LocalDate.of(2019, 4, 3));
 
         mockMvc.perform(get("/api/children/{childId}", child.getId())
                         .with(jwt().jwt(token -> token.subject(parent.getId().toString()))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success").value(true))
                 .andExpect(jsonPath("$.data.id").value(child.getId()))
-                .andExpect(jsonPath("$.data.name").value("Detail Child"));
+                .andExpect(jsonPath("$.data.name").value("Child"));
     }
 
     @Test
     void rejectsAnotherParentsChildDetail() throws Exception {
-        Parent parent = saveParent("Child Detail Requester");
-        Parent owner = saveParent("Child Detail Owner");
-        Child child = saveChild(owner, "Private Child", LocalDate.of(2019, 4, 3));
+        Parent parent = saveParent("Child");
+        Parent owner = saveParent("Child");
+        Child child = saveChild(owner, "Child", LocalDate.of(2019, 4, 3));
 
         mockMvc.perform(get("/api/children/{childId}", child.getId())
                         .with(jwt().jwt(token -> token.subject(parent.getId().toString()))))
@@ -151,14 +151,14 @@ class ChildControllerTest {
 
     @Test
     void updatesOwnedChild() throws Exception {
-        Parent parent = saveParent("Child Update Parent");
-        Child child = saveChild(parent, "Before Update", LocalDate.of(2019, 4, 3));
+        Parent parent = saveParent("Child");
+        Child child = saveChild(parent, "Before", LocalDate.of(2019, 4, 3));
 
         mockMvc.perform(patch("/api/children/{childId}", child.getId())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
-                                  "name": "After Update",
+                                  "name": "After",
                                   "gender": "MALE"
                                 }
                                 """)
@@ -166,19 +166,19 @@ class ChildControllerTest {
                         .with(csrf()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success").value(true))
-                .andExpect(jsonPath("$.data.name").value("After Update"))
+                .andExpect(jsonPath("$.data.name").value("After"))
                 .andExpect(jsonPath("$.data.birthDate").value("2019-04-03"))
                 .andExpect(jsonPath("$.data.gender").value("MALE"));
 
         Child updated = childRepository.findById(child.getId()).orElseThrow();
-        assertThat(updated.getName()).isEqualTo("After Update");
+        assertThat(updated.getName()).isEqualTo("After");
         assertThat(updated.getGender()).isEqualTo(Gender.MALE);
     }
 
     @Test
     void rejectsEmptyPatchRequest() throws Exception {
-        Parent parent = saveParent("Child Empty Patch Parent");
-        Child child = saveChild(parent, "Patch Child", LocalDate.of(2019, 4, 3));
+        Parent parent = saveParent("Child");
+        Child child = saveChild(parent, "Child", LocalDate.of(2019, 4, 3));
 
         mockMvc.perform(patch("/api/children/{childId}", child.getId())
                         .contentType(MediaType.APPLICATION_JSON)
@@ -191,13 +191,13 @@ class ChildControllerTest {
 
     @Test
     void rejectsAnotherParentsChildUpdate() throws Exception {
-        Parent parent = saveParent("Child Update Requester");
-        Parent owner = saveParent("Child Update Owner");
-        Child child = saveChild(owner, "Private Child", LocalDate.of(2019, 4, 3));
+        Parent parent = saveParent("Child");
+        Parent owner = saveParent("Child");
+        Child child = saveChild(owner, "Child", LocalDate.of(2019, 4, 3));
 
         mockMvc.perform(patch("/api/children/{childId}", child.getId())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"name\":\"Illegal Update\"}")
+                        .content("{\"name\":\"Illegal\"}")
                         .with(jwt().jwt(token -> token.subject(parent.getId().toString())))
                         .with(csrf()))
                 .andExpect(status().isNotFound())
@@ -206,8 +206,8 @@ class ChildControllerTest {
 
     @Test
     void deletesOwnedChild() throws Exception {
-        Parent parent = saveParent("Child Delete Parent");
-        Child child = saveChild(parent, "Delete Child", LocalDate.of(2019, 4, 3));
+        Parent parent = saveParent("Child");
+        Child child = saveChild(parent, "Child", LocalDate.of(2019, 4, 3));
 
         mockMvc.perform(delete("/api/children/{childId}", child.getId())
                         .with(jwt().jwt(token -> token.subject(parent.getId().toString())))
@@ -219,9 +219,9 @@ class ChildControllerTest {
 
     @Test
     void rejectsAnotherParentsChildDelete() throws Exception {
-        Parent parent = saveParent("Child Delete Requester");
-        Parent owner = saveParent("Child Delete Owner");
-        Child child = saveChild(owner, "Private Child", LocalDate.of(2019, 4, 3));
+        Parent parent = saveParent("Child");
+        Parent owner = saveParent("Child");
+        Child child = saveChild(owner, "Child", LocalDate.of(2019, 4, 3));
 
         mockMvc.perform(delete("/api/children/{childId}", child.getId())
                         .with(jwt().jwt(token -> token.subject(parent.getId().toString())))

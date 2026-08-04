@@ -23,6 +23,7 @@ import lombok.NoArgsConstructor;
 @Entity
 @Table(name = "children")
 public class Child {
+    public static final int NAME_MAX_LENGTH = 10;
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -32,7 +33,7 @@ public class Child {
     @JoinColumn(name = "parent_id", nullable = false)
     private Parent parent;
 
-    @Column(nullable = false, length = 100)
+    @Column(nullable = false, length = NAME_MAX_LENGTH)
     private String name;
 
     @Column(name = "birth_date", nullable = false)

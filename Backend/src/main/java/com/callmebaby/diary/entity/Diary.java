@@ -28,6 +28,8 @@ import lombok.NoArgsConstructor;
         columnNames = "call_room_id"
 ))
 public class Diary {
+    public static final int BODY_MAX_LENGTH = 378;
+    public static final int MEMO_CONTENT_MAX_LENGTH = 320;
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -37,7 +39,7 @@ public class Diary {
     @JoinColumn(name = "call_room_id", nullable = false)
     private CallRoom callRoom;
 
-    @Column(name = "body", nullable = true, columnDefinition = "TEXT")
+    @Column(name = "body", nullable = true, length = BODY_MAX_LENGTH)
     private String body;
 
     @Column(name = "diary_date", nullable = false)
@@ -50,7 +52,7 @@ public class Diary {
     @Column(name = "drawing_object_key", nullable = true, length = 500)
     private String drawingObjectKey;
 
-    @Column(name = "memo_content", nullable = true, columnDefinition = "TEXT")
+    @Column(name = "memo_content", nullable = true, length = MEMO_CONTENT_MAX_LENGTH)
     private String memoContent;
 
     private Diary(CallRoom callRoom, LocalDate diaryDate) {

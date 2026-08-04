@@ -66,7 +66,7 @@ class DiaryControllerTest {
         Parent parent = parentRepository.save(Parent.create("Diary Generation Parent"));
         Child child = childRepository.save(Child.create(
                 parent,
-                "Diary Generation Child",
+                "Child",
                 LocalDate.of(2020, 1, 1),
                 null,
                 null
@@ -96,7 +96,7 @@ class DiaryControllerTest {
         Parent parent = parentRepository.save(Parent.create("Diary Duplicate Parent"));
         Child child = childRepository.save(Child.create(
                 parent,
-                "Diary Duplicate Child",
+                "Child",
                 LocalDate.of(2020, 1, 1),
                 null,
                 null
@@ -124,7 +124,7 @@ class DiaryControllerTest {
         Parent parent = parentRepository.save(Parent.create("Diary Drawing Parent"));
         Child child = childRepository.save(Child.create(
                 parent,
-                "Diary Drawing Child",
+                "Child",
                 LocalDate.of(2020, 1, 1),
                 null,
                 null
@@ -163,7 +163,7 @@ class DiaryControllerTest {
         Parent otherParent = parentRepository.save(Parent.create("Diary Generation Owner"));
         Child otherChild = childRepository.save(Child.create(
                 otherParent,
-                "Other Generation Child",
+                "Child",
                 LocalDate.of(2021, 1, 1),
                 null,
                 null
@@ -187,7 +187,7 @@ class DiaryControllerTest {
         Parent parent = parentRepository.save(Parent.create("Diary Unfinished Parent"));
         Child child = childRepository.save(Child.create(
                 parent,
-                "Diary Unfinished Child",
+                "Child",
                 LocalDate.of(2020, 1, 1),
                 null,
                 null
@@ -209,7 +209,7 @@ class DiaryControllerTest {
         Parent parent = parentRepository.save(Parent.create("Diary Short Call Parent"));
         Child child = childRepository.save(Child.create(
                 parent,
-                "Diary Short Call Child",
+                "Child",
                 LocalDate.of(2020, 1, 1),
                 null,
                 null
@@ -236,7 +236,7 @@ class DiaryControllerTest {
         Parent parent = parentRepository.save(Parent.create("Diary One Minute Parent"));
         Child child = childRepository.save(Child.create(
                 parent,
-                "Diary One Minute Child",
+                "Child",
                 LocalDate.of(2020, 1, 1),
                 null,
                 null
@@ -261,7 +261,7 @@ class DiaryControllerTest {
         Parent parent = parentRepository.save(Parent.create("Diary Retry Parent"));
         Child child = childRepository.save(Child.create(
                 parent,
-                "Diary Retry Child",
+                "Child",
                 LocalDate.of(2020, 1, 1),
                 null,
                 null
@@ -283,7 +283,7 @@ class DiaryControllerTest {
         Parent parent = parentRepository.save(Parent.create("Diary Retry Invalid Parent"));
         Child child = childRepository.save(Child.create(
                 parent,
-                "Diary Retry Invalid Child",
+                "Child",
                 LocalDate.of(2020, 1, 1),
                 null,
                 null
@@ -304,7 +304,7 @@ class DiaryControllerTest {
         Parent otherParent = parentRepository.save(Parent.create("Diary Retry Owner"));
         Child otherChild = childRepository.save(Child.create(
                 otherParent,
-                "Other Retry Child",
+                "Child",
                 LocalDate.of(2021, 1, 1),
                 null,
                 null
@@ -324,7 +324,7 @@ class DiaryControllerTest {
         Parent parent = parentRepository.save(Parent.create("Diary Regeneration Parent"));
         Child child = childRepository.save(Child.create(
                 parent,
-                "Diary Regeneration Child",
+                "Child",
                 LocalDate.of(2020, 1, 1),
                 null,
                 null
@@ -364,7 +364,7 @@ class DiaryControllerTest {
         Parent parent = parentRepository.save(Parent.create("Expired Regeneration Parent"));
         Child child = childRepository.save(Child.create(
                 parent,
-                "Expired Regeneration Child",
+                "Child",
                 LocalDate.of(2020, 1, 1),
                 null,
                 null
@@ -387,7 +387,7 @@ class DiaryControllerTest {
         Parent parent = parentRepository.save(Parent.create("Diary Confirm Parent"));
         Child child = childRepository.save(Child.create(
                 parent,
-                "Diary Confirm Child",
+                "Child",
                 LocalDate.of(2020, 1, 1),
                 null,
                 null
@@ -410,7 +410,7 @@ class DiaryControllerTest {
         Parent parent = parentRepository.save(Parent.create("Diary Confirm Invalid Parent"));
         Child child = childRepository.save(Child.create(
                 parent,
-                "Diary Confirm Invalid Child",
+                "Child",
                 LocalDate.of(2020, 1, 1),
                 null,
                 null
@@ -431,7 +431,7 @@ class DiaryControllerTest {
         Parent otherParent = parentRepository.save(Parent.create("Diary Confirm Owner"));
         Child otherChild = childRepository.save(Child.create(
                 otherParent,
-                "Other Confirm Child",
+                "Child",
                 LocalDate.of(2021, 1, 1),
                 null,
                 null
@@ -451,7 +451,7 @@ class DiaryControllerTest {
         Parent parent = parentRepository.save(Parent.create("Diary List Parent"));
         Child child = childRepository.save(Child.create(
                 parent,
-                "Diary List Child",
+                "Child",
                 LocalDate.of(2020, 1, 1),
                 null,
                 null
@@ -472,7 +472,7 @@ class DiaryControllerTest {
         Parent otherParent = parentRepository.save(Parent.create("Other Diary List Parent"));
         Child otherChild = childRepository.save(Child.create(
                 otherParent,
-                "Other Diary List Child",
+                "Child",
                 LocalDate.of(2021, 1, 1),
                 null,
                 null
@@ -496,10 +496,10 @@ class DiaryControllerTest {
     @Test
     void getDiariesRejectsOtherParentsChild() throws Exception {
         Parent parent = parentRepository.save(Parent.create("Diary Forbidden Parent"));
-        Parent otherParent = parentRepository.save(Parent.create("Diary Child Owner"));
+        Parent otherParent = parentRepository.save(Parent.create("Child"));
         Child otherChild = childRepository.save(Child.create(
                 otherParent,
-                "Owned By Other Parent",
+                "OtherKid",
                 LocalDate.of(2021, 1, 1),
                 null,
                 null
@@ -583,7 +583,7 @@ class DiaryControllerTest {
         Parent otherParent = parentRepository.save(Parent.create("Other Diary Filter Owner"));
         Child otherChild = childRepository.save(Child.create(
                 otherParent,
-                "Other Filter Child",
+                "Child",
                 LocalDate.of(2021, 1, 1),
                 null,
                 null
@@ -602,7 +602,7 @@ class DiaryControllerTest {
         Parent parent = parentRepository.save(Parent.create("Diary Detail Parent"));
         Child child = childRepository.save(Child.create(
                 parent,
-                "Diary Detail Child",
+                "Child",
                 LocalDate.of(2020, 1, 1),
                 null,
                 null
@@ -631,7 +631,7 @@ class DiaryControllerTest {
                 .andExpect(jsonPath("$.data.id").value(diary.getId()))
                 .andExpect(jsonPath("$.data.callRoomId").value(diary.getCallRoom().getId()))
                 .andExpect(jsonPath("$.data.childId").value(child.getId()))
-                .andExpect(jsonPath("$.data.childName").value("Diary Detail Child"))
+                .andExpect(jsonPath("$.data.childName").value("Child"))
                 .andExpect(jsonPath("$.data.body").value("Detail Diary"))
                 .andExpect(jsonPath("$.data.drawingUrl").value("https://s3.example.com/detail-drawing.png"))
                 .andExpect(jsonPath("$.data.diaryStatus").value("COMPLETED"))
@@ -647,7 +647,7 @@ class DiaryControllerTest {
         Parent otherParent = parentRepository.save(Parent.create("Diary Detail Owner"));
         Child otherChild = childRepository.save(Child.create(
                 otherParent,
-                "Other Detail Child",
+                "Child",
                 LocalDate.of(2021, 1, 1),
                 null,
                 null
@@ -666,7 +666,7 @@ class DiaryControllerTest {
         Parent parent = parentRepository.save(Parent.create("Diary Update Parent"));
         Child child = childRepository.save(Child.create(
                 parent,
-                "Diary Update Child",
+                "Child",
                 LocalDate.of(2020, 1, 1),
                 null,
                 null
@@ -691,7 +691,7 @@ class DiaryControllerTest {
         Parent otherParent = parentRepository.save(Parent.create("Diary Update Other Parent"));
         Child child = childRepository.save(Child.create(
                 owner,
-                "Diary Update Owned Child",
+                "Child",
                 LocalDate.of(2020, 1, 1),
                 null,
                 null
@@ -712,7 +712,7 @@ class DiaryControllerTest {
         Parent parent = parentRepository.save(Parent.create("Diary Pending Update Parent"));
         Child child = childRepository.save(Child.create(
                 parent,
-                "Diary Pending Update Child",
+                "Child",
                 LocalDate.of(2020, 1, 1),
                 null,
                 null
@@ -734,7 +734,7 @@ class DiaryControllerTest {
         Parent parent = parentRepository.save(Parent.create("Diary Delete Parent"));
         Child child = childRepository.save(Child.create(
                 parent,
-                "Diary Delete Child",
+                "Child",
                 LocalDate.of(2020, 1, 1),
                 null,
                 null
@@ -755,7 +755,7 @@ class DiaryControllerTest {
         Parent otherParent = parentRepository.save(Parent.create("Diary Delete Owner"));
         Child otherChild = childRepository.save(Child.create(
                 otherParent,
-                "Other Delete Child",
+                "Child",
                 LocalDate.of(2021, 1, 1),
                 null,
                 null
@@ -777,7 +777,7 @@ class DiaryControllerTest {
         Parent parent = parentRepository.save(Parent.create("Diary Memo Parent"));
         Child child = childRepository.save(Child.create(
                 parent,
-                "Diary Memo Child",
+                "Child",
                 LocalDate.of(2020, 1, 1),
                 null,
                 null
@@ -807,7 +807,7 @@ class DiaryControllerTest {
         Parent parent = parentRepository.save(Parent.create("Diary Memo Delete Parent"));
         Child child = childRepository.save(Child.create(
                 parent,
-                "Diary Memo Delete Child",
+                "Child",
                 LocalDate.of(2020, 1, 1),
                 null,
                 null
@@ -834,7 +834,7 @@ class DiaryControllerTest {
         Parent otherParent = parentRepository.save(Parent.create("Diary Memo Owner"));
         Child otherChild = childRepository.save(Child.create(
                 otherParent,
-                "Other Memo Child",
+                "Child",
                 LocalDate.of(2021, 1, 1),
                 null,
                 null
@@ -866,7 +866,7 @@ class DiaryControllerTest {
         Parent parent = parentRepository.save(Parent.create("Diary Memo Validation Parent"));
         Child child = childRepository.save(Child.create(
                 parent,
-                "Diary Memo Validation Child",
+                "Child",
                 LocalDate.of(2020, 1, 1),
                 null,
                 null
