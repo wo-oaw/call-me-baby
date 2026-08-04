@@ -50,10 +50,6 @@ import { playStickerEffectSound } from "../components/video-call/StickerEffectVi
 import { PerformanceMeasurementPanel } from "../components/video-call/PerformanceMeasurementPanel";
 import { PERF_MEASUREMENT_ENABLED } from "../components/video-call/performanceMeasurement";
 import {
-  useCameraToggle,
-  type CameraTransition,
-} from "../components/video-call/useCameraToggle";
-import {
   isConnectionAvailable,
   resolveConnectionStatus,
 } from "../components/video-call/connectionStatus";
@@ -131,7 +127,6 @@ type ControlButtonProps = {
   active?: boolean;
   controlClassName?: string;
   danger?: boolean;
-  disabled?: boolean;
   feature?: boolean;
   icon: string;
   iconClassName?: string;
@@ -146,7 +141,6 @@ function CallControlButton({
   active = true,
   controlClassName = "",
   danger = false,
-  disabled = false,
   feature = false,
   icon,
   iconClassName,
@@ -164,7 +158,6 @@ function CallControlButton({
       aria-label={tooltip}
       aria-pressed={isToggle ? active : undefined}
       className={`parent-call-control${controlClassName ? ` ${controlClassName}` : ""}${feature ? " is-feature" : ""}${active && !danger ? " is-active" : ""}${isToggle && !active ? " is-off" : ""}${danger ? " is-danger" : ""}${!toggle && !danger && !feature ? " is-action" : ""}`}
-      disabled={disabled}
       onClick={onClick}
       type="button"
     >
@@ -255,7 +248,7 @@ export function ParentVideoCallExperience({
   const navigate = useNavigate();
   const room = useRoomContext();
   const microphone = useTrackToggle({ source: Track.Source.Microphone });
-  const camera = useCameraToggle();
+  const camera = useTrackToggle({ source: Track.Source.Camera });
   const { localParticipant } = useLocalParticipant();
   const remoteParticipants = useRemoteParticipants();
   const { quality } = useConnectionQualityIndicator({
@@ -863,16 +856,9 @@ export function ParentVideoCallExperience({
         return;
       }
 
-      if (device === "camera") {
-        const actualEnabled = await camera.toggle();
-        if (actualEnabled !== null) {
-          setAnnouncement(`${label}가 ${actualEnabled ? "켜졌어요" : "꺼졌어요"}.`);
-        }
-        return;
-      }
-
-      const wasEnabled = microphone.enabled;
-      await microphone.toggle();
+      const control = device === "microphone" ? microphone : camera;
+      const wasEnabled = control.enabled;
+      await control.toggle();
       setAnnouncement(`${label}가 ${wasEnabled ? "꺼졌어요" : "켜졌어요"}.`);
     } catch (error) {
       const mediaError =
@@ -975,7 +961,7 @@ export function ParentVideoCallExperience({
 
       <DrawingBoard
         callRoomId={callRoomId}
-        cameraTransition={camera.transition}
+        cameraOn={isCameraEnabled}
         conversationPet={conversationPetPanel}
         conversationPetOpen={petOpen}
         hidden={mode !== "drawing"}
@@ -995,7 +981,7 @@ export function ParentVideoCallExperience({
 
       {mode === "stickers" && (
         <StickerStudio
-          cameraTransition={camera.transition}
+          cameraOn={isCameraEnabled}
           childName={activeChildName}
           childProfileImage={sharedChildProfileImage}
           conversationPet={conversationPetPanel}
@@ -1031,7 +1017,6 @@ export function ParentVideoCallExperience({
 
             <aside className="parent-call-side-column">
               <VideoTile
-                cameraTransition={camera.transition}
                 className="is-local"
                 isLocal
                 label="나"
@@ -1060,7 +1045,6 @@ export function ParentVideoCallExperience({
           />
           <CallControlButton
             active={isCameraEnabled}
-            disabled={camera.pending}
             icon={cameraIcon}
             iconClassName="is-camera-icon"
             label="비디오"
@@ -1189,7 +1173,6 @@ export function ParentVideoCallExperience({
 }
 
 type VideoTileProps = {
-  cameraTransition?: CameraTransition;
   className?: string;
   isLocal: boolean;
   label: string;
@@ -1201,7 +1184,6 @@ type VideoTileProps = {
 };
 
 function VideoTile({
-  cameraTransition = null,
   className = "",
   isLocal,
   label,
@@ -1220,11 +1202,7 @@ function VideoTile({
     >
       <div className="parent-call-livekit-slot">
         {isLocal ? (
-          <LocalVideo
-            cameraTransition={cameraTransition}
-            label={label}
-            profileImage={profileImage}
-          />
+          <LocalVideo label={label} profileImage={profileImage} />
         ) : (
           <RemoteVideo label={label} profileImage={profileImage} />
         )}

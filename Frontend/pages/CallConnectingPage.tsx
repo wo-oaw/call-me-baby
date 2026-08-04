@@ -23,7 +23,6 @@ import { CallControlButton } from "../components/common/CallControlButton";
 import { LoadingDots } from "../components/common/LoadingDots";
 import { LiveKitRoomProvider } from "../components/video-call/LiveKitRoomProvider";
 import { LocalVideo } from "../components/video-call/LocalVideo";
-import { useCameraToggle } from "../components/video-call/useCameraToggle";
 import { FIGMA_ASSETS } from "../constants/figmaAssets";
 import { ROUTES } from "../constants/routes";
 import { ParentVideoCallExperience } from "./ParentVideoCallPage";
@@ -166,7 +165,7 @@ function CallConnectingExperience({
   onRegenerate: () => Promise<string>;
 }) {
   const microphone = useTrackToggle({ source: Track.Source.Microphone });
-  const camera = useCameraToggle();
+  const camera = useTrackToggle({ source: Track.Source.Camera });
   const remoteParticipants = useRemoteParticipants();
   const [copyStatus, setCopyStatus] = useState<"idle" | "copied" | "error">(
     "idle",
@@ -215,15 +214,7 @@ function CallConnectingExperience({
   };
 
   const toggleMicrophone = () => void microphone.toggle();
-  const toggleCamera = () => {
-    void camera.toggle().catch((cameraError) => {
-      onError(
-        cameraError instanceof Error
-          ? cameraError
-          : new Error("카메라 상태를 바꾸지 못했어요."),
-      );
-    });
-  };
+  const toggleCamera = () => void camera.toggle();
 
   if (childJoined) {
     return (
@@ -268,11 +259,7 @@ function CallConnectingExperience({
             className="call-waiting-local-video"
             aria-label="내 카메라 미리보기"
           >
-            <LocalVideo
-              cameraTransition={camera.transition}
-              label="나"
-              profileImage={parentCameraOffProfile}
-            />
+            <LocalVideo label="나" profileImage={parentCameraOffProfile} />
           </div>
           <div
             className="call-waiting-video-controls"
@@ -294,7 +281,6 @@ function CallConnectingExperience({
             />
             <CallControlButton
               active={camera.enabled}
-              disabled={camera.pending}
               icon={
                 <img
                   alt=""

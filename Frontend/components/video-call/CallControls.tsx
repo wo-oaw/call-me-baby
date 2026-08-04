@@ -4,7 +4,6 @@ import {
 } from "@livekit/components-react";
 import { Track } from "livekit-client";
 import microphoneIcon from "../../assets/parent-video-call/microphone.svg";
-import { useCameraToggle } from "./useCameraToggle";
 
 export type CallMode = "call" | "drawing" | "stickers";
 
@@ -39,13 +38,11 @@ function CameraIcon() {
 
 function CallControl({
   active,
-  disabled = false,
   label,
   onClick,
   icon,
 }: {
   active: boolean;
-  disabled?: boolean;
   label: string;
   onClick: () => void;
   icon: React.ReactNode;
@@ -55,7 +52,6 @@ function CallControl({
       aria-label={`${label} ${active ? "끄기" : "켜기"}`}
       aria-pressed={active}
       className={`livekit-control${active ? " is-active" : " is-off"}`}
-      disabled={disabled}
       onClick={onClick}
       type="button"
     >
@@ -73,7 +69,7 @@ export function CallControls({
 }: CallControlsProps) {
   const room = useRoomContext();
   const microphone = useTrackToggle({ source: Track.Source.Microphone });
-  const camera = useCameraToggle();
+  const camera = useTrackToggle({ source: Track.Source.Camera });
 
   const disconnect = async () => {
     await onBeforeEnd?.();
@@ -91,10 +87,9 @@ export function CallControls({
       />
       <CallControl
         active={camera.enabled}
-        disabled={camera.pending}
         icon={<CameraIcon />}
         label="카메라"
-        onClick={() => void camera.toggle().catch(() => undefined)}
+        onClick={() => void camera.toggle()}
       />
       <button
         aria-pressed={mode === "drawing"}

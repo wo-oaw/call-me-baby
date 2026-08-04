@@ -26,11 +26,13 @@ import penIcon from "../../assets/video-call/drawing/pen.svg";
 import redoIcon from "../../assets/video-call/drawing/redo.svg";
 import saveIcon from "../../assets/video-call/drawing/save.svg";
 import undoIcon from "../../assets/video-call/drawing/undo.svg";
-import { MediaStatusBadge } from "./ParentMediaStatus";
+import {
+  CameraOffPlaceholder,
+  MediaStatusBadge,
+} from "./ParentMediaStatus";
 import { FloatingPanel } from "./FloatingPanel";
 import { LocalVideo } from "./LocalVideo";
 import { RemoteVideo } from "./RemoteVideo";
-import type { CameraTransition } from "./useCameraToggle";
 import {
   type DrawingParticipant,
   clampPointerPercent,
@@ -38,7 +40,7 @@ import {
 
 type DrawingBoardProps = {
   callRoomId?: number;
-  cameraTransition?: CameraTransition;
+  cameraOn: boolean;
   conversationPet?: ReactNode;
   conversationPetOpen?: boolean;
   hidden?: boolean;
@@ -181,7 +183,7 @@ function drawImageContained(
 export const DrawingBoard = forwardRef<DrawingBoardHandle, DrawingBoardProps>(
   function DrawingBoard({
     callRoomId,
-    cameraTransition = null,
+    cameraOn,
     conversationPet,
     conversationPetOpen = true,
     hidden = false,
@@ -1303,7 +1305,7 @@ export const DrawingBoard = forwardRef<DrawingBoardHandle, DrawingBoardProps>(
             profileImage={remoteProfileImage}
           />
           <MiniVideoTile
-            cameraTransition={cameraTransition}
+            cameraOn={cameraOn}
             isLocal
             label="나"
             microphoneOn={microphoneOn}
@@ -1467,7 +1469,7 @@ export const DrawingBoard = forwardRef<DrawingBoardHandle, DrawingBoardProps>(
 );
 
 type MiniVideoTileProps = {
-  cameraTransition?: CameraTransition;
+  cameraOn?: boolean;
   isLocal: boolean;
   label: string;
   microphoneOn: boolean;
@@ -1475,7 +1477,7 @@ type MiniVideoTileProps = {
 };
 
 function MiniVideoTile({
-  cameraTransition = null,
+  cameraOn = true,
   isLocal,
   label,
   microphoneOn,
@@ -1484,11 +1486,11 @@ function MiniVideoTile({
   return (
     <div className="call-drawing-mini-video" data-livekit-video-slot={isLocal ? "local" : "remote"}>
       {isLocal ? (
-        <LocalVideo
-          cameraTransition={cameraTransition}
-          label={label}
-          profileImage={profileImage}
-        />
+        cameraOn ? (
+          <LocalVideo label={label} profileImage={profileImage} />
+        ) : (
+          <CameraOffPlaceholder label={label} profileImage={profileImage} />
+        )
       ) : (
         <RemoteVideo label={label} profileImage={profileImage} />
       )}

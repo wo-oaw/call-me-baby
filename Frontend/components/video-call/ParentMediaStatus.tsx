@@ -54,20 +54,16 @@ export function MediaStatusBadge({
 }
 
 type CameraOffPlaceholderProps = {
-  className?: string;
   label: string;
-  message?: string;
   profileImage?: string | null;
 };
 
 export function CameraOffPlaceholder({
-  className = "",
   label,
-  message = "카메라가 꺼져 있어요",
   profileImage = null,
 }: CameraOffPlaceholderProps) {
   return (
-    <div className={`livekit-video-fallback call-camera-off-placeholder${className ? ` ${className}` : ""}`}>
+    <div className="livekit-video-fallback call-camera-off-placeholder">
       <div aria-hidden="true" className="call-camera-off-avatar">
         {profileImage ? (
           <img src={profileImage} alt="" />
@@ -75,7 +71,7 @@ export function CameraOffPlaceholder({
           <span>{label === "나" ? "나" : label.slice(0, 1)}</span>
         )}
       </div>
-      <strong>{message}</strong>
+      <strong>카메라가 꺼져 있어요</strong>
     </div>
   );
 }

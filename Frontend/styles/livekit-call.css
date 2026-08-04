@@ -348,12 +348,6 @@
   background: #252232;
 }
 
-.livekit-video-overlay {
-  position: absolute;
-  z-index: 2;
-  inset: 0;
-}
-
 .livekit-video-fallback img,
 .livekit-video-fallback > span {
   width: 92px;
