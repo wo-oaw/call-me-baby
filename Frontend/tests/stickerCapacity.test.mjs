@@ -1,0 +1,84 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+
+import {
+  MAX_STICKERS_PER_TARGET,
+  countStickersByTarget,
+  mergeSynchronizedSticker,
+  reconcileStickerState,
+} from "../node_modules/.tmp/StickerStudio.mjs";
+
+function sticker(id, optionId, target) {
+  return {
+    id,
+    optionId,
+    emoji: "test",
+    target,
+    x: 50,
+    y: 50,
+    anchor: optionId.startsWith("animal-") ? "center" : "free",
+    offsetX: 0,
+    offsetY: 0,
+    size: 1,
+  };
+}
+
+const fullCapacity = [
+  sticker("parent-animal", "animal-pig", "parent"),
+  sticker("parent-background-1", "background-stars", "parent"),
+  sticker("parent-background-2", "background-petals", "parent"),
+  sticker("parent-background-3", "background-crown", "parent"),
+  sticker("child-animal", "animal-rabbit", "child"),
+  sticker("child-background-1", "background-bubbles", "child"),
+  sticker("child-background-2", "background-snow", "child"),
+  sticker("child-background-3", "background-rocket", "child"),
+];
+
+test("각 화면은 동물 1개와 배경 3개를 독립적으로 유지한다", () => {
+  const reconciled = reconcileStickerState([
+    ...fullCapacity,
+    fullCapacity[1],
+  ]);
+  const counts = countStickersByTarget(reconciled);
+
+  assert.equal(MAX_STICKERS_PER_TARGET, 4);
+  assert.equal(reconciled.length, 8);
+  assert.deepEqual(counts.parent, { animal: 1, background: 3, total: 4 });
+  assert.deepEqual(counts.child, { animal: 1, background: 3, total: 4 });
+});
+
+test("배경 제한은 다른 화면의 수량과 섞이지 않는다", () => {
+  const reconciled = reconcileStickerState(fullCapacity);
+  const parentFourth = mergeSynchronizedSticker(
+    reconciled,
+    sticker("parent-background-4", "background-balloons", "parent"),
+  );
+  const childWithTwoBackgrounds = reconciled.filter(
+    ({ id }) => id !== "child-background-3",
+  );
+  const childThird = mergeSynchronizedSticker(
+    childWithTwoBackgrounds,
+    sticker("child-background-4", "background-balloons", "child"),
+  );
+
+  assert.equal(parentFourth.accepted, false);
+  assert.equal(childThird.accepted, true);
+  assert.equal(countStickersByTarget(childThird.stickers).child.background, 3);
+});
+
+test("새 동물 필터는 같은 화면의 동물만 교체한다", () => {
+  const replaced = reconcileStickerState([
+    sticker("parent-pig", "animal-pig", "parent"),
+    sticker("child-cat", "animal-cat", "child"),
+    sticker("parent-dog", "animal-dog", "parent"),
+  ]);
+
+  assert.deepEqual(
+    replaced.map(({ id }) => id),
+    ["child-cat", "parent-dog"],
+  );
+  assert.deepEqual(countStickersByTarget(replaced), {
+    child: { animal: 1, background: 0, total: 1 },
+    parent: { animal: 1, background: 0, total: 1 },
+  });
+});
