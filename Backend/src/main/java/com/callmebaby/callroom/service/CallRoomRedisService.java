@@ -9,6 +9,7 @@ import com.callmebaby.common.exception.BusinessException;
 import com.callmebaby.common.exception.ErrorCode;
 import org.springframework.dao.DataAccessException;
 import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.data.redis.core.ListOperations;
 import org.springframework.data.redis.core.script.DefaultRedisScript;
 import org.springframework.stereotype.Service;
 
@@ -260,6 +261,28 @@ public class CallRoomRedisService {
         return getValue(keyPolicy.diaryRegenerationSourceKey(diaryId));
     }
 
+    public void saveDiaryRegenerationBody(Integer diaryId, String body) {
+        withRedis(() -> {
+            String key = keyPolicy.diaryRegenerationHistoryKey(diaryId);
+            ListOperations<String, String> operations = redisTemplate.opsForList();
+            operations.rightPush(key, requireValue("body", body));
+            operations.trim(key, 0, keyPolicy.diaryRegenerationHistoryMaxEntries() - 1L);
+            redisTemplate.expire(key, keyPolicy.diaryRegenerationTtl());
+            return null;
+        });
+    }
+
+    public List<String> findDiaryRegenerationBodies(Integer diaryId) {
+        return withRedis(() -> {
+            List<String> bodies = redisTemplate.opsForList().range(
+                    keyPolicy.diaryRegenerationHistoryKey(diaryId),
+                    0,
+                    -1
+            );
+            return bodies == null ? List.of() : List.copyOf(bodies);
+        });
+    }
+
     public boolean refreshDiaryRegenerationSource(Integer diaryId) {
         return withRedis(() -> Long.valueOf(1L).equals(redisTemplate.execute(
                 REFRESH_DIARY_REGENERATION,
@@ -272,6 +295,10 @@ public class CallRoomRedisService {
     }
 
     public DiaryRegenerationClaim claimDiaryRegeneration(Integer diaryId) {
+        return claimDiaryRegenerationWithAttempt(diaryId).claim();
+    }
+
+    public DiaryRegenerationClaimResult claimDiaryRegenerationWithAttempt(Integer diaryId) {
         return withRedis(() -> {
             Long result = redisTemplate.execute(
                     CLAIM_DIARY_REGENERATION,
@@ -283,12 +310,12 @@ public class CallRoomRedisService {
                     String.valueOf(keyPolicy.diaryRegenerationTtl().toSeconds())
             );
             if (result != null && result > 0) {
-                return DiaryRegenerationClaim.CLAIMED;
+                return new DiaryRegenerationClaimResult(DiaryRegenerationClaim.CLAIMED, result.intValue());
             }
             if (Long.valueOf(0L).equals(result)) {
-                return DiaryRegenerationClaim.LIMIT_EXCEEDED;
+                return new DiaryRegenerationClaimResult(DiaryRegenerationClaim.LIMIT_EXCEEDED, 0);
             }
-            return DiaryRegenerationClaim.SOURCE_EXPIRED;
+            return new DiaryRegenerationClaimResult(DiaryRegenerationClaim.SOURCE_EXPIRED, 0);
         });
     }
 
@@ -397,5 +424,8 @@ public class CallRoomRedisService {
         CLAIMED,
         LIMIT_EXCEEDED,
         SOURCE_EXPIRED
+    }
+
+    public record DiaryRegenerationClaimResult(DiaryRegenerationClaim claim, int attempt) {
     }
 }

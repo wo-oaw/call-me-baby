@@ -1877,6 +1877,16 @@
   place-items: center;
 }
 
+.call-palette-sticker-image {
+  width: 52px;
+  height: 52px;
+  display: block;
+  object-fit: contain;
+  filter: drop-shadow(0 3px 3px rgba(64, 53, 40, 0.14));
+  pointer-events: none;
+  user-select: none;
+}
+
 .call-palette-background {
   width: 52px;
   height: 52px;
@@ -3556,6 +3566,12 @@
   position: relative;
   display: block;
   pointer-events: none;
+}
+
+.call-placed-sticker.has-effect > .call-effect-sticker-image {
+  object-fit: contain;
+  filter: drop-shadow(0 7px 7px rgba(0, 0, 0, 0.13));
+  user-select: none;
 }
 
 .call-placed-sticker.is-pig-nose .call-placed-sticker-emoji {

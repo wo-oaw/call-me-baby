@@ -108,7 +108,9 @@ public class DiaryCommandService {
             throw new BusinessException(ErrorCode.INVALID_STATUS_TRANSITION);
         }
 
-        switch (regenerationSourceStore.claim(diaryId)) {
+        DiaryRegenerationSourceStore.RegenerationClaim claim =
+                regenerationSourceStore.claimWithAttempt(diaryId);
+        switch (claim.result()) {
             case CLAIMED -> {
                 // Continue with the state transition below.
             }
@@ -119,7 +121,7 @@ public class DiaryCommandService {
         Instant requestedAt = clock.instant();
         diary.retry();
         diaryRepository.saveAndFlush(diary);
-        eventPublisher.publishEvent(new DiaryGenerationRequestedEvent(diary.getId()));
+        eventPublisher.publishEvent(new DiaryGenerationRequestedEvent(diary.getId(), claim.attempt()));
         return DiaryGenerationResponse.of(diary, requestedAt);
     }
 

@@ -3,7 +3,10 @@ import {
   ANIMAL_FILTER_CONFIGS,
   getAnimalFilterConfig,
 } from "./animalFilterConfig";
-import { isBackgroundStickerEffect } from "./backgroundStickerConfig";
+import {
+  getBackgroundStickerConfig,
+  isBackgroundStickerEffect,
+} from "./backgroundStickerConfig";
 
 const ANIMAL_FILTER_IDS = new Set<string>(ANIMAL_FILTER_CONFIGS.map(({ id }) => id));
 
@@ -212,6 +215,20 @@ const BACKGROUND_PARTICLES = Array.from({ length: 8 }, (_, index) => index);
 type StickerPalettePreviewProps = { emoji: string; optionId: string };
 
 export function StickerPalettePreview({ emoji, optionId }: StickerPalettePreviewProps) {
+  const backgroundSticker = getBackgroundStickerConfig(optionId);
+  if (backgroundSticker?.assetSrc) {
+    return (
+      <img
+        alt=""
+        aria-hidden="true"
+        className="call-palette-sticker-image"
+        draggable={false}
+        height={1254}
+        src={backgroundSticker.assetSrc}
+        width={1254}
+      />
+    );
+  }
   if (isBackgroundStickerEffect(optionId)) {
     return (
       <span
@@ -259,6 +276,20 @@ export function StickerEffectVisual({
   pitch = 0,
   yaw = 0,
 }: StickerEffectVisualProps) {
+  const backgroundSticker = getBackgroundStickerConfig(optionId);
+  if (backgroundSticker?.assetSrc) {
+    return (
+      <img
+        alt=""
+        aria-hidden="true"
+        className="call-effect-sticker-image"
+        draggable={false}
+        height={1254}
+        src={backgroundSticker.assetSrc}
+        width={1254}
+      />
+    );
+  }
   if (optionId === "background-bubbles") {
     return (
       <span aria-hidden="true" className="call-effect-bubbles">

@@ -7,6 +7,7 @@ import {
   getDiaryDetail,
   regenerateDiaryBody,
   saveDiaryMemo,
+  updateDiaryBody,
   type DiaryDetail,
 } from "../api/diaries";
 import { useAuth } from "../auth/AuthContext";
@@ -57,6 +58,11 @@ export function DiaryDetailPage() {
   const [isRegenerateConfirmOpen, setIsRegenerateConfirmOpen] = useState(false);
   const [isRegenerating, setIsRegenerating] = useState(false);
   const [regenerateError, setRegenerateError] = useState<string | null>(null);
+  const [isEditingStory, setIsEditingStory] = useState(false);
+  const [storyDraft, setStoryDraft] = useState("");
+  const [isSavingStory, setIsSavingStory] = useState(false);
+  const [storySaveError, setStorySaveError] = useState<string | null>(null);
+  const [storySaveMessage, setStorySaveMessage] = useState<string | null>(null);
   const [memoDraft, setMemoDraft] = useState("");
   const [isSavingMemo, setIsSavingMemo] = useState(false);
   const [memoSaveError, setMemoSaveError] = useState<string | null>(null);
@@ -79,6 +85,10 @@ export function DiaryDetailPage() {
     void getDiaryDetail(numericDiaryId, controller.signal)
       .then((result) => {
         setDiary(result);
+        setStoryDraft(diaryBody(result.body));
+        setIsEditingStory(false);
+        setStorySaveError(null);
+        setStorySaveMessage(null);
         setMemoDraft(result.memoContent ?? "");
         setMemoSaveError(null);
         setMemoSaveMessage(null);
@@ -212,6 +222,10 @@ export function DiaryDetailPage() {
 
       const refreshedDiary = await getDiaryDetail(numericDiaryId);
       setDiary(refreshedDiary);
+      setStoryDraft(diaryBody(refreshedDiary.body));
+      setIsEditingStory(false);
+      setStorySaveError(null);
+      setStorySaveMessage(null);
       setMemoDraft(refreshedDiary.memoContent ?? "");
       setMemoSaveError(null);
       setMemoSaveMessage(null);
@@ -232,6 +246,57 @@ export function DiaryDetailPage() {
       }
     } finally {
       setIsRegenerating(false);
+    }
+  };
+
+  const startEditingStory = () => {
+    if (!diary || isSavingStory) return;
+
+    setActivePage("diary");
+    setStoryDraft(diaryBody(diary.body));
+    setStorySaveError(null);
+    setStorySaveMessage(null);
+    setIsEditingStory(true);
+  };
+
+  const cancelEditingStory = () => {
+    if (!diary || isSavingStory) return;
+
+    setStoryDraft(diaryBody(diary.body));
+    setStorySaveError(null);
+    setIsEditingStory(false);
+  };
+
+  const saveStory = async () => {
+    if (!isValidDiaryId || !diary || isSavingStory) return;
+
+    const nextBody = storyDraft.trim();
+    if (!nextBody || nextBody === story) return;
+
+    setIsSavingStory(true);
+    setStorySaveError(null);
+    setStorySaveMessage(null);
+
+    try {
+      const updatedDiary = await updateDiaryBody(numericDiaryId, nextBody);
+      setDiary(updatedDiary);
+      setStoryDraft(diaryBody(updatedDiary.body));
+      setIsEditingStory(false);
+      setStorySaveMessage("그림일기 내용을 수정했어요.");
+    } catch (requestError) {
+      setStorySaveError(
+        requestError instanceof Error
+          ? requestError.message
+          : "그림일기 내용을 수정하지 못했어요. 다시 시도해 주세요.",
+      );
+      if (
+        requestError instanceof DiaryApiError &&
+        requestError.status === 401
+      ) {
+        void reloadUser();
+      }
+    } finally {
+      setIsSavingStory(false);
     }
   };
 
@@ -321,7 +386,10 @@ export function DiaryDetailPage() {
   const savedMemo = diary.memoContent ?? "";
   const isMemoDirty = memoDraft !== savedMemo;
   const canRegenerateStory =
+    diary.diaryStatus === "COMPLETED";
+  const canEditStory =
     diary.diaryStatus === "COMPLETED" || diary.diaryStatus === "CONFIRMED";
+  const isStoryDirty = storyDraft.trim() !== story;
   const manuscriptCells = createManuscriptCells(story);
 
   return (
@@ -344,20 +412,57 @@ export function DiaryDetailPage() {
           </p>
         </div>
         <div className="diary-detail-actions">
-          <button
-            type="button"
-            className="diary-detail-delete"
-            disabled={isDeleting}
-            onClick={() => {
-              setDeleteError(null);
-              setIsDeleteConfirmOpen(true);
-            }}
-          >
-            삭제하기
-          </button>
-          {deleteError && (
-            <p className="diary-detail-delete-error" role="alert">
-              {deleteError}
+          <div className="diary-detail-action-buttons">
+            <button
+              type="button"
+              className="diary-detail-regenerate"
+              disabled={
+                !canRegenerateStory ||
+                isEditingStory ||
+                isSavingStory ||
+                isRegenerating ||
+                isDeleting
+              }
+              onClick={() => {
+                setRegenerateError(null);
+                setStorySaveMessage(null);
+                setIsRegenerateConfirmOpen(true);
+              }}
+            >
+              {isRegenerating ? "이야기 만드는 중..." : "이야기 다시 만들기"}
+            </button>
+            <button
+              type="button"
+              className="diary-detail-edit"
+              disabled={!canEditStory || isSavingStory || isRegenerating || isDeleting}
+              onClick={isEditingStory ? cancelEditingStory : startEditingStory}
+            >
+              {isEditingStory ? "수정 취소" : "내용 수정"}
+            </button>
+            <button
+              type="button"
+              className="diary-detail-delete"
+              disabled={isDeleting || isRegenerating || isSavingStory}
+              onClick={() => {
+                setDeleteError(null);
+                setIsDeleteConfirmOpen(true);
+              }}
+            >
+              삭제하기
+            </button>
+          </div>
+          <p className="diary-detail-regenerate-hint">
+            이야기는 최대 3회까지 다시 만들 수 있어요.
+          </p>
+          {(deleteError || regenerateError || storySaveMessage) && (
+            <p
+              className={`diary-detail-action-feedback ${
+                deleteError || regenerateError ? "is-error" : ""
+              }`}
+              role={deleteError || regenerateError ? "alert" : "status"}
+              aria-live="polite"
+            >
+              {deleteError ?? regenerateError ?? storySaveMessage}
             </p>
           )}
         </div>
@@ -448,37 +553,67 @@ export function DiaryDetailPage() {
               </div>
             ) : (
               <div className="diary-story-content">
-                <div className="diary-story-paper">
-                  <p className="diary-story-accessible">{story}</p>
-                  <div className="diary-manuscript-grid" aria-hidden="true">
-                    {manuscriptCells.map((character, index) => (
-                      <span key={index}>
-                        {character === " " ? "\u00a0" : character}
-                      </span>
-                    ))}
-                  </div>
-                </div>
-                <div className="diary-regenerate-controls">
-                  <button
-                    type="button"
-                    className="diary-regenerate-button"
-                    disabled={!canRegenerateStory || isRegenerating || isDeleting}
-                    onClick={() => {
-                      setRegenerateError(null);
-                      setIsRegenerateConfirmOpen(true);
+                {isEditingStory ? (
+                  <form
+                    className="diary-story-editor"
+                    onSubmit={(event) => {
+                      event.preventDefault();
+                      void saveStory();
                     }}
                   >
-                    {isRegenerating ? "이야기 만드는 중..." : "이야기 다시 만들기"}
-                  </button>
-                  {regenerateError && (
-                    <p className="diary-regenerate-error" role="alert">
-                      {regenerateError}
-                    </p>
-                  )}
-                </div>
+                    <label htmlFor="diary-story-body">그림일기 내용 수정</label>
+                    <textarea
+                      id="diary-story-body"
+                      name="body"
+                      value={storyDraft}
+                      maxLength={5000}
+                      autoFocus
+                      onChange={(event) => {
+                        setStoryDraft(event.target.value);
+                        setStorySaveError(null);
+                      }}
+                    />
+                    <div className="diary-story-editor-footer">
+                      <span>{storyDraft.length.toLocaleString()} / 5,000자</span>
+                      <div>
+                        <button
+                          type="button"
+                          className="diary-story-cancel"
+                          disabled={isSavingStory}
+                          onClick={cancelEditingStory}
+                        >
+                          취소
+                        </button>
+                        <button
+                          type="submit"
+                          className="diary-story-save"
+                          disabled={!storyDraft.trim() || !isStoryDirty || isSavingStory}
+                        >
+                          {isSavingStory ? "저장 중..." : "저장하기"}
+                        </button>
+                      </div>
+                    </div>
+                    {storySaveError && (
+                      <p className="diary-story-save-error" role="alert">
+                        {storySaveError}
+                      </p>
+                    )}
+                  </form>
+                ) : (
+                  <div className="diary-story-paper">
+                    <p className="diary-story-accessible">{story}</p>
+                    <div className="diary-manuscript-grid" aria-hidden="true">
+                      {manuscriptCells.map((character, index) => (
+                        <span key={index}>
+                          {character === " " ? "\u00a0" : character}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                )}
               </div>
             )}
-            {activePage === "diary" && (
+            {activePage === "diary" && !isEditingStory && (
               <img
                 className="diary-drawing-baby"
                 src={diaryDrawingBaby}
@@ -496,7 +631,7 @@ export function DiaryDetailPage() {
       <ConfirmModal
         open={isRegenerateConfirmOpen}
         title="이야기를 다시 만들까요?"
-        description="이야기는 딱 한 번만 다시 만들 수 있어요. 현재 이야기는 새로 만든 이야기로 바뀌며 되돌릴 수 없어요."
+        description="이야기는 최대 3회까지 다시 만들 수 있어요. 현재 이야기는 새로 만든 이야기로 바뀌며 되돌릴 수 없어요."
         confirmLabel={isRegenerating ? "만드는 중..." : "다시 만들기"}
         onCancel={() => {
           if (!isRegenerating) setIsRegenerateConfirmOpen(false);
