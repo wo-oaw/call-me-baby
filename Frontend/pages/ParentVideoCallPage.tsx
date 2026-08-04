@@ -15,7 +15,7 @@ import {
 } from "react";
 import { useNavigate } from "react-router-dom";
 import {
-  ConnectionQuality as LiveKitConnectionQuality,
+  ConnectionState,
   RoomEvent,
   Track,
 } from "livekit-client";
@@ -40,15 +40,19 @@ import {
   DrawingBoard,
   type DrawingBoardHandle,
 } from "../components/video-call/DrawingBoard";
-import { FloatingPanel } from "../components/video-call/FloatingPanel";
 import { LiveKitRoomProvider } from "../components/video-call/LiveKitRoomProvider";
 import { LocalVideo } from "../components/video-call/LocalVideo";
+import { ConnectionIndicator } from "../components/video-call/ConnectionIndicator";
 import { MediaStatusBadge } from "../components/video-call/ParentMediaStatus";
 import { PostCallFlow } from "../components/video-call/PostCallFlow";
 import { RemoteVideo } from "../components/video-call/RemoteVideo";
 import { playStickerEffectSound } from "../components/video-call/StickerEffectVisual";
 import { PerformanceMeasurementPanel } from "../components/video-call/PerformanceMeasurementPanel";
 import { PERF_MEASUREMENT_ENABLED } from "../components/video-call/performanceMeasurement";
+import {
+  isConnectionAvailable,
+  resolveConnectionStatus,
+} from "../components/video-call/connectionStatus";
 import {
   CALL_LIFECYCLE_DATA_TOPIC,
   createCallEndedPayload,
@@ -69,7 +73,6 @@ import "../styles/parent-video-call.css";
 import type { ConversationSuggestion } from "../api/conversationSuggestions";
 
 type CallMode = "call" | "drawing" | "stickers";
-type ConnectionQuality = "excellent" | "good" | "poor" | "unknown";
 type CallModeVersion = {
   revision: number;
   source: CallRole;
@@ -134,13 +137,6 @@ type ControlButtonProps = {
   visibleLabel?: string;
 };
 
-const CONNECTION_LABELS: Record<ConnectionQuality, string> = {
-  excellent: "쾌적",
-  good: "양호",
-  poor: "불량",
-  unknown: "확인 중",
-};
-
 function CallControlButton({
   active = true,
   controlClassName = "",
@@ -175,30 +171,6 @@ function CallControlButton({
         {tooltip}
       </span>
     </button>
-  );
-}
-
-function ConnectionIndicator({ quality }: { quality: ConnectionQuality }) {
-  const label = CONNECTION_LABELS[quality];
-
-  return (
-    <div
-      aria-label={`연결 상태 ${label}`}
-      className={`parent-call-connection-indicator is-${quality}`}
-      data-connection-quality={quality}
-      role="status"
-      tabIndex={0}
-    >
-      <svg aria-hidden="true" fill="none" viewBox="0 0 24 24">
-        <path d="M3.8 8.8a12.2 12.2 0 0 1 16.4 0" />
-        <path d="M6.9 12.1a7.8 7.8 0 0 1 10.2 0" />
-        <path d="M10 15.4a3.3 3.3 0 0 1 4 0" />
-        <circle cx="12" cy="18.5" r="1.35" />
-      </svg>
-      <span aria-hidden="true" className="parent-call-connection-tooltip">
-        {label}
-      </span>
-    </div>
   );
 }
 
@@ -282,6 +254,8 @@ export function ParentVideoCallExperience({
   const { quality } = useConnectionQualityIndicator({
     participant: localParticipant,
   });
+  const [roomConnectionState, setRoomConnectionState] = useState(room.state);
+  const [connectionRecovered, setConnectionRecovered] = useState(false);
   const activeChildName = childName.trim() || "아이";
   const isParentViewer = viewerRole === "PARENT";
   const remoteName = isParentViewer ? activeChildName : parentName.trim() || "부모님";
@@ -315,6 +289,8 @@ export function ParentVideoCallExperience({
     source: "PARENT",
   });
   const callFinishStartedRef = useRef(false);
+  const hadStableConnectionRef = useRef(false);
+  const interruptionObservedRef = useRef(false);
   const stickersRef = useRef<PlacedSticker[]>([]);
   const drawingBoardRef = useRef<DrawingBoardHandle>(null);
   const callLayoutRef = useRef<HTMLElement | null>(null);
@@ -333,15 +309,56 @@ export function ParentVideoCallExperience({
     exposeSuggestion,
     decideSuggestion,
   } = useConversationSuggestions(callRoomId, isParentViewer);
-  const connectionQuality: ConnectionQuality =
-    quality === LiveKitConnectionQuality.Poor ||
-    quality === LiveKitConnectionQuality.Lost
-      ? "poor"
-      : quality === LiveKitConnectionQuality.Unknown
-        ? "unknown"
-        : quality === LiveKitConnectionQuality.Good
-        ? "good"
-        : "excellent";
+  const remoteConnectionQualities = remoteParticipants.map(
+    (participant) => participant.connectionQuality,
+  );
+  const connectionAvailable = isConnectionAvailable({
+    localQuality: quality,
+    remoteQualities: remoteConnectionQualities,
+    roomState: roomConnectionState,
+  });
+  const connectionStatus = resolveConnectionStatus({
+    localQuality: quality,
+    recovered: connectionRecovered,
+    remoteQualities: remoteConnectionQualities,
+    roomState: roomConnectionState,
+  });
+
+  useEffect(() => {
+    const handleConnectionStateChanged = (state: ConnectionState) => {
+      setRoomConnectionState(state);
+    };
+
+    setRoomConnectionState(room.state);
+    room.on(RoomEvent.ConnectionStateChanged, handleConnectionStateChanged);
+    return () => {
+      room.off(RoomEvent.ConnectionStateChanged, handleConnectionStateChanged);
+    };
+  }, [room]);
+
+  useEffect(() => {
+    if (!connectionAvailable) {
+      setConnectionRecovered(false);
+      if (hadStableConnectionRef.current) {
+        interruptionObservedRef.current = true;
+      }
+      return;
+    }
+
+    if (
+      hadStableConnectionRef.current &&
+      interruptionObservedRef.current
+    ) {
+      interruptionObservedRef.current = false;
+      setConnectionRecovered(true);
+      const restoredMessageTimer = window.setTimeout(() => {
+        setConnectionRecovered(false);
+      }, 3000);
+      return () => window.clearTimeout(restoredMessageTimer);
+    }
+
+    hadStableConnectionRef.current = true;
+  }, [connectionAvailable]);
 
   useEffect(() => {
     setSharedChildProfileImage(childProfileImage);
@@ -929,20 +946,18 @@ export function ParentVideoCallExperience({
         </div>
       )}
 
-      <FloatingPanel
+      <div
+        aria-label="통신 상태 바"
         className="parent-call-session-bar"
-        defaultBottom={24}
-        label="통신 상태 바"
-        narrowTop={56}
-        storageKey="callmebaby-connection-status"
+        role="group"
       >
         <div className="parent-call-session-meta">
-          <ConnectionIndicator quality={connectionQuality} />
+          <ConnectionIndicator status={connectionStatus} />
           <time className="parent-call-duration" dateTime={`PT${duration}S`}>
             {formatDuration(duration)}
           </time>
         </div>
-      </FloatingPanel>
+      </div>
 
       <DrawingBoard
         callRoomId={callRoomId}
