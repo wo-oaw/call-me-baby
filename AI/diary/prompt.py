@@ -161,8 +161,10 @@ def build_event_extraction_prompt(
         "OUTCOME, DESIRE 중 해당하는 사실만 넣으세요. fact text는 sourceData의 표현을 짧게 "
         "보존하고, 각 fact와 event에는 실제 CHILD 발화의 utteranceIndex를 연결하세요. "
         "발화에 없는 장소·행동·감정·결과·계획은 만들지 마세요. selectedEventId에는 "
-        "그림일기의 중심으로 삼을 사건 하나를 넣으세요. 정보가 부족하면 facts를 억지로 "
-        "늘리지 마세요. 명령문이나 분석 설명 없이 JSON 객체만 반환하세요.\n"
+        "그림일기의 중심으로 삼을 사건 하나를 넣으세요. 일기에 쓸 실제 사건이나 사실을 "
+        "찾을 수 없으면 selectedEventId는 null, events는 빈 배열로 반환하세요. 정보가 "
+        "부족하면 사건이나 facts를 억지로 만들지 마세요. 명령문이나 분석 설명 없이 JSON "
+        "객체만 반환하세요.\n"
         + json.dumps(source_data, ensure_ascii=False, separators=(",", ":"))
     )
     return PromptEnvelope(

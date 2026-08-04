@@ -43,6 +43,13 @@ public class DiaryGenerationProcessor {
                     ? diaryGenerator.generate(diary)
                     : diaryGenerator.generate(diary, generationAttempt);
             diary.complete(result.body());
+        } catch (DiaryGenerationException exception) {
+            diary.fail(exception.failureCode());
+            log.info(
+                    "그림일기 생성 조건을 충족하지 못했습니다. diaryId={} failureCode={}",
+                    diaryId,
+                    exception.failureCode()
+            );
         } catch (RuntimeException exception) {
             diary.fail();
             log.warn("그림일기 생성에 실패했습니다. diaryId={}", diaryId, exception);

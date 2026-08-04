@@ -7,6 +7,8 @@ export type DiaryStatus =
   | "FAILED"
   | "CONFIRMED";
 
+export type DiaryFailureCode = "INSUFFICIENT_CHILD_SPEECH";
+
 export type DiarySummary = {
   id: number;
   callRoomId: number;
@@ -16,6 +18,7 @@ export type DiarySummary = {
   diaryDate: string;
   body: string | null;
   diaryStatus: DiaryStatus;
+  failureCode: DiaryFailureCode | null;
   drawingUrl: string | null;
   hasMemo: boolean;
   callStartedAt: string | null;
@@ -84,6 +87,12 @@ function parseDiaryStatus(value: unknown): DiaryStatus {
   throw new DiaryApiError("그림일기 상태를 확인하지 못했습니다.", 200);
 }
 
+function parseDiaryFailureCode(value: unknown): DiaryFailureCode | null {
+  if (value === null || value === undefined) return null;
+  if (value === "INSUFFICIENT_CHILD_SPEECH") return value;
+  throw new DiaryApiError("그림일기 실패 사유를 확인하지 못했습니다.", 200);
+}
+
 function parseDiarySummary(value: unknown): DiarySummary {
   if (
     !isRecord(value) ||
@@ -115,6 +124,7 @@ function parseDiarySummary(value: unknown): DiarySummary {
     diaryDate: value.diaryDate,
     body: value.body,
     diaryStatus: parseDiaryStatus(value.diaryStatus),
+    failureCode: parseDiaryFailureCode(value.failureCode),
     drawingUrl: value.drawingUrl,
     hasMemo: value.hasMemo,
     callStartedAt: value.callStartedAt,
