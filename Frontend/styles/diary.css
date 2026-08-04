@@ -1262,9 +1262,11 @@
 }
 
 .diary-memo-paper {
-  width: 100%;
+  width: 505px;
+  max-width: calc(100vw - 64px);
   height: 430px;
   align-self: center;
+  justify-self: center;
   position: relative;
   overflow: hidden;
   color: #403a34;
@@ -1639,6 +1641,7 @@
   }
 
   .diary-memo-paper {
+    width: 493px;
     height: 420px;
   }
 }
@@ -1673,6 +1676,7 @@
   }
 
   .diary-memo-paper {
+    width: 516px;
     height: 440px;
   }
 }
@@ -1737,7 +1741,7 @@
   }
 
   .diary-memo-paper {
-    width: 100%;
+    width: min(100%, 516px);
     max-width: 560px;
     justify-self: center;
   }
