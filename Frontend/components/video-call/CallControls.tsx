@@ -39,23 +39,23 @@ function CameraIcon() {
 
 function CallControl({
   active,
-  disabled = false,
+  ariaDisabled = false,
   label,
   onClick,
   icon,
 }: {
   active: boolean;
-  disabled?: boolean;
+  ariaDisabled?: boolean;
   label: string;
   onClick: () => void;
   icon: React.ReactNode;
 }) {
   return (
     <button
+      aria-disabled={ariaDisabled}
       aria-label={`${label} ${active ? "끄기" : "켜기"}`}
       aria-pressed={active}
       className={`livekit-control${active ? " is-active" : " is-off"}`}
-      disabled={disabled}
       onClick={onClick}
       type="button"
     >
@@ -91,7 +91,7 @@ export function CallControls({
       />
       <CallControl
         active={camera.enabled}
-        disabled={camera.pending}
+        ariaDisabled={camera.pending}
         icon={<CameraIcon />}
         label="카메라"
         onClick={() => void camera.toggle().catch(() => undefined)}

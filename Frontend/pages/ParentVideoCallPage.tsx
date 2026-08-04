@@ -129,9 +129,9 @@ type ParentVideoCallPageProps = {
 
 type ControlButtonProps = {
   active?: boolean;
+  ariaDisabled?: boolean;
   controlClassName?: string;
   danger?: boolean;
-  disabled?: boolean;
   feature?: boolean;
   icon: string;
   iconClassName?: string;
@@ -144,9 +144,9 @@ type ControlButtonProps = {
 
 function CallControlButton({
   active = true,
+  ariaDisabled = false,
   controlClassName = "",
   danger = false,
-  disabled = false,
   feature = false,
   icon,
   iconClassName,
@@ -161,10 +161,10 @@ function CallControlButton({
 
   return (
     <button
+      aria-disabled={ariaDisabled}
       aria-label={tooltip}
       aria-pressed={isToggle ? active : undefined}
       className={`parent-call-control${controlClassName ? ` ${controlClassName}` : ""}${feature ? " is-feature" : ""}${active && !danger ? " is-active" : ""}${isToggle && !active ? " is-off" : ""}${danger ? " is-danger" : ""}${!toggle && !danger && !feature ? " is-action" : ""}`}
-      disabled={disabled}
       onClick={onClick}
       type="button"
     >
@@ -1060,7 +1060,7 @@ export function ParentVideoCallExperience({
           />
           <CallControlButton
             active={isCameraEnabled}
-            disabled={camera.pending}
+            ariaDisabled={camera.pending}
             icon={cameraIcon}
             iconClassName="is-camera-icon"
             label="비디오"

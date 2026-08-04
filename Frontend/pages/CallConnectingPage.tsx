@@ -294,7 +294,7 @@ function CallConnectingExperience({
             />
             <CallControlButton
               active={camera.enabled}
-              disabled={camera.pending}
+              aria-disabled={camera.pending}
               icon={
                 <img
                   alt=""
