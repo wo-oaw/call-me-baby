@@ -184,7 +184,7 @@ social_accounts
 ## 그림일기 운영 정책
 
 - `CONFIRMED` 상태를 사용합니다.
-- 응답은 `body`만 제공하며 최대 500자이고 AI 생성 전에는 `NULL`일 수 있습니다.
+- 응답은 `body`만 제공하며 최대 378자이고 AI 생성 전에는 `NULL`일 수 있습니다.
 - 그림일기 본문 직접 수정은 MVP에서 제외합니다.
 - `FAILED` 상태에서만 부모가 retry할 수 있습니다.
 - `COMPLETED` 상태에서만 부모가 confirm할 수 있습니다.

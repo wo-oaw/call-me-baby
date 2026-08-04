@@ -6,13 +6,13 @@ from collections import deque
 
 import pytest
 
-from AI.diary.models import DiaryGenerationRequest
+from AI.diary.models import DiaryGenerationRequest, MAX_BODY_CHARACTERS
 from AI.diary.service import (
     DiaryEvidenceCheckUnavailableError,
     DiaryGenerationService,
     InsufficientChildSpeechError,
 )
-from AI.diary.prompt import build_prompt
+from AI.diary.prompt import SYSTEM_PROMPT, build_prompt, build_repair_prompt
 
 
 class StubProvider:
@@ -68,7 +68,7 @@ def test_generates_valid_diary(diary_request) -> None:
 
     assert result.fallback_used is False
     assert result.safety_status == "PASSED"
-    assert result.character_count <= 500
+    assert result.character_count <= MAX_BODY_CHARACTERS
     assert result.grounding_filtered_clause_count == 0
     assert len(provider.calls) == 1
 
@@ -94,7 +94,22 @@ def test_falls_back_after_provider_failure(diary_request) -> None:
     assert result.fallback_used is True
     assert result.safety_status == "FALLBACK"
     assert "공룡" in result.body
-    assert result.character_count <= 500
+    assert result.character_count <= MAX_BODY_CHARACTERS
+
+
+def test_generation_and_repair_prompts_use_378_character_contract(
+    diary_request,
+) -> None:
+    """생성·보정 프롬프트가 동일한 본문 길이 계약을 사용하는지 검증."""
+    prompt = build_prompt(diary_request, redact_pii=False)
+    repair = build_repair_prompt(prompt.messages, '{"body":"invalid"}')
+
+    assert f"{MAX_BODY_CHARACTERS}자 이하" in SYSTEM_PROMPT
+    assert f"{MAX_BODY_CHARACTERS}자 이내" in prompt.messages[-1]["content"]
+    assert f"body({MAX_BODY_CHARACTERS}자 이하)" in repair[-1]["content"]
+    assert "500자" not in "\n".join(
+        message["content"] for message in [*prompt.messages, *repair]
+    )
 
 
 def test_falls_back_when_repair_is_still_unsafe(diary_request) -> None:

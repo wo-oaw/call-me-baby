@@ -81,9 +81,9 @@ def test_redacts_personal_information() -> None:
 
 def test_fit_to_grid_prefers_sentence_boundary() -> None:
     """문장 경계 절삭 검증."""
-    text = "가" * 450 + "." + "나" * 100
+    text = "가" * 300 + "." + "나" * 100
     result = fit_to_grid(text)
-    assert len(result) == 451
+    assert len(result) == 301
     assert result.endswith(".")
 
 
