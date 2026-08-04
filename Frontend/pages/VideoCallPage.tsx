@@ -1,4 +1,10 @@
-import { useEffect, useState, type CSSProperties } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+} from "react";
 import { useNavigate } from "react-router-dom";
 import {
   replaceActiveCallRoom,
@@ -9,21 +15,40 @@ import { FIGMA_ASSETS } from "../constants/figmaAssets";
 import { ROUTES } from "../constants/routes";
 import "../styles/call-selection.css";
 
-const CHILD_NAME_LINE_LENGTH = 8;
+function AutoFitChildName({ name }: { name: string }) {
+  const nameRef = useRef<HTMLElement>(null);
 
-function splitChildName(name: string) {
-  const characters = Array.from(name);
+  useLayoutEffect(() => {
+    const element = nameRef.current;
+    if (!element) return;
 
-  return Array.from(
-    { length: Math.ceil(characters.length / CHILD_NAME_LINE_LENGTH) },
-    (_, index) =>
-      characters
-        .slice(
-          index * CHILD_NAME_LINE_LENGTH,
-          (index + 1) * CHILD_NAME_LINE_LENGTH,
-        )
-        .join(""),
-  );
+    const fitName = () => {
+      element.style.fontSize = "";
+
+      const availableWidth = element.clientWidth;
+      const requiredWidth = element.scrollWidth;
+      if (availableWidth === 0 || requiredWidth <= availableWidth) return;
+
+      const baseFontSize = Number.parseFloat(
+        window.getComputedStyle(element).fontSize,
+      );
+      const fittedFontSize = Math.floor(
+        baseFontSize * (availableWidth / requiredWidth) * 100,
+      ) / 100;
+
+      element.style.fontSize = `${fittedFontSize}px`;
+    };
+
+    fitName();
+
+    const resizeObserver = new ResizeObserver(fitName);
+    resizeObserver.observe(element);
+    void document.fonts?.ready.then(fitName);
+
+    return () => resizeObserver.disconnect();
+  }, [name]);
+
+  return <strong ref={nameRef}>{name}</strong>;
 }
 
 export function VideoCallPage() {
@@ -139,11 +164,7 @@ export function VideoCallPage() {
                     alt=""
                   />
                 </span>
-                <strong>
-                  {splitChildName(child.name).map((line, lineIndex) => (
-                    <span key={`${child.id}-name-${lineIndex}`}>{line}</span>
-                  ))}
-                </strong>
+                <AutoFitChildName name={child.name} />
               </button>
             );
           })}
