@@ -567,15 +567,19 @@ export function isCallRoomSessionExpired(
   session: CallRoomSession,
   now = Date.now(),
 ) {
-  const sessionExpiresAt = Date.parse(session.expiresAt);
   const tokenExpiresAt = readLiveKitTokenExpiresAt(session.livekitToken);
-  const expirations = [sessionExpiresAt, tokenExpiresAt].filter(
-    (value): value is number => value !== null && Number.isFinite(value),
-  );
+  if (tokenExpiresAt !== null && Number.isFinite(tokenExpiresAt)) {
+    // The JWT exp claim is timezone-independent and is the authoritative
+    // value for whether LiveKit can accept this connection. Backend ISO date
+    // strings without an offset are interpreted in the browser's local
+    // timezone and can otherwise make a newly-issued token look expired.
+    return tokenExpiresAt <= now + CALL_SESSION_EXPIRY_SKEW_MS;
+  }
 
+  const sessionExpiresAt = Date.parse(session.expiresAt);
   return (
-    expirations.length === 0 ||
-    Math.min(...expirations) <= now + CALL_SESSION_EXPIRY_SKEW_MS
+    !Number.isFinite(sessionExpiresAt) ||
+    sessionExpiresAt <= now + CALL_SESSION_EXPIRY_SKEW_MS
   );
 }
 
