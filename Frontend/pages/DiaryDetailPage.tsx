@@ -80,6 +80,7 @@ export function DiaryDetailPage() {
   const [downloadError, setDownloadError] = useState<string | null>(null);
   const [downloadMessage, setDownloadMessage] = useState<string | null>(null);
   const [memoDraft, setMemoDraft] = useState("");
+  const [isEditingMemo, setIsEditingMemo] = useState(false);
   const [isSavingMemo, setIsSavingMemo] = useState(false);
   const [memoSaveError, setMemoSaveError] = useState<string | null>(null);
   const [memoSaveMessage, setMemoSaveMessage] = useState<string | null>(null);
@@ -108,6 +109,7 @@ export function DiaryDetailPage() {
         setStorySaveError(null);
         setStorySaveMessage(null);
         setMemoDraft((result.memoContent ?? "").slice(0, MAX_MEMO_LENGTH));
+        setIsEditingMemo(false);
         setMemoSaveError(null);
         setMemoSaveMessage(null);
         setActivePage("diary");
@@ -259,6 +261,7 @@ export function DiaryDetailPage() {
       setMemoDraft(
         (refreshedDiary.memoContent ?? "").slice(0, MAX_MEMO_LENGTH),
       );
+      setIsEditingMemo(false);
       setMemoSaveError(null);
       setMemoSaveMessage(null);
       setActivePage("diary");
@@ -343,8 +346,18 @@ export function DiaryDetailPage() {
   const updateMemo = async () => {
     if (!isValidDiaryId || !diary || isSavingMemo) return;
 
+    if (memoDraft.length > MAX_MEMO_LENGTH) {
+      setMemoSaveError(
+        `작성 가능한 글자 수를 초과했어요. (공백 포함 최대 ${MAX_MEMO_LENGTH}자)`,
+      );
+      return;
+    }
+
     const savedMemo = diary.memoContent ?? "";
-    if (memoDraft === savedMemo) return;
+    if (memoDraft === savedMemo) {
+      setIsEditingMemo(false);
+      return;
+    }
 
     setIsSavingMemo(true);
     setMemoSaveError(null);
@@ -371,6 +384,7 @@ export function DiaryDetailPage() {
           : current,
       );
       setMemoDraft((updatedMemo ?? "").slice(0, MAX_MEMO_LENGTH));
+      setIsEditingMemo(false);
       setMemoSaveMessage("메모를 수정했어요.");
     } catch (requestError) {
       setMemoSaveError(
@@ -449,7 +463,7 @@ export function DiaryDetailPage() {
 
   const story = diaryBody(diary.body);
   const savedMemo = diary.memoContent ?? "";
-  const isMemoDirty = memoDraft !== savedMemo;
+  const isMemoOverLimit = memoDraft.length > MAX_MEMO_LENGTH;
   const canRegenerateStory =
     diary.diaryStatus === "COMPLETED" && remainingRegenerationAttempts > 0;
   const canEditStory =
@@ -558,9 +572,16 @@ export function DiaryDetailPage() {
           className={`diary-memo-index ${activePage === "memo" ? "is-active" : ""}`}
           aria-controls="diary-writing-page"
           aria-expanded={activePage === "memo"}
-          onClick={() =>
+          onClick={() => {
+            if (activePage === "memo") {
+              setMemoDraft(savedMemo);
+              setIsEditingMemo(false);
+              setMemoSaveError(null);
+              setMemoSaveMessage(null);
+            }
             setActivePage((current) =>
-              current === "memo" ? "diary" : "memo")}
+              current === "memo" ? "diary" : "memo");
+          }}
         >
           <span aria-hidden="true">♥</span>
           메모
@@ -624,48 +645,83 @@ export function DiaryDetailPage() {
                   height={461}
                 />
                 <form
-                  className="diary-memo-writing"
+                  className={`diary-memo-writing ${isEditingMemo ? "is-editing" : ""}`}
                   onSubmit={(event) => {
                     event.preventDefault();
                     void updateMemo();
                   }}
                 >
-                  <label className="diary-page-label" htmlFor="diary-memo-content">
+                  <p className="diary-page-label">
                     부모님이 남긴 메모
-                  </label>
-                  <textarea
-                    aria-describedby="diary-memo-count"
-                    id="diary-memo-content"
-                    name="memoContent"
-                    value={memoDraft}
-                    maxLength={MAX_MEMO_LENGTH}
-                    placeholder="오늘의 기억을 남겨 주세요…"
-                    autoComplete="off"
-                    onChange={(event) => {
-                      setMemoDraft(
-                        event.target.value.slice(0, MAX_MEMO_LENGTH),
-                      );
-                      setMemoSaveError(null);
-                      setMemoSaveMessage(null);
-                    }}
-                  />
-                  <div className="diary-memo-controls">
-                    <span className="diary-memo-count" id="diary-memo-count">
-                      {memoDraft.length}/{MAX_MEMO_LENGTH}
-                    </span>
-                    <button
-                      type="submit"
-                      className="diary-memo-save"
-                      disabled={!isMemoDirty || isSavingMemo}
+                  </p>
+                  {isEditingMemo ? (
+                    <textarea
+                      aria-describedby={
+                        isMemoOverLimit ? "diary-memo-limit-error" : undefined
+                      }
+                      aria-invalid={isMemoOverLimit}
+                      aria-label="부모님이 남긴 메모 수정"
+                      id="diary-memo-content"
+                      name="memoContent"
+                      value={memoDraft}
+                      placeholder="오늘의 기억을 남겨 주세요…"
+                      autoComplete="off"
+                      autoFocus
+                      onChange={(event) => {
+                        setMemoDraft(event.target.value);
+                        setMemoSaveError(null);
+                        setMemoSaveMessage(null);
+                      }}
+                    />
+                  ) : (
+                    <div
+                      className={`diary-memo-content ${savedMemo ? "" : "is-empty"}`}
+                      role="textbox"
+                      aria-label="부모님이 남긴 메모"
+                      aria-readonly="true"
+                      tabIndex={0}
                     >
-                      {isSavingMemo ? "수정 중…" : "수정하기"}
+                      {savedMemo || "오늘의 기억을 남겨 주세요…"}
+                    </div>
+                  )}
+                  <div className="diary-memo-controls">
+                    <button
+                      type={isEditingMemo ? "submit" : "button"}
+                      className={`diary-memo-save ${isEditingMemo ? "is-editing" : ""}`}
+                      disabled={isSavingMemo || (isEditingMemo && isMemoOverLimit)}
+                      onClick={
+                        isEditingMemo
+                          ? undefined
+                          : () => {
+                              setMemoDraft(savedMemo);
+                              setMemoSaveError(null);
+                              setMemoSaveMessage(null);
+                              setIsEditingMemo(true);
+                            }
+                      }
+                    >
+                      <svg viewBox="0 0 20 20" aria-hidden="true">
+                        {isEditingMemo ? (
+                          <path d="M4 10.5 8 14.5 16 5.5" />
+                        ) : (
+                          <path d="m4 14.5.8-3.4 7.8-7.8a1.7 1.7 0 0 1 2.4 0l1.7 1.7a1.7 1.7 0 0 1 0 2.4l-7.8 7.8-3.4.8.5-1.5Z" />
+                        )}
+                      </svg>
+                      {isSavingMemo
+                        ? "저장 중…"
+                        : isEditingMemo
+                          ? "저장하기"
+                          : "수정하기"}
                     </button>
                     <p
-                      className={memoSaveError ? "is-error" : ""}
-                      role={memoSaveError ? "alert" : "status"}
+                      id={isMemoOverLimit ? "diary-memo-limit-error" : undefined}
+                      className={memoSaveError || isMemoOverLimit ? "is-error" : ""}
+                      role={memoSaveError || isMemoOverLimit ? "alert" : "status"}
                       aria-live="polite"
                     >
-                      {memoSaveError ?? memoSaveMessage}
+                      {isMemoOverLimit
+                        ? `작성 가능한 글자 수를 초과했어요. (공백 포함 최대 ${MAX_MEMO_LENGTH}자)`
+                        : memoSaveError ?? memoSaveMessage}
                     </p>
                   </div>
                 </form>
