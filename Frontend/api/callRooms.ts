@@ -300,6 +300,18 @@ export const PARENT_CALL_SESSION_STORAGE_KEY = "callmebaby.parent-call-session";
 const ACTIVE_PARENT_CALL_STORAGE_KEY = "callmebaby.active-parent-call";
 const CALL_SESSION_EXPIRY_SKEW_MS = 5_000;
 
+type ParentCallData = {
+  session: CallRoomSession;
+  childName: string;
+  childProfileImage: string | null;
+};
+
+// Keep the freshly-created session available for the next client-side route
+// even when browser privacy settings block sessionStorage. This fallback is
+// intentionally memory-only so LiveKit credentials never enter browser
+// history and disappear on a full page reload.
+let volatileParentCallSession: ParentCallData | null = null;
+
 type ActiveParentCall = {
   callRoomId: number;
   childId: number;
@@ -337,7 +349,12 @@ function readActiveParentCall(): ActiveParentCall | null {
 }
 
 function clearParentCallSessionStorage() {
-  sessionStorage.removeItem(PARENT_CALL_SESSION_STORAGE_KEY);
+  volatileParentCallSession = null;
+  try {
+    sessionStorage.removeItem(PARENT_CALL_SESSION_STORAGE_KEY);
+  } catch {
+    // The in-memory session has still been cleared.
+  }
   try {
     localStorage.removeItem(ACTIVE_PARENT_CALL_STORAGE_KEY);
   } catch {
@@ -503,12 +520,16 @@ export async function joinCallInvite(inviteToken: string) {
   return session;
 }
 
-export function saveParentCallSession(value: {
-  session: CallRoomSession;
-  childName: string;
-  childProfileImage: string | null;
-}) {
-  sessionStorage.setItem(PARENT_CALL_SESSION_STORAGE_KEY, JSON.stringify(value));
+export function saveParentCallSession(value: ParentCallData) {
+  volatileParentCallSession = value;
+  try {
+    sessionStorage.setItem(
+      PARENT_CALL_SESSION_STORAGE_KEY,
+      JSON.stringify(value),
+    );
+  } catch {
+    // Client-side navigation can continue with the memory-only fallback.
+  }
   try {
     localStorage.setItem(
       ACTIVE_PARENT_CALL_STORAGE_KEY,
@@ -561,7 +582,7 @@ export function isCallRoomSessionExpired(
 export function readParentCallSession() {
   try {
     const stored = sessionStorage.getItem(PARENT_CALL_SESSION_STORAGE_KEY);
-    if (!stored) return null;
+    if (!stored) return volatileParentCallSession;
 
     const parsed = JSON.parse(stored) as unknown;
     if (
@@ -571,16 +592,18 @@ export function readParentCallSession() {
       (parsed.childProfileImage !== null &&
         typeof parsed.childProfileImage !== "string")
     ) {
-      return null;
+      return volatileParentCallSession;
     }
 
-    return {
+    const session = {
       session: parseCallRoomSession(parsed.session),
       childName: parsed.childName,
       childProfileImage: parsed.childProfileImage,
     };
+    volatileParentCallSession = session;
+    return session;
   } catch {
-    return null;
+    return volatileParentCallSession;
   }
 }
 
@@ -596,10 +619,19 @@ export function discardParentCallSession(callRoomId?: number) {
 
   // Keep ACTIVE_PARENT_CALL_STORAGE_KEY so replaceActiveCallRoom() can still
   // end the abandoned backend room before creating the next one.
-  sessionStorage.removeItem(PARENT_CALL_SESSION_STORAGE_KEY);
+  volatileParentCallSession = null;
+  try {
+    sessionStorage.removeItem(PARENT_CALL_SESSION_STORAGE_KEY);
+  } catch {
+    // The in-memory session has still been cleared.
+  }
 }
 
 export function clearCallSessionStorage() {
   clearParentCallSessionStorage();
-  sessionStorage.removeItem(GUEST_SESSION_TOKEN_STORAGE_KEY);
+  try {
+    sessionStorage.removeItem(GUEST_SESSION_TOKEN_STORAGE_KEY);
+  } catch {
+    // Parent call cleanup has already completed.
+  }
 }

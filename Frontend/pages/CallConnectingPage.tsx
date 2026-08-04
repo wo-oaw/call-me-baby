@@ -104,6 +104,7 @@ export function CallConnectingPage() {
 
   const handleLiveKitError = useCallback(
     (livekitError: Error) => {
+      console.error("[LiveKit] 통화방 연결에 실패했습니다.", livekitError);
       if (isExpiredLiveKitTokenError(livekitError)) {
         discardParentCallSession(callData?.session.callRoomId);
         setConnectEnabled(false);
