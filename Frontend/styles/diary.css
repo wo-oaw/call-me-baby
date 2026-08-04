@@ -1574,6 +1574,18 @@
   text-align: center;
 }
 
+.diary-memo-count {
+  color: #8d7b67;
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+}
+
+.diary-memo-count.is-error {
+  color: #c4514b;
+}
+
 .diary-memo-controls p.is-error {
   color: #c4514b;
 }
