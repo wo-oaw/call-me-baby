@@ -88,6 +88,26 @@ class ChildControllerTest {
     }
 
     @Test
+    void createChildRejectsNameLongerThanLimit() throws Exception {
+        Parent parent = saveParent("Child");
+        String name = "a".repeat(Child.NAME_MAX_LENGTH + 1);
+
+        mockMvc.perform(post("/api/children")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "name": "%s",
+                                  "birthDate": "2020-05-12"
+                                }
+                                """.formatted(name))
+                        .with(jwt().jwt(token -> token.subject(parent.getId().toString())))
+                        .with(csrf()))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.success").value(false))
+                .andExpect(jsonPath("$.error.code").value("INVALID_REQUEST"));
+    }
+
+    @Test
     void rejectsFifthChildForSameParent() throws Exception {
         Parent parent = saveParent("Child");
         for (int index = 0; index < 4; index++) {
@@ -173,6 +193,22 @@ class ChildControllerTest {
         Child updated = childRepository.findById(child.getId()).orElseThrow();
         assertThat(updated.getName()).isEqualTo("After");
         assertThat(updated.getGender()).isEqualTo(Gender.MALE);
+    }
+
+    @Test
+    void updateChildRejectsNameLongerThanLimit() throws Exception {
+        Parent parent = saveParent("Child");
+        Child child = saveChild(parent, "Before", LocalDate.of(2019, 4, 3));
+        String name = "a".repeat(Child.NAME_MAX_LENGTH + 1);
+
+        mockMvc.perform(patch("/api/children/{childId}", child.getId())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"" + name + "\"}")
+                        .with(jwt().jwt(token -> token.subject(parent.getId().toString())))
+                        .with(csrf()))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.success").value(false))
+                .andExpect(jsonPath("$.error.code").value("INVALID_REQUEST"));
     }
 
     @Test

@@ -92,6 +92,34 @@ class DiaryControllerTest {
     }
 
     @Test
+    void requestDiaryGenerationRejectsTooLongMemo() throws Exception {
+        Parent parent = parentRepository.save(Parent.create("Diary Generation Parent"));
+        Child child = childRepository.save(Child.create(
+                parent,
+                "Child",
+                LocalDate.of(2020, 1, 1),
+                null,
+                null
+        ));
+        CallRoom callRoom = callRoomRepository.save(CallRoom.create(child));
+        callRoom.activate(Instant.parse("2026-07-28T04:59:00Z"));
+        callRoom.end(Instant.parse("2026-07-28T05:00:00Z"));
+        callRoomRepository.saveAndFlush(callRoom);
+        String memoContent = "a".repeat(Diary.MEMO_CONTENT_MAX_LENGTH + 1);
+
+        mockMvc.perform(post("/api/call-rooms/{callRoomId}/diary-generation", callRoom.getId())
+                        .contentType(APPLICATION_JSON)
+                        .content("{\"memoContent\":\"" + memoContent + "\"}")
+                        .with(jwt().jwt(token -> token.subject(parent.getId().toString())))
+                        .with(csrf()))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.success").value(false))
+                .andExpect(jsonPath("$.error.code").value("INVALID_REQUEST"));
+
+        assertTrue(diaryRepository.findByCallRoom_Id(callRoom.getId()).isEmpty());
+    }
+
+    @Test
     void requestDiaryGenerationRejectsDuplicateCallRoom() throws Exception {
         Parent parent = parentRepository.save(Parent.create("Diary Duplicate Parent"));
         Child child = childRepository.save(Child.create(
@@ -686,6 +714,29 @@ class DiaryControllerTest {
     }
 
     @Test
+    void updateDiaryRejectsBodyLongerThanLimit() throws Exception {
+        Parent parent = parentRepository.save(Parent.create("Diary Update Parent"));
+        Child child = childRepository.save(Child.create(
+                parent,
+                "Child",
+                LocalDate.of(2020, 1, 1),
+                null,
+                null
+        ));
+        Diary diary = saveDiary(child, LocalDate.of(2026, 7, 21), "Generated body");
+        String body = "a".repeat(Diary.BODY_MAX_LENGTH + 1);
+
+        mockMvc.perform(patch("/api/diaries/{diaryId}", diary.getId())
+                        .contentType(APPLICATION_JSON)
+                        .content("{\"body\":\"" + body + "\"}")
+                        .with(jwt().jwt(token -> token.subject(parent.getId().toString())))
+                        .with(csrf()))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.success").value(false))
+                .andExpect(jsonPath("$.error.code").value("INVALID_REQUEST"));
+    }
+
+    @Test
     void updateDiaryRejectsOtherParentsDiary() throws Exception {
         Parent owner = parentRepository.save(Parent.create("Diary Update Owner"));
         Parent otherParent = parentRepository.save(Parent.create("Diary Update Other Parent"));
@@ -872,7 +923,7 @@ class DiaryControllerTest {
                 null
         ));
         Diary diary = saveDiary(child, LocalDate.of(2026, 7, 21), "Memo Validation Diary");
-        String memoContent = "a".repeat(5001);
+        String memoContent = "a".repeat(Diary.MEMO_CONTENT_MAX_LENGTH + 1);
 
         mockMvc.perform(put("/api/diaries/{diaryId}/memo", diary.getId())
                         .contentType(APPLICATION_JSON)
