@@ -1,10 +1,7 @@
-import {
-  useRoomContext,
-  useTrackToggle,
-} from "@livekit/components-react";
-import { Track } from "livekit-client";
+import { useRoomContext } from "@livekit/components-react";
 import microphoneIcon from "../../assets/parent-video-call/microphone.svg";
 import { useCameraToggle } from "./useCameraToggle";
+import { useMicrophoneToggle } from "./useMicrophoneToggle";
 
 export type CallMode = "call" | "drawing" | "stickers";
 
@@ -72,7 +69,7 @@ export function CallControls({
   onEnd,
 }: CallControlsProps) {
   const room = useRoomContext();
-  const microphone = useTrackToggle({ source: Track.Source.Microphone });
+  const microphone = useMicrophoneToggle();
   const camera = useCameraToggle();
 
   const disconnect = async () => {
@@ -85,9 +82,10 @@ export function CallControls({
     <nav aria-label="통화 제어" className="livekit-controls">
       <CallControl
         active={microphone.enabled}
+        ariaDisabled={microphone.pending}
         icon={<MicIcon />}
         label="마이크"
-        onClick={() => void microphone.toggle()}
+        onClick={() => void microphone.toggle().catch(() => undefined)}
       />
       <CallControl
         active={camera.enabled}

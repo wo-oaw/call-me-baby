@@ -1,9 +1,5 @@
-import {
-  useRemoteParticipants,
-  useTrackToggle,
-} from "@livekit/components-react";
+import { useRemoteParticipants } from "@livekit/components-react";
 import { useEffect, useState } from "react";
-import { Track } from "livekit-client";
 import { useLocation, useNavigate } from "react-router-dom";
 import {
   CallRoomApiError,
@@ -24,6 +20,7 @@ import { LoadingDots } from "../components/common/LoadingDots";
 import { LiveKitRoomProvider } from "../components/video-call/LiveKitRoomProvider";
 import { LocalVideo } from "../components/video-call/LocalVideo";
 import { useCameraToggle } from "../components/video-call/useCameraToggle";
+import { useMicrophoneToggle } from "../components/video-call/useMicrophoneToggle";
 import { FIGMA_ASSETS } from "../constants/figmaAssets";
 import { ROUTES } from "../constants/routes";
 import { ParentVideoCallExperience } from "./ParentVideoCallPage";
@@ -165,7 +162,7 @@ function CallConnectingExperience({
   onError: (error: Error) => void;
   onRegenerate: () => Promise<string>;
 }) {
-  const microphone = useTrackToggle({ source: Track.Source.Microphone });
+  const microphone = useMicrophoneToggle();
   const camera = useCameraToggle();
   const remoteParticipants = useRemoteParticipants();
   const [copyStatus, setCopyStatus] = useState<"idle" | "copied" | "error">(
@@ -214,7 +211,15 @@ function CallConnectingExperience({
     }
   };
 
-  const toggleMicrophone = () => void microphone.toggle();
+  const toggleMicrophone = () => {
+    void microphone.toggle().catch((microphoneError) => {
+      onError(
+        microphoneError instanceof Error
+          ? microphoneError
+          : new Error("마이크 상태를 바꾸지 못했어요."),
+      );
+    });
+  };
   const toggleCamera = () => {
     void camera.toggle().catch((cameraError) => {
       onError(
@@ -280,6 +285,7 @@ function CallConnectingExperience({
           >
             <CallControlButton
               active={microphone.enabled}
+              aria-disabled={microphone.pending}
               icon={
                 <img
                   alt=""
