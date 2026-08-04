@@ -46,6 +46,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -271,7 +272,7 @@ class CallRoomServiceTest {
         CallRoom callRoom = saveCallRoom(15, child);
         callRoom.activate(NOW);
         when(parentRepository.findById(1)).thenReturn(Optional.of(parent));
-        when(callRoomRepository.findByIdAndChild_Parent_Id(15, 1)).thenReturn(Optional.of(callRoom));
+        when(callRoomRepository.findByIdAndChild_Parent_IdForUpdate(15, 1)).thenReturn(Optional.of(callRoom));
 
         CallRoomStatusResponse response = service.endCallRoom(1, 15);
 
@@ -291,7 +292,7 @@ class CallRoomServiceTest {
         Child child = saveChild(3, parent, "Child");
         CallRoom callRoom = saveCallRoom(15, child);
         when(parentRepository.findById(1)).thenReturn(Optional.of(parent));
-        when(callRoomRepository.findByIdAndChild_Parent_Id(15, 1)).thenReturn(Optional.of(callRoom));
+        when(callRoomRepository.findByIdAndChild_Parent_IdForUpdate(15, 1)).thenReturn(Optional.of(callRoom));
 
         service.endCallRoom(1, 15);
 
@@ -548,8 +549,8 @@ class CallRoomServiceTest {
                 + "550e8400-e29b-41d4-a716-446655440000.png";
         ConfirmDrawingRequest request = new ConfirmDrawingRequest(objectKey, "image/png");
         when(parentRepository.findById(1)).thenReturn(Optional.of(parent));
-        when(callRoomRepository.findByIdAndChild_Parent_Id(15, 1)).thenReturn(Optional.of(callRoom));
-        when(diaryRepository.findByCallRoom_Id(15)).thenReturn(Optional.empty());
+        when(callRoomRepository.findByIdAndChild_Parent_IdForUpdate(15, 1)).thenReturn(Optional.of(callRoom));
+        when(diaryRepository.findByCallRoom_IdForUpdate(15)).thenReturn(Optional.empty());
         when(diaryRepository.save(any(Diary.class))).thenAnswer(invocation -> {
             Diary savedDiary = invocation.getArgument(0);
             ReflectionTestUtils.setField(savedDiary, "id", 25);
@@ -580,8 +581,8 @@ class CallRoomServiceTest {
                 + "550e8400-e29b-41d4-a716-446655440000.png";
         ConfirmDrawingRequest request = new ConfirmDrawingRequest(objectKey, "image/png");
         when(parentRepository.findById(1)).thenReturn(Optional.of(parent));
-        when(callRoomRepository.findByIdAndChild_Parent_Id(15, 1)).thenReturn(Optional.of(callRoom));
-        when(diaryRepository.findByCallRoom_Id(15)).thenReturn(Optional.empty());
+        when(callRoomRepository.findByIdAndChild_Parent_IdForUpdate(15, 1)).thenReturn(Optional.of(callRoom));
+        when(diaryRepository.findByCallRoom_IdForUpdate(15)).thenReturn(Optional.empty());
         when(drawingStorageService.issueDownloadUrl(objectKey)).thenReturn("https://s3.example.com/drawing.png");
 
         DrawingResponse response = service.confirmDrawing(1, 15, request);
@@ -597,7 +598,7 @@ class CallRoomServiceTest {
         CallRoom callRoom = saveCallRoom(15, child);
         callRoom.cancel(NOW);
         when(parentRepository.findById(1)).thenReturn(Optional.of(parent));
-        when(callRoomRepository.findByIdAndChild_Parent_Id(15, 1)).thenReturn(Optional.of(callRoom));
+        when(callRoomRepository.findByIdAndChild_Parent_IdForUpdate(15, 1)).thenReturn(Optional.of(callRoom));
 
         assertThatThrownBy(() -> service.confirmDrawing(
                 1,
@@ -624,7 +625,7 @@ class CallRoomServiceTest {
         String objectKey = "drawings/final/parents/99/children/3/call-rooms/15/"
                 + "550e8400-e29b-41d4-a716-446655440000.png";
         when(parentRepository.findById(1)).thenReturn(Optional.of(parent));
-        when(callRoomRepository.findByIdAndChild_Parent_Id(15, 1)).thenReturn(Optional.of(callRoom));
+        when(callRoomRepository.findByIdAndChild_Parent_IdForUpdate(15, 1)).thenReturn(Optional.of(callRoom));
         doThrow(new BusinessException(ErrorCode.INVALID_REQUEST))
                 .when(drawingStorageService).validateFinalDrawingObjectKey(1, 3, 15, objectKey, "image/png");
 
@@ -708,8 +709,46 @@ class CallRoomServiceTest {
         verify(eventPublisher).publishEvent(new CallRoomEndedEvent(
                 15,
                 3,
-                CallRoomEndedEvent.EndSource.LIVEKIT_WEBHOOK
+                CallRoomEndedEvent.EndSource.RECONNECTION_GRACE_EXPIRY
         ));
+    }
+
+    @Test
+    void doesNotPublishDuplicateEndEventWhenExplicitEndAndGraceFinalizerRace() {
+        Parent parent = saveParent(1, "Parent");
+        Child child = saveChild(3, parent, "Child");
+        CallRoom callRoom = saveCallRoom(15, child);
+        callRoom.activate(NOW);
+        when(parentRepository.findById(1)).thenReturn(Optional.of(parent));
+        when(callRoomRepository.findByIdAndChild_Parent_IdForUpdate(15, 1)).thenReturn(Optional.of(callRoom));
+        when(callRoomRepository.findByIdForUpdate(15)).thenReturn(Optional.of(callRoom));
+        when(redisService.hasPendingReconnectionTermination(15)).thenReturn(true);
+        when(redisService.isReconnectionTerminationExpired(15, NOW)).thenReturn(true);
+
+        service.endCallRoom(1, 15);
+        service.finishExpiredReconnectionGrace(15);
+
+        verify(eventPublisher, times(1)).publishEvent(new CallRoomEndedEvent(
+                15,
+                3,
+                CallRoomEndedEvent.EndSource.PARENT_REQUEST
+        ));
+    }
+
+    @Test
+    void doesNotScheduleGraceWhenStaleParticipantLeftStillHasObservedParticipant() {
+        Parent parent = saveParent(1, "Parent");
+        Child child = saveChild(3, parent, "Child");
+        CallRoom callRoom = saveCallRoom(15, child);
+        callRoom.activate(NOW);
+        when(callRoomRepository.findByIdForUpdate(15)).thenReturn(Optional.of(callRoom));
+        when(redisService.hasParticipants(15)).thenReturn(true);
+
+        service.synchronizeParticipantLeft(15, "child-3-room-15", 0);
+
+        verify(redisService).markParticipantLeft(15, "child-3-room-15");
+        verify(redisService, org.mockito.Mockito.never())
+                .scheduleReconnectionTermination(any(), any());
     }
 
     @Test

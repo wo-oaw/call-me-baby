@@ -430,7 +430,7 @@ public class CallRoomService {
             ConfirmDrawingRequest request
     ) {
         findActiveParent(parentId);
-        CallRoom callRoom = findOwnedCallRoom(parentId, callRoomId);
+        CallRoom callRoom = findOwnedCallRoomForUpdate(parentId, callRoomId);
         if (!isDrawingUploadAllowed(callRoom.getRoomStatus())) {
             throw new BusinessException(ErrorCode.INVALID_STATUS_TRANSITION);
         }
@@ -445,7 +445,7 @@ public class CallRoomService {
         );
 
         Instant confirmedAt = now();
-        Diary diary = diaryRepository.findByCallRoom_Id(callRoom.getId())
+        Diary diary = diaryRepository.findByCallRoom_IdForUpdate(callRoom.getId())
                 .orElseGet(() -> Diary.create(callRoom, diaryDate(confirmedAt)));
         diary.updateDrawingObjectKey(request.objectKey());
         diaryRepository.save(diary);
@@ -464,7 +464,7 @@ public class CallRoomService {
     @Transactional
     public CallRoomStatusResponse cancelCallRoom(Integer parentId, Integer callRoomId) {
         findActiveParent(parentId);
-        CallRoom callRoom = findOwnedCallRoom(parentId, callRoomId);
+        CallRoom callRoom = findOwnedCallRoomForUpdate(parentId, callRoomId);
         callRoom.cancel(now());
         releaseChildLock(callRoom);
         redisService.cancelReconnectionTermination(callRoom.getId());
@@ -475,7 +475,7 @@ public class CallRoomService {
     @Transactional
     public CallRoomStatusResponse endCallRoom(Integer parentId, Integer callRoomId) {
         findActiveParent(parentId);
-        CallRoom callRoom = findOwnedCallRoom(parentId, callRoomId);
+        CallRoom callRoom = findOwnedCallRoomForUpdate(parentId, callRoomId);
         boolean analyzeAfterEnd = callRoom.getRoomStatus() == RoomStatus.ACTIVE;
         callRoom.end(now());
         releaseChildLock(callRoom);
@@ -518,7 +518,11 @@ public class CallRoomService {
         }
 
         redisService.markParticipantLeft(callRoomId, participantIdentity);
-        if (remainingParticipants == 0) {
+        // A duplicated or delayed participant_left can carry an old participant
+        // count. Redis is the local source of truth for participants already
+        // observed by the webhook consumer, so never start the grace timer while
+        // another observed participant is still connected.
+        if (remainingParticipants == 0 && !redisService.hasParticipants(callRoomId)) {
             scheduleReconnectionTermination(callRoom);
         }
     }
@@ -561,7 +565,7 @@ public class CallRoomService {
             return;
         }
 
-        finishFromWebhook(callRoom);
+        finishFromReconnectionGrace(callRoom);
         redisService.cancelReconnectionTermination(callRoomId);
     }
 
@@ -576,6 +580,11 @@ public class CallRoomService {
 
     private CallRoom findOwnedCallRoom(Integer parentId, Integer callRoomId) {
         return callRoomRepository.findByIdAndChild_Parent_Id(callRoomId, parentId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.RESOURCE_NOT_FOUND));
+    }
+
+    private CallRoom findOwnedCallRoomForUpdate(Integer parentId, Integer callRoomId) {
+        return callRoomRepository.findByIdAndChild_Parent_IdForUpdate(callRoomId, parentId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.RESOURCE_NOT_FOUND));
     }
 
@@ -598,14 +607,14 @@ public class CallRoomService {
         }
     }
 
-    private void finishFromWebhook(CallRoom callRoom) {
+    private void finishFromReconnectionGrace(CallRoom callRoom) {
         boolean analyzeAfterEnd = callRoom.getRoomStatus() == RoomStatus.ACTIVE;
         if (callRoom.getRoomStatus() == RoomStatus.WAITING
                 || callRoom.getRoomStatus() == RoomStatus.ACTIVE) {
             callRoom.end(now());
             callRoomRepository.save(callRoom);
             if (analyzeAfterEnd) {
-                publishCallRoomEnded(callRoom, CallRoomEndedEvent.EndSource.LIVEKIT_WEBHOOK);
+                publishCallRoomEnded(callRoom, CallRoomEndedEvent.EndSource.RECONNECTION_GRACE_EXPIRY);
             }
         }
         releaseChildLock(callRoom);

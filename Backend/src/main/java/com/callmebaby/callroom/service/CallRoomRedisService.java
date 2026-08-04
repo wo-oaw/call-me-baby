@@ -389,6 +389,13 @@ public class CallRoomRedisService {
         )));
     }
 
+    public boolean hasParticipants(Integer callRoomId) {
+        return withRedis(() -> {
+            Long count = redisTemplate.opsForSet().size(keyPolicy.participantsKey(callRoomId));
+            return count != null && count > 0;
+        });
+    }
+
     public boolean cancelReconnectionTermination(Integer callRoomId) {
         return withRedis(() -> {
             Long cancelled = redisTemplate.execute(
