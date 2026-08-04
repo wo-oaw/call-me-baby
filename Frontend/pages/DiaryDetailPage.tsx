@@ -700,7 +700,9 @@ export function DiaryDetailPage() {
                   {isEditingMemo ? (
                     <textarea
                       aria-describedby={
-                        isMemoOverLimit ? "diary-memo-limit-error" : undefined
+                        isMemoOverLimit
+                          ? "diary-memo-count diary-memo-limit-error"
+                          : "diary-memo-count"
                       }
                       aria-invalid={isMemoOverLimit}
                       aria-label="부모님이 남긴 메모 수정"
@@ -753,6 +755,15 @@ export function DiaryDetailPage() {
                           ? "저장하기"
                           : "수정하기"}
                     </button>
+                    {isEditingMemo && (
+                      <span
+                        id="diary-memo-count"
+                        className={`diary-memo-count ${isMemoOverLimit ? "is-error" : ""}`}
+                        aria-live="polite"
+                      >
+                        {memoDraft.length} / {MAX_MEMO_LENGTH}자
+                      </span>
+                    )}
                     <p
                       id={isMemoOverLimit ? "diary-memo-limit-error" : undefined}
                       className={memoSaveError || isMemoOverLimit ? "is-error" : ""}
@@ -793,7 +804,7 @@ export function DiaryDetailPage() {
                     />
                     <div className="diary-story-editor-footer">
                       <span id="diary-story-count">
-                        {storyDraft.length}/{MAX_DIARY_BODY_LENGTH}자
+                        {storyDraft.length} / {MAX_DIARY_BODY_LENGTH}자
                       </span>
                       <div>
                         <button
