@@ -220,10 +220,6 @@ public class CallRoomRedisService {
         return getValue(keyPolicy.canvasKey(callRoomId));
     }
 
-    public boolean deleteCanvasSnapshot(Integer callRoomId) {
-        return deleteValue(keyPolicy.canvasKey(callRoomId));
-    }
-
     public void saveSuggestions(Integer callRoomId, String payload) {
         setValue(keyPolicy.suggestionsKey(callRoomId), payload, keyPolicy.suggestionsTtl());
     }

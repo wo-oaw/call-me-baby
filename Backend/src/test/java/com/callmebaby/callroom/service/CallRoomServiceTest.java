@@ -569,7 +569,6 @@ class CallRoomServiceTest {
         assertThat(response.confirmedAt()).isEqualTo(NOW);
         verify(drawingStorageService).validateFinalDrawingObjectKey(1, 3, 15, objectKey, "image/png");
         verify(diaryRepository).save(any(Diary.class));
-        verify(redisService).deleteCanvasSnapshot(15);
     }
 
     @Test
@@ -587,31 +586,6 @@ class CallRoomServiceTest {
         when(drawingStorageService.issueDownloadUrl(objectKey)).thenReturn("https://s3.example.com/drawing.png");
 
         DrawingResponse response = service.confirmDrawing(1, 15, request);
-
-        assertThat(response.callRoomId()).isEqualTo(15);
-        verify(diaryRepository).save(any(Diary.class));
-        verify(redisService).deleteCanvasSnapshot(15);
-    }
-
-    @Test
-    void keepsConfirmedDrawingWhenTemporarySnapshotCleanupFails() {
-        Parent parent = saveParent(1, "Parent");
-        Child child = saveChild(3, parent, "Child");
-        CallRoom callRoom = saveCallRoom(15, child);
-        callRoom.activate(NOW.minusSeconds(60));
-        String objectKey = "drawings/final/parents/1/children/3/call-rooms/15/"
-                + "550e8400-e29b-41d4-a716-446655440000.png";
-        when(parentRepository.findById(1)).thenReturn(Optional.of(parent));
-        when(callRoomRepository.findByIdAndChild_Parent_IdForUpdate(15, 1)).thenReturn(Optional.of(callRoom));
-        when(diaryRepository.findByCallRoom_IdForUpdate(15)).thenReturn(Optional.empty());
-        doThrow(new BusinessException(ErrorCode.INTERNAL_SERVER_ERROR))
-                .when(redisService).deleteCanvasSnapshot(15);
-
-        DrawingResponse response = service.confirmDrawing(
-                1,
-                15,
-                new ConfirmDrawingRequest(objectKey, "image/png")
-        );
 
         assertThat(response.callRoomId()).isEqualTo(15);
         verify(diaryRepository).save(any(Diary.class));
