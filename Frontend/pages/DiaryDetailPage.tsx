@@ -22,17 +22,16 @@ import {
   MAX_DIARY_BODY_LENGTH,
   MAX_MEMO_LENGTH,
 } from "../constants/textLimits";
-import diaryDrawingBaby from "../src/assets/drawing/total-size.png";
 import {
   diaryBody,
   formatCallDuration,
   formatDiaryDate,
 } from "../utils/diaryFormat";
-import { downloadDiaryAsHtml } from "../utils/diaryDownload";
+import { downloadDiaryDrawingAsPng } from "../utils/diaryDownload";
 
 const MANUSCRIPT_COLUMNS = 14;
-const MANUSCRIPT_MIN_ROWS = 9;
-const MANUSCRIPT_PAGE_SIZE = MANUSCRIPT_COLUMNS * MANUSCRIPT_MIN_ROWS;
+const MANUSCRIPT_ROWS_PER_PAGE = 12;
+const MANUSCRIPT_PAGE_SIZE = MANUSCRIPT_COLUMNS * MANUSCRIPT_ROWS_PER_PAGE;
 
 function createManuscriptPages(story: string) {
   const characters = Array.from(story.replace(/\r?\n/g, " "));
@@ -369,35 +368,24 @@ export function DiaryDetailPage() {
   };
 
   const downloadDiary = async () => {
-    if (!diary || isDownloading) return;
+    if (!diary?.drawingUrl || isDownloading) return;
 
     setIsDownloading(true);
     setDownloadError(null);
     setDownloadMessage(null);
 
     try {
-      const storyPages = createManuscriptPages(diaryBody(diary.body));
-      const result = await downloadDiaryAsHtml({
+      await downloadDiaryDrawingAsPng({
         childName: diary.childName,
         diaryDate: diary.diaryDate,
-        formattedDate: formatDiaryDate(
-          diary.diaryDate,
-          diary.callStartedAt,
-        ),
         drawingUrl: diary.drawingUrl,
-        storyPages,
-        memoContent: diary.memoContent,
       });
-      setDownloadMessage(
-        result.imageIncluded
-          ? "그림일기를 내 기기에 저장했어요."
-          : "그림을 제외한 그림일기를 내 기기에 저장했어요.",
-      );
+      setDownloadMessage("함께 그린 그림을 PNG로 저장했어요.");
     } catch (downloadRequestError) {
       setDownloadError(
         downloadRequestError instanceof Error
           ? downloadRequestError.message
-          : "그림일기를 저장하지 못했어요. 다시 시도해 주세요.",
+          : "그림을 저장하지 못했어요. 다시 시도해 주세요.",
       );
     } finally {
       setIsDownloading(false);
@@ -504,14 +492,6 @@ export function DiaryDetailPage() {
             </button>
             <button
               type="button"
-              className="diary-detail-download"
-              disabled={isDownloading || isDeleting || isRegenerating || isSavingStory}
-              onClick={() => void downloadDiary()}
-            >
-              {isDownloading ? "저장 중..." : "저장하기"}
-            </button>
-            <button
-              type="button"
               className="diary-detail-delete"
               disabled={
                 isDeleting ||
@@ -530,25 +510,15 @@ export function DiaryDetailPage() {
           <p className="diary-detail-regenerate-hint">
             이야기는 최대 3회까지 다시 만들 수 있어요.
           </p>
-          {(
-            deleteError ||
-            regenerateError ||
-            storySaveMessage ||
-            downloadError ||
-            downloadMessage
-          ) && (
+          {(deleteError || regenerateError || storySaveMessage) && (
             <p
               className={`diary-detail-action-feedback ${
-                deleteError || regenerateError || downloadError ? "is-error" : ""
+                deleteError || regenerateError ? "is-error" : ""
               }`}
-              role={deleteError || regenerateError || downloadError ? "alert" : "status"}
+              role={deleteError || regenerateError ? "alert" : "status"}
               aria-live="polite"
             >
-              {deleteError ??
-                regenerateError ??
-                downloadError ??
-                storySaveMessage ??
-                downloadMessage}
+              {deleteError ?? regenerateError ?? storySaveMessage}
             </p>
           )}
         </div>
@@ -571,6 +541,22 @@ export function DiaryDetailPage() {
         <section className="diary-detail-art-side">
           <div className="diary-detail-polaroid">
             <span className="diary-tape" aria-hidden="true" />
+            <button
+              type="button"
+              className="diary-drawing-download"
+              disabled={!diary.drawingUrl || isDownloading}
+              aria-label={
+                isDownloading
+                  ? "함께 그린 그림 저장 중"
+                  : "함께 그린 그림을 PNG로 저장"
+              }
+              title="그림 PNG 저장"
+              onClick={() => void downloadDiary()}
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M12 3v11m0 0 4-4m-4 4-4-4M5 18v2h14v-2" />
+              </svg>
+            </button>
             <DiaryImage
               alt={`${diary.childName}와 함께 만든 그림일기 그림`}
               src={diary.drawingUrl}
@@ -578,6 +564,17 @@ export function DiaryDetailPage() {
             <strong>
               {formatDiaryDate(diary.diaryDate, diary.callStartedAt)}
             </strong>
+            {(downloadError || downloadMessage) && (
+              <p
+                className={`diary-drawing-download-feedback ${
+                  downloadError ? "is-error" : ""
+                }`}
+                role={downloadError ? "alert" : "status"}
+                aria-live="polite"
+              >
+                {downloadError ?? downloadMessage}
+              </p>
+            )}
           </div>
         </section>
 
@@ -735,15 +732,7 @@ export function DiaryDetailPage() {
                 )}
               </div>
             )}
-            {activePage === "diary" && !isEditingStory && (
-              <img
-                className="diary-drawing-baby"
-                src={diaryDrawingBaby}
-                alt=""
-                aria-hidden="true"
-              />
-            )}
-        </section>
+          </section>
 
         <div className="diary-book-rings" aria-hidden="true">
           <span /><span /><span /><span />
