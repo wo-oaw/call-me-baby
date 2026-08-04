@@ -95,6 +95,12 @@ class DiaryGenerationRequest(ApiModel):
         max_length=5_000,
     )
     language: Literal["ko-KR"] = "ko-KR"
+    generation_attempt: int = Field(default=0, alias="generationAttempt", ge=0, le=20)
+    previous_bodies: list[str] = Field(
+        default_factory=list,
+        alias="previousBodies",
+        max_length=4,
+    )
 
     @model_validator(mode="after")
     def validate_source_budget(self) -> "DiaryGenerationRequest":

@@ -16,6 +16,6 @@ public class DiaryGenerationEventListener {
     @Async("diaryTaskExecutor")
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void handle(DiaryGenerationRequestedEvent event) {
-        diaryGenerationProcessor.process(event.diaryId());
+        diaryGenerationProcessor.process(event.diaryId(), event.generationAttempt());
     }
 }

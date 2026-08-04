@@ -11,6 +11,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.data.redis.RedisConnectionFailureException;
 import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.data.redis.core.ListOperations;
 import org.springframework.data.redis.core.SetOperations;
 import org.springframework.data.redis.core.ValueOperations;
 import org.springframework.data.redis.core.script.RedisScript;
@@ -27,6 +28,7 @@ class CallRoomRedisServiceTest {
     private StringRedisTemplate redisTemplate;
     private ValueOperations<String, String> valueOperations;
     private SetOperations<String, String> setOperations;
+    private ListOperations<String, String> listOperations;
     private CallRoomRedisService service;
 
     @BeforeEach
@@ -34,6 +36,7 @@ class CallRoomRedisServiceTest {
         redisTemplate = mock(StringRedisTemplate.class);
         valueOperations = mock(ValueOperations.class);
         setOperations = mock(SetOperations.class);
+        listOperations = mock(ListOperations.class);
         CallRoomRedisKeyPolicy keyPolicy = new CallRoomRedisKeyPolicy(new CallRoomProperties(
                 "http://localhost:5173/call/invites",
                 3600,
@@ -49,6 +52,7 @@ class CallRoomRedisServiceTest {
 
         when(redisTemplate.opsForValue()).thenReturn(valueOperations);
         when(redisTemplate.opsForSet()).thenReturn(setOperations);
+        when(redisTemplate.opsForList()).thenReturn(listOperations);
         service = new CallRoomRedisService(redisTemplate, keyPolicy);
     }
 
@@ -240,6 +244,20 @@ class CallRoomRedisServiceTest {
                 "{\"transcript\":[]}",
                 Duration.ofSeconds(600)
         );
+    }
+
+    @Test
+    void storesAndReadsDiaryRegenerationHistoryWithTenMinuteTtl() {
+        service.saveDiaryRegenerationBody(25, "generated body");
+        when(listOperations.range("diary:regeneration:history:25", 0, -1))
+                .thenReturn(List.of("first body", "generated body"));
+
+        List<String> bodies = service.findDiaryRegenerationBodies(25);
+
+        verify(listOperations).rightPush("diary:regeneration:history:25", "generated body");
+        verify(listOperations).trim("diary:regeneration:history:25", 0, 3);
+        verify(redisTemplate).expire("diary:regeneration:history:25", Duration.ofSeconds(600));
+        assertThat(bodies).containsExactly("first body", "generated body");
     }
 
     @Test

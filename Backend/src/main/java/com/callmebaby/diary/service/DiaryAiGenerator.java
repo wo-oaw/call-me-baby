@@ -2,6 +2,7 @@ package com.callmebaby.diary.service;
 
 import java.time.Period;
 import java.util.List;
+import java.util.UUID;
 
 import com.callmebaby.common.exception.BusinessException;
 import com.callmebaby.common.exception.ErrorCode;
@@ -50,9 +51,16 @@ public class DiaryAiGenerator implements DiaryGenerator {
 
     @Override
     public DiaryGenerationResult generate(Diary diary) {
+        return generate(diary, 0);
+    }
+
+    @Override
+    public DiaryGenerationResult generate(Diary diary, int generationAttempt) {
         Integer callRoomId = diary.getCallRoom().getId();
         Integer childId = diary.getCallRoom().getChild().getId();
-        String requestId = "diary-" + diary.getId();
+        String requestId = "diary-" + diary.getId()
+                + "-attempt-" + generationAttempt
+                + "-" + UUID.randomUUID();
 
         List<TranscriptUtterance> transcript = regenerationSourceStore.findOrCreate(diary).stream()
                 .map(item -> new TranscriptUtterance(item.utteranceIndex(), item.speaker(), item.text()))
@@ -70,7 +78,9 @@ public class DiaryAiGenerator implements DiaryGenerator {
                 transcript,
                 selectedTopics(callRoomId, childId),
                 blankToNull(diary.getMemoContent()),
-                "ko-KR"
+                "ko-KR",
+                generationAttempt,
+                regenerationSourceStore.findGeneratedBodies(diary.getId())
         );
 
         try {
@@ -91,6 +101,7 @@ public class DiaryAiGenerator implements DiaryGenerator {
                     response.data().fallbackUsed()
             );
             regenerationSourceStore.refresh(diary.getId());
+            regenerationSourceStore.saveGeneratedBody(diary.getId(), response.data().body());
             return new DiaryGenerationResult(response.data().body());
         } catch (RestClientException exception) {
             log.warn(
@@ -168,7 +179,9 @@ public class DiaryAiGenerator implements DiaryGenerator {
             List<TranscriptUtterance> transcript,
             List<SelectedTopic> selectedTopics,
             String parentMemo,
-            String language
+            String language,
+            int generationAttempt,
+            List<String> previousBodies
     ) {
     }
 

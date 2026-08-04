@@ -10,9 +10,31 @@ from .models import DiaryGenerationRequest
 from .security import sanitize_untrusted_text
 
 
-PROMPT_VERSION = "diary-ko-v2.3"
+PROMPT_VERSION = "diary-ko-v2.4"
 EVENT_EXTRACTION_PROMPT_VERSION = "diary-evidence-v1"
 PIPELINE_PROMPT_VERSION = f"{EVENT_EXTRACTION_PROMPT_VERSION}+{PROMPT_VERSION}"
+
+VARIATION_LENSES = (
+    "장면 중심: 아이가 실제로 한 행동과 눈에 보이는 장면을 중심으로 씁니다.",
+    "발견 중심: 아이가 새롭게 발견하거나 가장 인상 깊어 한 대상을 중심으로 씁니다.",
+    "과정 중심: 아이가 무엇을 하다가 어떻게 되었는지 사건의 흐름을 중심으로 씁니다.",
+    "느낌 중심: 아이의 말에서 확인되는 반응이나 바람을 중심으로 씁니다.",
+)
+
+
+def _variation_policy(request: DiaryGenerationRequest) -> dict[str, object]:
+    """재생성마다 다른 서술 관점을 선택하되, 근거 범위는 벗어나지 않게 한다."""
+    return {
+        "generationAttempt": request.generation_attempt,
+        "preferredLens": VARIATION_LENSES[
+            request.generation_attempt % len(VARIATION_LENSES)
+        ],
+        "previousBodies": request.previous_bodies,
+        "rule": (
+            "previousBodies와 같은 문장, 문장 순서, 문장 첫머리를 반복하지 않습니다. "
+            "이전 결과와 다른 CHILD 근거를 우선 선택하되, 근거가 없으면 내용을 발명하지 않습니다."
+        ),
+    }
 
 SYSTEM_PROMPT = """당신은 3~10세 아이의 실제 통화 기록으로 짧고 자연스러운 한국어 그림일기를 쓰는 편집자입니다.
 
@@ -173,6 +195,7 @@ def build_prompt(
     if event_context is not None:
         source_data["selectedEventEvidence"] = event_context
     source_data["compositionPolicy"] = _composition_policy(request)
+    source_data["generationContext"] = _variation_policy(request)
     user_prompt = (
         "다음 sourceData만 근거로 그림일기를 작성하세요. "
         + (
@@ -197,6 +220,7 @@ def build_prompt(
 def build_repair_prompt(
     original_messages: list[dict[str, str]],
     raw_output: str,
+    previous_bodies: list[str] | None = None,
 ) -> list[dict[str, str]]:
     """보정 프롬프트 구성"""
     sanitized = sanitize_untrusted_text(raw_output, redact_pii=True).text
@@ -209,7 +233,12 @@ def build_repair_prompt(
                 "아래 결과는 형식 또는 안전 검증에 실패했습니다. 새로운 사실을 추가하지 말고, "
                 "앞서 제시한 compositionPolicy의 문장 범위와 근거 중심 서사를 유지하면서 "
                 "body(500자 이하)만 있는 JSON으로 고치세요.\n"
+                + "\nIf previousBodies are present, produce a meaningfully different diary. "
+                "Do not copy any previous body, sentence order, or sentence opening. "
+                "Use another supported child detail while staying grounded in sourceData.\n"
                 + json.dumps({"validationFailure": "FORMAT_OR_SAFETY"}, ensure_ascii=False)
+                + "\n"
+                + json.dumps({"previousBodies": previous_bodies or []}, ensure_ascii=False)
             ),
         },
     ]

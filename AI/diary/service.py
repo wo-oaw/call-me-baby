@@ -6,6 +6,7 @@ import json
 import re
 import time
 from dataclasses import dataclass
+from difflib import SequenceMatcher
 
 from pydantic import ValidationError
 
@@ -94,6 +95,29 @@ class DiaryGenerationService:
         return len(candidate_bigrams & cls._character_bigrams(source)) / len(
             candidate_bigrams
         )
+
+    @staticmethod
+    def _normalize_for_comparison(text: str) -> str:
+        return re.sub(r"[^\w가-힣]", "", text, flags=re.UNICODE).lower()
+
+    @classmethod
+    def _repeats_previous_body(
+        cls,
+        candidate: str,
+        previous_bodies: list[str],
+    ) -> bool:
+        normalized_candidate = cls._normalize_for_comparison(candidate)
+        if not normalized_candidate:
+            return False
+        for previous in previous_bodies:
+            normalized_previous = cls._normalize_for_comparison(previous)
+            if not normalized_previous:
+                continue
+            if normalized_candidate == normalized_previous:
+                return True
+            if SequenceMatcher(None, normalized_candidate, normalized_previous).ratio() >= 0.90:
+                return True
+        return False
 
     @staticmethod
     def _parse_event_extraction(raw: str) -> DiaryEventExtraction:
@@ -281,10 +305,21 @@ class DiaryGenerationService:
             if item.speaker == "CHILD"
         ]
         evidence = " ".join(text for text in child_texts if text)[:220]
+        variation_prefixes = [
+            "오늘 통화에서 ",
+            "오늘 아이가 들려준 이야기는 ",
+            "오늘 가장 기억에 남은 장면은 ",
+            "오늘 아이가 보여준 모습은 ",
+        ]
+        variation_prefix = variation_prefixes[
+            request.generation_attempt % len(variation_prefixes)
+        ]
         if topic:
             prefix = f"오늘 통화에서 {topic} 이야기를 했다. "
         else:
             prefix = "오늘 통화에서 있었던 이야기를 떠올렸다. "
+        if request.generation_attempt > 0:
+            prefix = variation_prefix + prefix
         body = fit_to_grid(prefix + evidence)
         if len(body) < 20:
             body = "오늘 통화에서 내가 기억하는 이야기를 들려주었다."
@@ -311,13 +346,29 @@ class DiaryGenerationService:
                     self._parse_output(raw),
                     event,
                 )
+                if self._repeats_previous_body(
+                    grounded.output.body,
+                    request.previous_bodies,
+                ):
+                    raise ValueError("generated body repeats a previous diary")
             except (ValueError, ValidationError, json.JSONDecodeError):
-                repaired = self.provider.generate(build_repair_prompt(prompt.messages, raw))
+                repaired = self.provider.generate(
+                    build_repair_prompt(
+                        prompt.messages,
+                        raw,
+                        request.previous_bodies,
+                    )
+                )
                 grounded = self._ground_output(
                     request,
                     self._parse_output(repaired),
                     event,
                 )
+                if self._repeats_previous_body(
+                    grounded.output.body,
+                    request.previous_bodies,
+                ):
+                    raise ValueError("repaired body repeats a previous diary")
             output = grounded.output
             filtered_clause_count = grounded.filtered_clause_count
         except (RuntimeError, ValueError, ValidationError, json.JSONDecodeError):
