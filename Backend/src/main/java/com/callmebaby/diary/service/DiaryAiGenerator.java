@@ -27,8 +27,6 @@ import tools.jackson.databind.ObjectMapper;
 public class DiaryAiGenerator implements DiaryGenerator {
     private static final Logger log = LoggerFactory.getLogger(DiaryAiGenerator.class);
     private static final String GENERATE_PATH = "/internal/ai/diaries/generate";
-    private static final int MAX_BODY_CHARACTERS = 500;
-
     private final RestClient restClient;
     private final DiaryRegenerationSourceStore regenerationSourceStore;
     private final AiTopicClient aiTopicClient;
@@ -158,7 +156,7 @@ public class DiaryAiGenerator implements DiaryGenerator {
             return false;
         }
         return response.data().body().codePointCount(0, response.data().body().length())
-                <= MAX_BODY_CHARACTERS;
+                <= Diary.BODY_MAX_LENGTH;
     }
 
     private List<SelectedTopic> selectedTopics(Integer callRoomId, Integer childId) {

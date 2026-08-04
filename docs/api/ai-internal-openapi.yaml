@@ -208,7 +208,7 @@ paths:
       description: |
         Spring이 소유권과 종료 상태를 확인한 뒤 호출합니다. `selectedTopics`에는 통화 중
         부모가 `CONTINUE`로 채택한 토픽만 전달합니다. STT·토픽·메모는 비신뢰 인용
-        자료로 처리하며 출력 본문은 공백과 문장부호를 포함해 500자 이하입니다.
+        자료로 처리하며 출력 본문은 공백과 문장부호를 포함해 378자 이하입니다.
         모델 호출이나 검증이 실패하면 `fallbackUsed=true`인 근거 기반 폴백을 반환합니다.
       requestBody:
         required: true
@@ -269,7 +269,7 @@ components:
       schema: { type: integer, minimum: 1 }
   responses:
     DiaryGenerationSuccess:
-      description: 500자 원고지 제약을 통과한 그림일기
+      description: 378자 본문 제약을 통과한 그림일기
       content:
         application/json:
           schema: { $ref: '#/components/schemas/DiaryGenerationResponse' }
@@ -1186,5 +1186,5 @@ components:
         injectionSignalsDetected: { type: integer, minimum: 0 }
         groundingFilteredClauseCount: { type: integer, minimum: 0 }
         latencyMs: { type: integer, minimum: 0 }
-        characterCount: { type: integer, minimum: 1, maximum: 500 }
-        gridCapacity: { type: integer, const: 500 }
+        characterCount: { type: integer, minimum: 1, maximum: 378 }
+        gridCapacity: { type: integer, const: 378 }

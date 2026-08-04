@@ -10,9 +10,13 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import com.callmebaby.callroom.entity.CallRoom;
 import com.callmebaby.child.entity.Child;
+import com.callmebaby.common.exception.BusinessException;
+import com.callmebaby.common.exception.ErrorCode;
 import com.callmebaby.conversation.AiTopicClient;
 import com.callmebaby.conversation.SttTranscriptStore;
 import com.callmebaby.diary.config.DiaryAiProperties;
@@ -86,6 +90,76 @@ class DiaryAiGeneratorTest {
         } finally {
             server.stop(0);
         }
+    }
+
+    @Test
+    void rejectsAiBodyOverDiaryCharacterLimit() throws Exception {
+        String overLimitBody = "가".repeat(Diary.BODY_MAX_LENGTH + 1);
+        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/internal/ai/diaries/generate", exchange -> {
+            String requestBody = new String(
+                    exchange.getRequestBody().readAllBytes(),
+                    StandardCharsets.UTF_8
+            );
+            Matcher requestId = Pattern.compile("\\\"requestId\\\"\\s*:\\s*\\\"([^\\\"]+)\\\"")
+                    .matcher(requestBody);
+            if (!requestId.find()) {
+                exchange.sendResponseHeaders(400, -1);
+                exchange.close();
+                return;
+            }
+            byte[] responseBody = ("{\"success\":true,\"data\":{"
+                    + "\"requestId\":\"" + requestId.group(1) + "\","
+                    + "\"body\":\"" + overLimitBody + "\"}}")
+                    .getBytes(StandardCharsets.UTF_8);
+            exchange.getResponseHeaders().add("Content-Type", "application/json");
+            exchange.sendResponseHeaders(200, responseBody.length);
+            exchange.getResponseBody().write(responseBody);
+            exchange.close();
+        });
+        server.start();
+
+        try {
+            Diary diary = diary();
+            when(regenerationSourceStore.findOrCreate(diary)).thenReturn(List.of(
+                    new SttTranscriptStore.SttTranscriptEvent(
+                            "event-1",
+                            null,
+                            0,
+                            "CHILD",
+                            "오늘 그림을 그렸어"
+                    )
+            ));
+            when(regenerationSourceStore.findGeneratedBodies(diary.getId())).thenReturn(List.of());
+            when(aiTopicClient.getSnapshot(null, null)).thenReturn(
+                    new AiTopicClient.TopicSessionSnapshot("1.0", null, null, List.of())
+            );
+            DiaryAiGenerator generator = generator(server);
+
+            BusinessException exception = assertThrows(
+                    BusinessException.class,
+                    () -> generator.generate(diary)
+            );
+
+            assertEquals(ErrorCode.AI_SERVICE_UNAVAILABLE, exception.errorCode());
+        } finally {
+            server.stop(0);
+        }
+    }
+
+    private DiaryAiGenerator generator(HttpServer server) {
+        return new DiaryAiGenerator(
+                new DiaryAiProperties(
+                        true,
+                        URI.create("http://127.0.0.1:" + server.getAddress().getPort()),
+                        "test-internal-key",
+                        Duration.ofSeconds(1),
+                        Duration.ofSeconds(1)
+                ),
+                regenerationSourceStore,
+                aiTopicClient,
+                new ObjectMapper()
+        );
     }
 
     private Diary diary() {

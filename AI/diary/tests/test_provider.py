@@ -4,7 +4,19 @@ from __future__ import annotations
 
 from unittest.mock import patch
 
-from AI.diary.provider import OpenAICompatibleConfig, OpenAICompatibleProvider
+from AI.diary.models import MAX_BODY_CHARACTERS
+from AI.diary.provider import (
+    DIARY_JSON_SCHEMA,
+    OpenAICompatibleConfig,
+    OpenAICompatibleProvider,
+)
+
+
+def test_diary_json_schema_uses_body_character_contract() -> None:
+    """구조화 출력 스키마가 모델 본문 제한과 일치하는지 검증."""
+    body_schema = DIARY_JSON_SCHEMA["schema"]["properties"]["body"]
+
+    assert body_schema["maxLength"] == MAX_BODY_CHARACTERS == 378
 
 
 def test_gms_health_check_does_not_call_unsupported_models_endpoint() -> None:
