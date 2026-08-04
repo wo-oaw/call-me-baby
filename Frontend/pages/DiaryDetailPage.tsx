@@ -415,14 +415,6 @@ export function DiaryDetailPage() {
           <div className="diary-detail-action-buttons">
             <button
               type="button"
-              className="diary-detail-edit"
-              disabled={!canEditStory || isSavingStory || isRegenerating || isDeleting}
-              onClick={isEditingStory ? cancelEditingStory : startEditingStory}
-            >
-              {isEditingStory ? "수정 취소" : "내용 수정"}
-            </button>
-            <button
-              type="button"
               className="diary-detail-regenerate"
               disabled={
                 !canRegenerateStory ||
@@ -438,6 +430,14 @@ export function DiaryDetailPage() {
               }}
             >
               {isRegenerating ? "이야기 만드는 중..." : "이야기 다시 만들기"}
+            </button>
+            <button
+              type="button"
+              className="diary-detail-edit"
+              disabled={!canEditStory || isSavingStory || isRegenerating || isDeleting}
+              onClick={isEditingStory ? cancelEditingStory : startEditingStory}
+            >
+              {isEditingStory ? "수정 취소" : "내용 수정"}
             </button>
             <button
               type="button"
