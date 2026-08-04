@@ -88,7 +88,9 @@ export function VideoCallPage() {
       };
 
       saveParentCallSession(callData);
-      navigate(ROUTES.callConnecting, { state: callData });
+      // Keep LiveKit credentials out of browser history. The connecting page
+      // reads and validates the session-scoped copy saved immediately above.
+      navigate(ROUTES.callConnecting);
     } catch (error: unknown) {
       setStatus("error");
       setErrorMessage(
