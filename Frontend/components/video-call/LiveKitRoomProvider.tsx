@@ -3,6 +3,7 @@ import {
   RoomAudioRenderer,
 } from "@livekit/components-react";
 import { useCallback, useEffect, type ReactNode } from "react";
+import type { DisconnectReason } from "livekit-client";
 import type { CallRole } from "../../api/callRooms";
 import "../../styles/livekit-call.css";
 
@@ -14,6 +15,8 @@ type LiveKitRoomProviderProps = {
   livekitUrl: string;
   livekitToken: string;
   children: ReactNode;
+  onConnected?: () => void;
+  onDisconnected?: (reason?: DisconnectReason) => void;
   onError?: (error: Error) => void;
 };
 
@@ -25,6 +28,8 @@ export function LiveKitRoomProvider({
   livekitUrl,
   livekitToken,
   children,
+  onConnected,
+  onDisconnected,
   onError,
 }: LiveKitRoomProviderProps) {
   useEffect(() => {
@@ -50,7 +55,8 @@ export function LiveKitRoomProvider({
     console.info("[CallFlow] LiveKit connection succeeded", {
       callRoomId,
     });
-  }, [callRoomId]);
+    onConnected?.();
+  }, [callRoomId, onConnected]);
 
   const handleError = useCallback(
     (error: Error) => {
@@ -74,6 +80,7 @@ export function LiveKitRoomProvider({
         audio
         connect={connect}
         onConnected={handleConnected}
+        onDisconnected={onDisconnected}
         onError={handleError}
         serverUrl={livekitUrl}
         token={livekitToken}

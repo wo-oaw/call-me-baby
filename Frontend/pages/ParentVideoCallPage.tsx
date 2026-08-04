@@ -786,20 +786,9 @@ export function ParentVideoCallExperience({
         finishParentAfterRemoteEnd();
       }
     };
-    const handleParticipantDisconnected = () => {
-      if (room.remoteParticipants.size === 0) {
-        finishParentAfterRemoteEnd();
-      }
-    };
-
     room.on(RoomEvent.DataReceived, handleLifecycleData);
-    room.on(RoomEvent.ParticipantDisconnected, handleParticipantDisconnected);
     return () => {
       room.off(RoomEvent.DataReceived, handleLifecycleData);
-      room.off(
-        RoomEvent.ParticipantDisconnected,
-        handleParticipantDisconnected,
-      );
     };
   }, [finishParentAfterRemoteEnd, isParentViewer, room]);
 

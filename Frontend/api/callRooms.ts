@@ -14,6 +14,42 @@ export type CallRoomSession = {
   expiresAt: string;
 };
 
+export type ParentCallSessionSnapshot = {
+  callRoomId: number;
+  childId: number;
+  roomStatus: string;
+  inviteToken: string;
+  inviteUrl: string;
+  participantRole: "PARENT";
+};
+
+export type ParentCallData = {
+  session: ParentCallSessionSnapshot;
+  childName: string;
+  childProfileImage: string | null;
+};
+
+type ParentCallDataInput = {
+  session: {
+    callRoomId: number;
+    childId: number;
+    roomStatus: string;
+    inviteToken: string;
+    inviteUrl: string;
+    participantRole: CallRole;
+  };
+  childName: string;
+  childProfileImage: string | null;
+};
+
+export type CallRoomLiveKitToken = {
+  callRoomId: number;
+  livekitToken: string;
+  livekitUrl: string;
+  participantRole: CallRole;
+  expiresAt: string;
+};
+
 export type CallInviteInfo = {
   callRoomId?: number;
   childId?: number;
@@ -142,6 +178,29 @@ function parseCallRoomSession(value: unknown): CallRoomSession {
     inviteUrl: value.inviteUrl,
     livekitUrl: value.livekitUrl,
     livekitToken: value.livekitToken,
+    participantRole: parseRole(value.participantRole),
+    expiresAt: value.expiresAt,
+  };
+}
+
+function parseCallRoomLiveKitToken(value: unknown): CallRoomLiveKitToken {
+  if (
+    !isRecord(value) ||
+    typeof value.callRoomId !== "number" ||
+    typeof value.livekitToken !== "string" ||
+    typeof value.livekitUrl !== "string" ||
+    typeof value.expiresAt !== "string"
+  ) {
+    throw new CallRoomApiError(
+      "LiveKit 연결 정보를 확인하지 못했습니다.",
+      200,
+    );
+  }
+
+  return {
+    callRoomId: value.callRoomId,
+    livekitToken: value.livekitToken,
+    livekitUrl: value.livekitUrl,
     participantRole: parseRole(value.participantRole),
     expiresAt: value.expiresAt,
   };
@@ -302,13 +361,7 @@ function parsePostCallInterestAnalysis(value: unknown): PostCallInterestAnalysis
 export const GUEST_SESSION_TOKEN_STORAGE_KEY = "callmebaby.guest-session-token";
 export const PARENT_CALL_SESSION_STORAGE_KEY = "callmebaby.parent-call-session";
 const ACTIVE_PARENT_CALL_STORAGE_KEY = "callmebaby.active-parent-call";
-const CALL_SESSION_EXPIRY_SKEW_MS = 5_000;
-
-type ParentCallData = {
-  session: CallRoomSession;
-  childName: string;
-  childProfileImage: string | null;
-};
+const PARENT_CALL_SESSION_VERSION = 1;
 
 // Keep the freshly-created session available for the next client-side route
 // even when browser privacy settings block sessionStorage. This fallback is
@@ -397,6 +450,45 @@ export async function createCallRoom(childId: number) {
   });
 
   return parseCallRoomSession(data);
+}
+
+const parentLiveKitTokenRequests = new Map<
+  number,
+  Promise<CallRoomLiveKitToken>
+>();
+
+export function reissueParentLiveKitToken(callRoomId: number) {
+  const pendingRequest = parentLiveKitTokenRequests.get(callRoomId);
+  if (pendingRequest) return pendingRequest;
+
+  const request = requestData(
+    `/api/call-rooms/${callRoomId}/livekit-token`,
+    { method: "POST" },
+    { requiresAuth: true },
+  )
+    .then(parseCallRoomLiveKitToken)
+    .then((connection) => {
+      if (
+        connection.callRoomId !== callRoomId ||
+        connection.participantRole !== "PARENT"
+      ) {
+        throw new CallRoomApiError(
+          "부모 통화 연결 정보가 일치하지 않습니다.",
+          200,
+          "INVALID_LIVEKIT_TOKEN_RESPONSE",
+        );
+      }
+      return connection;
+    });
+
+  parentLiveKitTokenRequests.set(callRoomId, request);
+  const clearPendingRequest = () => {
+    if (parentLiveKitTokenRequests.get(callRoomId) === request) {
+      parentLiveKitTokenRequests.delete(callRoomId);
+    }
+  };
+  void request.then(clearPendingRequest, clearPendingRequest);
+  return request;
 }
 
 export async function replaceActiveCallRoom(childId: number) {
@@ -543,12 +635,32 @@ export async function joinCallInvite(inviteToken: string) {
   return session;
 }
 
-export function saveParentCallSession(value: ParentCallData) {
-  volatileParentCallSession = value;
+export function saveParentCallSession(value: ParentCallDataInput) {
+  if (value.session.participantRole !== "PARENT") {
+    throw new CallRoomApiError(
+      "부모 통화 세션만 저장할 수 있습니다.",
+      200,
+      "INVALID_PARENT_CALL_SESSION",
+    );
+  }
+  const snapshot: ParentCallData & { version: number } = {
+    version: PARENT_CALL_SESSION_VERSION,
+    session: {
+      callRoomId: value.session.callRoomId,
+      childId: value.session.childId,
+      roomStatus: value.session.roomStatus,
+      inviteToken: value.session.inviteToken,
+      inviteUrl: value.session.inviteUrl,
+      participantRole: "PARENT",
+    },
+    childName: value.childName,
+    childProfileImage: value.childProfileImage,
+  };
+  volatileParentCallSession = snapshot;
   try {
     sessionStorage.setItem(
       PARENT_CALL_SESSION_STORAGE_KEY,
-      JSON.stringify(value),
+      JSON.stringify(snapshot),
     );
     console.info("[CallFlow] room data saved", {
       storageKey: PARENT_CALL_SESSION_STORAGE_KEY,
@@ -567,8 +679,8 @@ export function saveParentCallSession(value: ParentCallData) {
     localStorage.setItem(
       ACTIVE_PARENT_CALL_STORAGE_KEY,
       JSON.stringify({
-        callRoomId: value.session.callRoomId,
-        childId: value.session.childId,
+        callRoomId: snapshot.session.callRoomId,
+        childId: snapshot.session.childId,
       } satisfies ActiveParentCall),
     );
   } catch {
@@ -577,43 +689,35 @@ export function saveParentCallSession(value: ParentCallData) {
   }
 }
 
-function readLiveKitTokenExpiresAt(livekitToken: string) {
-  try {
-    const payload = livekitToken.split(".")[1];
-    if (!payload) return null;
-
-    const normalizedPayload = payload.replace(/-/g, "+").replace(/_/g, "/");
-    const paddedPayload = normalizedPayload.padEnd(
-      normalizedPayload.length + ((4 - (normalizedPayload.length % 4)) % 4),
-      "=",
+function parseParentCallSessionSnapshot(value: unknown): ParentCallSessionSnapshot {
+  if (
+    !isRecord(value) ||
+    typeof value.callRoomId !== "number" ||
+    !Number.isInteger(value.callRoomId) ||
+    value.callRoomId <= 0 ||
+    typeof value.childId !== "number" ||
+    !Number.isInteger(value.childId) ||
+    value.childId <= 0 ||
+    typeof value.roomStatus !== "string" ||
+    typeof value.inviteToken !== "string" ||
+    typeof value.inviteUrl !== "string" ||
+    value.participantRole !== "PARENT"
+  ) {
+    throw new CallRoomApiError(
+      "저장된 부모 통화 세션을 확인하지 못했습니다.",
+      200,
+      "INVALID_PARENT_CALL_SESSION",
     );
-    const parsed = JSON.parse(atob(paddedPayload)) as unknown;
-    if (!isRecord(parsed) || typeof parsed.exp !== "number") return null;
-
-    return parsed.exp * 1_000;
-  } catch {
-    return null;
-  }
-}
-
-export function isCallRoomSessionExpired(
-  session: CallRoomSession,
-  now = Date.now(),
-) {
-  const tokenExpiresAt = readLiveKitTokenExpiresAt(session.livekitToken);
-  if (tokenExpiresAt !== null && Number.isFinite(tokenExpiresAt)) {
-    // The JWT exp claim is timezone-independent and is the authoritative
-    // value for whether LiveKit can accept this connection. Backend ISO date
-    // strings without an offset are interpreted in the browser's local
-    // timezone and can otherwise make a newly-issued token look expired.
-    return tokenExpiresAt <= now + CALL_SESSION_EXPIRY_SKEW_MS;
   }
 
-  const sessionExpiresAt = Date.parse(session.expiresAt);
-  return (
-    !Number.isFinite(sessionExpiresAt) ||
-    sessionExpiresAt <= now + CALL_SESSION_EXPIRY_SKEW_MS
-  );
+  return {
+    callRoomId: value.callRoomId,
+    childId: value.childId,
+    roomStatus: value.roomStatus,
+    inviteToken: value.inviteToken,
+    inviteUrl: value.inviteUrl,
+    participantRole: "PARENT",
+  };
 }
 
 export function readParentCallSession() {
@@ -632,8 +736,10 @@ export function readParentCallSession() {
       return volatileParentCallSession;
     }
 
-    const session = {
-      session: parseCallRoomSession(parsed.session),
+    const session: ParentCallData = {
+      // Older snapshots contained LiveKit credentials. Parsing only the
+      // non-secret metadata migrates them without ever reusing the old token.
+      session: parseParentCallSessionSnapshot(parsed.session),
       childName: parsed.childName,
       childProfileImage: parsed.childProfileImage,
     };
