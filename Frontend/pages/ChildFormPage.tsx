@@ -182,16 +182,12 @@ export function ChildFormPage() {
     <div
       className="child-edit-backdrop"
       role="presentation"
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget) navigate(ROUTES.children);
-      }}
     >
       <section
         className="child-edit-modal"
         role="dialog"
         aria-modal="true"
         aria-labelledby="child-edit-title"
-        onMouseDown={(event) => event.stopPropagation()}
       >
         <div className="child-edit-content">
           <div className="child-edit-intro">
