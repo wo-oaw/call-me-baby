@@ -15,10 +15,17 @@ class DiaryMigrationContractTest {
     );
 
     @Test
-    void v5UsesMySqlCompatibleDropColumnSyntax() throws Exception {
+    void v5IsRetryableWhenTitleColumnWasAlreadyRemoved() throws Exception {
         String migration = Files.readString(MIGRATION_PATH, StandardCharsets.UTF_8);
 
-        assertThat(migration).contains("ALTER TABLE `diaries` DROP COLUMN `title`;");
-        assertThat(migration).doesNotContain("IF EXISTS");
+        assertThat(migration)
+                .contains("information_schema.columns")
+                .contains("table_schema = DATABASE()")
+                .contains("column_name = 'title'")
+                .contains("ALTER TABLE `diaries` DROP COLUMN `title`")
+                .contains("'SELECT 1'")
+                .contains("PREPARE diary_title_migration_statement")
+                .contains("EXECUTE diary_title_migration_statement")
+                .contains("DEALLOCATE PREPARE diary_title_migration_statement");
     }
 }
