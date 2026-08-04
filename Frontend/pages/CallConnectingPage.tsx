@@ -1,7 +1,7 @@
 import { useRemoteParticipants } from "@livekit/components-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { ConnectionError, DisconnectReason } from "livekit-client";
+import { DisconnectReason } from "livekit-client";
 import {
   CallRoomApiError,
   clearCallSessionStorage,
@@ -20,13 +20,19 @@ import copyIcon from "../src/assets/call/copy.svg";
 import { Button } from "../components/common/Button";
 import { CallControlButton } from "../components/common/CallControlButton";
 import { LoadingDots } from "../components/common/LoadingDots";
+import { CallConnectionOverlay } from "../components/video-call/CallConnectionOverlay";
+import {
+  connectionStateFromParentRecoveryFailure,
+  isRecoverableLiveKitConnectionError,
+  shouldFinalizeCall,
+  shouldStartCallRecovery,
+  type CallConnectionState,
+} from "../components/video-call/callConnectionState";
 import { LiveKitRoomProvider } from "../components/video-call/LiveKitRoomProvider";
 import { LocalVideo } from "../components/video-call/LocalVideo";
 import { useCameraToggle } from "../components/video-call/useCameraToggle";
 import { useMicrophoneToggle } from "../components/video-call/useMicrophoneToggle";
 import {
-  classifyParentCallRecoveryFailure,
-  parentCallRecoveryMessage,
   PARENT_RECONNECT_DELAYS_MS,
   PARENT_RECONNECT_MAX_ATTEMPTS,
   shouldClearParentCallSession,
@@ -45,15 +51,6 @@ function waitForRecoveryDelay(delay: number) {
   return new Promise<void>((resolve) => window.setTimeout(resolve, delay));
 }
 
-function isRecoverableLiveKitConnectionError(error: Error) {
-  return (
-    error instanceof ConnectionError ||
-    /token.*expired|expired.*token|invalid.*token|unauthorized/i.test(
-      error.message,
-    )
-  );
-}
-
 export function CallConnectingPage() {
   const navigate = useNavigate();
   const [error, setError] = useState<string | null>(null);
@@ -62,6 +59,8 @@ export function CallConnectingPage() {
   const [callData, setCallData] = useState<CallData | null>(null);
   const [restoring, setRestoring] = useState(true);
   const [roomEnded, setRoomEnded] = useState(false);
+  const [connectionState, setConnectionState] =
+    useState<CallConnectionState>("livekit-token-refreshing");
   const [storedCallData] = useState<ParentCallData | null>(() =>
     readParentCallSession(),
   );
@@ -70,24 +69,35 @@ export function CallConnectingPage() {
   const recoveryAttemptRef = useRef(0);
   const explicitEndRef = useRef(false);
   const roomEndedRef = useRef(false);
+  const connectedRef = useRef(false);
+  const hasConnectedOnceRef = useRef(false);
+  const automaticRecoveryBlockedRef = useRef(false);
 
   useEffect(() => {
     if (!storedCallData) navigate(ROUTES.call, { replace: true });
   }, [navigate, storedCallData]);
 
   const recoverParentConnection = useCallback(() => {
+    if (recoveryPromiseRef.current) return recoveryPromiseRef.current;
     if (
       !storedCallData ||
-      explicitEndRef.current ||
-      roomEndedRef.current
+      automaticRecoveryBlockedRef.current ||
+      !shouldStartCallRecovery({
+        connected: connectedRef.current,
+        explicitLeave: explicitEndRef.current,
+        inFlight: false,
+        roomEnded: roomEndedRef.current,
+      })
     ) {
       return Promise.resolve();
     }
-    if (recoveryPromiseRef.current) return recoveryPromiseRef.current;
 
     const recovery = (async () => {
+      connectedRef.current = false;
+      setConnectEnabled(false);
       setRestoring(currentCallDataRef.current === null);
       setError(null);
+      setConnectionState("livekit-token-refreshing");
 
       while (recoveryAttemptRef.current < PARENT_RECONNECT_MAX_ATTEMPTS) {
         const attempt = recoveryAttemptRef.current;
@@ -124,16 +134,20 @@ export function CallConnectingPage() {
             hasFreshToken: Boolean(nextCallData.session.livekitToken),
           });
           currentCallDataRef.current = nextCallData;
+          automaticRecoveryBlockedRef.current = false;
           setCallData(nextCallData);
+          setConnectionState("connecting");
           setConnectEnabled(true);
           setRestoring(false);
           return;
         } catch (reissueError) {
-          const failure = classifyParentCallRecoveryFailure(reissueError);
-          if (failure === "ROOM_ENDED") {
+          const nextConnectionState =
+            connectionStateFromParentRecoveryFailure(reissueError);
+          if (nextConnectionState === "room-ended") {
             roomEndedRef.current = true;
             setConnectEnabled(false);
             setRestoring(false);
+            setConnectionState("room-ended");
             setRoomEnded(true);
             if (shouldClearParentCallSession("ROOM_ENDED")) {
               clearCallSessionStorage();
@@ -141,13 +155,17 @@ export function CallConnectingPage() {
             return;
           }
 
-          const retryable = failure === "TRANSIENT";
+          const retryable = nextConnectionState === "network-error";
           if (
             !retryable ||
             recoveryAttemptRef.current >= PARENT_RECONNECT_MAX_ATTEMPTS
           ) {
             setRestoring(false);
-            setError(parentCallRecoveryMessage(failure));
+            automaticRecoveryBlockedRef.current = true;
+            setConnectionState(nextConnectionState);
+            if (nextConnectionState === "forbidden") {
+              clearCallSessionStorage();
+            }
             return;
           }
         }
@@ -171,33 +189,91 @@ export function CallConnectingPage() {
   const handleLiveKitError = useCallback(
     (livekitError: Error) => {
       console.error("[LiveKit] 통화방 연결에 실패했습니다.", livekitError);
-      setError(livekitError.message);
       if (
         isRecoverableLiveKitConnectionError(livekitError) &&
         !explicitEndRef.current &&
         !roomEndedRef.current
       ) {
+        connectedRef.current = false;
         setConnectEnabled(false);
         void recoverParentConnection();
+        return;
       }
+      connectedRef.current = false;
+      automaticRecoveryBlockedRef.current = true;
+      setConnectEnabled(false);
+      setConnectionState("unrecoverable-error");
     },
     [recoverParentConnection],
   );
 
   const handleLiveKitConnected = useCallback(() => {
+    connectedRef.current = true;
+    automaticRecoveryBlockedRef.current = false;
     recoveryAttemptRef.current = 0;
     setError(null);
+    setConnectionState(
+      hasConnectedOnceRef.current ? "reconnected" : "connected",
+    );
+    hasConnectedOnceRef.current = true;
+  }, []);
+
+  const handleLiveKitConnecting = useCallback(() => {
+    if (
+      explicitEndRef.current ||
+      roomEndedRef.current ||
+      automaticRecoveryBlockedRef.current
+    ) {
+      return;
+    }
+    connectedRef.current = false;
+    setConnectionState((current) =>
+      current === "livekit-token-refreshing" ? current : "connecting",
+    );
+  }, []);
+
+  const handleLiveKitReconnecting = useCallback(() => {
+    if (
+      explicitEndRef.current ||
+      roomEndedRef.current ||
+      automaticRecoveryBlockedRef.current
+    ) {
+      return;
+    }
+    connectedRef.current = false;
+    setConnectionState("reconnecting");
+  }, []);
+
+  const handleLiveKitReconnected = useCallback(() => {
+    if (
+      explicitEndRef.current ||
+      roomEndedRef.current ||
+      automaticRecoveryBlockedRef.current
+    ) {
+      return;
+    }
+    connectedRef.current = true;
+    automaticRecoveryBlockedRef.current = false;
+    hasConnectedOnceRef.current = true;
+    recoveryAttemptRef.current = 0;
+    setError(null);
+    setConnectionState("reconnected");
   }, []);
 
   const handleLiveKitDisconnected = useCallback(
     (reason?: DisconnectReason) => {
       if (
-        explicitEndRef.current ||
-        roomEndedRef.current ||
+        shouldFinalizeCall({
+          backendRoomEnded: roomEndedRef.current,
+          explicitLeave: explicitEndRef.current,
+        }) ||
+        automaticRecoveryBlockedRef.current ||
         reason === DisconnectReason.CLIENT_INITIATED
       ) {
         return;
       }
+      connectedRef.current = false;
+      setConnectionState("disconnected");
       setConnectEnabled(false);
       void recoverParentConnection();
     },
@@ -205,9 +281,29 @@ export function CallConnectingPage() {
   );
 
   const retryConnection = () => {
+    if (connectedRef.current || recoveryPromiseRef.current) return;
+    automaticRecoveryBlockedRef.current = false;
     recoveryAttemptRef.current = 0;
     setError(null);
     void recoverParentConnection();
+  };
+
+  const returnHomeFromConnectionError = () => {
+    explicitEndRef.current = true;
+    const callRoomId =
+      currentCallDataRef.current?.session.callRoomId ??
+      storedCallData?.session.callRoomId;
+    void (async () => {
+      try {
+        if (callRoomId) await endCallRoom(callRoomId);
+      } catch {
+        // This is an explicit leave. A failed best-effort end request must not
+        // trap the user on an unrecoverable connection screen.
+      } finally {
+        clearCallSessionStorage();
+        navigate(ROUTES.home, { replace: true });
+      }
+    })();
   };
 
   if (roomEnded) {
@@ -230,9 +326,13 @@ export function CallConnectingPage() {
       <main className="call-page call-waiting-page">
         <section className="call-target-state" aria-live="polite">
           <h1>{restoring ? "통화를 다시 연결하고 있어요" : "통화 연결을 복원하지 못했어요"}</h1>
-          {error && <p role="alert">{error}</p>}
-          {!restoring && <Button onClick={retryConnection}>다시 시도</Button>}
         </section>
+        <CallConnectionOverlay
+          onHome={returnHomeFromConnectionError}
+          onLogin={() => navigate(ROUTES.login, { replace: true })}
+          onRetry={retryConnection}
+          state={connectionState}
+        />
       </main>
     );
   }
@@ -313,30 +413,41 @@ export function CallConnectingPage() {
   };
 
   return (
-    <LiveKitRoomProvider
-      key={callData.session.callRoomId}
-      callRoomId={callData.session.callRoomId}
-      className={`call-connecting-root${childJoined ? " is-call-active" : ""}`}
-      connect={connectEnabled}
-      livekitToken={callData.session.livekitToken}
-      livekitUrl={callData.session.livekitUrl}
-      onConnected={handleLiveKitConnected}
-      onDisconnected={handleLiveKitDisconnected}
-      onError={handleLiveKitError}
-      role="PARENT"
-    >
-      <CallConnectingExperience
-        callData={callData}
-        childJoined={childJoined}
-        error={error}
-        onBeforeEnd={endCall}
-        onChildJoined={() => setChildJoined(true)}
-        onEnd={finishCall}
-        onLeave={() => void leaveCall()}
-        onError={(livekitError) => setError(livekitError.message)}
-        onRegenerate={regenerateInvite}
+    <>
+      <LiveKitRoomProvider
+        key={callData.session.callRoomId}
+        callRoomId={callData.session.callRoomId}
+        className={`call-connecting-root${childJoined ? " is-call-active" : ""}`}
+        connect={connectEnabled}
+        livekitToken={callData.session.livekitToken}
+        livekitUrl={callData.session.livekitUrl}
+        onConnected={handleLiveKitConnected}
+        onConnecting={handleLiveKitConnecting}
+        onDisconnected={handleLiveKitDisconnected}
+        onError={handleLiveKitError}
+        onReconnected={handleLiveKitReconnected}
+        onReconnecting={handleLiveKitReconnecting}
+        role="PARENT"
+      >
+        <CallConnectingExperience
+          callData={callData}
+          childJoined={childJoined}
+          error={error}
+          onBeforeEnd={endCall}
+          onChildJoined={() => setChildJoined(true)}
+          onEnd={finishCall}
+          onLeave={() => void leaveCall()}
+          onError={(livekitError) => setError(livekitError.message)}
+          onRegenerate={regenerateInvite}
+        />
+      </LiveKitRoomProvider>
+      <CallConnectionOverlay
+        onHome={returnHomeFromConnectionError}
+        onLogin={() => navigate(ROUTES.login, { replace: true })}
+        onRetry={retryConnection}
+        state={connectionState}
       />
-    </LiveKitRoomProvider>
+    </>
   );
 }
 
