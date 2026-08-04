@@ -101,6 +101,10 @@ export function VideoCallPage() {
   const startCall = async () => {
     if (!selectedChild) return;
 
+    console.info("[CallFlow] child selected", {
+      childId: selectedChild.id,
+    });
+
     setStatus("creating");
     setErrorMessage(null);
 
@@ -115,8 +119,16 @@ export function VideoCallPage() {
       saveParentCallSession(callData);
       // Keep LiveKit credentials out of browser history. The connecting page
       // reads and validates the session-scoped copy saved immediately above.
+      console.info("[CallFlow] navigating", {
+        target: ROUTES.callConnecting,
+      });
       navigate(ROUTES.callConnecting);
     } catch (error: unknown) {
+      console.error("[CallFlow] call start failed", {
+        name: error instanceof Error ? error.name : "UnknownError",
+        message: error instanceof Error ? error.message : String(error),
+        stack: error instanceof Error ? error.stack : undefined,
+      });
       setStatus("error");
       setErrorMessage(
         error instanceof Error

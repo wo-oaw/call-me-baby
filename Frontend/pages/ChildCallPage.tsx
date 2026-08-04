@@ -39,6 +39,7 @@ export function ChildCallPage({
   return (
     <>
       <LiveKitRoomProvider
+        callRoomId={session.callRoomId}
         livekitToken={session.livekitToken}
         livekitUrl={session.livekitUrl}
         onError={(livekitError) => setError(livekitError.message)}

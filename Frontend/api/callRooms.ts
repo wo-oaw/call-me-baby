@@ -88,11 +88,15 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 async function requestData(
   path: string,
   init: RequestInit = {},
-  options: { requiresAuth?: boolean } = {},
+  options: {
+    requiresAuth?: boolean;
+    onResponse?: (response: Response) => void;
+  } = {},
 ): Promise<unknown> {
   try {
     const data = await requestApiData(path, init, {
       requiresAuth: options.requiresAuth ?? false,
+      onResponse: options.onResponse,
     });
     if (!isRecord(data)) {
       throw new CallRoomApiError(
@@ -364,14 +368,33 @@ function clearParentCallSessionStorage() {
 }
 
 export async function createCallRoom(childId: number) {
+  console.info("[CallFlow] create room request started");
+
+  let responseStatus: number | undefined;
   const data = await requestData(
     "/api/call-rooms",
     {
       method: "POST",
       body: JSON.stringify({ childId }),
     },
-    { requiresAuth: true },
+    {
+      requiresAuth: true,
+      onResponse: (response) => {
+        responseStatus = response.status;
+      },
+    },
   );
+
+  const livekitToken = isRecord(data) ? data.livekitToken : undefined;
+  console.info("[CallFlow] create room response received", {
+    status: responseStatus,
+    callRoomId: isRecord(data) ? data.callRoomId : undefined,
+    livekitUrl: isRecord(data) ? data.livekitUrl : undefined,
+    participantRole: isRecord(data) ? data.participantRole : undefined,
+    hasToken: typeof livekitToken === "string" && livekitToken.length > 0,
+    tokenLength:
+      typeof livekitToken === "string" ? livekitToken.length : undefined,
+  });
 
   return parseCallRoomSession(data);
 }
@@ -527,8 +550,18 @@ export function saveParentCallSession(value: ParentCallData) {
       PARENT_CALL_SESSION_STORAGE_KEY,
       JSON.stringify(value),
     );
+    console.info("[CallFlow] room data saved", {
+      storageKey: PARENT_CALL_SESSION_STORAGE_KEY,
+      callRoomId: value.session.callRoomId,
+      storage: "sessionStorage",
+    });
   } catch {
     // Client-side navigation can continue with the memory-only fallback.
+    console.info("[CallFlow] room data saved", {
+      storageKey: PARENT_CALL_SESSION_STORAGE_KEY,
+      callRoomId: value.session.callRoomId,
+      storage: "memory",
+    });
   }
   try {
     localStorage.setItem(

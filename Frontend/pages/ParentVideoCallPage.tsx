@@ -213,6 +213,7 @@ export function ParentVideoCallPage({
 
   return (
     <LiveKitRoomProvider
+      callRoomId={session?.callRoomId}
       connect={Boolean(session)}
       livekitToken={session?.livekitToken ?? ""}
       livekitUrl={session?.livekitUrl ?? ""}
@@ -1311,17 +1312,25 @@ function ConversationPetPanel({
             >
               {suggestion.suggestionType === "QUESTION"
                 ? "이 질문 사용"
-                : "이어가기"}
+                : "이 주제로 이어가기"}
             </button>
             <button
-              aria-label="다른 주제"
+              aria-label={
+                suggestion.suggestionType === "QUESTION"
+                  ? "다른 질문"
+                  : "다른 주제"
+              }
               className="conversation-pet-next"
               disabled={!open || acting}
               onClick={onNext}
               type="button"
             >
               <img aria-hidden="true" src={resetAltIcon} alt="" />
-              <span>다른 주제</span>
+              <span>
+                {suggestion.suggestionType === "QUESTION"
+                  ? "다른 질문"
+                  : "다른 주제"}
+              </span>
             </button>
           </div>
         )}
