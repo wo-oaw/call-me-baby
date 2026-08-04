@@ -117,6 +117,12 @@ export function CallConnectingPage() {
           };
 
           saveParentCallSession(nextCallData);
+          console.info("[CallFlow] stored room data restored", {
+            callRoomId: nextCallData.session.callRoomId,
+            childId: nextCallData.session.childId,
+            participantRole: nextCallData.session.participantRole,
+            hasFreshToken: Boolean(nextCallData.session.livekitToken),
+          });
           currentCallDataRef.current = nextCallData;
           setCallData(nextCallData);
           setConnectEnabled(true);
@@ -309,6 +315,7 @@ export function CallConnectingPage() {
   return (
     <LiveKitRoomProvider
       key={callData.session.callRoomId}
+      callRoomId={callData.session.callRoomId}
       className={`call-connecting-root${childJoined ? " is-call-active" : ""}`}
       connect={connectEnabled}
       livekitToken={callData.session.livekitToken}
