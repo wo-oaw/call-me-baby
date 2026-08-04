@@ -33,6 +33,21 @@ DB 통화방이 `ENDED`가 되고 참가자 Set과 아이별 통화 lock이 정�
 [`docs/postman/CALL_ROOM_TEST.md`](../../docs/postman/CALL_ROOM_TEST.md)를 참고합니다.
 값이 없으면 Compose가 실행되지 않도록 필수값으로 처리되어 있습니다.
 
+## LiveKit webhook 누락 방어
+
+브라우저 종료나 네트워크 단절로 LiveKit webhook이 누락되면 DB의 `ACTIVE` 상태가
+남을 수 있습니다. 백엔드는 `CALL_ROOM_ORPHAN_RECONCILIATION_INTERVAL_MILLIS` 주기로
+오래된 `ACTIVE` 방의 실제 LiveKit 참가자를 조회합니다. 참가자가 없는 방에 대해서만
+기존 재접속 유예를 시작하고, 유예가 끝난 뒤 `ENDED`로 변경합니다. LiveKit 조회가
+실패하거나 참가자가 남아 있으면 방을 정리하지 않으므로 정상 통화가 강제로 종료되지 않습니다.
+
+기본값은 활성화 후 90초가 지난 방을 30초마다 확인하는 것입니다.
+
+```env
+CALL_ROOM_ORPHAN_RECONCILIATION_MIN_AGE_SECONDS=90
+CALL_ROOM_ORPHAN_RECONCILIATION_INTERVAL_MILLIS=30000
+```
+
 ## 설정 변경 후 반영
 
 환경변수 변경은 실행 중인 컨테이너에 자동으로 반영되지 않습니다.

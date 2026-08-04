@@ -2,9 +2,9 @@ package com.callmebaby.conversation;
 
 import java.time.LocalDate;
 import java.util.List;
-import java.util.Objects;
+import java.util.Map;
 import java.util.Optional;
-import java.util.concurrent.atomic.AtomicReference;
+import java.util.concurrent.ConcurrentHashMap;
 
 import com.callmebaby.callroom.entity.CallRoom;
 import com.callmebaby.callroom.repository.CallRoomRepository;
@@ -71,26 +71,30 @@ class ConversationSuggestionControllerTest {
     @MockitoBean
     private AiTopicClient aiTopicClient;
 
-    private final AtomicReference<String> storedPayload = new AtomicReference<>();
+    private final Map<Integer, String> storedPayload = new ConcurrentHashMap<>();
 
     @BeforeEach
     void setUpRedisStorage() {
-        storedPayload.set(null);
+        storedPayload.clear();
         when(redisService.findSuggestions(org.mockito.ArgumentMatchers.anyInt()))
-                .thenAnswer(invocation -> Optional.ofNullable(storedPayload.get()));
+                .thenAnswer(invocation -> {
+                    Integer callRoomId = invocation.getArgument(0);
+                    return Optional.ofNullable(storedPayload.get(callRoomId));
+                });
         // 추천 목록 CAS 동작 모사
         when(redisService.compareAndSetSuggestions(
                 org.mockito.ArgumentMatchers.anyInt(),
                 org.mockito.ArgumentMatchers.any(),
                 anyString()
         )).thenAnswer(invocation -> {
+            Integer callRoomId = invocation.getArgument(0);
             Optional<String> expected = invocation.getArgument(1);
             String updated = invocation.getArgument(2);
-            String current = storedPayload.get();
-            if (!Objects.equals(current, expected.orElse(null))) {
-                return false;
+            String expectedPayload = expected.orElse(null);
+            if (expectedPayload == null) {
+                return storedPayload.putIfAbsent(callRoomId, updated) == null;
             }
-            return storedPayload.compareAndSet(current, updated);
+            return storedPayload.replace(callRoomId, expectedPayload, updated);
         });
     }
 
@@ -178,7 +182,7 @@ class ConversationSuggestionControllerTest {
                                 && request.questionSetId().startsWith("qset_")
                                 && request.count() == 3)
         );
-        assertThat(storedPayload.get())
+        assertThat(storedPayload.get(testCall.callRoom().getId()))
                 .contains("\"questionSetId\":\"qset_")
                 .contains("\"sourceQuestionId\":\"qset_")
                 .contains("\"templateId\":\"nature_observe\"")
@@ -303,7 +307,7 @@ class ConversationSuggestionControllerTest {
         assertThat(first).hasSize(1);
         assertThat(first.getFirst().topicKey()).isEqualTo("DINOSAURS");
         assertThat(next).isEmpty();
-        assertThat(storedPayload.get())
+        assertThat(storedPayload.get(999))
                 .contains("DINOSAURS")
                 .doesNotContain("SPACE_ASTRONOMY");
     }
@@ -350,7 +354,8 @@ class ConversationSuggestionControllerTest {
                         .with(jwt().jwt(token -> token.subject(testCall.parent().getId().toString()))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.items.length()").value(0));
-        assertThat(storedPayload.get()).contains("\"status\":\"SELECTED\"");
+        assertThat(storedPayload.get(testCall.callRoom().getId()))
+                .contains("\"status\":\"SELECTED\"");
     }
 
     @Test

@@ -2,6 +2,7 @@ package com.callmebaby.callroom.repository;
 
 import java.util.List;
 import java.util.Optional;
+import java.time.Instant;
 
 import com.callmebaby.callroom.entity.CallRoom;
 import com.callmebaby.callroom.entity.RoomStatus;
@@ -69,5 +70,18 @@ public interface CallRoomRepository extends JpaRepository<CallRoom, Integer> {
             @Param("childId") Integer childId,
             @Param("excludedCallRoomId") Integer excludedCallRoomId,
             @Param("roomStatuses") List<RoomStatus> roomStatuses
+    );
+
+    @Query("""
+            select callRoom.id
+            from CallRoom callRoom
+            where callRoom.roomStatus = :roomStatus
+              and callRoom.startedAt is not null
+              and callRoom.startedAt <= :startedBefore
+            order by callRoom.id asc
+            """)
+    List<Integer> findIdsForOrphanReconciliation(
+            @Param("roomStatus") RoomStatus roomStatus,
+            @Param("startedBefore") Instant startedBefore
     );
 }
