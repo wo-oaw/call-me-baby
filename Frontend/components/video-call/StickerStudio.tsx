@@ -125,7 +125,42 @@ const STICKER_OPTIONS: StickerOption[] = [
   })),
 ];
 
+export const MAX_ANIMAL_FILTERS_PER_TARGET = 1;
 export const MAX_BACKGROUND_STICKERS = 3;
+export const MAX_STICKERS_PER_TARGET =
+  MAX_ANIMAL_FILTERS_PER_TARGET + MAX_BACKGROUND_STICKERS;
+
+export type StickerCountsByTarget = Record<
+  StickerTarget,
+  { animal: number; background: number; total: number }
+>;
+
+export function countStickersByTarget(
+  stickers: readonly PlacedSticker[],
+): StickerCountsByTarget {
+  const counts: StickerCountsByTarget = {
+    child: { animal: 0, background: 0, total: 0 },
+    parent: { animal: 0, background: 0, total: 0 },
+  };
+  const seenIds = new Set<string>();
+
+  stickers.forEach((sticker) => {
+    if (seenIds.has(sticker.id)) return;
+    seenIds.add(sticker.id);
+
+    if (isAnimalFilter(sticker.optionId)) {
+      counts[sticker.target].animal += 1;
+      counts[sticker.target].total += 1;
+      return;
+    }
+    if (isBackgroundStickerEffect(sticker.optionId)) {
+      counts[sticker.target].background += 1;
+      counts[sticker.target].total += 1;
+    }
+  });
+
+  return counts;
+}
 
 type StickerStudioProps = {
   cameraTransition?: CameraTransition;
@@ -309,11 +344,8 @@ export function mergeSynchronizedSticker(
 
   if (
     isBackgroundStickerEffect(sticker.optionId) &&
-    current.filter(
-      (existing) =>
-        existing.target === sticker.target &&
-        isBackgroundStickerEffect(existing.optionId),
-    ).length >= MAX_BACKGROUND_STICKERS
+    countStickersByTarget(current)[sticker.target].background >=
+      MAX_BACKGROUND_STICKERS
   ) {
     return { accepted: false, stickers: [...current] };
   }
@@ -346,6 +378,7 @@ export function StickerStudio({
   );
   const stickerBroadcastTimerRef = useRef<number | null>(null);
   const [selectedOption, setSelectedOption] = useState<StickerOption | null>(null);
+  const selectedOptionRef = useRef<StickerOption | null>(null);
   const [selectedSticker, setSelectedSticker] = useState<SelectedSticker>(null);
   const [limitMessage, setLimitMessage] = useState("");
   const [hintVisible, setHintVisible] = useState(true);
@@ -438,48 +471,49 @@ export function StickerStudio({
     target: StickerTarget,
     pointerPosition: { x: number; y: number } = { x: 50, y: 50 },
   ) => {
-    if (!selectedOption) return;
+    const option = selectedOptionRef.current;
+    if (!option) return;
 
-    const backgroundStickerCount = stickersRef.current.filter(
-      (current) =>
-        current.target === target &&
-        isBackgroundStickerEffect(current.optionId),
-    ).length;
+    const targetCounts = countStickersByTarget(stickersRef.current)[target];
+    const backgroundStickerCount = targetCounts.background;
     if (
-      selectedOption.category === "background" &&
+      option.category === "background" &&
       backgroundStickerCount >= MAX_BACKGROUND_STICKERS
     ) {
+      selectedOptionRef.current = null;
+      setSelectedOption(null);
+      setSelectedSticker(null);
       setLimitMessage("각 화면에는 배경 스티커를 최대 3개까지 붙일 수 있어요.");
       debugStickerInteraction("backgroundStickerLimit", {
         currentCount: backgroundStickerCount,
         maxCount: MAX_BACKGROUND_STICKERS,
-        attemptedStickerType: selectedOption.id,
+        attemptedStickerType: option.id,
       });
       return;
     }
 
     const position =
-      selectedOption.anchor === "free"
+      option.anchor === "free"
         ? pointerPosition
-        : FACE_ANCHOR_POSITIONS[selectedOption.anchor];
+        : FACE_ANCHOR_POSITIONS[option.anchor];
     const sticker: PlacedSticker = {
       id:
         typeof crypto !== "undefined" && "randomUUID" in crypto
           ? crypto.randomUUID()
           : `${localTarget}-${Date.now()}-${Math.random().toString(36).slice(2)}`,
-      optionId: selectedOption.id,
-      emoji: selectedOption.emoji,
+      optionId: option.id,
+      emoji: option.emoji,
       target,
       x: position.x,
       y: position.y,
-      anchor: selectedOption.anchor,
+      anchor: option.anchor,
       offsetX: 0,
       offsetY: 0,
-      size: selectedOption.defaultSize ?? 1,
+      size: option.defaultSize ?? 1,
     };
 
     const previousAnimalFilters =
-      selectedOption.category === "animal"
+      option.category === "animal"
         ? stickersRef.current.filter(
             (current) =>
               current.target === target && isAnimalFilter(current.optionId),
@@ -493,6 +527,7 @@ export function StickerStudio({
       sticker,
     ];
     stickersRef.current = next;
+    selectedOptionRef.current = null;
     onChange(next);
     setSelectedOption(null);
     setSelectedSticker(null);
@@ -501,19 +536,19 @@ export function StickerStudio({
       onBroadcast({ type: "sticker-delete", stickerId: current.id });
     });
     onBroadcast({ type: "sticker", sticker, committed: true });
-    if (selectedOption.category === "animal") {
+    if (option.category === "animal") {
       debugStickerInteraction("animalFilterApply", {
-        selectedAnimalType: selectedOption.id,
+        selectedAnimalType: option.id,
         targetParticipantId: target,
         targetFace: target === localTarget ? "local" : "remote",
         previousAnimalType: previousAnimalFilters[0]?.optionId ?? null,
-        nextAnimalType: selectedOption.id,
+        nextAnimalType: option.id,
         backgroundStickerCount,
       });
     } else {
       debugStickerInteraction("backgroundStickerCreate", {
         stickerId: sticker.id,
-        stickerType: selectedOption.id,
+        stickerType: option.id,
         pointer: pointerPosition,
         previousCount: backgroundStickerCount,
         nextCount: backgroundStickerCount + 1,
@@ -714,9 +749,10 @@ export function StickerStudio({
               data-sticker-option={option.id}
               key={option.id}
               onClick={() => {
-                setSelectedOption((current) =>
-                  current?.id === option.id ? null : option,
-                );
+                const nextOption =
+                  selectedOptionRef.current?.id === option.id ? null : option;
+                selectedOptionRef.current = nextOption;
+                setSelectedOption(nextOption);
                 setSelectedSticker(null);
               }}
               title={option.name}
