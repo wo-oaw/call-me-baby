@@ -1400,7 +1400,6 @@ export function StickerLayer({
     };
     beginStickerInteraction();
     setInteractingStickerId(sticker.id);
-    onSelectBackground?.(sticker.id);
   };
 
   const moveSticker = (event: ReactPointerEvent<HTMLDivElement>) => {
