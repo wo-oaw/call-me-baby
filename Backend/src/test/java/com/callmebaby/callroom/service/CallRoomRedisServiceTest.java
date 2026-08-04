@@ -43,7 +43,7 @@ class CallRoomRedisServiceTest {
                 7200,
                 7200,
                 7200,
-                300,
+                600,
                 3
         ));
 
@@ -232,13 +232,13 @@ class CallRoomRedisServiceTest {
     }
 
     @Test
-    void storesDiaryRegenerationSourceWithFiveMinuteTtl() {
+    void storesDiaryRegenerationSourceWithTenMinuteTtl() {
         service.saveDiaryRegenerationSource(25, "{\"transcript\":[]}");
 
         verify(valueOperations).set(
                 "diary:regeneration:source:25",
                 "{\"transcript\":[]}",
-                Duration.ofSeconds(300)
+                Duration.ofSeconds(600)
         );
     }
 
@@ -248,8 +248,8 @@ class CallRoomRedisServiceTest {
                 org.mockito.ArgumentMatchers.<RedisScript<Long>>any(),
                 eq(List.of("diary:regeneration:source:25", "diary:regeneration:used:25")),
                 eq("3"),
-                eq("300")
-        )).thenReturn(1L);
+                eq("600")
+        )).thenReturn(2L);
 
         assertThat(service.claimDiaryRegeneration(25))
                 .isEqualTo(CallRoomRedisService.DiaryRegenerationClaim.CLAIMED);
@@ -261,7 +261,7 @@ class CallRoomRedisServiceTest {
                 org.mockito.ArgumentMatchers.<RedisScript<Long>>any(),
                 eq(List.of("diary:regeneration:source:25", "diary:regeneration:used:25")),
                 eq("3"),
-                eq("300")
+                eq("600")
         )).thenReturn(0L);
 
         assertThat(service.claimDiaryRegeneration(25))

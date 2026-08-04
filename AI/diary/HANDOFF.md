@@ -5,7 +5,7 @@
 그림일기 AI 서버와 로컬 모델 검증을 완료했고, `S15P11B101-300`의 `feat/#300`에서 Spring 연동을 구현했다. 실제 LiveKit 음성의 STT 변환과 사용자 데이터 기반 품질 개선은 후속 작업이다.
 
 - 입력: 확정된 CHILD/PARENT STT, `CONTINUE`로 채택된 토픽, 부모 메모
-- 출력: 제목 없는 `body` 단일 필드
+- 출력: `body` 단일 필드
 - 분량: NFC Unicode 기준 최대 500자(프론트 원고지 행 동적 확장)
 - API: `POST /internal/ai/diaries/generate`
 - 인증: `X-Internal-Api-Key`
@@ -42,7 +42,7 @@
 6. AI 응답의 `body`만 최대 500자로 검증하고 저장한다.
 7. 실패 시 일기 상태를 `FAILED`로 바꾸고 기존 retry API로 재시도한다.
 
-`DiaryGenerationResult`, 엔티티, 응답 DTO, OpenAPI는 body-only로 변경했다. 기존 DB의 nullable `diaries.title` 컬럼은 이전 데이터 및 배포 호환성을 위해 남기되 신규 코드에서는 읽거나 쓰지 않는다.
+`DiaryGenerationResult`, 엔티티, 응답 DTO, OpenAPI는 body-only 계약이다. 기존 설치 DB의 불필요한 컬럼은 후속 Flyway 정리 마이그레이션으로 제거한다.
 
 현재 생성 호출은 요청 트랜잭션 안에서 동기로 실행된다. 운영 지연과 중복 실행을 줄이려면 별도 작업 큐 또는 트랜잭션 완료 후 비동기 실행으로 분리하는 후속 작업이 필요하다.
 
@@ -157,7 +157,7 @@ python -m AI.diary.benchmark --repeats 3 --output AI/diary/benchmark_result.json
 ## 완료 조건
 
 - Spring이 임시 저장 STT·채택 토픽·메모로 AI API를 호출함
-- 제목 없는 `body` 계약이 Backend·응답 DTO·OpenAPI까지 일치함
+- `body` 단일 필드 계약이 Backend·응답 DTO·OpenAPI까지 일치함
 - 실패와 재시도 시 일기 상태가 일관됨
 - 500자, 개인정보, 인젝션 검증이 유지됨
 - 실제 통화 골든 세트의 블라인드 평가에서 기준 후보보다 자연스러움이 개선됨

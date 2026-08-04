@@ -282,7 +282,7 @@ public class CallRoomRedisService {
                     String.valueOf(keyPolicy.diaryRegenerationMaxAttempts()),
                     String.valueOf(keyPolicy.diaryRegenerationTtl().toSeconds())
             );
-            if (Long.valueOf(1L).equals(result)) {
+            if (result != null && result > 0) {
                 return DiaryRegenerationClaim.CLAIMED;
             }
             if (Long.valueOf(0L).equals(result)) {

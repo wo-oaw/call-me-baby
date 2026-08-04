@@ -378,7 +378,7 @@ Flyway migration과 Entity를 만든다.
 
 - OAuth 기준 SQL, API 문서, Java Entity·Repository·H2 테스트 동기화 완료
 - `Parent`에는 email·password·terms 동의 상태를 저장하지 않음
-- `Diary`에는 생성 전 `NULL`을 허용하는 `title VARCHAR(100)`과 `body TEXT`가 있음
+- `Diary`에는 생성 전 `NULL`을 허용하는 `body TEXT`가 있음
 - Flyway V1, JPA Entity·Repository, 관계·Unique 제약 검증 완료
 - 4단계 인증·부모 API 구현으로 진행 완료
 
@@ -990,7 +990,7 @@ OAuth 로그인
 ### 그림일기 재생성 — 구현 완료
 
 - `POST /api/diaries/{diaryId}/regenerate` 추가
-- 초기 AI 생성에 사용한 전사문을 Redis에 300초 TTL로 임시 보관
+- 초기 AI 생성에 사용한 전사문을 Redis에 600초(10분) TTL로 임시 보관
 - Redis 원자 카운터로 재생성 요청을 일기별 최대 3회로 제한
 - `CALL_ROOM_DIARY_REGENERATION_MAX_ATTEMPTS`로 운영별 최대 횟수 설정 가능하며 기본값은 3회
 - 4회째 요청은 `DIARY_REGENERATION_LIMIT_EXCEEDED` 오류를 반환
@@ -1004,6 +1004,14 @@ OAuth 로그인
 - [x] 근거 없는 사실·감정·장소를 추가하거나 분량을 채우는 반복 문장을 생성하지 않도록 검증
 - [x] Redis 카운터와 API 회귀 테스트로 재생성 최대 3회 및 4회째 오류를 검증
 - [x] GMS 모델에 전달되는 프롬프트 버전을 `diary-ko-v2.3`으로 갱신
+
+### 그림일기 직접 수정 — 구현 완료
+
+- `PATCH /api/diaries/{diaryId}`로 보호자가 본문을 직접 수정
+- `COMPLETED`, `CONFIRMED` 상태의 본인 그림일기만 수정 가능
+- 목록·상세 응답은 그림일기 본문만 제공
+- 재생성 카운터의 2·3번째 성공 결과를 만료 오류로 잘못 매핑하던 버그 수정
+- 재생성 가능 시간 기본값을 5분에서 10분으로 변경
 
 ## 6. 5주 권장 일정
 

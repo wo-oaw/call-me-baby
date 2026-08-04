@@ -71,6 +71,10 @@ public class Diary {
         this.diaryStatus = DiaryStatus.COMPLETED;
     }
 
+    public void updateBody(String body) {
+        this.body = body;
+    }
+
     public void fail() {
         this.diaryStatus = DiaryStatus.FAILED;
     }

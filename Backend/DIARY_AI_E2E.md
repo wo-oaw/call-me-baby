@@ -59,7 +59,7 @@ $env:AI_INTERNAL_API_KEY = "32자 이상의 내부 전용 키"
 
 이미 사용한 `utteranceIndex`와 겹치면 중복 오류가 발생한다. 기존 발화 다음 번호를 `StartUtteranceIndex`로 지정한다. 기본 토픽은 `DINOSAURS`이며 다른 토픽을 확인할 때는 `TopicKey`, `ChildText`, `ParentText`, `ParentMemo`를 함께 변경한다.
 
-성공 결과에는 `diaryId`, `COMPLETED` 상태, Unicode 코드 포인트 수, 생성 API 지연, 일기 본문이 표시된다. 스크립트는 응답에 `title`이 있거나 `body`가 비어 있거나 500자를 초과하면 실패한다.
+성공 결과에는 `diaryId`, `COMPLETED` 상태, Unicode 코드 포인트 수, 생성 API 지연, 일기 본문이 표시된다. 스크립트는 `body`가 비어 있거나 500자를 초과하면 실패한다.
 
 ## 1. 확정 STT 입력
 
@@ -109,7 +109,7 @@ Content-Type: application/json
 
 일기 상세 조회에서 다음을 확인한다.
 
-- 응답에 `title`이 없음
+- 응답에 `body`만 포함되고 내용이 비어 있지 않음
 - `body`가 비어 있지 않고 Unicode 코드 포인트 기준 500자 이하
 - CHILD/PARENT STT와 부모 메모의 사실 범위를 벗어나지 않음
 - `CONTINUE` 토픽이 반영되고 `SKIP` 토픽이 강제로 포함되지 않음
