@@ -63,10 +63,15 @@ export function ChildCard({ child }: ChildCardProps) {
               {hiddenTags.length > 0 && (
                 <span
                   className="child-card-tags-more"
-                  title={hiddenTags.join(", ")}
+                  tabIndex={0}
                   aria-label={`추가 아이의 특징 ${hiddenTags.join(", ")}`}
                 >
                   +{hiddenTags.length}
+                  <span className="child-card-hidden-tags" role="tooltip">
+                    {hiddenTags.map((tag) => (
+                      <span className="child-card-hidden-tag" key={tag}>{tag}</span>
+                    ))}
+                  </span>
                 </span>
               )}
             </div>
