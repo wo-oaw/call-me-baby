@@ -1086,6 +1086,7 @@
 .diary-detail-writing {
   min-width: 0;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   align-content: start;
   place-items: stretch;
   position: relative;
@@ -1262,11 +1263,11 @@
 }
 
 .diary-memo-paper {
-  width: 505px;
+  width: 430px;
   max-width: calc(100vw - 64px);
   height: 430px;
   align-self: center;
-  justify-self: center;
+  justify-self: end;
   position: relative;
   overflow: hidden;
   color: #403a34;
@@ -1641,8 +1642,20 @@
   }
 
   .diary-memo-paper {
-    width: 493px;
+    width: 420px;
     height: 420px;
+  }
+}
+
+@media (min-width: 1280px) and (max-width: 1480px) {
+  .diary-detail-book-new {
+    grid-template-columns: 1fr;
+    gap: 56px;
+    padding-top: 70px;
+  }
+
+  .diary-memo-paper {
+    justify-self: center;
   }
 }
 
@@ -1676,7 +1689,7 @@
   }
 
   .diary-memo-paper {
-    width: 516px;
+    width: 440px;
     height: 440px;
   }
 }
@@ -1741,7 +1754,7 @@
   }
 
   .diary-memo-paper {
-    width: min(100%, 516px);
+    width: min(100%, 440px);
     max-width: 560px;
     justify-self: center;
   }
@@ -1868,6 +1881,7 @@
   }
 
   .diary-memo-paper {
+    width: min(100%, 350px);
     height: 350px;
     min-height: 0;
   }
