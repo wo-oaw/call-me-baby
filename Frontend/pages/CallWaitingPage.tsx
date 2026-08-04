@@ -30,11 +30,15 @@ export function CallWaitingPage() {
       };
     }
 
-    return readParentCallSession();
+    return null;
   });
 
   useEffect(() => {
-    if (!callData) navigate(ROUTES.call, { replace: true });
+    if (callData) return;
+    navigate(
+      readParentCallSession() ? ROUTES.callConnecting : ROUTES.call,
+      { replace: true },
+    );
   }, [callData, navigate]);
 
   if (!callData) {
