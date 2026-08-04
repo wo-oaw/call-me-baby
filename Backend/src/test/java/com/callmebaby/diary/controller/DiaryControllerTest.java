@@ -9,6 +9,7 @@ import com.callmebaby.callroom.service.DrawingStorageService;
 import com.callmebaby.child.entity.Child;
 import com.callmebaby.child.repository.ChildRepository;
 import com.callmebaby.diary.entity.Diary;
+import com.callmebaby.diary.entity.DiaryFailureCode;
 import com.callmebaby.diary.repository.DiaryRepository;
 import com.callmebaby.diary.service.DiaryRegenerationSourceStore;
 import com.callmebaby.parent.entity.Parent;
@@ -304,6 +305,29 @@ class DiaryControllerTest {
                 .andExpect(jsonPath("$.data.diaryId").value(diary.getId()))
                 .andExpect(jsonPath("$.data.diaryStatus").value("PENDING"))
                 .andExpect(jsonPath("$.data.requestedAt").isNotEmpty());
+    }
+
+    @Test
+    void getDiaryExposesGenerationFailureCode() throws Exception {
+        Parent parent = parentRepository.save(Parent.create("Diary Failure Parent"));
+        Child child = childRepository.save(Child.create(
+                parent,
+                "Child",
+                LocalDate.of(2020, 1, 1),
+                null,
+                null
+        ));
+        Diary diary = saveFailedDiary(
+                child,
+                LocalDate.of(2026, 8, 5),
+                DiaryFailureCode.INSUFFICIENT_CHILD_SPEECH
+        );
+
+        mockMvc.perform(get("/api/diaries/{diaryId}", diary.getId())
+                        .with(jwt().jwt(token -> token.subject(parent.getId().toString()))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.diaryStatus").value("FAILED"))
+                .andExpect(jsonPath("$.data.failureCode").value("INSUFFICIENT_CHILD_SPEECH"));
     }
 
     @Test
@@ -942,10 +966,18 @@ class DiaryControllerTest {
     }
 
     private Diary saveFailedDiary(Child child, LocalDate diaryDate) {
+        return saveFailedDiary(child, diaryDate, null);
+    }
+
+    private Diary saveFailedDiary(
+            Child child,
+            LocalDate diaryDate,
+            DiaryFailureCode failureCode
+    ) {
         CallRoom callRoom = callRoomRepository.save(CallRoom.create(child));
         Diary diary = Diary.create(callRoom, diaryDate);
         diary.startProcessing();
-        diary.fail();
+        diary.fail(failureCode);
         return diaryRepository.save(diary);
     }
 }
