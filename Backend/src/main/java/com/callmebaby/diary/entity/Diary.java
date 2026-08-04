@@ -69,12 +69,12 @@ public class Diary {
     }
 
     public void complete(String body) {
-        this.body = body;
+        this.body = requireMaxLength(body, BODY_MAX_LENGTH, "Diary body");
         this.diaryStatus = DiaryStatus.COMPLETED;
     }
 
     public void updateBody(String body) {
-        this.body = body;
+        this.body = requireMaxLength(body, BODY_MAX_LENGTH, "Diary body");
     }
 
     public void fail() {
@@ -94,7 +94,7 @@ public class Diary {
     }
 
     public void saveMemo(String memoContent) {
-        this.memoContent = memoContent;
+        this.memoContent = requireMaxLength(memoContent, MEMO_CONTENT_MAX_LENGTH, "Diary memo content");
     }
 
     public void deleteMemo() {
@@ -103,6 +103,13 @@ public class Diary {
 
     public boolean hasMemo() {
         return memoContent != null && !memoContent.isBlank();
+    }
+
+    private static String requireMaxLength(String value, int maxLength, String fieldName) {
+        if (value != null && value.length() > maxLength) {
+            throw new IllegalArgumentException(fieldName + " must be at most " + maxLength + " characters");
+        }
+        return value;
     }
 
 }
