@@ -1263,7 +1263,7 @@
 
 .diary-memo-paper {
   width: 100%;
-  height: min(100%, 380px);
+  height: 430px;
   align-self: center;
   position: relative;
   overflow: hidden;
@@ -1397,11 +1397,12 @@
   left: 15%;
 }
 
-.diary-memo-writing textarea {
+.diary-memo-writing textarea,
+.diary-memo-content {
   position: absolute;
-  top: calc(32.4% - 20px);
+  top: calc(29% - 10px);
   right: 15%;
-  bottom: 24%;
+  bottom: 22%;
   left: 15%;
   width: 70%;
   margin: 0;
@@ -1411,15 +1412,56 @@
   outline: 2px solid transparent;
   background: transparent;
   color: #403a34;
-  caret-color: #9b805f;
-  overflow: auto;
-  resize: none;
+  overflow-y: auto;
+  scrollbar-color: #bea172 rgba(235, 218, 177, .3);
+  scrollbar-width: thin;
   font-family: var(--cmb-font-family);
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 700;
-  line-height: 27px;
+  line-height: 24px;
   word-break: keep-all;
+  white-space: pre-wrap;
   transition: background-color 120ms ease, box-shadow 120ms ease;
+}
+
+.diary-memo-writing textarea {
+  caret-color: #9b805f;
+  resize: none;
+}
+
+.diary-memo-content.is-empty {
+  color: #a38d78;
+}
+
+.diary-memo-writing textarea::-webkit-scrollbar,
+.diary-memo-content::-webkit-scrollbar {
+  width: 8px;
+}
+
+.diary-memo-writing textarea::-webkit-scrollbar-track,
+.diary-memo-content::-webkit-scrollbar-track {
+  border-radius: 999px;
+  background: rgba(235, 218, 177, .3);
+}
+
+.diary-memo-writing textarea::-webkit-scrollbar-thumb,
+.diary-memo-content::-webkit-scrollbar-thumb {
+  min-height: 34px;
+  border: 2px solid transparent;
+  border-radius: 999px;
+  background: #bea172;
+  background-clip: padding-box;
+}
+
+.diary-memo-writing textarea::-webkit-scrollbar-thumb:hover,
+.diary-memo-content::-webkit-scrollbar-thumb:hover {
+  background: #a88759;
+  background-clip: padding-box;
+}
+
+.diary-memo-writing textarea::-webkit-scrollbar-button,
+.diary-memo-content::-webkit-scrollbar-button {
+  display: none;
 }
 
 .diary-memo-writing textarea::placeholder {
@@ -1427,7 +1469,7 @@
   opacity: 1;
 }
 
-.diary-memo-writing textarea:hover {
+.diary-memo-writing.is-editing textarea:hover {
   background: rgba(255, 255, 255, .38);
 }
 
@@ -1435,6 +1477,11 @@
   outline-color: rgba(155, 128, 95, .42);
   background: rgba(255, 255, 255, .58);
   box-shadow: 0 4px 14px rgba(106, 80, 52, .08);
+}
+
+.diary-memo-content:focus-visible {
+  outline-color: rgba(155, 128, 95, .42);
+  background: rgba(255, 255, 255, .28);
 }
 
 .diary-memo-controls {
@@ -1447,26 +1494,41 @@
   left: 15%;
 }
 
-.diary-memo-count {
-  color: #80664a;
-  font-size: 10px;
-  font-weight: 800;
-  line-height: 1;
-  font-variant-numeric: tabular-nums;
-}
-
 .diary-memo-save {
-  min-width: 84px;
-  min-height: 34px;
-  padding: 0 14px;
+  min-width: 76px;
+  min-height: 30px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 0 11px;
   border-radius: 999px;
   background: #9b805f;
   color: #fff;
-  font-size: 11px;
+  font-size: 10px;
   font-weight: 900;
   box-shadow: 0 5px 12px rgba(106, 80, 52, .15);
   touch-action: manipulation;
   transition: background-color 120ms ease, box-shadow 120ms ease, transform 120ms ease;
+}
+
+.diary-memo-save svg {
+  width: 12px;
+  height: 12px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.8;
+}
+
+.diary-memo-save.is-editing {
+  background: #6f8b62;
+  box-shadow: 0 5px 12px rgba(83, 112, 72, .2);
+}
+
+.diary-memo-save.is-editing:hover:not(:disabled) {
+  background: #5d7952;
 }
 
 .diary-memo-save:hover:not(:disabled) {
@@ -1568,7 +1630,7 @@
   }
 
   .diary-memo-paper {
-    height: min(100%, 370px);
+    height: 420px;
   }
 }
 
@@ -1602,7 +1664,7 @@
   }
 
   .diary-memo-paper {
-    height: 390px;
+    height: 440px;
   }
 }
 
@@ -1793,7 +1855,7 @@
   }
 
   .diary-memo-paper {
-    height: 300px;
+    height: 350px;
     min-height: 0;
   }
 
@@ -1809,11 +1871,12 @@
     font-size: 13px;
   }
 
-  .diary-memo-writing textarea {
-    top: calc(32.4% - 15px);
-    bottom: 32%;
-    font-size: 11px;
-    line-height: 20px;
+  .diary-memo-writing textarea,
+  .diary-memo-content {
+    top: calc(29% - 8px);
+    bottom: 25%;
+    font-size: 10px;
+    line-height: 19px;
   }
 
   .diary-book-rings {
