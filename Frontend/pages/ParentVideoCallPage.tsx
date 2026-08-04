@@ -73,6 +73,13 @@ import type { ConversationSuggestion } from "../api/conversationSuggestions";
 
 type CallMode = "call" | "drawing" | "stickers";
 type ConnectionQuality = "excellent" | "good" | "poor";
+type ConnectionStatus =
+  | ConnectionQuality
+  | "connecting"
+  | "disconnected"
+  | "reconnecting"
+  | "remote-disconnected"
+  | "restored";
 type CallModeVersion = {
   revision: number;
   source: CallRole;
@@ -137,16 +144,24 @@ type ControlButtonProps = {
   visibleLabel?: string;
 };
 
-const CONNECTION_LABELS: Record<ConnectionQuality, string> = {
-  excellent: "쾌적",
-  good: "양호",
-  poor: "불량",
-};
-
-const CONNECTION_ICONS: Record<ConnectionQuality, string> = {
-  excellent: connectionExcellentIcon,
-  good: connectionGoodIcon,
-  poor: connectionPoorIcon,
+const CONNECTION_STATUS_DETAILS: Record<
+  ConnectionStatus,
+  { icon: string; label: string }
+> = {
+  excellent: { icon: connectionExcellentIcon, label: "쾌적" },
+  good: { icon: connectionGoodIcon, label: "양호" },
+  poor: { icon: connectionPoorIcon, label: "불량" },
+  connecting: { icon: connectionGoodIcon, label: "연결 중이에요…" },
+  disconnected: { icon: connectionPoorIcon, label: "연결이 끊어졌어요" },
+  reconnecting: {
+    icon: connectionGoodIcon,
+    label: "다시 연결하는 중이에요…",
+  },
+  "remote-disconnected": {
+    icon: connectionPoorIcon,
+    label: "상대방의 연결이 끊어졌어요",
+  },
+  restored: { icon: connectionExcellentIcon, label: "연결이 복구됐어요" },
 };
 
 function normalizeConnectionQuality(
@@ -211,21 +226,19 @@ function CallControlButton({
   );
 }
 
-function ConnectionIndicator({ quality }: { quality: ConnectionQuality }) {
-  const label = CONNECTION_LABELS[quality];
+function ConnectionIndicator({ status }: { status: ConnectionStatus }) {
+  const { icon, label } = CONNECTION_STATUS_DETAILS[status];
 
   return (
     <div
-      aria-label={`연결 상태 ${label}`}
-      className={`parent-call-connection-indicator is-${quality}`}
-      data-connection-quality={quality}
+      aria-atomic="true"
+      aria-live="polite"
+      className={`parent-call-connection-indicator is-${status}`}
+      data-connection-status={status}
       role="status"
-      tabIndex={0}
     >
-      <img alt="" aria-hidden="true" src={CONNECTION_ICONS[quality]} />
-      <span aria-hidden="true" className="parent-call-connection-tooltip">
-        {label}
-      </span>
+      <img alt="" aria-hidden="true" src={icon} />
+      <span className="parent-call-connection-label">{label}</span>
     </div>
   );
 }
@@ -311,6 +324,7 @@ export function ParentVideoCallExperience({
     participant: localParticipant,
   });
   const [roomConnectionState, setRoomConnectionState] = useState(room.state);
+  const [connectionRecovered, setConnectionRecovered] = useState(false);
   const activeChildName = childName.trim() || "아이";
   const isParentViewer = viewerRole === "PARENT";
   const remoteName = isParentViewer ? activeChildName : parentName.trim() || "부모님";
@@ -344,6 +358,8 @@ export function ParentVideoCallExperience({
     source: "PARENT",
   });
   const callFinishStartedRef = useRef(false);
+  const hadStableConnectionRef = useRef(false);
+  const interruptionObservedRef = useRef(false);
   const stickersRef = useRef<PlacedSticker[]>([]);
   const drawingBoardRef = useRef<DrawingBoardHandle>(null);
   const callLayoutRef = useRef<HTMLElement | null>(null);
@@ -367,6 +383,30 @@ export function ParentVideoCallExperience({
     quality,
     remoteParticipants.map((participant) => participant.connectionQuality),
   );
+  const localConnectionLost = quality === LiveKitConnectionQuality.Lost;
+  const remoteConnectionLost =
+    remoteParticipants.length === 0 ||
+    remoteParticipants.some(
+      (participant) =>
+        participant.connectionQuality === LiveKitConnectionQuality.Lost,
+    );
+  const connectionAvailable =
+    roomConnectionState === ConnectionState.Connected &&
+    !localConnectionLost &&
+    !remoteConnectionLost;
+  const connectionStatus: ConnectionStatus = connectionRecovered
+    ? "restored"
+    : roomConnectionState === ConnectionState.Connecting
+      ? "connecting"
+      : roomConnectionState === ConnectionState.Reconnecting ||
+          roomConnectionState === ConnectionState.SignalReconnecting
+        ? "reconnecting"
+        : roomConnectionState === ConnectionState.Disconnected ||
+            localConnectionLost
+          ? "disconnected"
+          : remoteConnectionLost
+            ? "remote-disconnected"
+            : connectionQuality;
 
   useEffect(() => {
     const handleConnectionStateChanged = (state: ConnectionState) => {
@@ -379,6 +419,30 @@ export function ParentVideoCallExperience({
       room.off(RoomEvent.ConnectionStateChanged, handleConnectionStateChanged);
     };
   }, [room]);
+
+  useEffect(() => {
+    if (!connectionAvailable) {
+      setConnectionRecovered(false);
+      if (hadStableConnectionRef.current) {
+        interruptionObservedRef.current = true;
+      }
+      return;
+    }
+
+    if (
+      hadStableConnectionRef.current &&
+      interruptionObservedRef.current
+    ) {
+      interruptionObservedRef.current = false;
+      setConnectionRecovered(true);
+      const restoredMessageTimer = window.setTimeout(() => {
+        setConnectionRecovered(false);
+      }, 3000);
+      return () => window.clearTimeout(restoredMessageTimer);
+    }
+
+    hadStableConnectionRef.current = true;
+  }, [connectionAvailable]);
 
   useEffect(() => {
     setSharedChildProfileImage(childProfileImage);
@@ -972,7 +1036,7 @@ export function ParentVideoCallExperience({
         role="group"
       >
         <div className="parent-call-session-meta">
-          <ConnectionIndicator quality={connectionQuality} />
+          <ConnectionIndicator status={connectionStatus} />
           <time className="parent-call-duration" dateTime={`PT${duration}S`}>
             {formatDuration(duration)}
           </time>
