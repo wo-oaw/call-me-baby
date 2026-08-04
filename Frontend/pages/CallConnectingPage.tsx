@@ -50,6 +50,11 @@ export function CallConnectingPage() {
       !storedCallData ||
       isCallRoomSessionExpired(storedCallData.session)
     ) {
+      console.error("[Call] 저장된 통화 세션을 사용할 수 없습니다.", {
+        callRoomId: storedCallData?.session.callRoomId,
+        expiresAt: storedCallData?.session.expiresAt,
+        reason: storedCallData ? "EXPIRED" : "MISSING",
+      });
       discardParentCallSession(storedCallData?.session.callRoomId);
       return null;
     }
