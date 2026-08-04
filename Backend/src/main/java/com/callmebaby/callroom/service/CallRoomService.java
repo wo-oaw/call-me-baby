@@ -538,6 +538,27 @@ public class CallRoomService {
     }
 
     /**
+     * Starts the same reconnect grace period used by LiveKit webhooks after
+     * an external participant lookup confirmed that the room is empty.
+     */
+    @Transactional
+    public void scheduleOrphanedActiveRoomTermination(Integer callRoomId) {
+        CallRoom callRoom = findCallRoomForWebhook(callRoomId);
+        if (callRoom == null || callRoom.getRoomStatus() != RoomStatus.ACTIVE) {
+            return;
+        }
+        if (redisService.hasPendingReconnectionTermination(callRoomId)) {
+            return;
+        }
+
+        // Webhook delivery can be lost, so the local participant set may be
+        // stale. LiveKit was checked immediately before this method was
+        // called; clear the stale snapshot and let a fresh join cancel grace.
+        redisService.clearParticipants(callRoomId);
+        scheduleReconnectionTermination(callRoom);
+    }
+
+    /**
      * Finalizes a room after the LiveKit disconnect grace period has expired.
      * The database row is locked before checking Redis so a reconnect webhook that
      * wins the row lock can cancel the pending termination safely.

@@ -689,6 +689,22 @@ class CallRoomServiceTest {
     }
 
     @Test
+    void schedulesGraceForAnOrphanedActiveRoomAndClearsStaleParticipants() {
+        Parent parent = saveParent(1, "Parent");
+        Child child = saveChild(3, parent, "Child");
+        CallRoom callRoom = saveCallRoom(15, child);
+        callRoom.activate(NOW);
+        when(callRoomRepository.findByIdForUpdate(15)).thenReturn(Optional.of(callRoom));
+        when(redisService.hasPendingReconnectionTermination(15)).thenReturn(false);
+
+        service.scheduleOrphanedActiveRoomTermination(15);
+
+        verify(redisService).clearParticipants(15);
+        verify(redisService).scheduleReconnectionTermination(15, NOW.plusSeconds(45));
+        assertThat(callRoom.getRoomStatus()).isEqualTo(RoomStatus.ACTIVE);
+    }
+
+    @Test
     void finishesRoomAfterReconnectionGraceExpires() {
         Parent parent = saveParent(1, "Parent");
         Child child = saveChild(3, parent, "Child");
