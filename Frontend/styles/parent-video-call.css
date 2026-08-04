@@ -3690,7 +3690,7 @@
   height: 100%;
   position: relative;
   display: block;
-  pointer-events: none;
+  pointer-events: auto;
 }
 
 .call-placed-sticker.has-effect > .call-effect-sticker-image {
