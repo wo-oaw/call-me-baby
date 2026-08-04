@@ -10,7 +10,8 @@
     "preview": "vite preview",
     "test:connection-status": "esbuild ./components/video-call/connectionStatus.ts --bundle --platform=node --format=esm --external:livekit-client --outfile=node_modules/.tmp/connectionStatus.mjs && node --test tests/connectionStatus.test.mjs",
     "test:parent-call-recovery": "esbuild ./api/callRooms.ts ./components/video-call/parentCallRecovery.ts --bundle --platform=node --format=esm --outdir=node_modules/.tmp --define:import.meta.env={} && node --test tests/parentCallRecovery.test.mjs",
-    "test": "npm run test:connection-status && npm run test:parent-call-recovery"
+    "test:guest-call-recovery": "esbuild ./api/callRooms.ts ./components/video-call/guestCallRecovery.ts --bundle --platform=node --format=esm --outdir=node_modules/.tmp --define:import.meta.env={} && node --test tests/guestCallRecovery.test.mjs",
+    "test": "npm run test:connection-status && npm run test:parent-call-recovery && npm run test:guest-call-recovery"
   },
   "dependencies": {
     "@livekit/components-react": "^2.9.23",
