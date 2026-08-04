@@ -13,7 +13,13 @@
     "test:parent-call-recovery": "esbuild ./api/callRooms.ts ./components/video-call/parentCallRecovery.ts --bundle --platform=node --format=esm --outdir=node_modules/.tmp --define:import.meta.env={} && node --test tests/parentCallRecovery.test.mjs",
     "test:guest-call-recovery": "esbuild ./api/callRooms.ts ./components/video-call/guestCallRecovery.ts --bundle --platform=node --format=esm --outdir=node_modules/.tmp --define:import.meta.env={} && node --test tests/guestCallRecovery.test.mjs",
     "test:canvas-snapshot": "esbuild ./components/video-call/canvasSnapshot.ts --bundle --platform=node --format=esm --outfile=node_modules/.tmp/canvasSnapshot.mjs && node --test tests/canvasSnapshot.test.mjs",
-    "test": "npm run test:connection-status && npm run test:call-connection-state && npm run test:parent-call-recovery && npm run test:guest-call-recovery && npm run test:canvas-snapshot"
+    "test": "npm run test:connection-status && npm run test:call-connection-state && npm run test:parent-call-recovery && npm run test:guest-call-recovery && npm run test:canvas-snapshot",
+    "test:e2e": "npm run test:e2e:mock",
+    "test:e2e:mock": "playwright test --config=playwright.config.ts",
+    "test:e2e:headed": "playwright test --config=playwright.config.ts --headed",
+    "test:e2e:ui": "playwright test --config=playwright.config.ts --ui",
+    "test:e2e:call-reconnect": "playwright test --config=playwright.config.ts e2e/mock/call-reconnect.spec.ts",
+    "test:e2e:integration": "playwright test --config=playwright.integration.config.ts"
   },
   "dependencies": {
     "@livekit/components-react": "^2.9.23",
@@ -24,6 +30,8 @@
     "react-router-dom": "^6.28.0"
   },
   "devDependencies": {
+    "@playwright/test": "^1.62.1",
+    "@types/node": "^22.20.1",
     "@types/react": "^18.3.12",
     "@types/react-dom": "^18.3.1",
     "@vitejs/plugin-react": "^4.3.4",
