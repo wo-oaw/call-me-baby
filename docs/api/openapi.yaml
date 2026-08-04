@@ -813,7 +813,13 @@ paths:
       tags: [Internal]
       operationId: receiveLiveKitWebhook
       summary: LiveKit Webhook 수신
-      description: LiveKit 서버가 서명한 이벤트를 검증하고 call-room-{callRoomId}의 참가자·통화 상태를 동기화합니다. 지원 이벤트는 participant_joined, participant_left, room_finished입니다.
+      description: |
+        LiveKit 서버가 서명한 이벤트를 검증하고 call-room-{callRoomId}의 참가자·통화 상태를 동기화합니다.
+        지원 이벤트는 participant_joined, participant_left, room_finished입니다.
+        participant_left 또는 room_finished 뒤에는 재접속 유예가 시작되며,
+        유예 안에 participant_joined가 오면 종료를 취소합니다. 유예가 만료된 경우에만
+        WAITING/ACTIVE 방을 ENDED로 확정합니다. Webhook은 일반 Bearer/CSRF 인증을 사용하지 않고
+        LiveKit Authorization 서명을 검증합니다.
       security: []
       parameters:
         - name: Authorization
