@@ -343,6 +343,15 @@ export function DiaryDetailPage() {
     }
   };
 
+  const startEditingMemo = () => {
+    if (!diary || isSavingMemo) return;
+
+    setMemoDraft(diary.memoContent ?? "");
+    setMemoSaveError(null);
+    setMemoSaveMessage(null);
+    setIsEditingMemo(true);
+  };
+
   const updateMemo = async () => {
     if (!isValidDiaryId || !diary || isSavingMemo) return;
 
@@ -644,12 +653,8 @@ export function DiaryDetailPage() {
                   width={541}
                   height={461}
                 />
-                <form
+                <div
                   className={`diary-memo-writing ${isEditingMemo ? "is-editing" : ""}`}
-                  onSubmit={(event) => {
-                    event.preventDefault();
-                    void updateMemo();
-                  }}
                 >
                   <p className="diary-page-label">
                     부모님이 남긴 메모
@@ -686,19 +691,16 @@ export function DiaryDetailPage() {
                   )}
                   <div className="diary-memo-controls">
                     <button
-                      type={isEditingMemo ? "submit" : "button"}
+                      type="button"
                       className={`diary-memo-save ${isEditingMemo ? "is-editing" : ""}`}
                       disabled={isSavingMemo || (isEditingMemo && isMemoOverLimit)}
-                      onClick={
-                        isEditingMemo
-                          ? undefined
-                          : () => {
-                              setMemoDraft(savedMemo);
-                              setMemoSaveError(null);
-                              setMemoSaveMessage(null);
-                              setIsEditingMemo(true);
-                            }
-                      }
+                      onClick={() => {
+                        if (isEditingMemo) {
+                          void updateMemo();
+                          return;
+                        }
+                        startEditingMemo();
+                      }}
                     >
                       <svg viewBox="0 0 20 20" aria-hidden="true">
                         {isEditingMemo ? (
@@ -724,7 +726,7 @@ export function DiaryDetailPage() {
                         : memoSaveError ?? memoSaveMessage}
                     </p>
                   </div>
-                </form>
+                </div>
               </div>
             ) : (
               <div className="diary-story-content">

@@ -1351,8 +1351,8 @@
   color: #744d45;
   font-size: 15px;
   font-weight: 900;
-  box-shadow: 7px 7px 14px rgba(135, 79, 55, .12);
-  transition: background-color .2s ease, box-shadow .2s ease, transform .2s ease;
+  box-shadow: none;
+  transition: background-color .2s ease, transform .2s ease;
 }
 
 .diary-memo-index span {
@@ -1373,7 +1373,7 @@
     #fff8ed 0 13px,
     #dda36e 13px 100%
   );
-  box-shadow: 9px 9px 18px rgba(135, 79, 55, .18);
+  box-shadow: none;
   transform: translateX(5px);
 }
 
@@ -1473,6 +1473,11 @@
 
 .diary-memo-writing.is-editing textarea:hover {
   background: rgba(255, 255, 255, .38);
+}
+
+.diary-memo-writing.is-editing textarea {
+  outline-color: rgba(155, 128, 95, .32);
+  background: rgba(255, 255, 255, .48);
 }
 
 .diary-memo-writing textarea:focus-visible {
