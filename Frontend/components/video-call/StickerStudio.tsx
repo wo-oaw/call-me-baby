@@ -494,6 +494,7 @@ export function StickerStudio({
     ];
     stickersRef.current = next;
     onChange(next);
+    setSelectedOption(null);
     setSelectedSticker(null);
     previousAnimalFilters.forEach((current) => {
       pendingStickerBroadcastsRef.current.delete(current.id);
