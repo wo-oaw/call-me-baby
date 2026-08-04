@@ -13,6 +13,7 @@ import { ParentVideoCallExperience } from "./ParentVideoCallPage";
 
 type ChildCallPageProps = {
   session: GuestCallSession;
+  childId?: number;
   childName: string;
   childProfileImage?: string | null;
   connect?: boolean;
@@ -33,6 +34,7 @@ type ChildCallPageProps = {
 
 export function ChildCallPage({
   session,
+  childId,
   childName,
   childProfileImage = null,
   connect = true,
@@ -81,6 +83,8 @@ export function ChildCallPage({
         role="CHILD"
       >
         <ChildCallExperience
+          callRoomId={session.callRoomId}
+          childId={childId}
           childName={childName}
           childProfileImage={childProfileImage}
           onBeforeEnd={onBeforeEnd}
@@ -106,6 +110,8 @@ export function ChildCallPage({
 }
 
 function ChildCallExperience({
+  callRoomId,
+  childId,
   childName,
   childProfileImage,
   parentName,
@@ -127,6 +133,7 @@ function ChildCallExperience({
   | "onReconnecting"
   | "onRetry"
 > & {
+  callRoomId: number;
   onError: (error: Error) => void;
 }) {
   const room = useRoomContext();
@@ -161,6 +168,8 @@ function ChildCallExperience({
 
   return (
     <ParentVideoCallExperience
+      callRoomId={callRoomId}
+      childId={childId}
       childName={childName}
       childProfileImage={childProfileImage}
       onBeforeEnd={onBeforeEnd}

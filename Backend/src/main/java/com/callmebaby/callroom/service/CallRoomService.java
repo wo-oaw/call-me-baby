@@ -449,6 +449,12 @@ public class CallRoomService {
                 .orElseGet(() -> Diary.create(callRoom, diaryDate(confirmedAt)));
         diary.updateDrawingObjectKey(request.objectKey());
         diaryRepository.save(diary);
+        try {
+            redisService.deleteCanvasSnapshot(callRoom.getId());
+        } catch (BusinessException ignored) {
+            // The snapshot TTL is the fallback cleanup. A transient Redis
+            // failure must not invalidate an already confirmed final drawing.
+        }
 
         return new DrawingResponse(
                 diary.getId(),

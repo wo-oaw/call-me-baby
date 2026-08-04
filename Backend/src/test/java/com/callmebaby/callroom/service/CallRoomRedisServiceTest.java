@@ -228,6 +228,15 @@ class CallRoomRedisServiceTest {
     }
 
     @Test
+    void deletesCanvasSnapshot() {
+        when(redisTemplate.delete("call:canvas:15")).thenReturn(true);
+
+        boolean deleted = service.deleteCanvasSnapshot(15);
+
+        assertThat(deleted).isTrue();
+    }
+
+    @Test
     void savesTemporaryCanvasSuggestionsAndSttPayloadsWithConfiguredTtls() {
         service.saveCanvasSnapshot(15, "{\"version\":1}");
         service.saveSuggestions(15, "[{\"id\":\"sug-1\"}]");

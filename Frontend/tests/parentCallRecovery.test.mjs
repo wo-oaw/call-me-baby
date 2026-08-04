@@ -3,9 +3,11 @@ import { afterEach, beforeEach, test } from "node:test";
 
 import {
   clearCallSessionStorage,
+  getCanvasSnapshot,
   PARENT_CALL_SESSION_STORAGE_KEY,
   readParentCallSession,
   reissueParentLiveKitToken,
+  saveCanvasSnapshot,
   saveParentCallSession,
 } from "../node_modules/.tmp/api/callRooms.js";
 import {
@@ -177,6 +179,73 @@ test("token recovery uses the existing Spring access-token refresh and retries",
     "Bearer spring-access-token",
     "Bearer refreshed-spring-access-token",
   ]);
+});
+
+test("canvas snapshot API sends the backend DTO through authenticated refresh flow", async () => {
+  let snapshotRequestCount = 0;
+  let refreshRequestCount = 0;
+  const authorizationHeaders = [];
+  let requestBody;
+
+  globalThis.fetch = async (url, init = {}) => {
+    const path = String(url);
+    if (path.endsWith("/api/auth/refresh")) {
+      refreshRequestCount += 1;
+      return successResponse({ accessToken: "snapshot-refreshed-token" });
+    }
+    if (path.endsWith("/api/call-rooms/390/canvas-snapshot")) {
+      snapshotRequestCount += 1;
+      authorizationHeaders.push(new Headers(init.headers).get("Authorization"));
+      if (snapshotRequestCount === 1) {
+        return new Response(
+          JSON.stringify({
+            success: false,
+            data: null,
+            error: { code: "UNAUTHORIZED", message: "expired" },
+          }),
+          { status: 401, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      requestBody = JSON.parse(String(init.body));
+      return successResponse({
+        callRoomId: 390,
+        version: 2,
+        savedAt: "2026-08-05T00:00:00Z",
+      });
+    }
+    throw new Error(`Unexpected request: ${path}`);
+  };
+
+  const result = await saveCanvasSnapshot(390, {
+    version: 2,
+    width: 1600,
+    height: 1200,
+    objects: [{ type: "raster", dataUrl: "data:image/png;base64,AAAA", hasDrawing: true }],
+  });
+
+  assert.equal(result.version, 2);
+  assert.equal(refreshRequestCount, 1);
+  assert.equal(snapshotRequestCount, 2);
+  assert.deepEqual(authorizationHeaders, [
+    "Bearer spring-access-token",
+    "Bearer snapshot-refreshed-token",
+  ]);
+  assert.deepEqual(Object.keys(requestBody).sort(), [
+    "height",
+    "objects",
+    "version",
+    "width",
+  ]);
+});
+
+test("canvas snapshot API accepts an empty backend snapshot", async () => {
+  globalThis.fetch = async (url, init = {}) => {
+    assert.match(String(url), /\/api\/call-rooms\/390\/canvas-snapshot$/);
+    assert.equal(init.method, undefined);
+    return successResponse(null);
+  };
+
+  assert.equal(await getCanvasSnapshot(390), null);
 });
 
 test("final Spring refresh failure is exposed as auth expiry", async () => {

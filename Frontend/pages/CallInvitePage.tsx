@@ -284,6 +284,7 @@ export function CallInvitePage() {
   if (session && invite) {
     return (
       <ChildCallPage
+        childId={invite.childId}
         childName={invite.childName ?? "아이"}
         childProfileImage={invite.childProfileImage ?? null}
         connect={connectEnabled}

@@ -93,6 +93,26 @@ export type DrawingSaveResult = {
   confirmedAt: string;
 };
 
+export type CanvasSnapshotObject = Record<string, unknown>;
+
+export type CanvasSnapshotRequest = {
+  version: number;
+  width: number;
+  height: number;
+  objects: CanvasSnapshotObject[];
+};
+
+export type CanvasSnapshot = CanvasSnapshotRequest & {
+  callRoomId: number;
+  savedAt: string;
+};
+
+export type CanvasSnapshotSaveResult = {
+  callRoomId: number;
+  version: number;
+  savedAt: string;
+};
+
 // 통화 후 관심사 분석 상태
 export type PostCallInterestAnalysisStatus =
   | "PENDING"
@@ -312,6 +332,88 @@ function parseDrawingSaveResult(value: unknown): DrawingSaveResult {
     diaryDate: value.diaryDate,
     drawingUrl: value.drawingUrl,
     confirmedAt: value.confirmedAt,
+  };
+}
+
+function parseCanvasSnapshotRequest(value: unknown): CanvasSnapshotRequest {
+  if (
+    !isRecord(value) ||
+    typeof value.version !== "number" ||
+    !Number.isInteger(value.version) ||
+    value.version <= 0 ||
+    typeof value.width !== "number" ||
+    !Number.isInteger(value.width) ||
+    value.width <= 0 ||
+    typeof value.height !== "number" ||
+    !Number.isInteger(value.height) ||
+    value.height <= 0 ||
+    !Array.isArray(value.objects) ||
+    !value.objects.every(isRecord)
+  ) {
+    throw new CallRoomApiError(
+      "캔버스 임시 저장 응답 형식을 확인하지 못했습니다.",
+      200,
+      "INVALID_CANVAS_SNAPSHOT_RESPONSE",
+    );
+  }
+
+  return {
+    version: value.version,
+    width: value.width,
+    height: value.height,
+    objects: value.objects,
+  };
+}
+
+function parseCanvasSnapshot(value: unknown): CanvasSnapshot {
+  const snapshot = parseCanvasSnapshotRequest(value);
+  if (
+    !isRecord(value) ||
+    typeof value.callRoomId !== "number" ||
+    !Number.isInteger(value.callRoomId) ||
+    value.callRoomId <= 0 ||
+    typeof value.savedAt !== "string" ||
+    !Number.isFinite(Date.parse(value.savedAt))
+  ) {
+    throw new CallRoomApiError(
+      "캔버스 임시 저장 응답 형식을 확인하지 못했습니다.",
+      200,
+      "INVALID_CANVAS_SNAPSHOT_RESPONSE",
+    );
+  }
+
+  return {
+    ...snapshot,
+    callRoomId: value.callRoomId,
+    savedAt: value.savedAt,
+  };
+}
+
+function parseCanvasSnapshotSaveResult(
+  value: unknown,
+): CanvasSnapshotSaveResult {
+  if (
+    !isRecord(value) ||
+    typeof value.callRoomId !== "number" ||
+    !Number.isInteger(value.callRoomId) ||
+    value.callRoomId <= 0 ||
+    typeof value.version !== "number" ||
+    !Number.isInteger(value.version) ||
+    value.version <= 0 ||
+    typeof value.savedAt !== "string" ||
+    !Number.isFinite(Date.parse(value.savedAt))
+  ) {
+    throw new CallRoomApiError(
+      "캔버스 임시 저장 결과를 확인하지 못했습니다.",
+      200,
+      "INVALID_CANVAS_SNAPSHOT_RESPONSE",
+    );
+  }
+
+  return {
+    callRoomId: value.callRoomId,
+    version: value.version,
+    savedAt: value.savedAt,
   };
 }
 
@@ -679,6 +781,56 @@ export async function saveDrawingToDiary(
       { requiresAuth: true },
     ),
   );
+}
+
+export async function getCanvasSnapshot(
+  callRoomId: number,
+): Promise<CanvasSnapshot | null> {
+  const data = await requestApiData(
+    `/api/call-rooms/${callRoomId}/canvas-snapshot`,
+    {},
+    { requiresAuth: true },
+  );
+  if (data === null) return null;
+
+  const snapshot = parseCanvasSnapshot(data);
+  if (snapshot.callRoomId !== callRoomId) {
+    throw new CallRoomApiError(
+      "다른 통화방의 캔버스 임시 저장 정보가 반환되었습니다.",
+      200,
+      "INVALID_CANVAS_SNAPSHOT_RESPONSE",
+    );
+  }
+  return snapshot;
+}
+
+export async function saveCanvasSnapshot(
+  callRoomId: number,
+  snapshot: CanvasSnapshotRequest,
+): Promise<CanvasSnapshotSaveResult> {
+  const result = parseCanvasSnapshotSaveResult(
+    await requestData(
+      `/api/call-rooms/${callRoomId}/canvas-snapshot`,
+      {
+        method: "PUT",
+        body: JSON.stringify({
+          version: snapshot.version,
+          width: snapshot.width,
+          height: snapshot.height,
+          objects: snapshot.objects,
+        }),
+      },
+      { requiresAuth: true },
+    ),
+  );
+  if (result.callRoomId !== callRoomId || result.version !== snapshot.version) {
+    throw new CallRoomApiError(
+      "캔버스 임시 저장 결과가 요청과 일치하지 않습니다.",
+      200,
+      "INVALID_CANVAS_SNAPSHOT_RESPONSE",
+    );
+  }
+  return result;
 }
 
 export async function verifyCallInvite(inviteToken: string) {
