@@ -5,6 +5,7 @@ from __future__ import annotations
 from fastapi.testclient import TestClient
 
 from AI.diary.api import create_app
+from AI.diary.models import MAX_BODY_CHARACTERS
 from AI.diary.service import DiaryGenerationService
 from AI.diary.tests.test_service import StubProvider
 
@@ -39,7 +40,7 @@ def test_api_returns_alias_contract(monkeypatch, request_payload: dict) -> None:
     data = response.json()["data"]
     assert data["requestId"] == "diary-test-001"
     assert "title" not in data
-    assert data["characterCount"] <= data["gridCapacity"] == 500
+    assert data["characterCount"] <= data["gridCapacity"] == MAX_BODY_CHARACTERS
     assert data["fallbackUsed"] is False
 
 

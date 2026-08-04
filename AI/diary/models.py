@@ -9,7 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field, computed_field, model_validat
 
 GRID_COLUMNS = 20
 GRID_ROWS = 16
-MAX_BODY_CHARACTERS = 500
+MAX_BODY_CHARACTERS = 378
 # 응답 계약의 기존 필드명과 호환하기 위해 유지한다. 실제 제한은 문자 수다.
 MAX_BODY_CELLS = MAX_BODY_CHARACTERS
 MAX_SOURCE_CHARACTERS = 24_000
