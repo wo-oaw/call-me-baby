@@ -738,6 +738,33 @@ class DiaryControllerTest {
     }
 
     @Test
+    void updateDiaryAllowsManualEntryAfterInsufficientSpeech() throws Exception {
+        Parent parent = parentRepository.save(Parent.create("Diary Manual Parent"));
+        Child child = childRepository.save(Child.create(
+                parent,
+                "Child",
+                LocalDate.of(2020, 1, 1),
+                null,
+                null
+        ));
+        Diary diary = saveFailedDiary(
+                child,
+                LocalDate.of(2026, 8, 5),
+                DiaryFailureCode.INSUFFICIENT_CHILD_SPEECH
+        );
+
+        mockMvc.perform(patch("/api/diaries/{diaryId}", diary.getId())
+                        .contentType(APPLICATION_JSON)
+                        .content("{\"body\":\"오늘은 사용자가 직접 일기를 작성했다.\"}")
+                        .with(jwt().jwt(token -> token.subject(parent.getId().toString())))
+                        .with(csrf()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.body").value("오늘은 사용자가 직접 일기를 작성했다."))
+                .andExpect(jsonPath("$.data.diaryStatus").value("COMPLETED"))
+                .andExpect(jsonPath("$.data.failureCode").value(nullValue()));
+    }
+
+    @Test
     void updateDiaryRejectsBodyLongerThanLimit() throws Exception {
         Parent parent = parentRepository.save(Parent.create("Diary Update Parent"));
         Child child = childRepository.save(Child.create(

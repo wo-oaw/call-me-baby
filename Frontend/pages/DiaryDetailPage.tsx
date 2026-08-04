@@ -331,7 +331,11 @@ export function DiaryDetailPage() {
     if (!diary || isSavingStory) return;
 
     setActivePage("diary");
-    setStoryDraft(diaryBody(diary.body).slice(0, MAX_DIARY_BODY_LENGTH));
+    setStoryDraft(
+      diary.failureCode === "INSUFFICIENT_CHILD_SPEECH"
+        ? ""
+        : diaryBody(diary.body).slice(0, MAX_DIARY_BODY_LENGTH),
+    );
     setStorySaveError(null);
     setStorySaveMessage(null);
     setIsEditingStory(true);
@@ -340,7 +344,11 @@ export function DiaryDetailPage() {
   const cancelEditingStory = () => {
     if (!diary || isSavingStory) return;
 
-    setStoryDraft(diaryBody(diary.body).slice(0, MAX_DIARY_BODY_LENGTH));
+    setStoryDraft(
+      diary.failureCode === "INSUFFICIENT_CHILD_SPEECH"
+        ? ""
+        : diaryBody(diary.body).slice(0, MAX_DIARY_BODY_LENGTH),
+    );
     setStorySaveError(null);
     setIsEditingStory(false);
   };
@@ -518,7 +526,9 @@ export function DiaryDetailPage() {
     remainingRegenerationAttempts > 0 &&
     !isRegenerationExpired;
   const canEditStory =
-    diary.diaryStatus === "COMPLETED" || diary.diaryStatus === "CONFIRMED";
+    diary.diaryStatus === "COMPLETED" ||
+    diary.diaryStatus === "CONFIRMED" ||
+    isInsufficientSpeech;
   const isStoryDirty = storyDraft.trim() !== story;
   const manuscriptPages = createManuscriptPages(story);
   const manuscriptCells = manuscriptPages[storyPageIndex] ?? manuscriptPages[0];
@@ -552,42 +562,40 @@ export function DiaryDetailPage() {
         <div className="diary-detail-actions">
           <div className="diary-detail-action-buttons">
             {!isInsufficientSpeech && (
-              <>
-                <button
-                  type="button"
-                  className="diary-detail-regenerate"
-                  disabled={
-                    !canRegenerateStory ||
-                    isEditingStory ||
-                    isSavingStory ||
-                    isRegenerating ||
-                    isDeleting ||
-                    isDownloading
-                  }
-                  onClick={() => {
-                    setRegenerateError(null);
-                    setStorySaveMessage(null);
-                    setIsRegenerateConfirmOpen(true);
-                  }}
-                >
-                  {isRegenerating ? "이야기 만드는 중..." : "이야기 다시 만들기"}
-                </button>
-                <button
-                  type="button"
-                  className="diary-detail-edit"
-                  disabled={
-                    !canEditStory ||
-                    isSavingStory ||
-                    isRegenerating ||
-                    isDeleting ||
-                    isDownloading
-                  }
-                  onClick={isEditingStory ? cancelEditingStory : startEditingStory}
-                >
-                  {isEditingStory ? "수정 취소" : "내용 수정"}
-                </button>
-              </>
+              <button
+                type="button"
+                className="diary-detail-regenerate"
+                disabled={
+                  !canRegenerateStory ||
+                  isEditingStory ||
+                  isSavingStory ||
+                  isRegenerating ||
+                  isDeleting ||
+                  isDownloading
+                }
+                onClick={() => {
+                  setRegenerateError(null);
+                  setStorySaveMessage(null);
+                  setIsRegenerateConfirmOpen(true);
+                }}
+              >
+                {isRegenerating ? "이야기 만드는 중..." : "이야기 다시 만들기"}
+              </button>
             )}
+            <button
+              type="button"
+              className="diary-detail-edit"
+              disabled={
+                !canEditStory ||
+                isSavingStory ||
+                isRegenerating ||
+                isDeleting ||
+                isDownloading
+              }
+              onClick={isEditingStory ? cancelEditingStory : startEditingStory}
+            >
+              {isEditingStory ? "수정 취소" : "내용 수정"}
+            </button>
             <button
               type="button"
               className="diary-detail-delete"
@@ -848,7 +856,6 @@ export function DiaryDetailPage() {
                 ) : isInsufficientSpeech ? (
                   <div className="diary-story-failure" role="status">
                     <p>{INSUFFICIENT_SPEECH_MESSAGE}</p>
-                    <Button to={ROUTES.diary}>목록으로</Button>
                   </div>
                 ) : (
                   <div className="diary-story-paper">
