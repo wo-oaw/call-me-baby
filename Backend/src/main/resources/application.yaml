@@ -78,6 +78,13 @@ app:
       read-timeout: ${AI_READ_TIMEOUT:10s}
     agent:
       internal-api-key: ${REALTIME_AGENT_INTERNAL_API_KEY:dev-realtime-agent-key}
+  conversation-signal-queue:
+    enabled: ${CONVERSATION_SIGNAL_QUEUE_ENABLED:false}
+    poll-delay: ${CONVERSATION_SIGNAL_QUEUE_POLL_DELAY:500ms}
+    retry-backoff: ${CONVERSATION_SIGNAL_QUEUE_RETRY_BACKOFF:1s}
+    batch-size: ${CONVERSATION_SIGNAL_QUEUE_BATCH_SIZE:20}
+    max-attempts: ${CONVERSATION_SIGNAL_QUEUE_MAX_ATTEMPTS:3}
+    dead-letter-max-length: ${CONVERSATION_SIGNAL_QUEUE_DEAD_LETTER_MAX_LENGTH:10000}
   interest-analysis:
     expiration-seconds: ${INTEREST_ANALYSIS_EXPIRATION_SECONDS:7200}
   stt-agent-manager:

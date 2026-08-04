@@ -17,6 +17,8 @@ public class CallRoomRedisKeyPolicy {
     public static final String PARTICIPANTS_PREFIX = "call:participants:";
     public static final String DIARY_REGENERATION_SOURCE_PREFIX = "diary:regeneration:source:";
     public static final String DIARY_REGENERATION_USED_PREFIX = "diary:regeneration:used:";
+    public static final String CONVERSATION_SIGNAL_STREAM = "conversation:signals";
+    public static final String CONVERSATION_SIGNAL_DEAD_STREAM = "conversation:signals:dead";
 
     private final CallRoomProperties properties;
 
@@ -58,6 +60,16 @@ public class CallRoomRedisKeyPolicy {
 
     public String diaryRegenerationUsedKey(Integer diaryId) {
         return DIARY_REGENERATION_USED_PREFIX + requirePositive("diaryId", diaryId);
+    }
+
+    /** 대화 제안 신호 스트림 키 */
+    public String conversationSignalStreamKey() {
+        return CONVERSATION_SIGNAL_STREAM;
+    }
+
+    /** 대화 제안 실패 스트림 키 */
+    public String conversationSignalDeadStreamKey() {
+        return CONVERSATION_SIGNAL_DEAD_STREAM;
     }
 
     public Duration childLockTtl() {

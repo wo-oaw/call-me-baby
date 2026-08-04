@@ -28,15 +28,12 @@ import tools.jackson.databind.ObjectMapper;
 public class ConversationSuggestionService {
     private static final Logger log = LoggerFactory.getLogger(ConversationSuggestionService.class);
     private static final String SUGGESTION_ID_PREFIX = "sug_";
-    private static final String QUESTION_SET_ID_PREFIX = "qset_";
     private static final int HASH_LENGTH = 24;
-    private static final int QUESTION_COUNT = 3;
     private static final int MAX_CAS_RETRIES = 100;
 
     private final CallRoomRepository callRoomRepository;
     private final CallRoomRedisService redisService;
     private final ObjectMapper objectMapper;
-    private final AiTopicClient aiTopicClient;
     private final ConversationSuggestionEventBroker eventBroker;
     private final Clock clock;
 
@@ -45,14 +42,12 @@ public class ConversationSuggestionService {
             CallRoomRepository callRoomRepository,
             CallRoomRedisService redisService,
             ObjectMapper objectMapper,
-            AiTopicClient aiTopicClient,
             ConversationSuggestionEventBroker eventBroker
     ) {
         this(
                 callRoomRepository,
                 redisService,
                 objectMapper,
-                aiTopicClient,
                 eventBroker,
                 Clock.systemUTC()
         );
@@ -62,14 +57,12 @@ public class ConversationSuggestionService {
             CallRoomRepository callRoomRepository,
             CallRoomRedisService redisService,
             ObjectMapper objectMapper,
-            AiTopicClient aiTopicClient,
             ConversationSuggestionEventBroker eventBroker,
             Clock clock
     ) {
         this.callRoomRepository = callRoomRepository;
         this.redisService = redisService;
         this.objectMapper = objectMapper;
-        this.aiTopicClient = aiTopicClient;
         this.eventBroker = eventBroker;
         this.clock = clock;
     }
@@ -135,15 +128,6 @@ public class ConversationSuggestionService {
             return target.toResponse();
         }
 
-        if (target.suggestionType() == SuggestionType.TOPIC_CONFIRMATION) {
-            aiTopicClient.markPromptExposed(callRoomId, new AiTopicClient.PromptExposedRequest(
-                    target.childId(),
-                    target.suggestionId(),
-                    target.topicKey(),
-                    target.sourceEventId()
-            ));
-        }
-
         return updateSuggestions(callRoomId, suggestions -> {
             for (int index = 0; index < suggestions.size(); index++) {
                 StoredSuggestion current = suggestions.get(index);
@@ -156,7 +140,22 @@ public class ConversationSuggestionService {
 
                 StoredSuggestion exposed = current.withExposedAt(clock.instant());
                 suggestions.set(index, exposed);
-                return new SuggestionMutation<>(suggestions, exposed.toResponse(), true);
+                ConversationSignalEvent signal = exposed.suggestionType() == SuggestionType.TOPIC_CONFIRMATION
+                        ? ConversationSignalEvent.exposure(
+                                callRoomId,
+                                exposed.childId(),
+                                exposed.suggestionId(),
+                                exposed.topicKey(),
+                                exposed.sourceEventId(),
+                                clock.instant()
+                        )
+                        : null;
+                return new SuggestionMutation<>(
+                        suggestions,
+                        exposed.toResponse(),
+                        true,
+                        signal
+                );
             }
             throw new BusinessException(ErrorCode.RESOURCE_NOT_FOUND);
         });
@@ -212,103 +211,47 @@ public class ConversationSuggestionService {
 
                 StoredSuggestion changed = current.withStatus(requestedStatus, clock.instant());
                 suggestions.set(index, changed);
+                ConversationSignalEvent signal = changed.suggestionType() == SuggestionType.TOPIC_CONFIRMATION
+                        ? ConversationSignalEvent.decision(
+                                callRoomId,
+                                changed.childId(),
+                                changed.suggestionId(),
+                                changed.topicKey(),
+                                changed.sourceEventId(),
+                                requestedStatus == SuggestionStatus.SELECTED
+                                        ? AiTopicClient.RealtimeDecision.CONTINUE
+                                        : AiTopicClient.RealtimeDecision.SKIP,
+                                clock.instant()
+                        )
+                        : null;
                 return new SuggestionMutation<>(
                         suggestions,
                         new StatusUpdate(changed, true),
-                        true
+                        true,
+                        signal
                 );
             }
             throw new BusinessException(ErrorCode.RESOURCE_NOT_FOUND);
         });
-        StoredSuggestion updated = statusUpdate.suggestion();
-
-        if (statusUpdate.changed() && updated.suggestionType() == SuggestionType.TOPIC_CONFIRMATION) {
-            AiTopicClient.RealtimeDecision decision = requestedStatus == SuggestionStatus.SELECTED
-                    ? AiTopicClient.RealtimeDecision.CONTINUE
-                    : AiTopicClient.RealtimeDecision.SKIP;
-            try {
-                aiTopicClient.recordDecision(callRoomId, new AiTopicClient.ParentDecisionRequest(
-                        updated.childId(),
-                        updated.suggestionId(),
-                        decisionId(updated.suggestionId()),
-                        decision
-                ));
-            } catch (RuntimeException exception) {
-                rollbackStatus(callRoomId, updated);
-                throw exception;
-            }
-        }
-
-        generateQuestionsIfNeeded(callRoomId, updated);
-        return updated.toResponse();
-    }
-
-    // AI 전달 실패 상태 복구
-    private void rollbackStatus(Integer callRoomId, StoredSuggestion expected) {
-        updateSuggestions(callRoomId, suggestions -> {
-            for (int index = 0; index < suggestions.size(); index++) {
-                StoredSuggestion current = suggestions.get(index);
-                if (!current.equals(expected)) {
-                    continue;
-                }
-                StoredSuggestion restored = current.withStatus(SuggestionStatus.AVAILABLE, clock.instant());
-                suggestions.set(index, restored);
-                return new SuggestionMutation<>(suggestions, null, true);
-            }
-            return new SuggestionMutation<>(suggestions, null, false);
-        });
-    }
-
-    // 선택 토픽 후속 질문 생성
-    private void generateQuestionsIfNeeded(
-            Integer callRoomId,
-            StoredSuggestion topicConfirmation
-    ) {
-        if (topicConfirmation.suggestionType() != SuggestionType.TOPIC_CONFIRMATION
-                || topicConfirmation.status() != SuggestionStatus.SELECTED) {
-            return;
-        }
-
-        String questionSetId = questionSetId(topicConfirmation.suggestionId());
-        try {
-            AiTopicClient.QuestionGenerationResult result = aiTopicClient.generateQuestions(
-                    callRoomId,
-                    new AiTopicClient.QuestionGenerationRequest(
-                            topicConfirmation.childId(),
-                            topicConfirmation.suggestionId(),
-                            questionSetId,
-                            QUESTION_COUNT
-                    )
-            );
-            if (!topicConfirmation.topicKey().equals(result.topicKey())) {
-                throw new BusinessException(ErrorCode.AI_SERVICE_UNAVAILABLE);
-            }
-            saveGeneratedQuestions(callRoomId, topicConfirmation, result);
-        } catch (BusinessException exception) {
-            if (exception.errorCode() != ErrorCode.AI_SERVICE_UNAVAILABLE) {
-                throw exception;
-            }
-            log.warn(
-                    "AI question generation failed. callRoomId={}, suggestionId={}",
-                    callRoomId,
-                    topicConfirmation.suggestionId()
-            );
-        }
+        return statusUpdate.suggestion().toResponse();
     }
 
     // 생성 질문 원자 저장
-    private void saveGeneratedQuestions(
-            Integer callRoomId,
-            StoredSuggestion topicConfirmation,
+    void saveGeneratedQuestions(
+            ConversationSignalEvent signal,
             AiTopicClient.QuestionGenerationResult result
     ) {
-        List<StoredSuggestion> created = updateSuggestions(callRoomId, currentSuggestions -> {
+        List<StoredSuggestion> created = updateSuggestions(signal.callRoomId(), currentSuggestions -> {
             Map<String, StoredSuggestion> suggestions = indexed(currentSuggestions);
             List<StoredSuggestion> newQuestions = new ArrayList<>();
             Instant createdAt = clock.instant();
 
             for (AiTopicClient.GeneratedQuestion question : result.questions()) {
-                String suggestionId = suggestionId(callRoomId, "QUESTION", question.questionId());
+                String suggestionId = suggestionId(
+                        signal.callRoomId(),
+                        "QUESTION",
+                        question.questionId()
+                );
                 if (suggestions.containsKey(suggestionId)) {
                     continue;
                 }
@@ -317,8 +260,8 @@ public class ConversationSuggestionService {
                         SuggestionType.QUESTION,
                         question.text().trim(),
                         result.topicKey(),
-                        topicConfirmation.childId(),
-                        topicConfirmation.sourceEventId(),
+                        signal.childId(),
+                        signal.sourceEventId(),
                         SuggestionStatus.AVAILABLE,
                         createdAt,
                         null,
@@ -340,7 +283,7 @@ public class ConversationSuggestionService {
                     !newQuestions.isEmpty()
             );
         });
-        created.forEach(question -> eventBroker.publish(callRoomId, question.toResponse()));
+        created.forEach(question -> eventBroker.publish(signal.callRoomId(), question.toResponse()));
     }
 
     private boolean isStorable(AiTopicClient.TopicCandidate topic) {
@@ -409,7 +352,15 @@ public class ConversationSuggestionService {
             }
 
             String updatedPayload = serialize(mutation.suggestions());
-            if (redisService.compareAndSetSuggestions(callRoomId, storedPayload, updatedPayload)) {
+            boolean saved = mutation.signal() == null
+                    ? redisService.compareAndSetSuggestions(callRoomId, storedPayload, updatedPayload)
+                    : redisService.compareAndSetSuggestionsAndEnqueue(
+                            callRoomId,
+                            storedPayload,
+                            updatedPayload,
+                            serializeSignal(mutation.signal())
+                    );
+            if (saved) {
                 return mutation.result();
             }
         }
@@ -441,6 +392,15 @@ public class ConversationSuggestionService {
         }
     }
 
+    /** 비동기 신호 직렬화 */
+    private String serializeSignal(ConversationSignalEvent signal) {
+        try {
+            return objectMapper.writeValueAsString(signal);
+        } catch (Exception exception) {
+            throw storageFailure();
+        }
+    }
+
     private BusinessException storageFailure() {
         return new BusinessException(
                 ErrorCode.INTERNAL_SERVER_ERROR,
@@ -458,15 +418,6 @@ public class ConversationSuggestionService {
         } catch (NoSuchAlgorithmException exception) {
             throw new IllegalStateException("SHA-256 is unavailable", exception);
         }
-    }
-
-    private String decisionId(String suggestionId) {
-        return "dec_" + suggestionId.substring(SUGGESTION_ID_PREFIX.length());
-    }
-
-    private String questionSetId(String suggestionId) {
-        return QUESTION_SET_ID_PREFIX
-                + suggestionId.substring(SUGGESTION_ID_PREFIX.length());
     }
 
     public enum SuggestionType {
@@ -500,8 +451,17 @@ public class ConversationSuggestionService {
     private record SuggestionMutation<T>(
             List<StoredSuggestion> suggestions,
             T result,
-            boolean changed
+            boolean changed,
+            ConversationSignalEvent signal
     ) {
+        /** 신호 없는 추천 변경 */
+        private SuggestionMutation(
+                List<StoredSuggestion> suggestions,
+                T result,
+                boolean changed
+        ) {
+            this(suggestions, result, changed, null);
+        }
     }
 
     private record StatusUpdate(StoredSuggestion suggestion, boolean changed) {

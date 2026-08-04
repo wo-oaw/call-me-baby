@@ -47,6 +47,8 @@ app:
       internal-api-key: ${AI_INTERNAL_API_KEY}
     agent:
       internal-api-key: ${REALTIME_AGENT_INTERNAL_API_KEY}
+  conversation-signal-queue:
+    enabled: ${CONVERSATION_SIGNAL_QUEUE_ENABLED:true}
   stt-agent-manager:
     enabled: ${STT_AGENT_MANAGER_ENABLED:false}
     base-url: ${STT_AGENT_MANAGER_BASE_URL:http://localhost:8010}
