@@ -377,8 +377,8 @@ export function StickerStudio({
     new Map<string, PlacedSticker>(),
   );
   const stickerBroadcastTimerRef = useRef<number | null>(null);
-  const [selectedOption, setSelectedOption] = useState<StickerOption | null>(null);
-  const selectedOptionRef = useRef<StickerOption | null>(null);
+  const [pendingOption, setPendingOption] = useState<StickerOption | null>(null);
+  const pendingOptionRef = useRef<StickerOption | null>(null);
   const [selectedSticker, setSelectedSticker] = useState<SelectedSticker>(null);
   const [limitMessage, setLimitMessage] = useState("");
   const [hintVisible, setHintVisible] = useState(true);
@@ -402,7 +402,7 @@ export function StickerStudio({
     localTarget === "child" ? childProfileImage : parentProfileImage;
   const remoteProfileImage =
     remoteTarget === "child" ? childProfileImage : parentProfileImage;
-  const stickerMode: StickerMode = selectedOption?.category ?? "select";
+  const stickerMode: StickerMode = pendingOption?.category ?? "select";
   onBroadcastRef.current = onBroadcast;
 
   useEffect(() => {
@@ -471,7 +471,7 @@ export function StickerStudio({
     target: StickerTarget,
     pointerPosition: { x: number; y: number } = { x: 50, y: 50 },
   ) => {
-    const option = selectedOptionRef.current;
+    const option = pendingOptionRef.current;
     if (!option) return;
 
     const targetCounts = countStickersByTarget(stickersRef.current)[target];
@@ -480,8 +480,8 @@ export function StickerStudio({
       option.category === "background" &&
       backgroundStickerCount >= MAX_BACKGROUND_STICKERS
     ) {
-      selectedOptionRef.current = null;
-      setSelectedOption(null);
+      pendingOptionRef.current = null;
+      setPendingOption(null);
       setSelectedSticker(null);
       setLimitMessage("각 화면에는 배경 스티커를 최대 3개까지 붙일 수 있어요.");
       debugStickerInteraction("backgroundStickerLimit", {
@@ -527,9 +527,9 @@ export function StickerStudio({
       sticker,
     ];
     stickersRef.current = next;
-    selectedOptionRef.current = null;
+    pendingOptionRef.current = null;
     onChange(next);
-    setSelectedOption(null);
+    setPendingOption(null);
     setSelectedSticker(null);
     previousAnimalFilters.forEach((current) => {
       pendingStickerBroadcastsRef.current.delete(current.id);
@@ -698,7 +698,7 @@ export function StickerStudio({
             interactive={stickerMode === "select"}
             animalFaceFilterSettings={animalFaceFilterSettings}
             mode={stickerMode}
-            placementOptionId={selectedOption?.id ?? null}
+            placementOptionId={pendingOption?.id ?? null}
             selectedSticker={selectedSticker}
             stickers={stickers.filter((sticker) => sticker.target === remoteTarget)}
             target={remoteTarget}
@@ -725,7 +725,7 @@ export function StickerStudio({
             interactive={stickerMode === "select"}
             animalFaceFilterSettings={animalFaceFilterSettings}
             mode={stickerMode}
-            placementOptionId={selectedOption?.id ?? null}
+            placementOptionId={pendingOption?.id ?? null}
             selectedSticker={selectedSticker}
             stickers={stickers.filter((sticker) => sticker.target === localTarget)}
             target={localTarget}
@@ -743,16 +743,13 @@ export function StickerStudio({
           {STICKER_OPTIONS.map((option, index) => (
             <button
               aria-label={option.label}
-              aria-pressed={selectedOption?.id === option.id}
-              className={`${selectedOption?.id === option.id ? "is-selected" : ""}${index === ANIMAL_FILTER_CONFIGS.length ? " is-background-start" : ""}`}
+              className={index === ANIMAL_FILTER_CONFIGS.length ? "is-background-start" : undefined}
               data-sticker-category={option.category}
               data-sticker-option={option.id}
               key={option.id}
               onClick={() => {
-                const nextOption =
-                  selectedOptionRef.current?.id === option.id ? null : option;
-                selectedOptionRef.current = nextOption;
-                setSelectedOption(nextOption);
+                pendingOptionRef.current = option;
+                setPendingOption(option);
                 setSelectedSticker(null);
               }}
               title={option.name}
