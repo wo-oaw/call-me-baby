@@ -25,6 +25,7 @@ import { ROUTES } from "../constants/routes";
 
 const weekDays = ["일", "월", "화", "수", "목", "금", "토"];
 const monthOptions = Array.from({ length: 12 }, (_, index) => index + 1);
+const DIARY_FILTER_LOOKBACK_YEARS = 10;
 
 function toDateValue(date: Date) {
   const year = date.getFullYear();
@@ -68,6 +69,18 @@ function createCalendarDays(monthValue: string) {
 export function DiaryPage() {
   const navigate = useNavigate();
   const { reloadUser, status, user } = useAuth();
+  const currentDate = new Date();
+  const today = toDateValue(currentDate);
+  const earliestSelectableDate = new Date(
+    currentDate.getFullYear() - DIARY_FILTER_LOOKBACK_YEARS,
+    currentDate.getMonth(),
+    currentDate.getDate(),
+  );
+  const firstSelectableDate = toDateValue(earliestSelectableDate);
+  const firstSelectableMonth = firstSelectableDate.slice(0, 7);
+  const lastSelectableMonth = today.slice(0, 7);
+  const currentYear = currentDate.getFullYear();
+  const firstSelectableYear = earliestSelectableDate.getFullYear();
   const [children, setChildren] = useState<Child[]>([]);
   const [isLoadingChildren, setIsLoadingChildren] = useState(true);
   const [childrenError, setChildrenError] = useState<string | null>(null);
@@ -144,7 +157,14 @@ export function DiaryPage() {
         if (!hasInitializedMonthRef.current && result.length > 0) {
           const newestDiary = [...result].sort((first, second) =>
             second.diaryDate.localeCompare(first.diaryDate))[0];
-          setSelectedMonth(newestDiary.diaryDate.slice(0, 7));
+          const newestDiaryMonth = newestDiary.diaryDate.slice(0, 7);
+          setSelectedMonth(
+            newestDiaryMonth < firstSelectableMonth
+              ? firstSelectableMonth
+              : newestDiaryMonth > lastSelectableMonth
+                ? lastSelectableMonth
+                : newestDiaryMonth,
+          );
           hasInitializedMonthRef.current = true;
         }
       })
@@ -169,6 +189,8 @@ export function DiaryPage() {
     return () => controller.abort();
   }, [
     diaryReloadKey,
+    firstSelectableMonth,
+    lastSelectableMonth,
     reloadUser,
     selectedChildId,
     status,
@@ -179,15 +201,12 @@ export function DiaryPage() {
     () => new Set(diaryItems.map((diary) => diary.diaryDate)),
     [diaryItems],
   );
-  const today = toDateValue(new Date());
-  const currentYear = Number(today.slice(0, 4));
-  const firstSelectableYear = currentYear - 30;
   const yearOptions = useMemo(() => {
     return Array.from(
-      { length: 31 },
+      { length: currentYear - firstSelectableYear + 1 },
       (_, index) => firstSelectableYear + index,
     );
-  }, [firstSelectableYear]);
+  }, [currentYear, firstSelectableYear]);
 
   const diaries = useMemo(
     () => diaryItems
@@ -214,8 +233,6 @@ export function DiaryPage() {
   }, [diaries]);
 
   const calendarDays = createCalendarDays(selectedMonth);
-  const firstSelectableMonth = `${firstSelectableYear}-01`;
-  const lastSelectableMonth = `${currentYear}-12`;
   const canMoveToPreviousMonth = selectedMonth > firstSelectableMonth;
   const canMoveToNextMonth = selectedMonth < lastSelectableMonth;
 
@@ -231,7 +248,14 @@ export function DiaryPage() {
   };
 
   const selectYearMonth = (year: number, month: number) => {
-    setSelectedMonth(`${year}-${String(month).padStart(2, "0")}`);
+    const target = `${year}-${String(month).padStart(2, "0")}`;
+    setSelectedMonth(
+      target < firstSelectableMonth
+        ? firstSelectableMonth
+        : target > lastSelectableMonth
+          ? lastSelectableMonth
+          : target,
+    );
     setSelectedDate(null);
   };
 
@@ -242,6 +266,7 @@ export function DiaryPage() {
   };
 
   const selectDate = (date: string) => {
+    if (date < firstSelectableDate || date > today) return;
     setSelectedMonth(date.slice(0, 7));
     setSelectedDate(date);
     setIsCalendarOpen(false);
@@ -478,7 +503,14 @@ export function DiaryPage() {
                           )}
                       >
                         {monthOptions.map((month) => (
-                          <option key={month} value={month}>
+                          <option
+                            key={month}
+                            value={month}
+                            disabled={(() => {
+                              const monthValue = `${selectedMonth.slice(0, 4)}-${String(month).padStart(2, "0")}`;
+                              return monthValue < firstSelectableMonth || monthValue > lastSelectableMonth;
+                            })()}
+                          >
                             {month}월
                           </option>
                         ))}
@@ -496,23 +528,33 @@ export function DiaryPage() {
                   {weekDays.map((day) => <span key={day}>{day}</span>)}
                 </div>
                 <div className="diary-calendar-grid">
-                  {calendarDays.map((calendarDay) => (
-                    <button
-                      key={calendarDay.date}
-                      type="button"
-                      className={[
-                        calendarDay.isCurrentMonth ? "" : "is-outside",
-                        selectedDate === calendarDay.date ? "is-selected" : "",
-                        calendarDay.date === today ? "is-today" : "",
-                        availableDates.has(calendarDay.date) ? "has-diary" : "",
-                      ].join(" ")}
-                      onClick={() => selectDate(calendarDay.date)}
-                      aria-label={`${formatSelectedDate(calendarDay.date)}${availableDates.has(calendarDay.date) ? ", 그림일기 있음" : ""}`}
-                    >
-                      {calendarDay.day}
-                    </button>
-                  ))}
+                  {calendarDays.map((calendarDay) => {
+                    const isSelectable =
+                      calendarDay.date >= firstSelectableDate &&
+                      calendarDay.date <= today;
+                    return (
+                      <button
+                        key={calendarDay.date}
+                        type="button"
+                        className={[
+                          calendarDay.isCurrentMonth ? "" : "is-outside",
+                          selectedDate === calendarDay.date ? "is-selected" : "",
+                          calendarDay.date === today ? "is-today" : "",
+                          availableDates.has(calendarDay.date) ? "has-diary" : "",
+                          isSelectable ? "" : "is-disabled",
+                        ].join(" ")}
+                        disabled={!isSelectable}
+                        onClick={() => selectDate(calendarDay.date)}
+                        aria-label={`${formatSelectedDate(calendarDay.date)}${availableDates.has(calendarDay.date) ? ", 그림일기 있음" : ""}`}
+                      >
+                        {calendarDay.day}
+                      </button>
+                    );
+                  })}
                 </div>
+                <p className="diary-calendar-range-hint">
+                  오늘부터 최근 10년 내 날짜만 선택할 수 있어요.
+                </p>
               </div>
             )}
           </div>

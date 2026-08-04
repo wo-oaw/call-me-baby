@@ -24,18 +24,25 @@ import {
   formatCallDuration,
   formatDiaryDate,
 } from "../utils/diaryFormat";
+import { downloadDiaryAsHtml } from "../utils/diaryDownload";
 
 const MANUSCRIPT_COLUMNS = 14;
 const MANUSCRIPT_MIN_ROWS = 9;
+const MANUSCRIPT_PAGE_SIZE = MANUSCRIPT_COLUMNS * MANUSCRIPT_MIN_ROWS;
 
-function createManuscriptCells(story: string) {
+function createManuscriptPages(story: string) {
   const characters = Array.from(story.replace(/\r?\n/g, " "));
-  const requiredRows = Math.ceil(characters.length / MANUSCRIPT_COLUMNS);
-  const rowCount = Math.max(MANUSCRIPT_MIN_ROWS, requiredRows);
+  const pageCount = Math.max(
+    1,
+    Math.ceil(characters.length / MANUSCRIPT_PAGE_SIZE),
+  );
 
-  return Array.from(
-    { length: rowCount * MANUSCRIPT_COLUMNS },
-    (_, index) => characters[index] ?? " ",
+  return Array.from({ length: pageCount }, (_, pageIndex) =>
+    Array.from(
+      { length: MANUSCRIPT_PAGE_SIZE },
+      (_, cellIndex) =>
+        characters[pageIndex * MANUSCRIPT_PAGE_SIZE + cellIndex] ?? " ",
+    ),
   );
 }
 
@@ -63,6 +70,10 @@ export function DiaryDetailPage() {
   const [isSavingStory, setIsSavingStory] = useState(false);
   const [storySaveError, setStorySaveError] = useState<string | null>(null);
   const [storySaveMessage, setStorySaveMessage] = useState<string | null>(null);
+  const [storyPageIndex, setStoryPageIndex] = useState(0);
+  const [isDownloading, setIsDownloading] = useState(false);
+  const [downloadError, setDownloadError] = useState<string | null>(null);
+  const [downloadMessage, setDownloadMessage] = useState<string | null>(null);
   const [memoDraft, setMemoDraft] = useState("");
   const [isSavingMemo, setIsSavingMemo] = useState(false);
   const [memoSaveError, setMemoSaveError] = useState<string | null>(null);
@@ -127,6 +138,10 @@ export function DiaryDetailPage() {
 
     return () => controller.abort();
   }, [isValidDiaryId, numericDiaryId, reloadKey, reloadUser]);
+
+  useEffect(() => {
+    setStoryPageIndex(0);
+  }, [diary?.body]);
 
   useEffect(() => {
     if (
@@ -349,6 +364,42 @@ export function DiaryDetailPage() {
     }
   };
 
+  const downloadDiary = async () => {
+    if (!diary || isDownloading) return;
+
+    setIsDownloading(true);
+    setDownloadError(null);
+    setDownloadMessage(null);
+
+    try {
+      const storyPages = createManuscriptPages(diaryBody(diary.body));
+      const result = await downloadDiaryAsHtml({
+        childName: diary.childName,
+        diaryDate: diary.diaryDate,
+        formattedDate: formatDiaryDate(
+          diary.diaryDate,
+          diary.callStartedAt,
+        ),
+        drawingUrl: diary.drawingUrl,
+        storyPages,
+        memoContent: diary.memoContent,
+      });
+      setDownloadMessage(
+        result.imageIncluded
+          ? "그림일기를 내 기기에 저장했어요."
+          : "그림을 제외한 그림일기를 내 기기에 저장했어요.",
+      );
+    } catch (downloadRequestError) {
+      setDownloadError(
+        downloadRequestError instanceof Error
+          ? downloadRequestError.message
+          : "그림일기를 저장하지 못했어요. 다시 시도해 주세요.",
+      );
+    } finally {
+      setIsDownloading(false);
+    }
+  };
+
   if (isLoading) {
     return <Loading label="그림일기를 펼치는 중이에요." />;
   }
@@ -390,7 +441,8 @@ export function DiaryDetailPage() {
   const canEditStory =
     diary.diaryStatus === "COMPLETED" || diary.diaryStatus === "CONFIRMED";
   const isStoryDirty = storyDraft.trim() !== story;
-  const manuscriptCells = createManuscriptCells(story);
+  const manuscriptPages = createManuscriptPages(story);
+  const manuscriptCells = manuscriptPages[storyPageIndex] ?? manuscriptPages[0];
 
   return (
     <div className="diary-detail-page">
@@ -421,7 +473,8 @@ export function DiaryDetailPage() {
                 isEditingStory ||
                 isSavingStory ||
                 isRegenerating ||
-                isDeleting
+                isDeleting ||
+                isDownloading
               }
               onClick={() => {
                 setRegenerateError(null);
@@ -434,15 +487,34 @@ export function DiaryDetailPage() {
             <button
               type="button"
               className="diary-detail-edit"
-              disabled={!canEditStory || isSavingStory || isRegenerating || isDeleting}
+              disabled={
+                !canEditStory ||
+                isSavingStory ||
+                isRegenerating ||
+                isDeleting ||
+                isDownloading
+              }
               onClick={isEditingStory ? cancelEditingStory : startEditingStory}
             >
               {isEditingStory ? "수정 취소" : "내용 수정"}
             </button>
             <button
               type="button"
+              className="diary-detail-download"
+              disabled={isDownloading || isDeleting || isRegenerating || isSavingStory}
+              onClick={() => void downloadDiary()}
+            >
+              {isDownloading ? "저장 중..." : "저장하기"}
+            </button>
+            <button
+              type="button"
               className="diary-detail-delete"
-              disabled={isDeleting || isRegenerating || isSavingStory}
+              disabled={
+                isDeleting ||
+                isRegenerating ||
+                isSavingStory ||
+                isDownloading
+              }
               onClick={() => {
                 setDeleteError(null);
                 setIsDeleteConfirmOpen(true);
@@ -454,15 +526,25 @@ export function DiaryDetailPage() {
           <p className="diary-detail-regenerate-hint">
             이야기는 최대 3회까지 다시 만들 수 있어요.
           </p>
-          {(deleteError || regenerateError || storySaveMessage) && (
+          {(
+            deleteError ||
+            regenerateError ||
+            storySaveMessage ||
+            downloadError ||
+            downloadMessage
+          ) && (
             <p
               className={`diary-detail-action-feedback ${
-                deleteError || regenerateError ? "is-error" : ""
+                deleteError || regenerateError || downloadError ? "is-error" : ""
               }`}
-              role={deleteError || regenerateError ? "alert" : "status"}
+              role={deleteError || regenerateError || downloadError ? "alert" : "status"}
               aria-live="polite"
             >
-              {deleteError ?? regenerateError ?? storySaveMessage}
+              {deleteError ??
+                regenerateError ??
+                downloadError ??
+                storySaveMessage ??
+                downloadMessage}
             </p>
           )}
         </div>
@@ -609,6 +691,35 @@ export function DiaryDetailPage() {
                         </span>
                       ))}
                     </div>
+                    {manuscriptPages.length > 1 && (
+                      <nav
+                        className="diary-story-pagination"
+                        aria-label="그림일기 이야기 페이지"
+                      >
+                        <button
+                          type="button"
+                          disabled={storyPageIndex === 0}
+                          aria-label="이전 이야기 페이지"
+                          onClick={() =>
+                            setStoryPageIndex((current) => Math.max(0, current - 1))}
+                        >
+                          ‹
+                        </button>
+                        <span aria-live="polite">
+                          {storyPageIndex + 1} / {manuscriptPages.length}
+                        </span>
+                        <button
+                          type="button"
+                          disabled={storyPageIndex === manuscriptPages.length - 1}
+                          aria-label="다음 이야기 페이지"
+                          onClick={() =>
+                            setStoryPageIndex((current) =>
+                              Math.min(manuscriptPages.length - 1, current + 1))}
+                        >
+                          ›
+                        </button>
+                      </nav>
+                    )}
                   </div>
                 )}
               </div>
