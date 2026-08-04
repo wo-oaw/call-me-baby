@@ -1,8 +1,11 @@
 package com.callmebaby.callroom.service;
 
 import java.time.Duration;
+import java.time.Instant;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Supplier;
 
 import com.callmebaby.common.exception.BusinessException;
@@ -73,6 +76,18 @@ public class CallRoomRedisService {
                     + "redis.call('expire', KEYS[2], ARGV[1]) "
                     + "end "
                     + "return refreshed",
+            Long.class
+    );
+    private static final DefaultRedisScript<Long> SCHEDULE_RECONNECTION_TERMINATION = new DefaultRedisScript<>(
+            "redis.call('set', KEYS[1], ARGV[2], 'EX', ARGV[3]) "
+                    + "redis.call('sadd', KEYS[2], ARGV[1]) "
+                    + "return 1",
+            Long.class
+    );
+    private static final DefaultRedisScript<Long> CANCEL_RECONNECTION_TERMINATION = new DefaultRedisScript<>(
+            "local deleted = redis.call('del', KEYS[1]) "
+                    + "local removed = redis.call('srem', KEYS[2], ARGV[1]) "
+                    + "return deleted + removed",
             Long.class
     );
 
@@ -342,6 +357,83 @@ public class CallRoomRedisService {
         return deleteValue(keyPolicy.participantsKey(callRoomId));
     }
 
+    /**
+     * Stores the reconnection deadline and indexes the room for the periodic finalizer.
+     * The deadline is stored as an epoch-millisecond value so the finalizer can distinguish
+     * an expired key from a participant that reconnected and cancelled the grace period.
+     */
+    public void scheduleReconnectionTermination(Integer callRoomId, Instant expiresAt) {
+        withRedis(() -> {
+            Long scheduled = redisTemplate.execute(
+                    SCHEDULE_RECONNECTION_TERMINATION,
+                    List.of(
+                            keyPolicy.reconnectionPendingKey(callRoomId),
+                            keyPolicy.reconnectionPendingIndexKey()
+                    ),
+                    String.valueOf(requirePositive("callRoomId", callRoomId)),
+                    String.valueOf(requireEpochMillis(expiresAt)),
+                    String.valueOf(keyPolicy.reconnectionPendingTtl().toSeconds())
+            );
+            if (!Long.valueOf(1L).equals(scheduled)) {
+                throw new BusinessException(ErrorCode.INTERNAL_SERVER_ERROR,
+                        "Call room reconnection grace scheduling failed");
+            }
+            return null;
+        });
+    }
+
+    public boolean isParticipantPresent(Integer callRoomId, String participantIdentity) {
+        return withRedis(() -> Boolean.TRUE.equals(redisTemplate.opsForSet().isMember(
+                keyPolicy.participantsKey(callRoomId),
+                requireParticipantIdentity(participantIdentity)
+        )));
+    }
+
+    public boolean cancelReconnectionTermination(Integer callRoomId) {
+        return withRedis(() -> {
+            Long cancelled = redisTemplate.execute(
+                    CANCEL_RECONNECTION_TERMINATION,
+                    List.of(
+                            keyPolicy.reconnectionPendingKey(callRoomId),
+                            keyPolicy.reconnectionPendingIndexKey()
+                    ),
+                    String.valueOf(requirePositive("callRoomId", callRoomId))
+            );
+            return cancelled != null && cancelled > 0;
+        });
+    }
+
+    public Set<Integer> findPendingReconnectionCallRoomIds() {
+        return withRedis(() -> {
+            Set<String> values = redisTemplate.opsForSet().members(keyPolicy.reconnectionPendingIndexKey());
+            if (values == null || values.isEmpty()) {
+                return Set.of();
+            }
+
+            Set<Integer> callRoomIds = new HashSet<>();
+            for (String value : values) {
+                parsePositiveInteger(value).ifPresent(callRoomIds::add);
+            }
+            return Set.copyOf(callRoomIds);
+        });
+    }
+
+    public boolean isReconnectionTerminationExpired(Integer callRoomId, Instant currentTime) {
+        Optional<String> expiresAt = getValue(keyPolicy.reconnectionPendingKey(callRoomId));
+        if (expiresAt.isEmpty()) {
+            return false;
+        }
+        try {
+            return !Instant.ofEpochMilli(Long.parseLong(expiresAt.get())).isAfter(currentTime);
+        } catch (NumberFormatException exception) {
+            return false;
+        }
+    }
+
+    public boolean hasPendingReconnectionTermination(Integer callRoomId) {
+        return getValue(keyPolicy.reconnectionPendingKey(callRoomId)).isPresent();
+    }
+
     private void setValue(String key, String payload, Duration ttl) {
         withRedis(() -> {
             redisTemplate.opsForValue().set(key, requireValue("payload", payload), ttl);
@@ -418,6 +510,13 @@ public class CallRoomRedisService {
             throw new IllegalArgumentException("participantIdentity must be at most 200 characters");
         }
         return identity;
+    }
+
+    private long requireEpochMillis(Instant value) {
+        if (value == null) {
+            throw new IllegalArgumentException("expiresAt must not be null");
+        }
+        return value.toEpochMilli();
     }
 
     public enum DiaryRegenerationClaim {

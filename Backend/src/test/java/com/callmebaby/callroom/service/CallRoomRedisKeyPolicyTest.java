@@ -20,7 +20,8 @@ class CallRoomRedisKeyPolicyTest {
             7200,
             7200,
             600,
-            3
+            3,
+            45
     ));
 
     @Test
@@ -32,6 +33,8 @@ class CallRoomRedisKeyPolicyTest {
         assertThat(policy.suggestionsKey(15)).isEqualTo("call:suggestions:15");
         assertThat(policy.sttKey(15)).isEqualTo("call:stt:15");
         assertThat(policy.participantsKey(15)).isEqualTo("call:participants:15");
+        assertThat(policy.reconnectionPendingKey(15)).isEqualTo("call:reconnect:pending:15");
+        assertThat(policy.reconnectionPendingIndexKey()).isEqualTo("call:reconnect:pending:index");
         assertThat(policy.diaryRegenerationSourceKey(25)).isEqualTo("diary:regeneration:source:25");
         assertThat(policy.diaryRegenerationUsedKey(25)).isEqualTo("diary:regeneration:used:25");
     }
@@ -46,6 +49,8 @@ class CallRoomRedisKeyPolicyTest {
         assertThat(policy.sttTtl()).isEqualTo(Duration.ofSeconds(7200));
         assertThat(policy.diaryRegenerationTtl()).isEqualTo(Duration.ofSeconds(600));
         assertThat(policy.diaryRegenerationMaxAttempts()).isEqualTo(3);
+        assertThat(policy.reconnectionGraceTtl()).isEqualTo(Duration.ofSeconds(45));
+        assertThat(policy.reconnectionPendingTtl()).isEqualTo(Duration.ofSeconds(3645));
     }
 
     @Test

@@ -86,7 +86,8 @@ class CallRoomServiceTest {
                 7200,
                 7200,
                 300,
-                3
+                3,
+                45
         );
         CallRoomNamingPolicy namingPolicy = new CallRoomNamingPolicy();
         service = new CallRoomService(
@@ -573,6 +574,7 @@ class CallRoomServiceTest {
         assertThat(callRoom.getRoomStatus()).isEqualTo(RoomStatus.WAITING);
         assertThat(callRoom.getStartedAt()).isNull();
         verifyNoInteractions(eventPublisher);
+        verify(redisService).cancelReconnectionTermination(15);
         verify(redisService).markParticipantJoined(15, "parent-1-room-15");
     }
 
@@ -588,11 +590,12 @@ class CallRoomServiceTest {
         assertThat(callRoom.getRoomStatus()).isEqualTo(RoomStatus.ACTIVE);
         assertThat(callRoom.getStartedAt()).isEqualTo(NOW);
         verify(callRoomRepository).save(callRoom);
+        verify(redisService).cancelReconnectionTermination(15);
         verify(redisService).markParticipantJoined(15, "child-3-room-15");
     }
 
     @Test
-    void finishesRoomAndReleasesRedisStateWhenLiveKitRoomEnds() {
+    void delaysRoomFinishWhenLiveKitRoomEnds() {
         Parent parent = saveParent(1, "Parent");
         Child child = saveChild(3, parent, "Child");
         CallRoom callRoom = saveCallRoom(15, child);
@@ -601,11 +604,30 @@ class CallRoomServiceTest {
 
         service.synchronizeRoomFinished(15);
 
+        assertThat(callRoom.getRoomStatus()).isEqualTo(RoomStatus.ACTIVE);
+        assertThat(callRoom.getEndedAt()).isNull();
+        verify(redisService).scheduleReconnectionTermination(15, NOW.plusSeconds(45));
+        verifyNoInteractions(eventPublisher);
+    }
+
+    @Test
+    void finishesRoomAfterReconnectionGraceExpires() {
+        Parent parent = saveParent(1, "Parent");
+        Child child = saveChild(3, parent, "Child");
+        CallRoom callRoom = saveCallRoom(15, child);
+        callRoom.activate(NOW);
+        when(callRoomRepository.findByIdForUpdate(15)).thenReturn(Optional.of(callRoom));
+        when(redisService.hasPendingReconnectionTermination(15)).thenReturn(true);
+        when(redisService.isReconnectionTerminationExpired(15, NOW)).thenReturn(true);
+
+        service.finishExpiredReconnectionGrace(15);
+
         assertThat(callRoom.getRoomStatus()).isEqualTo(RoomStatus.ENDED);
         assertThat(callRoom.getEndedAt()).isEqualTo(NOW);
         verify(callRoomRepository).save(callRoom);
         verify(redisService).releaseChildLock(3, 15);
         verify(redisService).clearParticipants(15);
+        verify(redisService).cancelReconnectionTermination(15);
         verify(eventPublisher).publishEvent(new CallRoomEndedEvent(
                 15,
                 3,
