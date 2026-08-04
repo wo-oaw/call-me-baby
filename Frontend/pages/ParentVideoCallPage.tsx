@@ -15,6 +15,7 @@ import {
 } from "react";
 import { useNavigate } from "react-router-dom";
 import {
+  ConnectionState,
   ConnectionQuality as LiveKitConnectionQuality,
   RoomEvent,
   Track,
@@ -35,12 +36,14 @@ import resetAltIcon from "../assets/parent-video-call/reset-alt.svg";
 import speakerIcon from "../assets/parent-video-call/speaker.svg";
 import stickerIcon from "../assets/parent-video-call/sticker-feature.svg";
 import conversationPet from "../assets/video-call/conversation-pet.webp";
+import connectionExcellentIcon from "../assets/video-call/connection/green.png";
+import connectionGoodIcon from "../assets/video-call/connection/yellow.png";
+import connectionPoorIcon from "../assets/video-call/connection/red.png";
 import { ConfirmModal } from "../components/common/ConfirmModal";
 import {
   DrawingBoard,
   type DrawingBoardHandle,
 } from "../components/video-call/DrawingBoard";
-import { FloatingPanel } from "../components/video-call/FloatingPanel";
 import { LiveKitRoomProvider } from "../components/video-call/LiveKitRoomProvider";
 import { LocalVideo } from "../components/video-call/LocalVideo";
 import { MediaStatusBadge } from "../components/video-call/ParentMediaStatus";
@@ -69,7 +72,7 @@ import "../styles/parent-video-call.css";
 import type { ConversationSuggestion } from "../api/conversationSuggestions";
 
 type CallMode = "call" | "drawing" | "stickers";
-type ConnectionQuality = "excellent" | "good" | "poor" | "unknown";
+type ConnectionQuality = "excellent" | "good" | "poor";
 type CallModeVersion = {
   revision: number;
   source: CallRole;
@@ -138,8 +141,38 @@ const CONNECTION_LABELS: Record<ConnectionQuality, string> = {
   excellent: "쾌적",
   good: "양호",
   poor: "불량",
-  unknown: "확인 중",
 };
+
+const CONNECTION_ICONS: Record<ConnectionQuality, string> = {
+  excellent: connectionExcellentIcon,
+  good: connectionGoodIcon,
+  poor: connectionPoorIcon,
+};
+
+function normalizeConnectionQuality(
+  quality: LiveKitConnectionQuality,
+): ConnectionQuality {
+  if (quality === LiveKitConnectionQuality.Excellent) return "excellent";
+  if (quality === LiveKitConnectionQuality.Good) return "good";
+  return "poor";
+}
+
+function getCombinedConnectionQuality(
+  roomState: ConnectionState,
+  localQuality: LiveKitConnectionQuality,
+  remoteQualities: LiveKitConnectionQuality[],
+): ConnectionQuality {
+  if (roomState !== ConnectionState.Connected || remoteQualities.length === 0) {
+    return "poor";
+  }
+
+  const qualities = [localQuality, ...remoteQualities].map(
+    normalizeConnectionQuality,
+  );
+  if (qualities.includes("poor")) return "poor";
+  if (qualities.includes("good")) return "good";
+  return "excellent";
+}
 
 function CallControlButton({
   active = true,
@@ -189,12 +222,7 @@ function ConnectionIndicator({ quality }: { quality: ConnectionQuality }) {
       role="status"
       tabIndex={0}
     >
-      <svg aria-hidden="true" fill="none" viewBox="0 0 24 24">
-        <path d="M3.8 8.8a12.2 12.2 0 0 1 16.4 0" />
-        <path d="M6.9 12.1a7.8 7.8 0 0 1 10.2 0" />
-        <path d="M10 15.4a3.3 3.3 0 0 1 4 0" />
-        <circle cx="12" cy="18.5" r="1.35" />
-      </svg>
+      <img alt="" aria-hidden="true" src={CONNECTION_ICONS[quality]} />
       <span aria-hidden="true" className="parent-call-connection-tooltip">
         {label}
       </span>
@@ -282,6 +310,7 @@ export function ParentVideoCallExperience({
   const { quality } = useConnectionQualityIndicator({
     participant: localParticipant,
   });
+  const [roomConnectionState, setRoomConnectionState] = useState(room.state);
   const activeChildName = childName.trim() || "아이";
   const isParentViewer = viewerRole === "PARENT";
   const remoteName = isParentViewer ? activeChildName : parentName.trim() || "부모님";
@@ -333,15 +362,23 @@ export function ParentVideoCallExperience({
     exposeSuggestion,
     decideSuggestion,
   } = useConversationSuggestions(callRoomId, isParentViewer);
-  const connectionQuality: ConnectionQuality =
-    quality === LiveKitConnectionQuality.Poor ||
-    quality === LiveKitConnectionQuality.Lost
-      ? "poor"
-      : quality === LiveKitConnectionQuality.Unknown
-        ? "unknown"
-        : quality === LiveKitConnectionQuality.Good
-        ? "good"
-        : "excellent";
+  const connectionQuality = getCombinedConnectionQuality(
+    roomConnectionState,
+    quality,
+    remoteParticipants.map((participant) => participant.connectionQuality),
+  );
+
+  useEffect(() => {
+    const handleConnectionStateChanged = (state: ConnectionState) => {
+      setRoomConnectionState(state);
+    };
+
+    setRoomConnectionState(room.state);
+    room.on(RoomEvent.ConnectionStateChanged, handleConnectionStateChanged);
+    return () => {
+      room.off(RoomEvent.ConnectionStateChanged, handleConnectionStateChanged);
+    };
+  }, [room]);
 
   useEffect(() => {
     setSharedChildProfileImage(childProfileImage);
@@ -929,12 +966,10 @@ export function ParentVideoCallExperience({
         </div>
       )}
 
-      <FloatingPanel
+      <div
+        aria-label="통신 상태 바"
         className="parent-call-session-bar"
-        defaultBottom={24}
-        label="통신 상태 바"
-        narrowTop={56}
-        storageKey="callmebaby-connection-status"
+        role="group"
       >
         <div className="parent-call-session-meta">
           <ConnectionIndicator quality={connectionQuality} />
@@ -942,7 +977,7 @@ export function ParentVideoCallExperience({
             {formatDuration(duration)}
           </time>
         </div>
-      </FloatingPanel>
+      </div>
 
       <DrawingBoard
         callRoomId={callRoomId}

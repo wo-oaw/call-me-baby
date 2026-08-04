@@ -77,9 +77,13 @@
 
 .parent-call-session-bar {
   min-height: 44px;
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
   z-index: 72;
   border-radius: 12px;
   pointer-events: auto;
+  transform: translateX(-50%);
 }
 
 .parent-call-session-meta {
@@ -122,10 +126,6 @@
   color: #d9554c;
 }
 
-.parent-call-connection-indicator.is-unknown {
-  color: #8b8d91;
-}
-
 .parent-call-connection-indicator:hover,
 .parent-call-connection-indicator:focus-visible {
   background: rgba(36, 38, 41, 0.05);
@@ -135,18 +135,11 @@
   box-shadow: 0 0 0 3px rgba(140, 114, 214, 0.34);
 }
 
-.parent-call-connection-indicator svg {
-  width: 21px;
-  height: 21px;
-  overflow: visible;
-  stroke: currentColor;
-  stroke-linecap: round;
-  stroke-width: 1.9;
-}
-
-.parent-call-connection-indicator circle {
-  fill: currentColor;
-  stroke: none;
+.parent-call-connection-indicator > img {
+  width: 24px;
+  height: 20px;
+  display: block;
+  object-fit: contain;
 }
 
 .parent-call-connection-tooltip,
@@ -5075,6 +5068,11 @@
   .parent-call-duration {
     padding-left: 0;
     border-left: 0;
+  }
+
+  .parent-call-session-bar {
+    top: 56px;
+    bottom: auto;
   }
 
   .parent-call-main-layout {
