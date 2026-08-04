@@ -4415,9 +4415,11 @@
 .post-call-interest-panel {
   width: min(60%, 420px);
   min-height: 172px;
+  max-height: 172px;
+  box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  justify-content: center;
+  justify-content: flex-start;
   position: absolute;
   z-index: 3;
   bottom: 18px;
@@ -4429,6 +4431,16 @@
   background: rgba(255, 249, 238, 0.98);
   color: #242629;
   box-shadow: 0 5px 16px rgba(67, 54, 32, 0.1);
+  transition-property: max-height, box-shadow;
+  transition-duration: 180ms;
+  transition-timing-function: ease-out;
+}
+
+.post-call-interest-panel:hover,
+.post-call-interest-panel:has(.post-call-interest-chips button:focus-visible) {
+  max-height: calc(100% - 36px);
+  overflow-y: auto;
+  box-shadow: 0 12px 30px rgba(67, 54, 32, 0.18);
 }
 
 .post-call-interest-heading,
@@ -4544,6 +4556,7 @@
   .post-call-interest-panel {
     width: 58%;
     min-height: 160px;
+    max-height: 160px;
     left: 28px;
   }
 
@@ -5547,6 +5560,7 @@
   .call-sticker-layout,
   .call-sticker-layout > .call-mode-pet-overlay,
   .post-call-actions button,
+  .post-call-interest-panel,
   .interest-picker footer button,
   .post-call-saved-content button {
     transition: none;
