@@ -32,8 +32,6 @@ import {
 import {
   isAnimalFilter,
   isFaceStickerEffect,
-  playStickerEffectSound,
-  stopStickerEffectSound,
   StickerEffectVisual,
   StickerPalettePreview,
 } from "./StickerEffectVisual";
@@ -64,6 +62,12 @@ export type FaceAnchor =
   | "brows"
   | "cheek";
 export type StickerAnchor = FaceAnchor | "free";
+export type StickerMode = "animal" | "background" | "select";
+
+export type SelectedSticker =
+  | { category: "animal"; faceTarget: StickerTarget }
+  | { category: "background"; stickerId: string }
+  | null;
 
 export type PlacedSticker = {
   id: string;
@@ -120,7 +124,7 @@ const STICKER_OPTIONS: StickerOption[] = [
   })),
 ];
 
-const MAX_BACKGROUND_EFFECTS_PER_TARGET = 3;
+export const MAX_BACKGROUND_STICKERS = 3;
 
 type StickerStudioProps = {
   cameraTransition?: CameraTransition;
@@ -150,6 +154,15 @@ const FACE_ANCHOR_POSITIONS: Record<FaceAnchor, { x: number; y: number }> = {
 
 const STICKER_SYNC_INTERVAL_MS = 32;
 let activeStickerInteractionCount = 0;
+
+function debugStickerInteraction(
+  eventName: string,
+  details: Record<string, unknown>,
+) {
+  if (import.meta.env.DEV) {
+    console.debug(`[StickerInteraction] ${eventName}`, details);
+  }
+}
 
 function beginStickerInteraction() {
   activeStickerInteractionCount += 1;
@@ -249,6 +262,64 @@ export function normalizePlacedSticker(
   };
 }
 
+export function reconcileStickerState(
+  stickers: readonly PlacedSticker[],
+): PlacedSticker[] {
+  const next: PlacedSticker[] = [];
+  const seenIds = new Set<string>();
+  let backgroundCount = 0;
+
+  stickers.forEach((sticker) => {
+    if (seenIds.has(sticker.id)) return;
+    seenIds.add(sticker.id);
+
+    if (isAnimalFilter(sticker.optionId)) {
+      const previousIndex = next.findIndex(
+        (current) =>
+          current.target === sticker.target &&
+          isAnimalFilter(current.optionId),
+      );
+      if (previousIndex >= 0) next.splice(previousIndex, 1);
+      next.push(sticker);
+      return;
+    }
+
+    if (!isBackgroundStickerEffect(sticker.optionId)) return;
+    if (backgroundCount >= MAX_BACKGROUND_STICKERS) return;
+    backgroundCount += 1;
+    next.push(sticker);
+  });
+
+  return next;
+}
+
+export function mergeSynchronizedSticker(
+  current: readonly PlacedSticker[],
+  sticker: PlacedSticker,
+): { accepted: boolean; stickers: PlacedSticker[] } {
+  const existingIndex = current.findIndex(({ id }) => id === sticker.id);
+  if (existingIndex >= 0) {
+    const updated = current.map((existing) =>
+      existing.id === sticker.id ? sticker : existing,
+    );
+    return { accepted: true, stickers: reconcileStickerState(updated) };
+  }
+
+  if (
+    isBackgroundStickerEffect(sticker.optionId) &&
+    current.filter((existing) =>
+      isBackgroundStickerEffect(existing.optionId),
+    ).length >= MAX_BACKGROUND_STICKERS
+  ) {
+    return { accepted: false, stickers: [...current] };
+  }
+
+  return {
+    accepted: true,
+    stickers: reconcileStickerState([...current, sticker]),
+  };
+}
+
 export function StickerStudio({
   cameraTransition = null,
   childName,
@@ -271,9 +342,8 @@ export function StickerStudio({
   );
   const stickerBroadcastTimerRef = useRef<number | null>(null);
   const [selectedOption, setSelectedOption] = useState<StickerOption | null>(null);
-  const [selectedStickerId, setSelectedStickerId] = useState<string | null>(
-    null,
-  );
+  const [selectedSticker, setSelectedSticker] = useState<SelectedSticker>(null);
+  const [limitMessage, setLimitMessage] = useState("");
   const [hintVisible, setHintVisible] = useState(true);
   const [filterDebugEnabled, setFilterDebugEnabled] = useState(isFilterDebugEnabled);
   const [animalFaceFilterSettings, setAnimalFaceFilterSettings] = useState<AnimalFaceFilterSettingsMap>(
@@ -295,16 +365,33 @@ export function StickerStudio({
     localTarget === "child" ? childProfileImage : parentProfileImage;
   const remoteProfileImage =
     remoteTarget === "child" ? childProfileImage : parentProfileImage;
+  const stickerMode: StickerMode = selectedOption?.category ?? "select";
   onBroadcastRef.current = onBroadcast;
 
   useEffect(() => {
     stickersRef.current = stickers;
-    setSelectedStickerId((current) =>
-      current && !stickers.some((sticker) => sticker.id === current)
-        ? null
-        : current,
-    );
+    setSelectedSticker((current) => {
+      if (!current) return null;
+      if (current.category === "background") {
+        return stickers.some((sticker) => sticker.id === current.stickerId)
+          ? current
+          : null;
+      }
+      return stickers.some(
+        (sticker) =>
+          sticker.target === current.faceTarget &&
+          isAnimalFilter(sticker.optionId),
+      )
+        ? current
+        : null;
+    });
   }, [stickers]);
+
+  useEffect(() => {
+    if (!limitMessage) return;
+    const timeout = window.setTimeout(() => setLimitMessage(""), 2400);
+    return () => window.clearTimeout(timeout);
+  }, [limitMessage]);
 
   useEffect(() => {
     const timeout = window.setTimeout(() => setHintVisible(false), 3000);
@@ -317,7 +404,6 @@ export function StickerStudio({
         window.clearTimeout(stickerBroadcastTimerRef.current);
       }
       pendingStickerBroadcastsRef.current.clear();
-      stopStickerEffectSound();
     },
     [],
   );
@@ -350,21 +436,18 @@ export function StickerStudio({
   ) => {
     if (!selectedOption) return;
 
-    const matchingStickers = stickersRef.current.filter(
-      (current) =>
-        current.target === target && current.optionId === selectedOption.id,
-    );
-    if (matchingStickers.length > 0) {
-      const matchingIds = new Set(matchingStickers.map(({ id }) => id));
-      const next = stickersRef.current.filter(
-        (current) => !matchingIds.has(current.id),
-      );
-      stickersRef.current = next;
-      onChange(next);
-      setSelectedStickerId(null);
-      matchingStickers.forEach(({ id }) => {
-        pendingStickerBroadcastsRef.current.delete(id);
-        onBroadcast({ type: "sticker-delete", stickerId: id });
+    const backgroundStickerCount = stickersRef.current.filter((current) =>
+      isBackgroundStickerEffect(current.optionId),
+    ).length;
+    if (
+      selectedOption.category === "background" &&
+      backgroundStickerCount >= MAX_BACKGROUND_STICKERS
+    ) {
+      setLimitMessage("배경 스티커는 최대 3개까지 붙일 수 있어요.");
+      debugStickerInteraction("backgroundStickerLimit", {
+        currentCount: backgroundStickerCount,
+        maxCount: MAX_BACKGROUND_STICKERS,
+        attemptedStickerType: selectedOption.id,
       });
       return;
     }
@@ -389,31 +472,14 @@ export function StickerStudio({
       size: selectedOption.defaultSize ?? 1,
     };
 
-    const replacedAnimalFilters =
+    const previousAnimalFilters =
       selectedOption.category === "animal"
         ? stickersRef.current.filter(
             (current) =>
               current.target === target && isAnimalFilter(current.optionId),
           )
         : [];
-    const backgroundEffects = stickersRef.current.filter(
-      (current) =>
-        current.target === target && isBackgroundStickerEffect(current.optionId),
-    );
-    const replacedBackgroundEffects =
-      selectedOption.category === "background"
-        ? backgroundEffects.slice(
-            0,
-            Math.max(
-              0,
-              backgroundEffects.length - MAX_BACKGROUND_EFFECTS_PER_TARGET + 1,
-            ),
-          )
-        : [];
-    const replacedIds = new Set([
-      ...replacedAnimalFilters.map(({ id }) => id),
-      ...replacedBackgroundEffects.map(({ id }) => id),
-    ]);
+    const replacedIds = new Set(previousAnimalFilters.map(({ id }) => id));
     const next = [
       ...stickersRef.current.filter(
         (current) => !replacedIds.has(current.id),
@@ -422,26 +488,67 @@ export function StickerStudio({
     ];
     stickersRef.current = next;
     onChange(next);
-    setSelectedStickerId(null);
-    [...replacedAnimalFilters, ...replacedBackgroundEffects].forEach((current) => {
+    setSelectedSticker(
+      selectedOption.category === "animal"
+        ? { category: "animal", faceTarget: target }
+        : null,
+    );
+    previousAnimalFilters.forEach((current) => {
       pendingStickerBroadcastsRef.current.delete(current.id);
       onBroadcast({ type: "sticker-delete", stickerId: current.id });
     });
     onBroadcast({ type: "sticker", sticker, committed: true });
+    if (selectedOption.category === "animal") {
+      debugStickerInteraction("animalFilterApply", {
+        selectedAnimalType: selectedOption.id,
+        targetParticipantId: target,
+        targetFace: target === localTarget ? "local" : "remote",
+        previousAnimalType: previousAnimalFilters[0]?.optionId ?? null,
+        nextAnimalType: selectedOption.id,
+        backgroundStickerCount,
+      });
+    } else {
+      debugStickerInteraction("backgroundStickerCreate", {
+        stickerId: sticker.id,
+        stickerType: selectedOption.id,
+        pointer: pointerPosition,
+        previousCount: backgroundStickerCount,
+        nextCount: backgroundStickerCount + 1,
+      });
+    }
   };
 
   const placeSticker = (
     target: StickerTarget,
     event: ReactPointerEvent<HTMLDivElement>,
   ) => {
-    if ((event.target as HTMLElement).closest("[data-placed-sticker]")) return;
+    const eventTarget = event.target as HTMLElement;
+    if (eventTarget.closest("[data-sticker-remove]")) return;
+    if (
+      stickerMode === "select" &&
+      eventTarget.closest("[data-sticker-interactive]")
+    ) {
+      return;
+    }
 
     const rect = event.currentTarget.getBoundingClientRect();
     if (!rect.width || !rect.height) return;
-    addSticker(target, {
+    const pointer = {
       x: ((event.clientX - rect.left) / rect.width) * 100,
       y: ((event.clientY - rect.top) / rect.height) * 100,
+    };
+    debugStickerInteraction("pointerEvent", {
+      mode: stickerMode,
+      targetTagName: eventTarget.tagName,
+      currentTarget: event.currentTarget.tagName,
+      defaultPrevented: event.defaultPrevented,
+      propagationStopped: event.isPropagationStopped(),
     });
+    if (stickerMode === "select") {
+      setSelectedSticker(null);
+      return;
+    }
+    addSticker(target, pointer);
   };
 
   const updateSticker = (
@@ -477,11 +584,46 @@ export function StickerStudio({
 
   const deleteSticker = (id: string) => {
     pendingStickerBroadcastsRef.current.delete(id);
+    const previousBackgroundStickerIds = stickersRef.current
+      .filter((sticker) => isBackgroundStickerEffect(sticker.optionId))
+      .map((sticker) => sticker.id);
+    const removedSticker = stickersRef.current.find((sticker) => sticker.id === id);
     const next = stickersRef.current.filter((sticker) => sticker.id !== id);
     stickersRef.current = next;
     onChange(next);
-    setSelectedStickerId(null);
+    setSelectedSticker(null);
     onBroadcast({ type: "sticker-delete", stickerId: id });
+    debugStickerInteraction("stickerRemove", {
+      category: removedSticker && isAnimalFilter(removedSticker.optionId)
+        ? "animal"
+        : "background",
+      stickerId: id,
+      targetParticipantId: removedSticker?.target ?? null,
+      previousBackgroundStickerIds,
+      nextBackgroundStickerIds: next
+        .filter((sticker) => isBackgroundStickerEffect(sticker.optionId))
+        .map((sticker) => sticker.id),
+    });
+  };
+
+  const selectBackgroundSticker = (stickerId: string) => {
+    setSelectedSticker({ category: "background", stickerId });
+    debugStickerInteraction("stickerSelect", {
+      category: "background",
+      stickerId,
+      faceTarget: null,
+      pointer: null,
+    });
+  };
+
+  const selectAnimalSticker = (target: StickerTarget) => {
+    setSelectedSticker({ category: "animal", faceTarget: target });
+    debugStickerInteraction("stickerSelect", {
+      category: "animal",
+      stickerId: null,
+      faceTarget: target === localTarget ? "local" : "remote",
+      pointer: null,
+    });
   };
 
   return (
@@ -506,13 +648,16 @@ export function StickerStudio({
         >
           <StickerLayer
             filterDebugEnabled={filterDebugEnabled}
-            interactive={false}
+            interactive={stickerMode === "select"}
             animalFaceFilterSettings={animalFaceFilterSettings}
-            selectedId={selectedStickerId}
+            mode={stickerMode}
+            selectedSticker={selectedSticker}
             stickers={stickers.filter((sticker) => sticker.target === remoteTarget)}
+            target={remoteTarget}
             onDelete={deleteSticker}
             onCommit={commitSticker}
-            onSelect={setSelectedStickerId}
+            onSelectAnimal={selectAnimalSticker}
+            onSelectBackground={selectBackgroundSticker}
             onUpdate={updateSticker}
           />
         </StickerVideoTile>
@@ -529,13 +674,16 @@ export function StickerStudio({
         >
           <StickerLayer
             filterDebugEnabled={filterDebugEnabled}
-            interactive={false}
+            interactive={stickerMode === "select"}
             animalFaceFilterSettings={animalFaceFilterSettings}
-            selectedId={selectedStickerId}
+            mode={stickerMode}
+            selectedSticker={selectedSticker}
             stickers={stickers.filter((sticker) => sticker.target === localTarget)}
+            target={localTarget}
             onDelete={deleteSticker}
             onCommit={commitSticker}
-            onSelect={setSelectedStickerId}
+            onSelectAnimal={selectAnimalSticker}
+            onSelectBackground={selectBackgroundSticker}
             onUpdate={updateSticker}
           />
         </StickerVideoTile>
@@ -552,11 +700,12 @@ export function StickerStudio({
               data-sticker-option={option.id}
               key={option.id}
               onClick={() => {
-                void playStickerEffectSound(option.id);
-                setSelectedOption(option);
-                setSelectedStickerId(null);
+                setSelectedOption((current) =>
+                  current?.id === option.id ? null : option,
+                );
+                setSelectedSticker(null);
               }}
-              title={`${option.name} · ${ANIMAL_FILTER_CONFIGS.find((filter) => filter.id === option.id)?.soundLabel ?? option.label}`}
+              title={option.name}
               type="button"
             >
               <StickerPalettePreview emoji={option.emoji} optionId={option.id} />
@@ -564,6 +713,13 @@ export function StickerStudio({
           ))}
         </div>
       </div>
+      <p
+        aria-live="polite"
+        className={`call-sticker-limit-toast${limitMessage ? " is-visible" : ""}`}
+        role="status"
+      >
+        {limitMessage}
+      </p>
       <div className="call-mode-pet-overlay">{conversationPet}</div>
       {import.meta.env.DEV && (
         <AnimalFaceFilterDebugPanel
@@ -651,11 +807,14 @@ type StickerLayerProps = {
   animalFaceFilterSettings?: AnimalFaceFilterSettingsMap;
   filterDebugEnabled?: boolean;
   interactive?: boolean;
-  selectedId?: string | null;
+  mode?: StickerMode;
+  selectedSticker?: SelectedSticker;
   stickers: PlacedSticker[];
+  target?: StickerTarget;
   onCommit?: (id: string) => void;
   onDelete?: (id: string) => void;
-  onSelect?: (id: string) => void;
+  onSelectAnimal?: (target: StickerTarget) => void;
+  onSelectBackground?: (id: string) => void;
   onUpdate?: (
     id: string,
     patch: Partial<PlacedSticker>,
@@ -855,11 +1014,14 @@ export function StickerLayer({
   animalFaceFilterSettings = createDefaultAnimalFaceFilterSettings(),
   filterDebugEnabled = false,
   interactive = false,
-  selectedId = null,
+  mode = "select",
+  selectedSticker = null,
   stickers,
+  target = "parent",
   onCommit,
   onDelete,
-  onSelect,
+  onSelectAnimal,
+  onSelectBackground,
   onUpdate,
 }: StickerLayerProps) {
   const layerRef = useRef<HTMLDivElement>(null);
@@ -1238,7 +1400,7 @@ export function StickerLayer({
     };
     beginStickerInteraction();
     setInteractingStickerId(sticker.id);
-    onSelect?.(sticker.id);
+    onSelectBackground?.(sticker.id);
   };
 
   const moveSticker = (event: ReactPointerEvent<HTMLDivElement>) => {
@@ -1287,7 +1449,7 @@ export function StickerLayer({
     };
     beginStickerInteraction();
     setInteractingStickerId(sticker.id);
-    onSelect?.(sticker.id);
+    onSelectBackground?.(sticker.id);
   };
 
   const resizeSticker = (event: ReactPointerEvent<HTMLButtonElement>) => {
@@ -1323,9 +1485,12 @@ export function StickerLayer({
     activeAnimalSticker && isAnimalFilterId(activeAnimalSticker.optionId)
       ? activeAnimalSticker.optionId
       : null;
+  const animalSelected =
+    selectedSticker?.category === "animal" &&
+    selectedSticker.faceTarget === target;
 
   return (
-    <div className="call-sticker-layer" ref={layerRef}>
+    <div className={`call-sticker-layer is-${mode}-mode`} ref={layerRef}>
       {filterDebugEnabled && (
         <FilterDebugOverlay
           face={trackedFace}
@@ -1342,9 +1507,68 @@ export function StickerLayer({
           visible={faceTrackingVisible}
         />
       )}
+      {activeAnimalSticker && trackedFace && faceTrackingVisible && (
+        <div
+          aria-label={`${activeAnimalSticker.emoji} 동물 얼굴 스티커${animalSelected ? ", 선택됨" : ""}`}
+          aria-pressed={animalSelected}
+          className={`call-animal-filter-hit-target${animalSelected ? " is-selected" : ""}`}
+          data-sticker-interactive="animal"
+          onClick={(event) => {
+            event.stopPropagation();
+            onSelectAnimal?.(target);
+          }}
+          onKeyDown={(event) => {
+            if (event.key === "Enter" || event.key === " ") {
+              event.preventDefault();
+              event.stopPropagation();
+              onSelectAnimal?.(target);
+            } else if (
+              (event.key === "Delete" || event.key === "Backspace") &&
+              animalSelected
+            ) {
+              event.preventDefault();
+              event.stopPropagation();
+              onDelete?.(activeAnimalSticker.id);
+            }
+          }}
+          onPointerDown={(event) => event.stopPropagation()}
+          role="button"
+          style={{
+            height: `${Math.max(18, trackedFace.faceHeight * 1.35)}%`,
+            left: `${trackedFace.center.x}%`,
+            top: `${trackedFace.center.y}%`,
+            width: `${Math.max(18, trackedFace.faceWidth * 1.35)}%`,
+          }}
+          tabIndex={interactive ? 0 : -1}
+        >
+          {animalSelected && onDelete && (
+            <button
+              aria-label="동물 얼굴 스티커 삭제"
+              className="call-sticker-handle is-delete"
+              data-sticker-remove="animal"
+              onClick={(event) => {
+                event.preventDefault();
+                event.stopPropagation();
+                onDelete(activeAnimalSticker.id);
+              }}
+              onPointerDown={(event) => {
+                event.preventDefault();
+                event.stopPropagation();
+              }}
+              title="동물 얼굴 스티커 삭제"
+              type="button"
+            >
+              ×
+            </button>
+          )}
+        </div>
+      )}
       {stickers.map((sticker) => {
         if (isAnimalFilter(sticker.optionId)) return null;
-        const selected = interactive && sticker.id === selectedId;
+        const selected =
+          interactive &&
+          selectedSticker?.category === "background" &&
+          sticker.id === selectedSticker.stickerId;
         const canDelete = selected && Boolean(onDelete);
         const canResize = selected && Boolean(onUpdate);
         const x = sticker.x + sticker.offsetX;
@@ -1356,13 +1580,14 @@ export function StickerLayer({
             className={`call-placed-sticker has-effect is-${sticker.optionId}${selected ? " is-selected" : ""}${interactingStickerId === sticker.id ? " is-interacting" : ""}`}
             data-face-anchor={sticker.anchor}
             data-sticker-effect={sticker.optionId}
+            data-sticker-interactive="background"
             data-placed-sticker={sticker.id}
             key={sticker.id}
             onKeyDown={(event) => {
               if (!interactive) return;
               if (event.key === "Enter" || event.key === " ") {
                 event.preventDefault();
-                onSelect?.(sticker.id);
+                onSelectBackground?.(sticker.id);
               } else if ((event.key === "Delete" || event.key === "Backspace") && selected) {
                 event.preventDefault();
                 onDelete?.(sticker.id);
@@ -1370,7 +1595,7 @@ export function StickerLayer({
             }}
             onClick={(event) => {
               event.stopPropagation();
-              onSelect?.(sticker.id);
+              onSelectBackground?.(sticker.id);
             }}
             onPointerCancel={stopDrag}
             onPointerDown={(event) => startDrag(event, sticker)}
@@ -1400,11 +1625,16 @@ export function StickerLayer({
               <button
                 aria-label="스티커 삭제"
                 className="call-sticker-handle is-delete"
+                data-sticker-remove="background"
                 onClick={(event) => {
+                  event.preventDefault();
                   event.stopPropagation();
                   onDelete?.(sticker.id);
                 }}
-                onPointerDown={(event) => event.stopPropagation()}
+                onPointerDown={(event) => {
+                  event.preventDefault();
+                  event.stopPropagation();
+                }}
                 title="스티커 삭제"
                 type="button"
               >

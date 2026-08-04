@@ -3095,6 +3095,68 @@
   pointer-events: none;
 }
 
+.call-sticker-limit-toast {
+  position: absolute;
+  z-index: 24;
+  top: 18px;
+  left: 50%;
+  max-width: min(90%, 360px);
+  margin: 0;
+  padding: 11px 16px;
+  border: 1px solid rgba(255, 255, 255, 0.34);
+  border-radius: 12px;
+  background: rgba(45, 40, 36, 0.9);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1.4;
+  text-align: center;
+  opacity: 0;
+  box-shadow: 0 8px 22px rgba(45, 40, 36, 0.2);
+  pointer-events: none;
+  transform: translate(-50%, -8px);
+  transition-property: opacity, transform;
+  transition-duration: 180ms;
+  transition-timing-function: ease-out;
+}
+
+.call-sticker-limit-toast.is-visible {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+.call-sticker-layer:not(.is-select-mode) .call-placed-sticker {
+  pointer-events: none;
+}
+
+.call-animal-filter-hit-target {
+  position: absolute;
+  z-index: 9;
+  min-width: 44px;
+  min-height: 44px;
+  border: 1px solid transparent;
+  border-radius: 42%;
+  background: transparent;
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+}
+
+.call-sticker-layer.is-select-mode .call-animal-filter-hit-target {
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.call-animal-filter-hit-target.is-selected {
+  border-color: rgba(255, 255, 255, 0.92);
+  border-style: dashed;
+  filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.16));
+}
+
+.call-animal-filter-hit-target:focus-visible {
+  outline: 3px solid rgba(255, 197, 5, 0.9);
+  outline-offset: 3px;
+}
+
 .call-filter-debug {
   position: absolute;
   z-index: 30;
@@ -3538,6 +3600,7 @@
   width: clamp(62px, 9vw, 120px);
   aspect-ratio: 1;
   position: absolute;
+  z-index: 10;
   display: grid;
   place-items: center;
   pointer-events: auto;

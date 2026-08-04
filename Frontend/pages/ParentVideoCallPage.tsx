@@ -44,7 +44,7 @@ import { ConnectionIndicator } from "../components/video-call/ConnectionIndicato
 import { MediaStatusBadge } from "../components/video-call/ParentMediaStatus";
 import { PostCallFlow } from "../components/video-call/PostCallFlow";
 import { RemoteVideo } from "../components/video-call/RemoteVideo";
-import { playStickerEffectSound } from "../components/video-call/StickerEffectVisual";
+import { isAnimalFilter } from "../components/video-call/StickerEffectVisual";
 import { PerformanceMeasurementPanel } from "../components/video-call/PerformanceMeasurementPanel";
 import { PERF_MEASUREMENT_ENABLED } from "../components/video-call/performanceMeasurement";
 import {
@@ -66,6 +66,8 @@ import {
 } from "../components/video-call/callLifecycleChannel";
 import {
   normalizePlacedSticker,
+  mergeSynchronizedSticker,
+  reconcileStickerState,
   STICKER_DATA_TOPIC,
   StickerLayer,
   StickerStudio,
@@ -464,13 +466,9 @@ export function ParentVideoCallExperience({
   }, []);
 
   const applyMode = useCallback((nextMode: CallMode) => {
-    const currentMode = modeRef.current;
     modeRef.current = nextMode;
-    if (nextMode === "call" && currentMode === "stickers") {
-      replaceStickers([]);
-    }
     setMode(nextMode);
-  }, [replaceStickers]);
+  }, []);
 
   const sendCurrentMode = useCallback(() => {
     sendModeMessage({
@@ -602,15 +600,35 @@ export function ParentVideoCallExperience({
     });
   }, [localTarget, sendStickerMessage]);
 
-  const clearStickersForTarget = useCallback(
+  const broadcastStickerMessage = useCallback(
+    (message: StickerSyncMessage, reliable = true) => {
+      sendStickerMessage(message, reliable);
+      if (
+        isParentViewer &&
+        reliable &&
+        (message.type === "sticker" || message.type === "sticker-delete")
+      ) {
+        window.setTimeout(sendCurrentStickerState, 0);
+      }
+    },
+    [isParentViewer, sendCurrentStickerState, sendStickerMessage],
+  );
+
+  const clearAnimalFilterForTarget = useCallback(
     (target: StickerTarget) => {
       const removedStickerIds = stickersRef.current
-        .filter((sticker) => sticker.target === target)
+        .filter(
+          (sticker) =>
+            sticker.target === target && isAnimalFilter(sticker.optionId),
+        )
         .map((sticker) => sticker.id);
       if (removedStickerIds.length === 0) return;
 
       replaceStickers(
-        stickersRef.current.filter((sticker) => sticker.target !== target),
+        stickersRef.current.filter(
+          (sticker) =>
+            sticker.target !== target || !isAnimalFilter(sticker.optionId),
+        ),
       );
       removedStickerIds.forEach((stickerId) => {
         sendStickerMessage({ type: "sticker-delete", stickerId });
@@ -641,11 +659,11 @@ export function ParentVideoCallExperience({
         if (message.type === "sticker-state") {
           if (isParentViewer || message.participant !== "parent") return;
           replaceStickers(
-            message.stickers
+            reconcileStickerState(message.stickers
               .map((sticker) => normalizePlacedSticker(sticker, remoteTarget))
               .filter(
                 (sticker): sticker is PlacedSticker => sticker !== null,
-              ),
+              )),
           );
           return;
         }
@@ -656,7 +674,10 @@ export function ParentVideoCallExperience({
               (sticker) => sticker.id !== message.stickerId,
             ),
           );
-          if (isParentViewer) sendStickerMessage(message);
+          if (isParentViewer) {
+            sendStickerMessage(message);
+            window.setTimeout(sendCurrentStickerState, 0);
+          }
           return;
         }
 
@@ -669,20 +690,19 @@ export function ParentVideoCallExperience({
           const exists = stickersRef.current.some(
             (current) => current.id === sticker.id,
           );
-          if (!exists) void playStickerEffectSound(sticker.optionId);
-          replaceStickers(
-            exists
-              ? stickersRef.current.map((current) =>
-                  current.id === sticker.id ? sticker : current,
-                )
-              : [...stickersRef.current, sticker],
-          );
+          const merged = mergeSynchronizedSticker(stickersRef.current, sticker);
+          if (!merged.accepted) {
+            if (isParentViewer) sendCurrentStickerState();
+            return;
+          }
+          replaceStickers(merged.stickers);
           if (isParentViewer) {
             const committed = message.committed ?? !exists;
             sendStickerMessage(
               { type: "sticker", sticker, committed },
               committed,
             );
+            if (committed) window.setTimeout(sendCurrentStickerState, 0);
           }
         }
       } catch {
@@ -727,13 +747,13 @@ export function ParentVideoCallExperience({
   ]);
 
   useEffect(() => {
-    if (!isCameraEnabled) clearStickersForTarget(localTarget);
-  }, [clearStickersForTarget, isCameraEnabled, localTarget, stickers]);
+    if (!isCameraEnabled) clearAnimalFilterForTarget(localTarget);
+  }, [clearAnimalFilterForTarget, isCameraEnabled, localTarget, stickers]);
 
   useEffect(() => {
-    if (!remoteCameraEnabled) clearStickersForTarget(remoteTarget);
+    if (!remoteCameraEnabled) clearAnimalFilterForTarget(remoteTarget);
   }, [
-    clearStickersForTarget,
+    clearAnimalFilterForTarget,
     remoteCameraEnabled,
     remoteTarget,
     stickers,
@@ -1000,7 +1020,7 @@ export function ParentVideoCallExperience({
           remoteMicrophoneOn={remoteMicrophoneOn}
           stickers={stickers}
           viewerRole={viewerRole}
-          onBroadcast={sendStickerMessage}
+          onBroadcast={broadcastStickerMessage}
           onChange={replaceStickers}
         />
       )}
