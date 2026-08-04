@@ -176,7 +176,12 @@ export function ChildRegisterModal({
               <input
                 aria-describedby="child-register-name-count"
                 value={form.name}
-                onChange={(event) => updateField("name", event.target.value)}
+                onChange={(event) =>
+                  updateField(
+                    "name",
+                    event.target.value.slice(0, MAX_CHILD_NAME_LENGTH),
+                  )
+                }
                 placeholder="닉네임"
                 maxLength={MAX_CHILD_NAME_LENGTH}
                 autoFocus

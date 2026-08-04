@@ -28,7 +28,7 @@ type EditForm = {
 
 function getInitialForm(child?: Child): EditForm {
   return {
-    name: child?.name ?? "",
+    name: (child?.name ?? "").slice(0, MAX_CHILD_NAME_LENGTH),
     birthDate: child?.birthDate ?? "",
     gender: child?.gender ?? "",
     interestIds: child?.interestIds ?? [],
@@ -225,7 +225,12 @@ export function ChildFormPage() {
               <input
                 aria-describedby="child-edit-name-count"
                 value={form.name}
-                onChange={(event) => updateField("name", event.target.value)}
+                onChange={(event) =>
+                  updateField(
+                    "name",
+                    event.target.value.slice(0, MAX_CHILD_NAME_LENGTH),
+                  )
+                }
                 placeholder="아이 이름"
                 maxLength={MAX_CHILD_NAME_LENGTH}
                 required

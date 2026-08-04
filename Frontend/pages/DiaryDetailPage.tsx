@@ -99,11 +99,13 @@ export function DiaryDetailPage() {
     void getDiaryDetail(numericDiaryId, controller.signal)
       .then((result) => {
         setDiary(result);
-        setStoryDraft(diaryBody(result.body));
+        setStoryDraft(
+          diaryBody(result.body).slice(0, MAX_DIARY_BODY_LENGTH),
+        );
         setIsEditingStory(false);
         setStorySaveError(null);
         setStorySaveMessage(null);
-        setMemoDraft(result.memoContent ?? "");
+        setMemoDraft((result.memoContent ?? "").slice(0, MAX_MEMO_LENGTH));
         setMemoSaveError(null);
         setMemoSaveMessage(null);
         setActivePage("diary");
@@ -240,11 +242,15 @@ export function DiaryDetailPage() {
 
       const refreshedDiary = await getDiaryDetail(numericDiaryId);
       setDiary(refreshedDiary);
-      setStoryDraft(diaryBody(refreshedDiary.body));
+      setStoryDraft(
+        diaryBody(refreshedDiary.body).slice(0, MAX_DIARY_BODY_LENGTH),
+      );
       setIsEditingStory(false);
       setStorySaveError(null);
       setStorySaveMessage(null);
-      setMemoDraft(refreshedDiary.memoContent ?? "");
+      setMemoDraft(
+        (refreshedDiary.memoContent ?? "").slice(0, MAX_MEMO_LENGTH),
+      );
       setMemoSaveError(null);
       setMemoSaveMessage(null);
       setActivePage("diary");
@@ -271,7 +277,7 @@ export function DiaryDetailPage() {
     if (!diary || isSavingStory) return;
 
     setActivePage("diary");
-    setStoryDraft(diaryBody(diary.body));
+    setStoryDraft(diaryBody(diary.body).slice(0, MAX_DIARY_BODY_LENGTH));
     setStorySaveError(null);
     setStorySaveMessage(null);
     setIsEditingStory(true);
@@ -280,7 +286,7 @@ export function DiaryDetailPage() {
   const cancelEditingStory = () => {
     if (!diary || isSavingStory) return;
 
-    setStoryDraft(diaryBody(diary.body));
+    setStoryDraft(diaryBody(diary.body).slice(0, MAX_DIARY_BODY_LENGTH));
     setStorySaveError(null);
     setIsEditingStory(false);
   };
@@ -298,7 +304,9 @@ export function DiaryDetailPage() {
     try {
       const updatedDiary = await updateDiaryBody(numericDiaryId, nextBody);
       setDiary(updatedDiary);
-      setStoryDraft(diaryBody(updatedDiary.body));
+      setStoryDraft(
+        diaryBody(updatedDiary.body).slice(0, MAX_DIARY_BODY_LENGTH),
+      );
       setIsEditingStory(false);
       setStorySaveMessage("그림일기 내용을 수정했어요.");
     } catch (requestError) {
@@ -348,7 +356,7 @@ export function DiaryDetailPage() {
             }
           : current,
       );
-      setMemoDraft(updatedMemo ?? "");
+      setMemoDraft((updatedMemo ?? "").slice(0, MAX_MEMO_LENGTH));
       setMemoSaveMessage("메모를 수정했어요.");
     } catch (requestError) {
       setMemoSaveError(
@@ -612,7 +620,9 @@ export function DiaryDetailPage() {
                     placeholder="오늘의 기억을 남겨 주세요…"
                     autoComplete="off"
                     onChange={(event) => {
-                      setMemoDraft(event.target.value);
+                      setMemoDraft(
+                        event.target.value.slice(0, MAX_MEMO_LENGTH),
+                      );
                       setMemoSaveError(null);
                       setMemoSaveMessage(null);
                     }}
@@ -657,7 +667,9 @@ export function DiaryDetailPage() {
                       maxLength={MAX_DIARY_BODY_LENGTH}
                       autoFocus
                       onChange={(event) => {
-                        setStoryDraft(event.target.value);
+                        setStoryDraft(
+                          event.target.value.slice(0, MAX_DIARY_BODY_LENGTH),
+                        );
                         setStorySaveError(null);
                       }}
                     />
