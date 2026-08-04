@@ -231,29 +231,6 @@ class CallRoomRedisServiceTest {
         verify(valueOperations).set("call:stt:15", "{\"segments\":[]}", Duration.ofSeconds(7200));
     }
 
-    /** 추천 상태와 신호 원자 저장 확인 */
-    @Test
-    void savesSuggestionAndConversationSignalAtomically() {
-        when(redisTemplate.execute(
-                org.mockito.ArgumentMatchers.<RedisScript<Long>>any(),
-                eq(List.of("call:suggestions:15", "conversation:signals")),
-                eq("1"),
-                eq("{\"before\":true}"),
-                eq("{\"after\":true}"),
-                eq("7200"),
-                eq("{\"eventId\":\"exposure:sug_1\"}")
-        )).thenReturn(1L);
-
-        boolean saved = service.compareAndSetSuggestionsAndEnqueue(
-                15,
-                Optional.of("{\"before\":true}"),
-                "{\"after\":true}",
-                "{\"eventId\":\"exposure:sug_1\"}"
-        );
-
-        assertThat(saved).isTrue();
-    }
-
     @Test
     void storesDiaryRegenerationSourceWithFiveMinuteTtl() {
         service.saveDiaryRegenerationSource(25, "{\"transcript\":[]}");

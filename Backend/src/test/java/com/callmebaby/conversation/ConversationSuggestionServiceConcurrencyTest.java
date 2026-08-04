@@ -24,6 +24,7 @@ import tools.jackson.databind.json.JsonMapper;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -36,21 +37,31 @@ class ConversationSuggestionServiceConcurrencyTest {
     @Test
     // 지연된 다른 통화방 노출 격리 검증
     void exposesDifferentCallRoomsWithoutGlobalLockWait() throws Exception {
-        CountDownLatch firstRequestEntered = new CountDownLatch(1);
-        CountDownLatch releaseFirstRequest = new CountDownLatch(1);
-        CallRoomRedisService redisService = atomicRedisService(
-                firstRequestEntered,
-                releaseFirstRequest
-        );
+        CallRoomRedisService redisService = atomicRedisService();
         CallRoomRepository callRoomRepository = mock(CallRoomRepository.class);
         when(callRoomRepository.findByIdAndChild_Parent_Id(anyInt(), anyInt()))
                 .thenReturn(Optional.of(mock(CallRoom.class)));
+        AiTopicClient aiTopicClient = mock(AiTopicClient.class);
+        CountDownLatch firstRequestEntered = new CountDownLatch(1);
+        CountDownLatch releaseFirstRequest = new CountDownLatch(1);
+        doAnswer(invocation -> {
+            Integer callRoomId = invocation.getArgument(0);
+            if (callRoomId.equals(FIRST_CALL_ROOM_ID)) {
+                firstRequestEntered.countDown();
+                releaseFirstRequest.await(5, TimeUnit.SECONDS);
+            }
+            return null;
+        }).when(aiTopicClient).markPromptExposed(
+                anyInt(),
+                org.mockito.ArgumentMatchers.any(AiTopicClient.PromptExposedRequest.class)
+        );
 
         ObjectMapper objectMapper = JsonMapper.builder().build();
         ConversationSuggestionService service = new ConversationSuggestionService(
                 callRoomRepository,
                 redisService,
                 objectMapper,
+                aiTopicClient,
                 mock(ConversationSuggestionEventBroker.class),
                 Clock.fixed(Instant.parse("2026-08-03T00:00:00Z"), ZoneOffset.UTC)
         );
@@ -99,10 +110,7 @@ class ConversationSuggestionServiceConcurrencyTest {
     }
 
     // Redis CAS 저장소 모사
-    private CallRoomRedisService atomicRedisService(
-            CountDownLatch firstRequestEntered,
-            CountDownLatch releaseFirstRequest
-    ) {
+    private CallRoomRedisService atomicRedisService() {
         CallRoomRedisService redisService = mock(CallRoomRedisService.class);
         ConcurrentHashMap<Integer, AtomicReference<String>> payloads = new ConcurrentHashMap<>();
         when(redisService.findSuggestions(anyInt())).thenAnswer(invocation ->
@@ -128,30 +136,6 @@ class ConversationSuggestionServiceConcurrencyTest {
             }
             return stored.compareAndSet(current, updated);
         });
-        when(redisService.compareAndSetSuggestionsAndEnqueue(
-                anyInt(),
-                org.mockito.ArgumentMatchers.<Optional<String>>any(),
-                anyString(),
-                anyString()
-        )).thenAnswer(invocation -> {
-            Integer callRoomId = invocation.getArgument(0);
-            if (callRoomId.equals(FIRST_CALL_ROOM_ID)) {
-                firstRequestEntered.countDown();
-                releaseFirstRequest.await(5, TimeUnit.SECONDS);
-            }
-            Optional<String> expected = invocation.getArgument(1);
-            String updated = invocation.getArgument(2);
-            AtomicReference<String> stored = payloads.computeIfAbsent(
-                    callRoomId,
-                    ignored -> new AtomicReference<>()
-            );
-            String current = stored.get();
-            if (!Objects.equals(current, expected.orElse(null))) {
-                return false;
-            }
-            return stored.compareAndSet(current, updated);
-        });
         return redisService;
     }
-
 }

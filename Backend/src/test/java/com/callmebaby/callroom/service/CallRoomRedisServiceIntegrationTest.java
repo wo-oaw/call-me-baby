@@ -133,38 +133,6 @@ class CallRoomRedisServiceIntegrationTest {
     }
 
     @Test
-    // 추천 상태와 비동기 신호 원자 저장 검증
-    void enqueuesSignalOnlyWhenSuggestionUpdateSucceeds() {
-        String initial = "{\"items\":[]}";
-        String updated = "{\"items\":[{\"id\":1}]}";
-        String staleUpdate = "{\"items\":[{\"id\":2}]}";
-        String signal = "{\"eventId\":\"signal-1\"}";
-
-        assertThat(redisService.compareAndSetSuggestions(
-                CALL_ROOM_ID,
-                Optional.empty(),
-                initial
-        )).isTrue();
-        assertThat(redisService.compareAndSetSuggestionsAndEnqueue(
-                CALL_ROOM_ID,
-                Optional.of(initial),
-                updated,
-                signal
-        )).isTrue();
-        assertThat(redisService.compareAndSetSuggestionsAndEnqueue(
-                CALL_ROOM_ID,
-                Optional.of(initial),
-                staleUpdate,
-                "{\"eventId\":\"signal-2\"}"
-        )).isFalse();
-
-        assertThat(redisService.findSuggestions(CALL_ROOM_ID)).contains(updated);
-        assertThat(redisTemplate.opsForStream()
-                .size(keyPolicy.conversationSignalStreamKey()))
-                .isEqualTo(1L);
-    }
-
-    @Test
     void expiresCanvasSnapshotSavedByVersionGuard() throws InterruptedException {
         assertThat(redisService.saveCanvasSnapshotIfVersionNewer(CALL_ROOM_ID, 1, "{\"version\":1}")).isTrue();
         assertThat(redisService.findCanvasSnapshot(CALL_ROOM_ID)).contains("{\"version\":1}");
@@ -193,8 +161,6 @@ class CallRoomRedisServiceIntegrationTest {
         redisTemplate.delete(keyPolicy.canvasKey(CALL_ROOM_ID + 1));
         redisTemplate.delete(keyPolicy.suggestionsKey(CALL_ROOM_ID));
         redisTemplate.delete(keyPolicy.sttKey(CALL_ROOM_ID));
-        redisTemplate.delete(keyPolicy.conversationSignalStreamKey());
-        redisTemplate.delete(keyPolicy.conversationSignalDeadStreamKey());
     }
 
     private void assumeRedisAvailable() {
