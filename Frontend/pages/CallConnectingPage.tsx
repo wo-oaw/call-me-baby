@@ -50,7 +50,7 @@ export function CallConnectingPage() {
       !storedCallData ||
       isCallRoomSessionExpired(storedCallData.session)
     ) {
-      console.error("[Call] 저장된 통화 세션을 사용할 수 없습니다.", {
+      console.error("[CallFlow] stored room data restore failed", {
         callRoomId: storedCallData?.session.callRoomId,
         expiresAt: storedCallData?.session.expiresAt,
         reason: storedCallData ? "EXPIRED" : "MISSING",
@@ -59,8 +59,20 @@ export function CallConnectingPage() {
       return null;
     }
 
+    console.info("[CallFlow] stored room data restored", {
+      callRoomId: storedCallData.session.callRoomId,
+      livekitUrl: storedCallData.session.livekitUrl,
+      participantRole: storedCallData.session.participantRole,
+      hasToken: Boolean(storedCallData.session.livekitToken),
+      tokenLength: storedCallData.session.livekitToken.length,
+    });
+
     return storedCallData;
   });
+
+  useEffect(() => {
+    console.info("[CallFlow] connecting page mounted");
+  }, []);
 
   useEffect(() => {
     if (!callData) navigate(ROUTES.call, { replace: true });
@@ -109,7 +121,6 @@ export function CallConnectingPage() {
 
   const handleLiveKitError = useCallback(
     (livekitError: Error) => {
-      console.error("[LiveKit] 통화방 연결에 실패했습니다.", livekitError);
       if (isExpiredLiveKitTokenError(livekitError)) {
         discardParentCallSession(callData?.session.callRoomId);
         setConnectEnabled(false);
@@ -183,6 +194,7 @@ export function CallConnectingPage() {
   return (
     <LiveKitRoomProvider
       key={callData.session.callRoomId}
+      callRoomId={callData.session.callRoomId}
       className={`call-connecting-root${childJoined ? " is-call-active" : ""}`}
       connect={connectEnabled}
       livekitToken={callData.session.livekitToken}

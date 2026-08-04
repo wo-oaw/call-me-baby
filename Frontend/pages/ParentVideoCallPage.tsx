@@ -213,6 +213,7 @@ export function ParentVideoCallPage({
 
   return (
     <LiveKitRoomProvider
+      callRoomId={session?.callRoomId}
       connect={Boolean(session)}
       livekitToken={session?.livekitToken ?? ""}
       livekitUrl={session?.livekitUrl ?? ""}

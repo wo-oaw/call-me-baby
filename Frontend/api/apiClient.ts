@@ -13,6 +13,11 @@ type ApiErrorBody = {
   message?: string;
 };
 
+type ApiRequestOptions = {
+  requiresAuth?: boolean;
+  onResponse?: (response: Response) => void;
+};
+
 export class ApiClientError extends Error {
   readonly status: number;
   readonly code?: string;
@@ -82,9 +87,10 @@ function getApiError(body: unknown): ApiErrorBody {
 export async function requestApiData(
   path: string,
   init: RequestInit = {},
-  options: { requiresAuth?: boolean } = {},
+  options: ApiRequestOptions = {},
 ): Promise<unknown> {
   const response = await requestApiResponse(path, init, options);
+  options.onResponse?.(response);
   const body = await readBody(response);
   const apiError = getApiError(body);
   if (!response.ok) {
@@ -109,7 +115,7 @@ export async function requestApiData(
 export async function requestApiResponse(
   path: string,
   init: RequestInit = {},
-  options: { requiresAuth?: boolean } = {},
+  options: ApiRequestOptions = {},
 ): Promise<Response> {
   const requiresAuth = options.requiresAuth ?? true;
   let accessToken = requiresAuth
