@@ -10,7 +10,7 @@ import jakarta.validation.constraints.Size;
 
 public record ChildCreateRequest(
         @NotBlank
-        @Size(max = 100)
+        @Size(max = 10)
         String name,
         @NotNull
         @PastOrPresent

@@ -7,7 +7,7 @@ import jakarta.validation.constraints.PastOrPresent;
 import jakarta.validation.constraints.Size;
 
 public record ChildPatchRequest(
-        @Size(max = 100)
+        @Size(max = 10)
         String name,
         @PastOrPresent
         LocalDate birthDate,

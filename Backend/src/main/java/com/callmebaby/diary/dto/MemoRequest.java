@@ -5,7 +5,7 @@ import jakarta.validation.constraints.Size;
 
 public record MemoRequest(
         @NotNull
-        @Size(max = 5000)
+        @Size(max = 320)
         String memoContent
 ) {
 }
