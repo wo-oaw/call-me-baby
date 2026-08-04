@@ -173,6 +173,83 @@ class CallRoomServiceTest {
     }
 
     @Test
+    void issuesChildTokenAgainForValidGuestSessionWithoutRotatingSession() throws Exception {
+        Child child = saveChild(3, saveParent(1, "Parent"), "Child");
+        CallRoom callRoom = saveCallRoom(15, child);
+        callRoom.activate(NOW);
+        String guestSessionToken = "guest-session-token";
+        String payload = "guest-session-payload";
+        CallRoomService.GuestSessionPayload guestSession = new CallRoomService.GuestSessionPayload(15, 3, NOW.plusSeconds(3600));
+
+        when(redisService.findGuestSession(guestSessionToken)).thenReturn(Optional.of(payload));
+        when(objectMapper.readValue(payload, CallRoomService.GuestSessionPayload.class)).thenReturn(guestSession);
+        when(callRoomRepository.findByIdAndChild_Id(15, 3)).thenReturn(Optional.of(callRoom));
+        when(liveKitTokenService.issueParticipantToken(
+                "call-room-15",
+                "child-3-room-15",
+                "Child",
+                java.time.Duration.ofSeconds(3600)
+        )).thenReturn("reissued-child-token");
+
+        CallRoomLiveKitTokenResponse response = service.issueGuestLiveKitToken(guestSessionToken);
+
+        assertThat(response.callRoomId()).isEqualTo(15);
+        assertThat(response.livekitToken()).isEqualTo("reissued-child-token");
+        assertThat(response.livekitUrl()).isEqualTo("wss://livekit.example.com");
+        assertThat(response.participantRole()).isEqualTo(ParticipantRole.CHILD);
+        assertThat(response.expiresAt()).isEqualTo(NOW.plusSeconds(3600));
+        verify(redisService).findGuestSession(guestSessionToken);
+        verify(redisService, org.mockito.Mockito.never()).deleteGuestSession(guestSessionToken);
+    }
+
+    @Test
+    void rejectsMissingOrExpiredGuestSession() throws Exception {
+        when(redisService.findGuestSession("missing-token")).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.issueGuestLiveKitToken("missing-token"))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.INVALID_GUEST_SESSION);
+
+        String expiredToken = "expired-token";
+        String payload = "expired-payload";
+        when(redisService.findGuestSession(expiredToken)).thenReturn(Optional.of(payload));
+        when(objectMapper.readValue(payload, CallRoomService.GuestSessionPayload.class))
+                .thenReturn(new CallRoomService.GuestSessionPayload(15, 3, NOW.minusSeconds(1)));
+
+        assertThatThrownBy(() -> service.issueGuestLiveKitToken(expiredToken))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.INVALID_GUEST_SESSION);
+        verify(redisService).deleteGuestSession(expiredToken);
+    }
+
+    @Test
+    void rejectsGuestSessionWhenRoomBindingOrRoomStatusIsInvalid() throws Exception {
+        String token = "guest-session-token";
+        String payload = "guest-session-payload";
+        CallRoomService.GuestSessionPayload guestSession = new CallRoomService.GuestSessionPayload(15, 3, NOW.plusSeconds(3600));
+        when(redisService.findGuestSession(token)).thenReturn(Optional.of(payload));
+        when(objectMapper.readValue(payload, CallRoomService.GuestSessionPayload.class)).thenReturn(guestSession);
+        when(callRoomRepository.findByIdAndChild_Id(15, 3)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.issueGuestLiveKitToken(token))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.INVALID_GUEST_SESSION);
+
+        Child child = saveChild(3, saveParent(1, "Parent"), "Child");
+        CallRoom endedRoom = saveCallRoom(15, child);
+        endedRoom.end(NOW);
+        when(callRoomRepository.findByIdAndChild_Id(15, 3)).thenReturn(Optional.of(endedRoom));
+
+        assertThatThrownBy(() -> service.issueGuestLiveKitToken(token))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.INVALID_STATUS_TRANSITION);
+    }
+
+    @Test
     void rejectsTokenIssueForEndedRoom() {
         Parent parent = saveParent(1, "Parent");
         Child child = saveChild(3, parent, "Child");

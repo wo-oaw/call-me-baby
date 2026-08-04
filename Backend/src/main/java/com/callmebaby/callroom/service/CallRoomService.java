@@ -253,6 +253,35 @@ public class CallRoomService {
     }
 
     @Transactional(readOnly = true)
+    public CallRoomLiveKitTokenResponse issueGuestLiveKitToken(String guestSessionToken) {
+        GuestSessionPayload guestSession = findValidGuestSession(guestSessionToken);
+        CallRoom callRoom = callRoomRepository.findByIdAndChild_Id(
+                        guestSession.callRoomId(),
+                        guestSession.childId()
+                )
+                .orElseThrow(() -> new BusinessException(ErrorCode.INVALID_GUEST_SESSION));
+
+        if (!isJoinable(callRoom.getRoomStatus())) {
+            throw new BusinessException(ErrorCode.INVALID_STATUS_TRANSITION);
+        }
+
+        Child child = callRoom.getChild();
+        String liveKitToken = issueToken(
+                callRoom.getId(),
+                ParticipantRole.CHILD,
+                child.getId(),
+                child.getName()
+        );
+        return new CallRoomLiveKitTokenResponse(
+                callRoom.getId(),
+                liveKitToken,
+                liveKitProperties.url(),
+                ParticipantRole.CHILD,
+                now().plus(properties.liveKitTokenTtl())
+        );
+    }
+
+    @Transactional(readOnly = true)
     public CallInviteResponse validateInvite(String inviteToken) {
         InvitePayload invite = findValidInvite(inviteToken);
         CallRoom callRoom = callRoomRepository.findByIdAndChild_Id(invite.callRoomId(), invite.childId())
@@ -622,6 +651,33 @@ public class CallRoomService {
         return invite;
     }
 
+    private GuestSessionPayload findValidGuestSession(String guestSessionToken) {
+        if (guestSessionToken == null || guestSessionToken.isBlank()) {
+            throw new BusinessException(ErrorCode.INVALID_GUEST_SESSION);
+        }
+
+        String normalizedToken = guestSessionToken.trim();
+        GuestSessionPayload guestSession = redisService.findGuestSession(normalizedToken)
+                .map(this::deserializeGuestSession)
+                .orElseThrow(() -> new BusinessException(ErrorCode.INVALID_GUEST_SESSION));
+        if (guestSession.callRoomId() == null
+                || guestSession.childId() == null
+                || guestSession.expiresAt() == null
+                || !guestSession.expiresAt().isAfter(now())) {
+            redisService.deleteGuestSession(normalizedToken);
+            throw new BusinessException(ErrorCode.INVALID_GUEST_SESSION);
+        }
+        return guestSession;
+    }
+
+    private GuestSessionPayload deserializeGuestSession(String value) {
+        try {
+            return objectMapper.readValue(value, GuestSessionPayload.class);
+        } catch (Exception exception) {
+            throw new BusinessException(ErrorCode.INVALID_GUEST_SESSION);
+        }
+    }
+
     private boolean isJoinable(RoomStatus status) {
         return status == RoomStatus.WAITING || status == RoomStatus.ACTIVE;
     }
@@ -700,7 +756,7 @@ public class CallRoomService {
     private record InvitePayload(Integer callRoomId, Integer childId, Instant expiresAt) {
     }
 
-    private record GuestSessionPayload(Integer callRoomId, Integer childId, Instant expiresAt) {
+    record GuestSessionPayload(Integer callRoomId, Integer childId, Instant expiresAt) {
     }
 
 }
