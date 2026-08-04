@@ -1,6 +1,7 @@
 package com.callmebaby.diary.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -48,6 +49,21 @@ class DiaryGenerationProcessorTest {
         processor.process(1);
 
         assertEquals(DiaryStatus.FAILED, diary.getDiaryStatus());
+    }
+
+    @Test
+    void processMarksDiaryFailedWhenGeneratedBodyExceedsLimit() {
+        Diary diary = pendingDiary();
+        when(diaryRepository.findById(1)).thenReturn(Optional.of(diary));
+        when(diaryGenerator.generate(diary)).thenReturn(new DiaryGenerationResult("가".repeat(
+                Diary.BODY_MAX_LENGTH + 1
+        )));
+        DiaryGenerationProcessor processor = new DiaryGenerationProcessor(diaryRepository, diaryGenerator);
+
+        processor.process(1);
+
+        assertEquals(DiaryStatus.FAILED, diary.getDiaryStatus());
+        assertNull(diary.getBody());
     }
 
     @Test

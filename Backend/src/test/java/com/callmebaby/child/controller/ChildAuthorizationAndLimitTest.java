@@ -40,13 +40,13 @@ class ChildAuthorizationAndLimitTest {
 
     @Test
     void requiresAuthenticationForEveryChildEndpoint() throws Exception {
-        Parent owner = saveParent("Unauthenticated Child Owner");
-        Child child = saveChild(owner, "Protected Child", LocalDate.of(2020, 1, 1));
+        Parent owner = saveParent("Child");
+        Child child = saveChild(owner, "Child", LocalDate.of(2020, 1, 1));
 
         assertUnauthorized(mockMvc.perform(get("/api/children")));
         assertUnauthorized(mockMvc.perform(post("/api/children")
                 .contentType(MediaType.APPLICATION_JSON)
-                .content(createRequest("Created Without Authentication"))
+                .content(createRequest("Created"))
                 .with(csrf())));
         assertUnauthorized(mockMvc.perform(get("/api/children/{childId}", child.getId())));
         assertUnauthorized(mockMvc.perform(patch("/api/children/{childId}", child.getId())
@@ -59,9 +59,9 @@ class ChildAuthorizationAndLimitTest {
 
     @Test
     void cannotReadAnotherParentsChild() throws Exception {
-        Parent requester = saveParent("Child Read Requester");
-        Parent owner = saveParent("Child Read Owner");
-        Child child = saveChild(owner, "Private Child", LocalDate.of(2019, 4, 3));
+        Parent requester = saveParent("Child");
+        Parent owner = saveParent("Child");
+        Child child = saveChild(owner, "Child", LocalDate.of(2019, 4, 3));
 
         mockMvc.perform(get("/api/children/{childId}", child.getId())
                         .with(jwt().jwt(token -> token.subject(requester.getId().toString()))))
@@ -72,13 +72,13 @@ class ChildAuthorizationAndLimitTest {
 
     @Test
     void cannotUpdateOrDeleteAnotherParentsChild() throws Exception {
-        Parent requester = saveParent("Child Write Requester");
-        Parent owner = saveParent("Child Write Owner");
-        Child child = saveChild(owner, "Private Child", LocalDate.of(2019, 4, 3));
+        Parent requester = saveParent("Child");
+        Parent owner = saveParent("Child");
+        Child child = saveChild(owner, "Child", LocalDate.of(2019, 4, 3));
 
         mockMvc.perform(patch("/api/children/{childId}", child.getId())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"name\":\"Illegal Update\"}")
+                        .content("{\"name\":\"Illegal\"}")
                         .with(jwt().jwt(token -> token.subject(requester.getId().toString())))
                         .with(csrf()))
                 .andExpect(status().isNotFound())
@@ -91,31 +91,31 @@ class ChildAuthorizationAndLimitTest {
                 .andExpect(jsonPath("$.error.code").value("RESOURCE_NOT_FOUND"));
 
         Child unchanged = childRepository.findById(child.getId()).orElseThrow();
-        assertThat(unchanged.getName()).isEqualTo("Private Child");
+        assertThat(unchanged.getName()).isEqualTo("Child");
         assertThat(unchanged.getParent().getId()).isEqualTo(owner.getId());
     }
 
     @Test
     void allowsFourthChildButRejectsFifthForTheSameParent() throws Exception {
-        Parent parent = saveParent("Child Boundary Parent");
+        Parent parent = saveParent("Child");
         for (int index = 0; index < 3; index++) {
-            saveChild(parent, "Existing Child " + index, LocalDate.of(2020, 1, index + 1));
+            saveChild(parent, "Child" + index, LocalDate.of(2020, 1, index + 1));
         }
 
         mockMvc.perform(post("/api/children")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(createRequest("Fourth Child"))
+                        .content(createRequest("Child"))
                         .with(jwt().jwt(token -> token.subject(parent.getId().toString())))
                         .with(csrf()))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.success").value(true))
-                .andExpect(jsonPath("$.data.name").value("Fourth Child"));
+                .andExpect(jsonPath("$.data.name").value("Child"));
 
         assertThat(childRepository.countByParent_Id(parent.getId())).isEqualTo(4);
 
         mockMvc.perform(post("/api/children")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(createRequest("Fifth Child"))
+                        .content(createRequest("Child"))
                         .with(jwt().jwt(token -> token.subject(parent.getId().toString())))
                         .with(csrf()))
                 .andExpect(status().isBadRequest())
@@ -129,19 +129,19 @@ class ChildAuthorizationAndLimitTest {
 
     @Test
     void appliesFourChildLimitPerParent() throws Exception {
-        Parent fullParent = saveParent("Full Child Parent");
-        Parent otherParent = saveParent("Other Child Parent");
+        Parent fullParent = saveParent("Child");
+        Parent otherParent = saveParent("Child");
         for (int index = 0; index < 4; index++) {
-            saveChild(fullParent, "Full Parent Child " + index, LocalDate.of(2020, 2, index + 1));
+            saveChild(fullParent, "Child" + index, LocalDate.of(2020, 2, index + 1));
         }
 
         mockMvc.perform(post("/api/children")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(createRequest("Other Parent Child"))
+                        .content(createRequest("Child"))
                         .with(jwt().jwt(token -> token.subject(otherParent.getId().toString())))
                         .with(csrf()))
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.data.name").value("Other Parent Child"));
+                .andExpect(jsonPath("$.data.name").value("Child"));
 
         assertThat(childRepository.countByParent_Id(fullParent.getId())).isEqualTo(4);
         assertThat(childRepository.countByParent_Id(otherParent.getId())).isEqualTo(1);
