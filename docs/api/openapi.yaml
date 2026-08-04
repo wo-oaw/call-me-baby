@@ -672,6 +672,20 @@ paths:
   /diaries/{diaryId}:
     parameters:
       - { $ref: '#/components/parameters/DiaryId' }
+    patch:
+      tags: [Diaries]
+      operationId: updateDiary
+      summary: 그림일기 제목·본문 수정
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DiaryUpdateRequest' }
+      responses:
+        '200': { $ref: '#/components/responses/DiarySuccess' }
+        '400': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
     get:
       tags: [Diaries]
       operationId: getDiary
@@ -721,8 +735,8 @@ paths:
     post:
       tags: [Diaries]
       operationId: regenerateDiary
+      description: COMPLETED 그림일기의 전사문을 Redis에 임시 보관하고 10분 이내 최대 3회 재생성합니다.
       summary: 그림일기 재생성
-      description: COMPLETED 그림일기를 Redis에 임시 보관한 전사문으로 5분 이내 한 번 재생성합니다.
       responses:
         '202': { $ref: '#/components/responses/DiaryStatusAccepted' }
         '400': { $ref: '#/components/responses/Error' }
@@ -1606,7 +1620,7 @@ components:
           items: { $ref: '#/components/schemas/Suggestion' }
     DiarySummary:
       type: object
-      required: [id, callRoomId, childId, childName, childProfileImageKey, diaryDate, body, diaryStatus, drawingUrl, hasMemo, callStartedAt, callEndedAt, callDurationSeconds]
+      required: [id, callRoomId, childId, childName, childProfileImageKey, diaryDate, title, body, diaryStatus, drawingUrl, hasMemo, callStartedAt, callEndedAt, callDurationSeconds]
       properties:
         id: { type: integer, format: int32, minimum: 1 }
         callRoomId: { type: integer, format: int32, minimum: 1 }
@@ -1614,6 +1628,7 @@ components:
         childName: { type: string, maxLength: 100 }
         childProfileImageKey: { type: [string, 'null'], maxLength: 500 }
         diaryDate: { type: string, format: date }
+        title: { type: [string, 'null'], maxLength: 100 }
         body: { type: [string, 'null'], maxLength: 500 }
         diaryStatus: { type: string, enum: [PENDING, PROCESSING, COMPLETED, FAILED, CONFIRMED] }
         drawingUrl: { type: [string, 'null'], format: uri }
@@ -1634,7 +1649,7 @@ components:
         totalPages: { type: integer, minimum: 0 }
     Diary:
       type: object
-      required: [id, callRoomId, childId, childName, childProfileImageKey, diaryDate, body, diaryStatus, drawingUrl, hasMemo, callStartedAt, callEndedAt, callDurationSeconds, memoContent]
+      required: [id, callRoomId, childId, childName, childProfileImageKey, diaryDate, title, body, diaryStatus, drawingUrl, hasMemo, callStartedAt, callEndedAt, callDurationSeconds, memoContent]
       properties:
         id: { type: integer, format: int32, minimum: 1 }
         callRoomId: { type: integer, format: int32, minimum: 1 }
@@ -1642,6 +1657,7 @@ components:
         childName: { type: string, maxLength: 100 }
         childProfileImageKey: { type: [string, 'null'], maxLength: 500 }
         diaryDate: { type: string, format: date }
+        title: { type: [string, 'null'], maxLength: 100 }
         body: { type: [string, 'null'], maxLength: 500 }
         diaryStatus: { type: string, enum: [PENDING, PROCESSING, COMPLETED, FAILED, CONFIRMED] }
         drawingUrl: { type: [string, 'null'], format: uri }
@@ -1769,6 +1785,12 @@ components:
       type: object
       properties:
         memoContent: { type: [string, 'null'], maxLength: 5000 }
+    DiaryUpdateRequest:
+      type: object
+      minProperties: 1
+      properties:
+        title: { type: string, maxLength: 100 }
+        body: { type: string }
     MemoRequest:
       type: object
       required: [memoContent]

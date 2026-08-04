@@ -10,6 +10,7 @@ import com.callmebaby.diary.dto.DiaryGenerationResponse;
 import com.callmebaby.diary.dto.DiaryListResponse;
 import com.callmebaby.diary.dto.DiaryResponse;
 import com.callmebaby.diary.dto.DiaryStatusResponse;
+import com.callmebaby.diary.dto.DiaryUpdateRequest;
 import com.callmebaby.diary.dto.MemoRequest;
 import com.callmebaby.diary.dto.MemoResponse;
 import com.callmebaby.diary.service.DiaryCommandService;
@@ -26,6 +27,7 @@ import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -174,6 +176,26 @@ public class DiaryController {
         );
         return ResponseEntity.status(HttpStatus.ACCEPTED)
                 .body(ApiResponse.success(response));
+    }
+
+    /**
+     * AI가 생성한 그림일기의 제목 또는 본문을 보호자가 직접 수정합니다.
+     */
+    @PatchMapping("/diaries/{diaryId}")
+    public ApiResponse<DiaryResponse> updateDiary(
+            Authentication authentication,
+            @PathVariable Integer diaryId,
+            @Valid @RequestBody DiaryUpdateRequest request
+    ) {
+        diaryCommandService.updateDiary(
+                currentParentId(authentication),
+                diaryId,
+                request
+        );
+        return ApiResponse.success(diaryQueryService.getDiary(
+                currentParentId(authentication),
+                diaryId
+        ));
     }
 
     /**

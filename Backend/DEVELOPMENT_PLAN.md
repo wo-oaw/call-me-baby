@@ -990,7 +990,7 @@ OAuth 로그인
 ### 그림일기 재생성 — 구현 완료
 
 - `POST /api/diaries/{diaryId}/regenerate` 추가
-- 초기 AI 생성에 사용한 전사문을 Redis에 300초 TTL로 임시 보관
+- 초기 AI 생성에 사용한 전사문을 Redis에 600초(10분) TTL로 임시 보관
 - Redis 원자 카운터로 재생성 요청을 일기별 최대 3회로 제한
 - `CALL_ROOM_DIARY_REGENERATION_MAX_ATTEMPTS`로 운영별 최대 횟수 설정 가능하며 기본값은 3회
 - 4회째 요청은 `DIARY_REGENERATION_LIMIT_EXCEEDED` 오류를 반환
@@ -1004,6 +1004,15 @@ OAuth 로그인
 - [x] 근거 없는 사실·감정·장소를 추가하거나 분량을 채우는 반복 문장을 생성하지 않도록 검증
 - [x] Redis 카운터와 API 회귀 테스트로 재생성 최대 3회 및 4회째 오류를 검증
 - [x] GMS 모델에 전달되는 프롬프트 버전을 `diary-ko-v2.3`으로 갱신
+
+### 그림일기 직접 수정 — 구현 완료
+
+- `PATCH /api/diaries/{diaryId}`로 보호자가 제목 또는 본문을 직접 수정
+- 제목은 DB 스키마와 동일하게 최대 100자까지 허용
+- `COMPLETED`, `CONFIRMED` 상태의 본인 그림일기만 수정 가능
+- 목록·상세 응답에 DB의 `title` 컬럼을 포함
+- 재생성 카운터의 2·3번째 성공 결과를 만료 오류로 잘못 매핑하던 버그 수정
+- 재생성 가능 시간 기본값을 5분에서 10분으로 변경
 
 ## 6. 5주 권장 일정
 

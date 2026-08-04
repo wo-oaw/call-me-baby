@@ -661,6 +661,7 @@ WHERE is_default = TRUE
 |---|---|---|
 | 그림일기 목록 조회 | GET | `/children/{childId}/diaries` |
 | 그림일기 상세 조회 | GET | `/diaries/{diaryId}` |
+| 그림일기 제목·본문 수정 | PATCH | `/diaries/{diaryId}` |
 | 그림일기 삭제 | DELETE | `/diaries/{diaryId}` |
 | 그림일기 생성 요청 | POST | `/call-rooms/{callRoomId}/diary-generation` |
 | 그림일기 생성 재시도 | POST | `/diaries/{diaryId}/retry` |
