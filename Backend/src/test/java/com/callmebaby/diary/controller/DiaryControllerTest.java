@@ -330,11 +330,15 @@ class DiaryControllerTest {
                 null
         ));
         Diary diary = saveDiary(child, LocalDate.of(2026, 7, 28), "First diary body");
-        when(regenerationSourceStore.claim(diary.getId()))
-                .thenReturn(DiaryRegenerationSourceStore.ClaimResult.CLAIMED)
-                .thenReturn(DiaryRegenerationSourceStore.ClaimResult.CLAIMED)
-                .thenReturn(DiaryRegenerationSourceStore.ClaimResult.CLAIMED)
-                .thenReturn(DiaryRegenerationSourceStore.ClaimResult.LIMIT_EXCEEDED);
+        when(regenerationSourceStore.claimWithAttempt(diary.getId()))
+                .thenReturn(new DiaryRegenerationSourceStore.RegenerationClaim(
+                        DiaryRegenerationSourceStore.ClaimResult.CLAIMED, 1))
+                .thenReturn(new DiaryRegenerationSourceStore.RegenerationClaim(
+                        DiaryRegenerationSourceStore.ClaimResult.CLAIMED, 2))
+                .thenReturn(new DiaryRegenerationSourceStore.RegenerationClaim(
+                        DiaryRegenerationSourceStore.ClaimResult.CLAIMED, 3))
+                .thenReturn(new DiaryRegenerationSourceStore.RegenerationClaim(
+                        DiaryRegenerationSourceStore.ClaimResult.LIMIT_EXCEEDED, 0));
 
         for (int attempt = 0; attempt < 3; attempt++) {
             mockMvc.perform(post("/api/diaries/{diaryId}/regenerate", diary.getId())
@@ -366,8 +370,9 @@ class DiaryControllerTest {
                 null
         ));
         Diary diary = saveDiary(child, LocalDate.of(2026, 7, 28), "Expired diary body");
-        when(regenerationSourceStore.claim(diary.getId()))
-                .thenReturn(DiaryRegenerationSourceStore.ClaimResult.SOURCE_EXPIRED);
+        when(regenerationSourceStore.claimWithAttempt(diary.getId()))
+                .thenReturn(new DiaryRegenerationSourceStore.RegenerationClaim(
+                        DiaryRegenerationSourceStore.ClaimResult.SOURCE_EXPIRED, 0));
 
         mockMvc.perform(post("/api/diaries/{diaryId}/regenerate", diary.getId())
                         .with(jwt().jwt(token -> token.subject(parent.getId().toString())))

@@ -37,11 +37,28 @@ public class DiaryRegenerationSourceStore {
     }
 
     public ClaimResult claim(Integer diaryId) {
-        return switch (redisService.claimDiaryRegeneration(diaryId)) {
-            case CLAIMED -> ClaimResult.CLAIMED;
-            case LIMIT_EXCEEDED -> ClaimResult.LIMIT_EXCEEDED;
-            case SOURCE_EXPIRED -> ClaimResult.SOURCE_EXPIRED;
-        };
+        return claimWithAttempt(diaryId).result();
+    }
+
+    public RegenerationClaim claimWithAttempt(Integer diaryId) {
+        CallRoomRedisService.DiaryRegenerationClaimResult claim =
+                redisService.claimDiaryRegenerationWithAttempt(diaryId);
+        return new RegenerationClaim(
+                switch (claim.claim()) {
+                    case CLAIMED -> ClaimResult.CLAIMED;
+                    case LIMIT_EXCEEDED -> ClaimResult.LIMIT_EXCEEDED;
+                    case SOURCE_EXPIRED -> ClaimResult.SOURCE_EXPIRED;
+                },
+                claim.attempt()
+        );
+    }
+
+    public List<String> findGeneratedBodies(Integer diaryId) {
+        return redisService.findDiaryRegenerationBodies(diaryId);
+    }
+
+    public void saveGeneratedBody(Integer diaryId, String body) {
+        redisService.saveDiaryRegenerationBody(diaryId, body);
     }
 
     public void refresh(Integer diaryId) {
@@ -99,6 +116,9 @@ public class DiaryRegenerationSourceStore {
         CLAIMED,
         LIMIT_EXCEEDED,
         SOURCE_EXPIRED
+    }
+
+    public record RegenerationClaim(ClaimResult result, int attempt) {
     }
 
     private record Source(List<SttTranscriptStore.SttTranscriptEvent> transcript) {

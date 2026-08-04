@@ -157,6 +157,42 @@ def test_invalid_event_extraction_keeps_direct_generation_available(diary_reques
     assert len(provider.calls) == 1
 
 
+def test_repeated_body_is_repaired_with_previous_body_context(diary_request) -> None:
+    previous_body = (
+        f"{diary_request.transcript[1].text} {diary_request.transcript[2].text}."
+    )
+    alternative_body = f"{diary_request.transcript[2].text}."
+    request = diary_request.model_copy(update={
+        "generation_attempt": 1,
+        "previous_bodies": [previous_body],
+    })
+    provider = StubProvider([
+        f'{{"body":"{previous_body}"}}',
+        f'{{"body":"{alternative_body}"}}',
+    ])
+
+    result = DiaryGenerationService(provider).generate(request)
+
+    assert result.fallback_used is False
+    assert len(provider.calls) == 2
+    assert "previousBodies" in provider.calls[1][-1]["content"]
+    assert DiaryGenerationService._normalize_for_comparison(result.body) != (
+        DiaryGenerationService._normalize_for_comparison(previous_body)
+    )
+
+
+def test_prompt_includes_generation_attempt_and_variation_context(diary_request) -> None:
+    request = diary_request.model_copy(update={
+        "generation_attempt": 2,
+        "previous_bodies": ["previous diary body"],
+    })
+
+    prompt = build_prompt(request, redact_pii=False)
+
+    assert '"generationAttempt":2' in prompt.messages[-1]["content"]
+    assert "previous diary body" in prompt.messages[-1]["content"]
+
+
 def test_prompt_uses_stable_sentence_range_for_rich_evidence(diary_request) -> None:
     """초기 생성과 재생성에 동일한 충분한 정보 기준을 전달한다."""
     prompt = build_prompt(diary_request, redact_pii=False)

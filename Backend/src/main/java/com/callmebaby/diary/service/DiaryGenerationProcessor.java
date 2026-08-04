@@ -23,6 +23,11 @@ public class DiaryGenerationProcessor {
 
     @Transactional
     public void process(Integer diaryId) {
+        process(diaryId, 0);
+    }
+
+    @Transactional
+    public void process(Integer diaryId, int generationAttempt) {
         Diary diary = diaryRepository.findById(diaryId).orElse(null);
         if (diary == null || diary.getDiaryStatus() != DiaryStatus.PENDING) {
             return;
@@ -32,7 +37,9 @@ public class DiaryGenerationProcessor {
             diary.startProcessing();
             diaryRepository.saveAndFlush(diary);
 
-            DiaryGenerationResult result = diaryGenerator.generate(diary);
+            DiaryGenerationResult result = generationAttempt == 0
+                    ? diaryGenerator.generate(diary)
+                    : diaryGenerator.generate(diary, generationAttempt);
             diary.complete(result.body());
         } catch (RuntimeException exception) {
             diary.fail();
