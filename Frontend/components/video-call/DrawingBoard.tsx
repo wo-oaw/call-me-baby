@@ -24,7 +24,6 @@ import clearIcon from "../../assets/video-call/drawing/clear.svg";
 import eraserIcon from "../../assets/video-call/drawing/eraser.svg";
 import penIcon from "../../assets/video-call/drawing/pen.svg";
 import redoIcon from "../../assets/video-call/drawing/redo.svg";
-import saveIcon from "../../assets/video-call/drawing/save.svg";
 import undoIcon from "../../assets/video-call/drawing/undo.svg";
 import { MediaStatusBadge } from "./ParentMediaStatus";
 import { FloatingPanel } from "./FloatingPanel";
@@ -1389,20 +1388,6 @@ export const DrawingBoard = forwardRef<DrawingBoardHandle, DrawingBoardProps>(
                   onClick={redo}
                 />
                 <ToolButton icon={clearIcon} label="전체 지우기" onClick={clearCanvas} />
-                {viewerRole === "PARENT" && (
-                  <button
-                    aria-label={saveStatus === "saving" ? "그림 저장 중" : "그림 저장"}
-                    className="call-drawing-tool call-drawing-save-tool"
-                    disabled={saveStatus === "saving"}
-                    onClick={() => {
-                      void saveDrawing().catch(() => undefined);
-                    }}
-                    title={saveStatus === "saving" ? "그림 저장 중" : "그림 저장"}
-                    type="button"
-                  >
-                    <img alt="" src={saveIcon} />
-                  </button>
-                )}
               </div>
             </div>
           </div>
