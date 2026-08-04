@@ -9,11 +9,11 @@ import {
 } from "react";
 import type { CallRole } from "../../api/callRooms";
 import {
-  CameraOffPlaceholder,
   MediaStatusBadge,
 } from "./ParentMediaStatus";
 import { LocalVideo } from "./LocalVideo";
 import { RemoteVideo } from "./RemoteVideo";
+import type { CameraTransition } from "./useCameraToggle";
 import {
   detectTrackedFace,
   getFaceLandmarkerDelegate,
@@ -123,7 +123,7 @@ const STICKER_OPTIONS: StickerOption[] = [
 const MAX_BACKGROUND_EFFECTS_PER_TARGET = 3;
 
 type StickerStudioProps = {
-  cameraOn: boolean;
+  cameraTransition?: CameraTransition;
   childName: string;
   childProfileImage?: string | null;
   conversationPet?: ReactNode;
@@ -250,7 +250,7 @@ export function normalizePlacedSticker(
 }
 
 export function StickerStudio({
-  cameraOn,
+  cameraTransition = null,
   childName,
   childProfileImage = null,
   conversationPet,
@@ -518,7 +518,7 @@ export function StickerStudio({
         </StickerVideoTile>
 
         <StickerVideoTile
-          cameraOn={cameraOn}
+          cameraTransition={cameraTransition}
           isLocal
           microphoneOn={microphoneOn}
           label="나"
@@ -579,7 +579,7 @@ export function StickerStudio({
 }
 
 type StickerVideoTileProps = {
-  cameraOn?: boolean;
+  cameraTransition?: CameraTransition;
   children: ReactNode;
   isLocal: boolean;
   label: string;
@@ -591,7 +591,7 @@ type StickerVideoTileProps = {
 };
 
 function StickerVideoTile({
-  cameraOn = true,
+  cameraTransition = null,
   children,
   isLocal,
   label,
@@ -621,11 +621,11 @@ function StickerVideoTile({
       tabIndex={0}
     >
       {isLocal ? (
-        cameraOn ? (
-          <LocalVideo label={label} profileImage={profileImage} />
-        ) : (
-          <CameraOffPlaceholder label={label} profileImage={profileImage} />
-        )
+        <LocalVideo
+          cameraTransition={cameraTransition}
+          label={label}
+          profileImage={profileImage}
+        />
       ) : (
         <RemoteVideo label={label} profileImage={profileImage} />
       )}

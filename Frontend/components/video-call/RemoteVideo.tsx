@@ -1,10 +1,9 @@
 import {
   useRemoteParticipants,
   useTracks,
-  VideoTrack,
 } from "@livekit/components-react";
 import { Track } from "livekit-client";
-import { CameraOffPlaceholder } from "./ParentMediaStatus";
+import { CameraVideoSurface } from "./CameraVideoSurface";
 
 type RemoteVideoProps = {
   label: string;
@@ -33,15 +32,19 @@ export function RemoteVideo({ label, profileImage = null }: RemoteVideoProps) {
     );
   }
 
-  const cameraOn = participant.isCameraEnabled && Boolean(remoteCamera);
+  const cameraEnabled = Boolean(
+    remoteCamera?.publication.track &&
+      !remoteCamera.publication.isMuted &&
+      participant.isCameraEnabled,
+  );
 
   return (
-    <div className="livekit-video-surface" data-livekit-video-slot="remote">
-      {cameraOn ? (
-        <VideoTrack className="camera-video--mirrored" trackRef={remoteCamera} />
-      ) : (
-        <CameraOffPlaceholder label={label} profileImage={profileImage} />
-      )}
-    </div>
+    <CameraVideoSurface
+      cameraEnabled={cameraEnabled}
+      label={label}
+      participantType="remote"
+      profileImage={profileImage}
+      trackRef={remoteCamera}
+    />
   );
 }
