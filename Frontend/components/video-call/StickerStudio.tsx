@@ -47,6 +47,12 @@ import {
   PERF_MEASUREMENT_ENABLED,
   registerFaceInferenceInterval,
 } from "./performanceMeasurement";
+import {
+  FACE_INFERENCE_SCHEDULER_MODE,
+  registerFaceInferenceParticipant,
+  SHARED_FACE_INFERENCE_INTERVAL_MS,
+  type FaceInferenceReadiness,
+} from "./faceInferenceScheduler";
 
 export type StickerTarget = "child" | "parent";
 export type FaceAnchor =
@@ -889,13 +895,21 @@ export function StickerLayer({
     patch: Partial<PlacedSticker>;
   } | null>(null);
   const interactionFrameRef = useRef<number | null>(null);
+  const schedulerWakeRef = useRef<(() => void) | null>(null);
+  const faceTrackingRequested = filterDebugEnabled || stickers.some((sticker) =>
+    isFaceStickerEffect(sticker.optionId),
+  );
   layerStickersRef.current = stickers;
   onUpdateRef.current = onUpdate;
 
   useEffect(() => {
+    schedulerWakeRef.current?.();
+  }, [faceTrackingRequested]);
+
+  useEffect(() => {
     const releaseFaceLandmarker = retainFaceLandmarker();
     let active = true;
-    let animationFrame = 0;
+    let legacyAnimationFrame = 0;
     let lastFaceRun = 0;
     let lastFaceVideoTime = -1;
     let lastFaceSeenAt = 0;
@@ -908,7 +922,11 @@ export function StickerLayer({
       ? FACE_INFERENCE_INTERVAL_MS.coarse
       : FACE_INFERENCE_INTERVAL_MS.fine;
     if (PERF_MEASUREMENT_ENABLED) {
-      registerFaceInferenceInterval(faceInferenceInterval);
+      registerFaceInferenceInterval(
+        FACE_INFERENCE_SCHEDULER_MODE === "shared-round-robin"
+          ? SHARED_FACE_INFERENCE_INTERVAL_MS
+          : faceInferenceInterval,
+      );
     }
     const resizeObserver = typeof ResizeObserver === "undefined"
       ? null
@@ -916,15 +934,18 @@ export function StickerLayer({
         lastFaceRun = 0;
         lastFaceVideoTime = -1;
         shouldSnapOnNextFace = true;
+        schedulerWakeRef.current?.();
       });
     if (layerRef.current) resizeObserver?.observe(layerRef.current);
 
-    const trackFilters = async (now: number) => {
-      if (!active) return;
-
+    const readInferenceState = (now: number): {
+      layer: HTMLDivElement | null;
+      readiness: FaceInferenceReadiness;
+      video: HTMLVideoElement | null;
+    } => {
       const layer = layerRef.current;
       const videoTile = layer?.closest<HTMLElement>(".call-sticker-video");
-      const video = videoTile?.querySelector("video");
+      const video = videoTile?.querySelector("video") ?? null;
       const hasFaceEffects = layerStickersRef.current.some((sticker) =>
         isFaceStickerEffect(sticker.optionId),
       );
@@ -942,87 +963,197 @@ export function StickerLayer({
         lastFaceSeenAt = 0;
         shouldSnapOnNextFace = false;
       }
-      const canInfer = Boolean(
-        layer &&
-        video &&
-        document.visibilityState === "visible" &&
-        (shouldTrackFace || hasFaceEffects) &&
+
+      if (
+        !layer ||
+        !video ||
+        document.visibilityState !== "visible" ||
+        !shouldTrackFace
+      ) {
+        return { layer, readiness: "inactive", video };
+      }
+
+      if (
+        FACE_INFERENCE_SCHEDULER_MODE === "shared-round-robin" &&
+        (video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA ||
+          video.paused ||
+          video.ended)
+      ) {
+        return { layer, readiness: "inactive", video };
+      }
+
+      if (
+        activeStickerInteractionCount > 0 ||
+        dragRef.current ||
+        resizeRef.current ||
+        (FACE_INFERENCE_SCHEDULER_MODE === "legacy" &&
+          now - lastFaceRun < faceInferenceInterval) ||
+        video.currentTime === lastFaceVideoTime
+      ) {
+        return { layer, readiness: "waiting", video };
+      }
+
+      return { layer, readiness: "ready", video };
+    };
+
+    const runFaceInference = async (now: number) => {
+      if (!active) return false;
+      const { layer, readiness, video } = readInferenceState(now);
+      if (!layer || !video || readiness !== "ready") return false;
+
+      lastFaceRun = now;
+      lastFaceVideoTime = video.currentTime;
+      const inferenceStartedAt = performance.now();
+      const faceResult = await detectTrackedFace(video, layer, filterDebugEnabled)
+        .then((value) => ({ status: "fulfilled" as const, value }))
+        .catch(() => ({ status: "rejected" as const, value: null }));
+      inferenceDurationTotal += performance.now() - inferenceStartedAt;
+      inferenceCount += 1;
+
+      if (
+        active &&
         activeStickerInteractionCount === 0 &&
         !dragRef.current &&
-        !resizeRef.current,
-      );
-      const shouldDetectFace = Boolean(
-        canInfer &&
-        shouldTrackFace &&
-        video &&
-        now - lastFaceRun >= faceInferenceInterval &&
-        video.currentTime !== lastFaceVideoTime,
-      );
-      if (layer && video && shouldDetectFace) {
-        if (shouldDetectFace) {
-          lastFaceRun = now;
-          lastFaceVideoTime = video.currentTime;
+        !resizeRef.current
+      ) {
+        const detectedAt = performance.now();
+        const face = faceResult.status === "fulfilled" ? faceResult.value : null;
+        if (face && face.confidence >= 0.5) {
+          lastFaceSeenAt = detectedAt;
+          const previousFace = trackedFaceRef.current;
+          const shouldSnap = Boolean(
+            previousFace &&
+            (shouldSnapOnNextFace || shouldSnapTrackedFace(previousFace, face)),
+          );
+          const smoothedFace = shouldSnap
+            ? face
+            : smoothTrackedFace(previousFace, face, 0.68);
+          shouldSnapOnNextFace = false;
+          trackedFaceRef.current = smoothedFace;
+          setTrackedFace(smoothedFace);
+          setFaceTrackingVisible(true);
+        } else if (lastFaceSeenAt > 0) {
+          shouldSnapOnNextFace = true;
+          const missingFor = detectedAt - lastFaceSeenAt;
+          if (missingFor >= TRACKING_HOLD_MS) setFaceTrackingVisible(false);
+          if (missingFor >= TRACKING_CLEAR_MS) {
+            trackedFaceRef.current = null;
+            setTrackedFace(null);
+          }
         }
-        const inferenceStartedAt = performance.now();
-        const faceResult = await detectTrackedFace(video, layer, filterDebugEnabled)
-          .then((value) => ({ status: "fulfilled" as const, value }))
-          .catch(() => ({ status: "rejected" as const, value: null }));
-        inferenceDurationTotal += performance.now() - inferenceStartedAt;
-        inferenceCount += 1;
-        if (
-          active &&
-          activeStickerInteractionCount === 0 &&
-          !dragRef.current &&
-          !resizeRef.current
-        ) {
-          const detectedAt = performance.now();
-          if (shouldDetectFace) {
-            const face = faceResult.status === "fulfilled" ? faceResult.value : null;
-            if (face && face.confidence >= 0.5) {
-              lastFaceSeenAt = detectedAt;
-              const previousFace = trackedFaceRef.current;
-              const shouldSnap = Boolean(
-                previousFace &&
-                (shouldSnapOnNextFace || shouldSnapTrackedFace(previousFace, face)),
-              );
-              const smoothedFace = shouldSnap
-                ? face
-                : smoothTrackedFace(previousFace, face, 0.68);
-              shouldSnapOnNextFace = false;
-              trackedFaceRef.current = smoothedFace;
-              setTrackedFace(smoothedFace);
-              setFaceTrackingVisible(true);
-            } else if (lastFaceSeenAt > 0) {
-              shouldSnapOnNextFace = true;
-              const missingFor = detectedAt - lastFaceSeenAt;
-              if (missingFor >= TRACKING_HOLD_MS) setFaceTrackingVisible(false);
-              if (missingFor >= TRACKING_CLEAR_MS) {
-                trackedFaceRef.current = null;
-                setTrackedFace(null);
-              }
-            }
-          }
-          if (detectedAt - fpsSampleStartedAt >= 1000) {
-            setInferenceFps(
-              Math.round((inferenceCount * 1000) / (detectedAt - fpsSampleStartedAt)),
-            );
-            setInferenceLatencyMs(
-              Math.round(inferenceDurationTotal / Math.max(1, inferenceCount)),
-            );
-            fpsSampleStartedAt = detectedAt;
-            inferenceCount = 0;
-            inferenceDurationTotal = 0;
-          }
+
+        if (detectedAt - fpsSampleStartedAt >= 1000) {
+          setInferenceFps(
+            Math.round((inferenceCount * 1000) / (detectedAt - fpsSampleStartedAt)),
+          );
+          setInferenceLatencyMs(
+            Math.round(inferenceDurationTotal / Math.max(1, inferenceCount)),
+          );
+          fpsSampleStartedAt = detectedAt;
+          inferenceCount = 0;
+          inferenceDurationTotal = 0;
         }
       }
 
-      if (active) animationFrame = window.requestAnimationFrame(trackFilters);
+      return true;
     };
 
-    animationFrame = window.requestAnimationFrame(trackFilters);
+    let unregisterScheduler: (() => void) | null = null;
+    let wakeScheduler: (() => void) | null = null;
+    let mediaMutationObserver: MutationObserver | null = null;
+    let observedVideo: HTMLVideoElement | null = null;
+    const mediaWakeEvents = [
+      "canplay",
+      "emptied",
+      "ended",
+      "loadeddata",
+      "pause",
+      "play",
+      "playing",
+      "timeupdate",
+    ] as const;
+    const wake = () => wakeScheduler?.();
+    const syncObservedVideo = () => {
+      const nextVideo = layerRef.current
+        ?.closest<HTMLElement>(".call-sticker-video")
+        ?.querySelector("video") ?? null;
+      if (nextVideo === observedVideo) return;
+      if (observedVideo) {
+        mediaWakeEvents.forEach((eventName) =>
+          observedVideo?.removeEventListener(eventName, wake),
+        );
+      }
+      observedVideo = nextVideo;
+      lastFaceRun = 0;
+      lastFaceVideoTime = -1;
+      lastFaceSeenAt = 0;
+      shouldSnapOnNextFace = true;
+      trackedFaceRef.current = null;
+      setTrackedFace(null);
+      setFaceTrackingVisible(false);
+      if (observedVideo) {
+        mediaWakeEvents.forEach((eventName) =>
+          observedVideo?.addEventListener(eventName, wake),
+        );
+      }
+      wake();
+    };
+
+    if (FACE_INFERENCE_SCHEDULER_MODE === "shared-round-robin") {
+      const layer = layerRef.current;
+      const videoTile = layer?.closest<HTMLElement>(".call-sticker-video");
+      const source = videoTile?.dataset.livekitVideoSlot ?? "unknown";
+      const registration = registerFaceInferenceParticipant({
+        source,
+        getReadiness: (now) => readInferenceState(now).readiness,
+        execute: runFaceInference,
+      });
+      unregisterScheduler = registration.unregister;
+      wakeScheduler = registration.wake;
+      schedulerWakeRef.current = registration.wake;
+
+      if (videoTile && typeof MutationObserver !== "undefined") {
+        const videoSurface = videoTile.querySelector<HTMLElement>(
+          ".livekit-video-surface",
+        );
+        mediaMutationObserver = new MutationObserver(() => {
+          syncObservedVideo();
+          wake();
+        });
+        mediaMutationObserver.observe(videoSurface ?? videoTile, {
+          childList: true,
+          subtree: true,
+        });
+      }
+      syncObservedVideo();
+      document.addEventListener("visibilitychange", wake);
+    } else {
+      const trackFilters = async (now: number) => {
+        if (!active) return;
+        await runFaceInference(now);
+        if (active) {
+          legacyAnimationFrame = window.requestAnimationFrame(trackFilters);
+        }
+      };
+      legacyAnimationFrame = window.requestAnimationFrame(trackFilters);
+    }
+
     return () => {
       active = false;
-      window.cancelAnimationFrame(animationFrame);
+      if (legacyAnimationFrame) {
+        window.cancelAnimationFrame(legacyAnimationFrame);
+      }
+      unregisterScheduler?.();
+      if (schedulerWakeRef.current === wakeScheduler) {
+        schedulerWakeRef.current = null;
+      }
+      document.removeEventListener("visibilitychange", wake);
+      mediaMutationObserver?.disconnect();
+      if (observedVideo) {
+        mediaWakeEvents.forEach((eventName) =>
+          observedVideo?.removeEventListener(eventName, wake),
+        );
+      }
       resizeObserver?.disconnect();
       trackedFaceRef.current = null;
       releaseFaceLandmarker();
