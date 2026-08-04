@@ -1,0 +1,6 @@
+ALTER TABLE `children`
+    MODIFY COLUMN `name` VARCHAR(10) NOT NULL;
+
+ALTER TABLE `diaries`
+    MODIFY COLUMN `body` VARCHAR(378) NULL,
+    MODIFY COLUMN `memo_content` VARCHAR(320) NULL;

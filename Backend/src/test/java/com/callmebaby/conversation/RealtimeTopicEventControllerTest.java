@@ -75,7 +75,7 @@ class RealtimeTopicEventControllerTest {
 
     @Test
     void forwardsFinalChildSttWithOnlyActiveInterests() throws Exception {
-        Child child = saveChild("Topic Bridge Child");
+        Child child = saveChild("Child");
         CallRoom callRoom = callRoomRepository.save(CallRoom.create(child));
         Interest active = interestRepository.save(Interest.create("동물", "자연", true));
         Interest pending = interestRepository.save(Interest.create("우주", "과학", true));
@@ -172,7 +172,7 @@ class RealtimeTopicEventControllerTest {
     @Test
     void rejectsChildThatDoesNotBelongToCallRoom() throws Exception {
         Child roomChild = saveChild("Room Child");
-        Child otherChild = saveChild("Other Child");
+        Child otherChild = saveChild("Child");
         CallRoom callRoom = callRoomRepository.save(CallRoom.create(roomChild));
 
         mockMvc.perform(post("/internal/call-rooms/{callRoomId}/stt-events", callRoom.getId())
@@ -187,7 +187,7 @@ class RealtimeTopicEventControllerTest {
 
     @Test
     void rejectsSttForEndedCallRoom() throws Exception {
-        Child child = saveChild("Ended Call Child");
+        Child child = saveChild("Child");
         CallRoom callRoom = CallRoom.create(child);
         callRoom.end(Instant.parse("2026-07-30T00:00:00Z"));
         callRoomRepository.save(callRoom);
@@ -204,7 +204,7 @@ class RealtimeTopicEventControllerTest {
 
     @Test
     void returnsServiceUnavailableWhenAiCallFails() throws Exception {
-        Child child = saveChild("AI Failure Child");
+        Child child = saveChild("Child");
         CallRoom callRoom = callRoomRepository.save(CallRoom.create(child));
         when(aiTopicClient.analyze(any()))
                 .thenThrow(new BusinessException(ErrorCode.AI_SERVICE_UNAVAILABLE));

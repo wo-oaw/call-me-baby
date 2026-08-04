@@ -23,6 +23,7 @@ import lombok.NoArgsConstructor;
 @Entity
 @Table(name = "children")
 public class Child {
+    public static final int NAME_MAX_LENGTH = 10;
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -32,7 +33,7 @@ public class Child {
     @JoinColumn(name = "parent_id", nullable = false)
     private Parent parent;
 
-    @Column(nullable = false, length = 100)
+    @Column(nullable = false, length = NAME_MAX_LENGTH)
     private String name;
 
     @Column(name = "birth_date", nullable = false)
@@ -47,7 +48,7 @@ public class Child {
 
     private Child(Parent parent, String name, LocalDate birthDate, Gender gender, String profileImageKey) {
         this.parent = parent;
-        this.name = name;
+        this.name = requireMaxLength(name, NAME_MAX_LENGTH, "Child name");
         this.birthDate = birthDate;
         this.gender = gender;
         this.profileImageKey = profileImageKey;
@@ -65,7 +66,7 @@ public class Child {
 
     public void update(String name, LocalDate birthDate, Gender gender, String profileImageKey) {
         if (name != null) {
-            this.name = name;
+            this.name = requireMaxLength(name, NAME_MAX_LENGTH, "Child name");
         }
         if (birthDate != null) {
             this.birthDate = birthDate;
@@ -76,6 +77,13 @@ public class Child {
         if (profileImageKey != null) {
             this.profileImageKey = profileImageKey;
         }
+    }
+
+    private static String requireMaxLength(String value, int maxLength, String fieldName) {
+        if (value != null && value.length() > maxLength) {
+            throw new IllegalArgumentException(fieldName + " must be at most " + maxLength + " characters");
+        }
+        return value;
     }
 
 }

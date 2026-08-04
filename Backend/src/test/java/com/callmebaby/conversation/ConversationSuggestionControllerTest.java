@@ -508,7 +508,7 @@ class ConversationSuggestionControllerTest {
         Parent parent = parentRepository.save(Parent.create(name + " Parent"));
         Child child = childRepository.save(Child.create(
                 parent,
-                name + " Child",
+                "Child",
                 LocalDate.of(2020, 1, 1),
                 null,
                 null

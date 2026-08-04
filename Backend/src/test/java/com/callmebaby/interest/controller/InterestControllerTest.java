@@ -53,7 +53,7 @@ class InterestControllerTest {
     @Test
     void requiresAuthenticationForInterestEndpoints() throws Exception {
         Parent parent = saveParent("Interest Authentication Parent");
-        Child child = saveChild(parent, "Interest Child");
+        Child child = saveChild(parent, "Child");
 
         assertUnauthorized(mockMvc.perform(get("/api/interests")));
         assertUnauthorized(mockMvc.perform(get("/api/children/{childId}/interests", child.getId())));
@@ -105,7 +105,7 @@ class InterestControllerTest {
     void readsOnlyOwnedChildInterests() throws Exception {
         Parent requester = saveParent("Interest Requester");
         Parent owner = saveParent("Interest Owner");
-        Child child = saveChild(owner, "Private Interest Child");
+        Child child = saveChild(owner, "Child");
         Interest interest = saveInterest("Private Interest", "Category", true);
         saveChildInterest(child, interest, ChildInterestSource.DEFAULT, ChildInterestStatus.ACTIVE);
 
@@ -119,7 +119,7 @@ class InterestControllerTest {
     @Test
     void replacesActiveInterestsAndPreservesAiHistory() throws Exception {
         Parent parent = saveParent("Interest Replace Parent");
-        Child child = saveChild(parent, "Interest Replace Child");
+        Child child = saveChild(parent, "Child");
         Interest removedActive = saveInterest("Removed Active", "Category", true);
         Interest keptActive = saveInterest("Kept Active", "Category", true);
         Interest pendingAi = saveInterest("Pending AI", "Category", true);
@@ -155,7 +155,7 @@ class InterestControllerTest {
     @Test
     void allowsEmptyReplacementToRemoveActiveInterests() throws Exception {
         Parent parent = saveParent("Empty Interest Parent");
-        Child child = saveChild(parent, "Empty Interest Child");
+        Child child = saveChild(parent, "Child");
         Interest interest = saveInterest("Removable Interest", "Category", true);
         saveChildInterest(child, interest, ChildInterestSource.DEFAULT, ChildInterestStatus.ACTIVE);
 
@@ -173,7 +173,7 @@ class InterestControllerTest {
     @Test
     void rejectsInactiveUnknownAndDuplicateInterestIds() throws Exception {
         Parent parent = saveParent("Interest Validation Parent");
-        Child child = saveChild(parent, "Interest Validation Child");
+        Child child = saveChild(parent, "Child");
         Interest inactive = saveInterest("Inactive Interest", "Category", true);
         inactive.deactivate();
         interestRepository.saveAndFlush(inactive);

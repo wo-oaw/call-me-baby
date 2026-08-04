@@ -127,7 +127,7 @@ class BackendApplicationTests {
         Parent otherParent = parentRepository.save(Parent.create("Other Parent"));
         Child otherChild = childRepository.save(Child.create(
                 otherParent,
-                "Other Child",
+                "Child",
                 LocalDate.of(2021, 2, 2),
                 null,
                 null

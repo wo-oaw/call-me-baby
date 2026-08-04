@@ -101,7 +101,7 @@ class CallRoomLiveKitIntegrationTest {
         Parent parent = parentRepository.save(Parent.create("Integration Parent"));
         Child child = childRepository.save(Child.create(
                 parent,
-                "Integration Child",
+                "Child",
                 LocalDate.of(2020, 1, 1),
                 null,
                 null
@@ -203,7 +203,7 @@ class CallRoomLiveKitIntegrationTest {
                 .andExpect(jsonPath("$.data.totalElements").value(1))
                 .andExpect(jsonPath("$.data.items[0].id").value(diaryId))
                 .andExpect(jsonPath("$.data.items[0].callRoomId").value(callRoomId))
-                .andExpect(jsonPath("$.data.items[0].childName").value("Integration Child"))
+                .andExpect(jsonPath("$.data.items[0].childName").value("Child"))
                 .andExpect(jsonPath("$.data.items[0].drawingUrl")
                         .value("https://s3.example.com/integration-drawing.png"))
                 .andExpect(jsonPath("$.data.items[0].callStartedAt").isNotEmpty())
@@ -226,7 +226,7 @@ class CallRoomLiveKitIntegrationTest {
         Parent parent = parentRepository.save(Parent.create("Concurrent Parent"));
         Child child = childRepository.save(Child.create(
                 parent,
-                "Concurrent Child",
+                "Child",
                 LocalDate.of(2020, 1, 1),
                 null,
                 null
@@ -274,7 +274,7 @@ class CallRoomLiveKitIntegrationTest {
         Parent parent = parentRepository.save(Parent.create("Canvas Parent"));
         Child child = childRepository.save(Child.create(
                 parent,
-                "Canvas Child",
+                "Child",
                 LocalDate.of(2020, 1, 1),
                 null,
                 null
@@ -321,7 +321,7 @@ class CallRoomLiveKitIntegrationTest {
         Parent parent = parentRepository.save(Parent.create("Canvas Parent"));
         Child child = childRepository.save(Child.create(
                 parent,
-                "Canvas Child",
+                "Child",
                 LocalDate.of(2020, 1, 1),
                 null,
                 null
@@ -351,7 +351,7 @@ class CallRoomLiveKitIntegrationTest {
         Parent parent = parentRepository.save(Parent.create("Canvas Parent"));
         Child child = childRepository.save(Child.create(
                 parent,
-                "Canvas Child",
+                "Child",
                 LocalDate.of(2020, 1, 1),
                 null,
                 null
@@ -381,7 +381,7 @@ class CallRoomLiveKitIntegrationTest {
         Parent parent = parentRepository.save(Parent.create("Canvas Parent"));
         Child child = childRepository.save(Child.create(
                 parent,
-                "Canvas Child",
+                "Child",
                 LocalDate.of(2020, 1, 1),
                 null,
                 null
@@ -420,7 +420,7 @@ class CallRoomLiveKitIntegrationTest {
         Parent parent = parentRepository.save(Parent.create("Canvas Parent"));
         Child child = childRepository.save(Child.create(
                 parent,
-                "Canvas Child",
+                "Child",
                 LocalDate.of(2020, 1, 1),
                 null,
                 null
@@ -441,7 +441,7 @@ class CallRoomLiveKitIntegrationTest {
         Parent parent = parentRepository.save(Parent.create("Canvas Parent"));
         Child child = childRepository.save(Child.create(
                 parent,
-                "Canvas Child",
+                "Child",
                 LocalDate.of(2020, 1, 1),
                 null,
                 null
@@ -461,7 +461,7 @@ class CallRoomLiveKitIntegrationTest {
         Parent parent = parentRepository.save(Parent.create("Drawing Parent"));
         Child child = childRepository.save(Child.create(
                 parent,
-                "Drawing Child",
+                "Child",
                 LocalDate.of(2020, 1, 1),
                 null,
                 null
