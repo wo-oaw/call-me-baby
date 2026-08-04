@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import type { InterestOption } from "../../api/children";
+import closeIcon from "../../assets/video-call/post-call/close.svg";
+import searchIcon from "../../assets/video-call/post-call/search.svg";
 
 type InterestPickerModalProps = {
   open: boolean;
@@ -63,10 +65,6 @@ export function InterestPickerModal({
     });
   };
 
-  const removeInterest = (interestId: number) => {
-    setSelected((current) => current.filter((item) => item !== interestId));
-  };
-
   return (
     <div
       className="interest-picker-backdrop"
@@ -76,24 +74,24 @@ export function InterestPickerModal({
       }}
     >
       <section
-        className="interest-picker-modal"
+        className="interest-picker"
         role="dialog"
         aria-modal="true"
         aria-labelledby="interest-picker-title"
         onMouseDown={(event) => event.stopPropagation()}
       >
-        <div className="interest-picker-header">
+        <header>
           <div>
             <h2 id="interest-picker-title">아이의 관심사를 선택해 주세요</h2>
             <p>선택한 항목은 아이 발화의 관심사 유사도를 판단하는 데 활용돼요.</p>
           </div>
-          <button className="child-register-close" type="button" onClick={onClose} aria-label="관심사 선택 창 닫기">
-            ×
+          <button type="button" onClick={onClose} aria-label="관심사 선택 창 닫기">
+            <img alt="" src={closeIcon} />
           </button>
-        </div>
+        </header>
 
         <div className="interest-picker-search">
-          <span className="interest-search-icon" aria-hidden="true">⌕</span>
+          <img alt="" src={searchIcon} />
           <input
             value={query}
             onChange={(event) => setQuery(event.target.value)}
@@ -103,50 +101,51 @@ export function InterestPickerModal({
           <button type="button">검색</button>
         </div>
 
-        <p className="interest-picker-guide">{categories.length}개 대분류에서 골라주세요 · 최대 5개</p>
+        <p className="interest-picker-limit">{categories.length}개 대분류에서 골라주세요 · 최대 {MAX_INTERESTS}개</p>
 
-        <div className="interest-picker-content">
-          <div className="interest-picker-categories" role="tablist" aria-label="관심사 대분류">
+        <div className="interest-picker-body">
+          <nav className="interest-picker-categories" aria-label="관심사 대분류">
             {categories.map((category) => (
               <button
                 key={category}
                 className={category === activeCategory ? "is-active" : ""}
                 type="button"
-                role="tab"
-                aria-selected={category === activeCategory}
+                aria-current={category === activeCategory ? "true" : undefined}
                 onClick={() => {
                   setActiveCategory(category);
                   setQuery("");
                 }}
               >
+                {category === activeCategory && <span aria-hidden="true">✓</span>}
                 {category}
               </button>
             ))}
-          </div>
+          </nav>
 
-          <div className="interest-picker-detail">
-            <div className="interest-picker-detail-header">
+          <div className="interest-picker-options">
+            <div className="interest-picker-options-heading">
               <div>
                 <h3>{query ? "검색 결과" : activeCategory}</h3>
                 <p>평소 좋아하거나 자주 이야기하는 것을 골라주세요.</p>
               </div>
               <span>{selected.filter((id) => categoryOptions.some((item) => item.id === id)).length}개 선택</span>
             </div>
-            <div className="interest-options">
+            <div className="interest-picker-option-list">
               {filteredOptions.map((interest) => (
                 <button
                   key={interest.id}
                   className={selected.includes(interest.id) ? "is-selected" : ""}
                   type="button"
                   aria-pressed={selected.includes(interest.id)}
+                  disabled={!selected.includes(interest.id) && selected.length >= MAX_INTERESTS}
                   onClick={() => toggleInterest(interest.id)}
                 >
-                  {selected.includes(interest.id) && <span aria-hidden="true">✓ </span>}
+                  {selected.includes(interest.id) && <span aria-hidden="true">✓</span>}
                   {interest.name}
                 </button>
               ))}
               {!filteredOptions.length && (
-                <p className="interest-empty">
+                <p>
                   {interests.length ? "검색 결과가 없어요." : "등록 가능한 관심사가 없어요."}
                 </p>
               )}
@@ -154,13 +153,18 @@ export function InterestPickerModal({
           </div>
         </div>
 
-        <div className="interest-picker-selected">
-          <h3>선택한 관심사 {selected.length}/{MAX_INTERESTS}</h3>
-          <div className="interest-selected-list">
+        <div className="interest-picker-selection">
+          <strong>선택한 관심사 {selected.length}/{MAX_INTERESTS}</strong>
+          <div>
             {selected.map((interestId) => {
               const interest = interests.find((item) => item.id === interestId);
               return interest ? (
-                <button key={interestId} type="button" onClick={() => removeInterest(interestId)}>
+                <button
+                  aria-label={`${interest.name} 삭제`}
+                  key={interestId}
+                  type="button"
+                  onClick={() => toggleInterest(interestId)}
+                >
                   {interest.name} <span aria-hidden="true">×</span>
                 </button>
               ) : null;
@@ -168,14 +172,14 @@ export function InterestPickerModal({
           </div>
         </div>
 
-        <div className="interest-picker-actions">
-          <button className="interest-picker-reset" type="button" onClick={() => setSelected([])}>
+        <footer>
+          <button className="is-reset" disabled={selected.length === 0} type="button" onClick={() => setSelected([])}>
             초기화
           </button>
-          <button className="interest-picker-complete" type="button" onClick={() => onComplete(selected)}>
+          <button className="is-confirm" type="button" onClick={() => onComplete(selected)}>
             선택 완료
           </button>
-        </div>
+        </footer>
       </section>
     </div>
   );
