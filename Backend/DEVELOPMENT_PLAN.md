@@ -648,6 +648,16 @@ call:participants:{callRoomId}
 - [x] 재생성 성공·ACTIVE 방·다른 진행 중 방 테스트 추가
 - [x] OpenAPI·Postman·README 문서 갱신
 
+#### S15P11B101-407 통화 종료 webhook 누락 시 고아 ACTIVE 방 자동 정리 — 완료
+
+- [x] 오래된 `ACTIVE` 방을 주기적으로 조회하는 fallback scheduler 추가
+- [x] LiveKit Room Service API로 실제 참가자 수를 확인한 뒤 빈 방만 정리
+- [x] LiveKit 조회 실패 또는 참가자 존재 시 상태를 변경하지 않도록 보호
+- [x] 기존 재접속 유예를 재사용하여 즉시 종료하지 않고 재접속 기회 보장
+- [x] stale Redis participant Set을 정리하고 child lock·DB 상태를 기존 종료 흐름으로 정리
+- [x] webhook 누락·참가자 존재·조회 실패·유예 중복 시나리오 테스트 추가
+- [x] 운영 환경변수와 배포 확인 절차 문서화
+
 #### S15P11B101-251 보안·테스트 보완
 
 - [x] Bearer 기반 통화방 API와 LiveKit Webhook의 CSRF 예외 설정
