@@ -316,6 +316,7 @@
   position: relative;
   display: grid;
   overflow: hidden;
+  isolation: isolate;
   background: #252232;
 }
 
@@ -346,6 +347,13 @@
 
 .livekit-video-fallback {
   background: #252232;
+}
+
+.livekit-video-overlay {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  pointer-events: none;
 }
 
 .livekit-video-fallback img,

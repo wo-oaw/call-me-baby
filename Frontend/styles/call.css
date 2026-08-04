@@ -453,6 +453,7 @@
 
 .call-waiting-video-controls {
   position: absolute;
+  z-index: 3;
   right: min(20px, 1.0417vw, 1.8519vh);
   bottom: min(16px, .8333vw, 1.4815vh);
   display: flex;
