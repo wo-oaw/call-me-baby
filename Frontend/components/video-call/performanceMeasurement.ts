@@ -1,3 +1,8 @@
+import {
+  getFaceInferenceSchedulerDiagnostics,
+  resetFaceInferenceSchedulerDiagnostics,
+} from "./faceInferenceScheduler";
+
 export const PERF_STORAGE_KEY = "callmebaby-perf-baseline";
 export const PERF_WARMUP_DURATION_MS = 5_000;
 export const PERF_MEASUREMENT_DURATION_MS = 30_000;
@@ -407,6 +412,12 @@ function finishMeasurement(current: RuntimeMeasurement) {
   }
 
   console.info("[CallMeBaby performance baseline]", result);
+  if (import.meta.env.DEV) {
+    console.info(
+      "[CallMeBaby face inference scheduler]",
+      getFaceInferenceSchedulerDiagnostics(),
+    );
+  }
   publish({ phase: "complete", remainingMs: 0, result });
 }
 
@@ -516,6 +527,7 @@ export function recordFaceInferencePerfSample(sample: FaceInferencePerfSample) {
 export function startPerformanceMeasurement() {
   if (!PERF_MEASUREMENT_ENABLED || runtime?.active) return;
 
+  resetFaceInferenceSchedulerDiagnostics();
   const startedAt = performance.now();
   const current: RuntimeMeasurement = {
     active: true,
