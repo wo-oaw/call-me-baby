@@ -65,6 +65,10 @@ export type FaceAnchor =
 export type StickerAnchor = FaceAnchor | "free";
 export type StickerMode = "animal" | "background" | "select";
 
+export function canSelectPlacedAnimalFilter(mode: StickerMode) {
+  return mode !== "animal";
+}
+
 export type SelectedSticker =
   | { category: "animal"; faceTarget: StickerTarget }
   | { category: "background"; stickerId: string }
@@ -1535,6 +1539,7 @@ export function StickerLayer({
   const animalSelected =
     selectedSticker?.category === "animal" &&
     selectedSticker.faceTarget === target;
+  const animalSelectable = canSelectPlacedAnimalFilter(mode);
 
   return (
     <div className={`call-sticker-layer is-${mode}-mode`} ref={layerRef}>
@@ -1558,13 +1563,15 @@ export function StickerLayer({
         <div
           aria-label={`${activeAnimalSticker.emoji} 동물 얼굴 스티커${animalSelected ? ", 선택됨" : ""}`}
           aria-pressed={animalSelected}
-          className={`call-animal-filter-hit-target is-selectable${animalSelected ? " is-selected" : ""}`}
-          data-sticker-interactive="animal"
+          className={`call-animal-filter-hit-target${animalSelectable ? " is-selectable" : ""}${animalSelected ? " is-selected" : ""}`}
+          data-sticker-interactive={animalSelectable ? "animal" : undefined}
           onClick={(event) => {
+            if (!animalSelectable) return;
             event.stopPropagation();
             onSelectAnimal?.(target);
           }}
           onKeyDown={(event) => {
+            if (!animalSelectable) return;
             if (event.key === "Enter" || event.key === " ") {
               event.preventDefault();
               event.stopPropagation();
@@ -1586,7 +1593,7 @@ export function StickerLayer({
             top: `${trackedFace.center.y}%`,
             width: `${Math.max(18, trackedFace.faceWidth * 1.35)}%`,
           }}
-          tabIndex={0}
+          tabIndex={animalSelectable ? 0 : -1}
         >
           {animalSelected && onDelete && (
             <button

@@ -64,6 +64,7 @@ import {
   isCallEndedPayload,
 } from "../components/video-call/callLifecycleChannel";
 import {
+  countStickersByTarget,
   normalizePlacedSticker,
   mergeSynchronizedSticker,
   reconcileStickerState,
@@ -282,6 +283,9 @@ export function ParentVideoCallExperience({
   const [mode, setMode] = useState<CallMode>("call");
   const [petOpen, setPetOpen] = useState(false);
   const [stickers, setStickers] = useState<PlacedSticker[]>([]);
+  const stickerCounts = countStickersByTarget(stickers);
+  const appliedStickerCount =
+    stickerCounts.parent.total + stickerCounts.child.total;
   const [endCallPending, setEndCallPending] = useState(false);
   const [endingCall, setEndingCall] = useState(false);
   const [postCallOpen, setPostCallOpen] = useState(false);
@@ -1129,7 +1133,7 @@ export function ParentVideoCallExperience({
             icon={stickerIcon}
             label="스티커"
             onClick={() => openMode(mode === "stickers" ? "call" : "stickers")}
-            status={mode === "stickers" ? "닫기" : `${stickers.length}개 적용`}
+            status={mode === "stickers" ? "닫기" : `${appliedStickerCount}개 적용`}
             visibleLabel="스티커"
           />
           {isParentViewer && (
