@@ -1576,7 +1576,15 @@
   box-shadow: none;
 }
 
+/* 상태 메시지는 흐름에서 분리해 버튼 아래에 겹쳐 배치합니다.
+   bottom 기준으로 고정된 controls 블록이 메시지 때문에 위로 자라며
+   저장 버튼이 메모 본문을 가리는 것을 막기 위함입니다. */
 .diary-memo-controls p {
+  position: absolute;
+  top: calc(100% + 3px);
+  right: 0;
+  left: 0;
+  margin: 0;
   min-height: 15px;
   color: #6a865f;
   font-size: 10px;
