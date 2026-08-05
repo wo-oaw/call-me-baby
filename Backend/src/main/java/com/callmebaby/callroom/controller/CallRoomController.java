@@ -54,6 +54,18 @@ public class CallRoomController {
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(response));
     }
 
+    @PostMapping("/call-rooms/reconnect")
+    public ResponseEntity<ApiResponse<CallRoomCreateResponse>> reconnectCallRoom(
+            Authentication authentication,
+            @Valid @RequestBody CallRoomCreateRequest request
+    ) {
+        CallRoomCreateResponse response = callRoomService.reconnectCallRoom(
+                currentParentId(authentication),
+                request.childId()
+        );
+        return ResponseEntity.ok(ApiResponse.success(response));
+    }
+
     @PostMapping("/call-rooms/{callRoomId}/retry")
     public ResponseEntity<ApiResponse<CallRoomCreateResponse>> retryCallRoom(
             Authentication authentication,

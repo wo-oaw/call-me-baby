@@ -70,7 +70,27 @@ Content-Type: application/json
 
 응답에서 `callRoomId`, `inviteToken`, `livekitUrl`, `livekitToken`을 각각 저장합니다. 생성 직후 방 상태는 `WAITING`이어야 합니다.
 
-## 5. 초대 링크 실패 시 통화방 재생성
+## 5. 비정상 종료 후 부모 통화방 재접속
+
+부모 브라우저가 닫혔거나 로그인 세션이 새로 복구된 뒤에는 새 통화방을 만들기 전에 같은 아이의 기존 방을 복구합니다.
+
+```http
+POST {{baseUrl}}/api/call-rooms/reconnect
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+```
+
+```json
+{
+  "childId": {{childId}}
+}
+```
+
+성공하면 새 `callRoomId`가 아니라 기존 `callRoomId`와 새 부모 `livekitToken`이 반환됩니다. 기존 방이 없으면
+`404 RESOURCE_NOT_FOUND`이므로 그때 `POST /api/call-rooms`로 새 방을 생성합니다. 이 API는 Redis의 stale 아이
+참가 기록과 실제 LiveKit 참가자 목록을 대조해, 아이가 실제로 나간 상태라면 같은 방 재입장을 허용합니다.
+
+## 6. 초대 링크 실패 시 통화방 재생성
 
 프론트에서 초대 주소가 만료되었거나 통화방 생성·접속이 실패한 경우, 최초 생성 응답의 `callRoomId`로 새 통화방을 요청합니다.
 
@@ -85,7 +105,7 @@ Authorization: Bearer {{accessToken}}
 - 이전 방이 `ACTIVE`이거나 같은 아이의 다른 통화방이 진행 중이면 `409 CHILD_ALREADY_IN_CALL`을 반환합니다.
 - 재생성은 기존 초대 토큰을 재사용하지 않습니다.
 
-## 6. 아이 초대 링크 참여
+## 7. 아이 초대 링크 참여
 
 ```http
 GET {{baseUrl}}/api/call-invites/{{inviteToken}}
@@ -99,7 +119,7 @@ POST {{baseUrl}}/api/call-invites/{{inviteToken}}/join
 호출하면 `409 Conflict`와 `CHILD_ALREADY_IN_CALL`이 반환되어야 합니다. 이때 두 번째 LiveKit
 토큰은 발급되지 않고, 먼저 참여한 아이의 연결도 유지되어야 합니다.
 
-## 7. 실제 LiveKit 연결
+## 8. 실제 LiveKit 연결
 
 부모와 아이 클라이언트가 각각 자신의 `livekitUrl`과 `livekitToken`으로 LiveKit에 연결합니다.
 
@@ -110,7 +130,7 @@ POST {{baseUrl}}/api/call-invites/{{inviteToken}}/join
 
 Postman은 토큰 발급과 API 검증에 사용하고, 실제 영상·음성 송수신은 프론트 LiveKit SDK 또는 테스트 페이지에서 확인합니다.
 
-## 7. 새로고침·네트워크 재접속 회귀 확인
+## 9. 새로고침·네트워크 재접속 회귀 확인
 
 통화 중 부모 또는 아이 브라우저를 새로고침하거나 네트워크를 잠시 끊었다가 복구해 다음 순서로 확인합니다.
 
@@ -121,7 +141,7 @@ Postman은 토큰 발급과 API 검증에 사용하고, 실제 영상·음성 �
 
 중복·순서가 뒤섞인 Webhook도 확인합니다. 같은 `participant_left`를 두 번 보내거나 `room_finished` 뒤에 `participant_joined`를 보내도 유예 안에 복귀한 경우 방이 종료되면 안 됩니다. 이미 `ENDED`인 방에 늦게 도착한 `participant_joined`가 방을 되살려서도 안 됩니다.
 
-## 8. Redis와 로그 확인
+## 10. Redis와 로그 확인
 
 EC2에서 통화방 ID를 실제 숫자로 바꿔 실행합니다.
 
@@ -138,7 +158,7 @@ docker logs --since 10m callmebaby-backend 2>&1 | grep -E 'LiveKit|webhook|recon
 - 유예 만료 후에는 방 상태가 `ENDED`, 대기 키와 참가자 Set이 정리되어야 합니다.
 - `call:reconnect:pending:index`에 방 ID가 남아 있어도 개별 대기 키가 이미 만료된 경우가 있으므로, 최종 판단은 개별 키 TTL과 DB 상태를 함께 확인합니다.
 
-## 9. 상태 확인과 종료
+## 11. 상태 확인과 종료
 
 ```http
 GET {{baseUrl}}/api/call-rooms/{{callRoomId}}
@@ -156,7 +176,7 @@ Authorization: Bearer {{accessToken}}
 
 정상 종료 후 상태는 `ENDED`입니다. 두 클라이언트가 연결을 끊은 뒤 LiveKit의 `room_finished` Webhook이 전달되어도 `ENDED`로 동기화되어야 합니다.
 
-## 10. 최종 그림과 그림일기 조회 연동 확인
+## 12. 최종 그림과 그림일기 조회 연동 확인
 
 최종 그림 확정 응답의 `diaryId`를 저장한 뒤 보호자 그림일기 목록·상세 조회를 확인합니다.
 

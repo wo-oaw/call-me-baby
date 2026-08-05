@@ -7,7 +7,9 @@ import {
 } from "react";
 import { useNavigate } from "react-router-dom";
 import {
-  replaceActiveCallRoom,
+  CallRoomApiError,
+  createCallRoom,
+  reconnectCallRoom,
   saveParentCallSession,
 } from "../api/callRooms";
 import { getChildren, type Child } from "../api/children";
@@ -109,7 +111,17 @@ export function VideoCallPage() {
     setErrorMessage(null);
 
     try {
-      const session = await replaceActiveCallRoom(selectedChild.id);
+      let session;
+      try {
+        // A full browser restart loses the session-scoped token, but the
+        // backend can recover the same WAITING/ACTIVE room by child ID.
+        session = await reconnectCallRoom(selectedChild.id);
+      } catch (error) {
+        if (!(error instanceof CallRoomApiError) || error.status !== 404) {
+          throw error;
+        }
+        session = await createCallRoom(selectedChild.id);
+      }
       const callData = {
         childName: selectedChild.name,
         childProfileImage: selectedChild.profileImage,

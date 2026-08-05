@@ -572,6 +572,19 @@ export async function createCallRoom(childId: number) {
   return parseCallRoomSession(data);
 }
 
+export async function reconnectCallRoom(childId: number) {
+  return parseCallRoomSession(
+    await requestData(
+      "/api/call-rooms/reconnect",
+      {
+        method: "POST",
+        body: JSON.stringify({ childId }),
+      },
+      { requiresAuth: true },
+    ),
+  );
+}
+
 const parentLiveKitTokenRequests = new Map<
   number,
   Promise<CallRoomLiveKitToken>

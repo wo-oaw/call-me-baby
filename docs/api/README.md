@@ -84,6 +84,7 @@ GET /api/diaries/{diaryId}
 | 부모·아이 2인 LiveKit 통합 흐름 | 구현 완료 | 통화방 생성·부모 Token 발급·초대 링크 참여·아이 Token 발급·`room_finished` 상태 동기화를 H2 기반 Spring Boot 통합 테스트로 검증 |
 | CSRF 토큰 발급·통화방 API 예외 설정 | 구현 완료 | `GET /api/auth/csrf`; Bearer 기반 통화방 API와 LiveKit Webhook은 CSRF 예외, refresh/logout은 CSRF 보호 유지 |
 | 통화방 재접속·Webhook 회귀 테스트 | 구현 완료 | WAITING/ACTIVE/ENDED 재접속, 중복·지연 Webhook, 부모 소유권·아이 게스트 세션 보안을 테스트 |
+| 비정상 종료 통화방 재접속 | 구현 완료 | `POST /api/call-rooms/reconnect`; 부모는 같은 아이의 최근 WAITING/ACTIVE 방과 새 LiveKit 토큰을 복구하고, 아이는 원래 초대 링크로 stale 참가자 상태를 보정해 재입장 |
 
 아이 CRUD 응답에는 현재 관심사·통화 가능 여부를 포함하지 않습니다. 관심사는 별도 관심사 API를 사용합니다.
 
