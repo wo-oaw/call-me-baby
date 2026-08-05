@@ -1,7 +1,6 @@
 package com.callmebaby.diary.service;
 
 import java.time.Clock;
-import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
@@ -9,6 +8,7 @@ import java.time.ZoneOffset;
 import com.callmebaby.callroom.entity.CallRoom;
 import com.callmebaby.callroom.entity.RoomStatus;
 import com.callmebaby.callroom.repository.CallRoomRepository;
+import com.callmebaby.callroom.service.CallRoomDurationPolicy;
 import com.callmebaby.common.exception.BusinessException;
 import com.callmebaby.common.exception.ErrorCode;
 import com.callmebaby.diary.dto.DiaryGenerationResponse;
@@ -24,8 +24,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class DiaryCommandService {
-    private static final Duration MINIMUM_DIARY_CALL_DURATION = Duration.ofMinutes(1);
-
     private final DiaryRepository diaryRepository;
     private final CallRoomRepository callRoomRepository;
     private final ApplicationEventPublisher eventPublisher;
@@ -166,12 +164,8 @@ public class DiaryCommandService {
     }
 
     private void validateMinimumCallDuration(CallRoom callRoom) {
-        Instant startedAt = callRoom.getStartedAt();
         Instant endedAt = callRoom.getEndedAt();
-        if (startedAt == null
-                || endedAt == null
-                || endedAt.isBefore(startedAt)
-                || Duration.between(startedAt, endedAt).compareTo(MINIMUM_DIARY_CALL_DURATION) < 0) {
+        if (!CallRoomDurationPolicy.meetsMinimumDuration(callRoom, endedAt)) {
             throw new BusinessException(ErrorCode.CALL_TOO_SHORT);
         }
     }

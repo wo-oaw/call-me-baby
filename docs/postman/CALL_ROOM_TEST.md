@@ -201,6 +201,15 @@ Authorization: Bearer {{accessToken}}
 
 상세 응답에는 목록 필드와 함께 부모 메모 `memoContent`가 포함됩니다. 다른 부모의 `childId` 또는 `diaryId`를 사용하면 `404 RESOURCE_NOT_FOUND`가 반환되어야 합니다.
 
+## 13. 1분 미만 통화의 그림 저장 차단 확인
+
+통화방을 만든 뒤 60초가 지나기 전에 통화를 종료하고 최종 그림 저장 흐름을 호출합니다.
+
+- 종료된 방에 `POST /api/call-rooms/{{callRoomId}}/drawing/upload-url`을 호출하면 `400 CALL_TOO_SHORT`가 반환되어야 합니다.
+- 이미 업로드 URL을 확보했더라도 `PUT /api/call-rooms/{{callRoomId}}/drawing`은 서버 통화 시간 검증을 다시 수행하고 `400 CALL_TOO_SHORT`를 반환해야 합니다.
+- 이 경우 응답의 `data`는 `null`이며, 해당 통화방의 그림일기 목록·상세 조회에 새 `Diary`가 나타나지 않아야 합니다.
+- 60초 이상 통화에서는 기존처럼 업로드 URL 발급, 최종 그림 확정, 비동기 그림일기 생성이 모두 성공해야 합니다.
+
 ## 실패 시 확인
 
 - `401`: access token 만료·오류 또는 LiveKit Webhook 서명 불일치

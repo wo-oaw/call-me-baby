@@ -39,6 +39,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
@@ -199,6 +200,8 @@ class CallRoomLiveKitIntegrationTest {
 
         assertThat(activeRoom.getRoomStatus()).isEqualTo(RoomStatus.ACTIVE);
         assertThat(activeRoom.getStartedAt()).isNotNull();
+        ReflectionTestUtils.setField(activeRoom, "startedAt", Instant.now().minusSeconds(60));
+        callRoomRepository.saveAndFlush(activeRoom);
         assertThat(tokenPayload(parentToken))
                 .contains("\"sub\":\"parent-%d-room-%d\"".formatted(parent.getId(), callRoomId))
                 .contains("\"room\":\"call-room-%d\"".formatted(callRoomId))
@@ -574,7 +577,8 @@ class CallRoomLiveKitIntegrationTest {
                 null
         ));
         CallRoom callRoom = callRoomRepository.save(CallRoom.create(child));
-        callRoom.end(java.time.Instant.parse("2026-07-29T00:00:00Z"));
+        callRoom.activate(java.time.Instant.now().minusSeconds(60));
+        callRoom.end(java.time.Instant.now());
         callRoomRepository.saveAndFlush(callRoom);
         String objectKey = "drawings/final/parents/%d/children/%d/call-rooms/%d/%s.png".formatted(
                 parent.getId(),
