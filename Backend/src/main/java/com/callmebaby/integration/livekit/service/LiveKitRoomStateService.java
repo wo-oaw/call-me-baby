@@ -3,6 +3,7 @@ package com.callmebaby.integration.livekit.service;
 import java.io.IOException;
 import java.net.URI;
 import java.util.List;
+import java.util.Optional;
 import java.util.OptionalInt;
 
 import com.callmebaby.callroom.service.CallRoomNamingPolicy;
@@ -59,6 +60,35 @@ public class LiveKitRoomStateService {
         } catch (IOException | RuntimeException exception) {
             log.warn("LiveKit participant lookup unavailable: room={}", roomName, exception);
             return OptionalInt.empty();
+        }
+    }
+
+    /**
+     * Returns the current LiveKit answer for one identity. An empty Optional
+     * means the LiveKit API could not be queried, so callers must keep the
+     * conservative Redis answer in that case.
+     */
+    public Optional<Boolean> isParticipantPresent(Integer callRoomId, String participantIdentity) {
+        if (roomServiceClient == null || participantIdentity == null || participantIdentity.isBlank()) {
+            return Optional.empty();
+        }
+
+        String roomName = namingPolicy.liveKitRoomName(callRoomId);
+        try {
+            Response<List<LivekitModels.ParticipantInfo>> response =
+                    roomServiceClient.listParticipants(roomName).execute();
+            if (response.isSuccessful() && response.body() != null) {
+                return Optional.of(response.body().stream()
+                        .anyMatch(participant -> participantIdentity.equals(participant.getIdentity())));
+            }
+            if (response.code() == 404) {
+                return Optional.of(false);
+            }
+            log.warn("LiveKit participant identity lookup failed: room={}, status={}", roomName, response.code());
+            return Optional.empty();
+        } catch (IOException | RuntimeException exception) {
+            log.warn("LiveKit participant identity lookup unavailable: room={}", roomName, exception);
+            return Optional.empty();
         }
     }
 

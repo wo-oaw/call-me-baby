@@ -72,6 +72,22 @@ public interface CallRoomRepository extends JpaRepository<CallRoom, Integer> {
             @Param("roomStatuses") List<RoomStatus> roomStatuses
     );
 
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+            select callRoom
+            from CallRoom callRoom
+            join fetch callRoom.child child
+            where child.id = :childId
+              and child.parent.id = :parentId
+              and callRoom.roomStatus in :roomStatuses
+            order by callRoom.id desc
+            """)
+    List<CallRoom> findJoinableRoomsForParentAndChildForUpdate(
+            @Param("childId") Integer childId,
+            @Param("parentId") Integer parentId,
+            @Param("roomStatuses") List<RoomStatus> roomStatuses
+    );
+
     @Query("""
             select callRoom.id
             from CallRoom callRoom

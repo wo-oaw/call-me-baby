@@ -10,6 +10,7 @@ import java.util.Optional;
 import com.callmebaby.callroom.config.CallRoomProperties;
 import com.callmebaby.callroom.dto.CallRoomCreateRequest;
 import com.callmebaby.callroom.dto.CallRoomCreateResponse;
+import com.callmebaby.callroom.dto.ChildJoinResponse;
 import com.callmebaby.callroom.dto.CallRoomLiveKitTokenResponse;
 import com.callmebaby.callroom.dto.CallRoomStatusResponse;
 import com.callmebaby.callroom.dto.CanvasSnapshotRequest;
@@ -30,6 +31,7 @@ import com.callmebaby.common.exception.ErrorCode;
 import com.callmebaby.diary.entity.Diary;
 import com.callmebaby.diary.repository.DiaryRepository;
 import com.callmebaby.integration.livekit.config.LiveKitProperties;
+import com.callmebaby.integration.livekit.service.LiveKitRoomStateService;
 import com.callmebaby.integration.livekit.service.LiveKitTokenService;
 import com.callmebaby.parent.entity.Parent;
 import com.callmebaby.parent.repository.ParentRepository;
@@ -60,6 +62,7 @@ class CallRoomServiceTest {
     private ParentRepository parentRepository;
     private CallRoomRedisService redisService;
     private LiveKitTokenService liveKitTokenService;
+    private LiveKitRoomStateService liveKitRoomStateService;
     private DrawingStorageService drawingStorageService;
     private ObjectMapper objectMapper;
     private ApplicationEventPublisher eventPublisher;
@@ -73,6 +76,7 @@ class CallRoomServiceTest {
         parentRepository = mock(ParentRepository.class);
         redisService = mock(CallRoomRedisService.class);
         liveKitTokenService = mock(LiveKitTokenService.class);
+        liveKitRoomStateService = mock(LiveKitRoomStateService.class);
         drawingStorageService = mock(DrawingStorageService.class);
         objectMapper = mock(ObjectMapper.class);
         eventPublisher = mock(ApplicationEventPublisher.class);
@@ -101,6 +105,7 @@ class CallRoomServiceTest {
                 properties,
                 new LiveKitProperties("wss://livekit.example.com", "dev-key", "dev-secret", false),
                 liveKitTokenService,
+                liveKitRoomStateService,
                 drawingStorageService,
                 objectMapper,
                 eventPublisher,
@@ -171,6 +176,66 @@ class CallRoomServiceTest {
         assertThat(response.livekitUrl()).isEqualTo("wss://livekit.example.com");
         assertThat(response.participantRole()).isEqualTo(ParticipantRole.PARENT);
         assertThat(response.expiresAt()).isEqualTo(NOW.plusSeconds(3600));
+    }
+
+    @Test
+    void reconnectsLatestJoinableRoomWithoutCreatingAnotherRoom() {
+        Parent parent = saveParent(1, "Parent");
+        Child child = saveChild(3, parent, "Child");
+        CallRoom callRoom = saveCallRoom(15, child);
+        callRoom.activate(NOW);
+        when(parentRepository.findById(1)).thenReturn(Optional.of(parent));
+        when(callRoomRepository.findJoinableRoomsForParentAndChildForUpdate(
+                3,
+                1,
+                List.of(RoomStatus.WAITING, RoomStatus.ACTIVE)
+        )).thenReturn(List.of(callRoom));
+        when(redisService.findActiveCallRoomId(3)).thenReturn(Optional.of(15));
+        when(redisService.findInviteTokenByCallRoom(15)).thenReturn(Optional.empty());
+        when(objectMapper.writeValueAsString(any())).thenReturn("{\"callRoomId\":15}");
+        when(liveKitTokenService.issueParticipantToken(
+                "call-room-15",
+                "parent-1-room-15",
+                "Parent",
+                java.time.Duration.ofSeconds(3600)
+        )).thenReturn("reconnected-parent-token");
+
+        CallRoomCreateResponse response = service.reconnectCallRoom(1, 3);
+
+        assertThat(response.callRoomId()).isEqualTo(15);
+        assertThat(response.roomStatus()).isEqualTo(RoomStatus.ACTIVE);
+        assertThat(response.livekitToken()).isEqualTo("reconnected-parent-token");
+        verify(callRoomRepository, org.mockito.Mockito.never()).saveAndFlush(any());
+        verify(redisService).saveInviteTokenForCallRoom(eq(15), eq(response.inviteToken()));
+    }
+
+    @Test
+    void allowsOriginalInviteToRejoinWhenRedisParticipantIsStale() throws Exception {
+        Parent parent = saveParent(1, "Parent");
+        Child child = saveChild(3, parent, "Child");
+        CallRoom callRoom = saveCallRoom(15, child);
+        callRoom.activate(NOW);
+        when(redisService.findInvite("invite-token")).thenReturn(Optional.of("invite-payload"));
+        when(objectMapper.readValue("invite-payload", CallRoomService.InvitePayload.class))
+                .thenReturn(new CallRoomService.InvitePayload(15, 3, NOW.plusSeconds(600)));
+        when(callRoomRepository.findByIdAndChild_IdForUpdate(15, 3)).thenReturn(Optional.of(callRoom));
+        when(redisService.isParticipantPresent(15, "child-3-room-15")).thenReturn(true);
+        when(liveKitRoomStateService.isParticipantPresent(15, "child-3-room-15"))
+                .thenReturn(Optional.of(false));
+        when(objectMapper.writeValueAsString(any())).thenReturn("guest-session-payload");
+        when(liveKitTokenService.issueParticipantToken(
+                "call-room-15",
+                "child-3-room-15",
+                "Child",
+                java.time.Duration.ofSeconds(3600)
+        )).thenReturn("reconnected-child-token");
+
+        ChildJoinResponse response = service.joinCallRoom("invite-token");
+
+        assertThat(response.callRoomId()).isEqualTo(15);
+        assertThat(response.livekitToken()).isEqualTo("reconnected-child-token");
+        verify(redisService).markParticipantLeft(15, "child-3-room-15");
+        verify(redisService).markParticipantJoined(15, "child-3-room-15");
     }
 
     @Test

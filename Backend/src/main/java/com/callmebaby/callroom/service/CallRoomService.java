@@ -37,6 +37,7 @@ import com.callmebaby.diary.entity.Diary;
 import com.callmebaby.diary.repository.DiaryRepository;
 import com.callmebaby.integration.livekit.config.LiveKitProperties;
 import com.callmebaby.integration.livekit.service.LiveKitTokenService;
+import com.callmebaby.integration.livekit.service.LiveKitRoomStateService;
 import com.callmebaby.parent.entity.Parent;
 import com.callmebaby.parent.repository.ParentRepository;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -58,6 +59,7 @@ public class CallRoomService {
     private final CallRoomProperties properties;
     private final LiveKitProperties liveKitProperties;
     private final LiveKitTokenService liveKitTokenService;
+    private final LiveKitRoomStateService liveKitRoomStateService;
     private final DrawingStorageService drawingStorageService;
     private final ObjectMapper objectMapper;
     private final ApplicationEventPublisher eventPublisher;
@@ -75,6 +77,7 @@ public class CallRoomService {
             CallRoomProperties properties,
             LiveKitProperties liveKitProperties,
             LiveKitTokenService liveKitTokenService,
+            LiveKitRoomStateService liveKitRoomStateService,
             DrawingStorageService drawingStorageService,
             ObjectMapper objectMapper,
             ApplicationEventPublisher eventPublisher
@@ -89,6 +92,7 @@ public class CallRoomService {
                 properties,
                 liveKitProperties,
                 liveKitTokenService,
+                liveKitRoomStateService,
                 drawingStorageService,
                 objectMapper,
                 eventPublisher,
@@ -107,6 +111,7 @@ public class CallRoomService {
             CallRoomProperties properties,
             LiveKitProperties liveKitProperties,
             LiveKitTokenService liveKitTokenService,
+            LiveKitRoomStateService liveKitRoomStateService,
             DrawingStorageService drawingStorageService,
             ObjectMapper objectMapper,
             ApplicationEventPublisher eventPublisher,
@@ -122,11 +127,51 @@ public class CallRoomService {
         this.properties = properties;
         this.liveKitProperties = liveKitProperties;
         this.liveKitTokenService = liveKitTokenService;
+        this.liveKitRoomStateService = liveKitRoomStateService;
         this.drawingStorageService = drawingStorageService;
         this.objectMapper = objectMapper;
         this.eventPublisher = eventPublisher;
         this.secureRandom = secureRandom;
         this.clock = clock;
+    }
+
+    /**
+     * Compatibility constructor for focused unit tests that do not exercise
+     * LiveKit server-side participant reconciliation.
+     */
+    CallRoomService(
+            CallRoomRepository callRoomRepository,
+            DiaryRepository diaryRepository,
+            ChildRepository childRepository,
+            ParentRepository parentRepository,
+            CallRoomRedisService redisService,
+            CallRoomNamingPolicy namingPolicy,
+            CallRoomProperties properties,
+            LiveKitProperties liveKitProperties,
+            LiveKitTokenService liveKitTokenService,
+            DrawingStorageService drawingStorageService,
+            ObjectMapper objectMapper,
+            ApplicationEventPublisher eventPublisher,
+            SecureRandom secureRandom,
+            Clock clock
+    ) {
+        this(
+                callRoomRepository,
+                diaryRepository,
+                childRepository,
+                parentRepository,
+                redisService,
+                namingPolicy,
+                properties,
+                liveKitProperties,
+                liveKitTokenService,
+                null,
+                drawingStorageService,
+                objectMapper,
+                eventPublisher,
+                secureRandom,
+                clock
+        );
     }
 
     @Transactional
@@ -199,6 +244,7 @@ public class CallRoomService {
                     inviteToken,
                     serialize(new InvitePayload(callRoomId, child.getId(), expiresAt))
             );
+            redisService.saveInviteTokenForCallRoom(callRoomId, inviteToken);
 
             String liveKitToken = issueToken(
                     callRoomId,
@@ -221,6 +267,50 @@ public class CallRoomService {
             releaseLockAfterFailure(child.getId(), callRoomId, lockValue);
             throw exception;
         }
+    }
+
+    /**
+     * Restores the latest WAITING/ACTIVE room for a parent and child instead
+     * of creating a second room after a browser restart or abnormal exit.
+     */
+    @Transactional
+    public CallRoomCreateResponse reconnectCallRoom(Integer parentId, Integer childId) {
+        Parent parent = findActiveParent(parentId);
+        CallRoom callRoom = callRoomRepository.findJoinableRoomsForParentAndChildForUpdate(
+                        childId,
+                        parentId,
+                        List.of(RoomStatus.WAITING, RoomStatus.ACTIVE)
+                ).stream()
+                .findFirst()
+                .orElseThrow(() -> new BusinessException(ErrorCode.RESOURCE_NOT_FOUND));
+
+        String lockValue = redisService.findActiveCallRoomId(childId)
+                .map(String::valueOf)
+                .orElse(null);
+        if (lockValue == null) {
+            redisService.acquireChildLockOrThrow(childId, String.valueOf(callRoom.getId()));
+        } else if (!lockValue.equals(String.valueOf(callRoom.getId()))) {
+            throw new BusinessException(ErrorCode.CHILD_ALREADY_IN_CALL);
+        }
+
+        InviteReference invite = findOrIssueInvite(callRoom);
+        String liveKitToken = issueToken(
+                callRoom.getId(),
+                ParticipantRole.PARENT,
+                parent.getId(),
+                parent.getName()
+        );
+        return new CallRoomCreateResponse(
+                callRoom.getId(),
+                callRoom.getChild().getId(),
+                callRoom.getRoomStatus(),
+                invite.token(),
+                properties.inviteUri(invite.token()),
+                liveKitProperties.url(),
+                liveKitToken,
+                ParticipantRole.PARENT,
+                now().plus(properties.liveKitTokenTtl())
+        );
     }
 
     @Transactional(readOnly = true)
@@ -287,11 +377,7 @@ public class CallRoomService {
         CallRoom callRoom = callRoomRepository.findByIdAndChild_Id(invite.callRoomId(), invite.childId())
                 .orElseThrow(() -> new BusinessException(ErrorCode.RESOURCE_NOT_FOUND));
 
-        if (callRoom.getRoomStatus() == RoomStatus.ACTIVE
-                && redisService.isParticipantPresent(
-                callRoom.getId(),
-                namingPolicy.childIdentity(callRoom.getChild().getId(), callRoom.getId())
-        )) {
+        if (isChildCurrentlyConnected(callRoom)) {
             throw new BusinessException(ErrorCode.CHILD_ALREADY_IN_CALL);
         }
 
@@ -315,11 +401,7 @@ public class CallRoomService {
         CallRoom callRoom = callRoomRepository.findByIdAndChild_IdForUpdate(invite.callRoomId(), invite.childId())
                 .orElseThrow(() -> new BusinessException(ErrorCode.RESOURCE_NOT_FOUND));
 
-        if (callRoom.getRoomStatus() == RoomStatus.ACTIVE
-                && redisService.isParticipantPresent(
-                callRoom.getId(),
-                namingPolicy.childIdentity(callRoom.getChild().getId(), callRoom.getId())
-        )) {
+        if (isChildCurrentlyConnected(callRoom)) {
             throw new BusinessException(ErrorCode.CHILD_ALREADY_IN_CALL);
         }
 
@@ -618,6 +700,61 @@ public class CallRoomService {
                 .equals(participantIdentity);
     }
 
+    private boolean isChildCurrentlyConnected(CallRoom callRoom) {
+        if (callRoom.getRoomStatus() != RoomStatus.ACTIVE) {
+            return false;
+        }
+
+        String identity = namingPolicy.childIdentity(callRoom.getChild().getId(), callRoom.getId());
+        if (!redisService.isParticipantPresent(callRoom.getId(), identity)) {
+            return false;
+        }
+
+        if (liveKitRoomStateService == null) {
+            return true;
+        }
+
+        Optional<Boolean> liveKitAnswer = liveKitRoomStateService.isParticipantPresent(
+                callRoom.getId(),
+                identity
+        );
+        if (liveKitAnswer.isPresent() && !liveKitAnswer.get()) {
+            // Webhook delivery can be delayed or lost. Remove only this stale
+            // identity so the original invite can recover the same room.
+            redisService.markParticipantLeft(callRoom.getId(), identity);
+            return false;
+        }
+        return liveKitAnswer.orElse(true);
+    }
+
+    private InviteReference findOrIssueInvite(CallRoom callRoom) {
+        Optional<String> existingToken = redisService.findInviteTokenByCallRoom(callRoom.getId());
+        if (existingToken.isPresent()) {
+            Optional<String> payload = redisService.findInvite(existingToken.get());
+            if (payload.isPresent()) {
+                try {
+                    InvitePayload invite = deserialize(payload.get(), InvitePayload.class);
+                    if (callRoom.getId().equals(invite.callRoomId())
+                            && callRoom.getChild().getId().equals(invite.childId())
+                            && invite.expiresAt().isAfter(now())) {
+                        return new InviteReference(existingToken.get(), invite.expiresAt());
+                    }
+                } catch (BusinessException ignored) {
+                    // Issue a fresh invite below when the reverse index is stale.
+                }
+            }
+        }
+
+        String token = generateToken();
+        Instant expiresAt = now().plus(properties.inviteTtl());
+        redisService.saveInvite(
+                token,
+                serialize(new InvitePayload(callRoom.getId(), callRoom.getChild().getId(), expiresAt))
+        );
+        redisService.saveInviteTokenForCallRoom(callRoom.getId(), token);
+        return new InviteReference(token, expiresAt);
+    }
+
     private void scheduleReconnectionTermination(CallRoom callRoom) {
         if (callRoom.getRoomStatus() == RoomStatus.WAITING
                 || callRoom.getRoomStatus() == RoomStatus.ACTIVE) {
@@ -783,7 +920,10 @@ public class CallRoomService {
         }
     }
 
-    private record InvitePayload(Integer callRoomId, Integer childId, Instant expiresAt) {
+    record InvitePayload(Integer callRoomId, Integer childId, Instant expiresAt) {
+    }
+
+    private record InviteReference(String token, Instant expiresAt) {
     }
 
     record GuestSessionPayload(Integer callRoomId, Integer childId, Instant expiresAt) {

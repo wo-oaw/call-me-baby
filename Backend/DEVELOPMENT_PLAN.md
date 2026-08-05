@@ -1090,3 +1090,10 @@ OAuth 로그인
 최종 MVP의 기준은 다음 한 문장으로 판단한다.
 
 > 부모가 통화방을 만들고, 아이가 초대 링크로 참여하고, 두 사람이 LiveKit 영상통화 중 같은 그림을 실시간으로 그린 뒤, 통화가 끝나면 그 결과로 그림일기를 확인할 수 있어야 한다.
+#### S15P11B101-415 Abnormal call exit recovery — complete
+
+- [x] Added `POST /api/call-rooms/reconnect` for parent recovery after login or browser restart.
+- [x] Reuse the latest `WAITING` or `ACTIVE` room instead of creating a duplicate room for the same child.
+- [x] Reconcile stale Redis child-participant state with the actual LiveKit participant list before allowing the original invite to rejoin.
+- [x] Keep the existing reconnect grace period and finalize a room only after both participants are absent and the grace period expires.
+- [x] Added service regression tests for parent room recovery and stale child participant recovery.

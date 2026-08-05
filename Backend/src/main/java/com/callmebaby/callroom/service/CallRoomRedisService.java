@@ -179,6 +179,23 @@ public class CallRoomRedisService {
         setValue(keyPolicy.inviteKey(inviteToken), payload, keyPolicy.inviteTtl());
     }
 
+    /**
+     * Keeps a short-lived reverse index so a parent can recover the invite
+     * link after a full browser restart. The invite payload remains the source
+     * of truth; this key only stores the token.
+     */
+    public void saveInviteTokenForCallRoom(Integer callRoomId, String inviteToken) {
+        setValue(
+                keyPolicy.inviteRoomKey(callRoomId),
+                inviteToken,
+                keyPolicy.inviteTtl()
+        );
+    }
+
+    public Optional<String> findInviteTokenByCallRoom(Integer callRoomId) {
+        return getValue(keyPolicy.inviteRoomKey(callRoomId));
+    }
+
     public Optional<String> findInvite(String inviteToken) {
         return getValue(keyPolicy.inviteKey(inviteToken));
     }
