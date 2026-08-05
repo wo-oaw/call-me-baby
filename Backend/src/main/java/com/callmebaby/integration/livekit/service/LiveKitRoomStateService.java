@@ -100,7 +100,8 @@ public class LiveKitRoomStateService {
             return null;
         }
 
-        return RoomServiceClient.createClient(toHttpBaseUrl(properties.url()), properties.apiKey(), properties.apiSecret());
+        String apiUrl = properties.apiUrl().isBlank() ? properties.url() : properties.apiUrl();
+        return RoomServiceClient.createClient(toHttpBaseUrl(apiUrl), properties.apiKey(), properties.apiSecret());
     }
 
     private String toHttpBaseUrl(String liveKitUrl) {

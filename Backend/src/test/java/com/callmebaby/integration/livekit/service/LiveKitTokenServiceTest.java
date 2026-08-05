@@ -13,7 +13,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class LiveKitTokenServiceTest {
     private final LiveKitTokenService tokenService = new LiveKitTokenService(
-            new LiveKitProperties("ws://localhost:7880", "devkey", "secret", true)
+            new LiveKitProperties("ws://localhost:7880", "", "devkey", "secret", true)
     );
 
     @Test

@@ -38,6 +38,7 @@ app:
     csrf-cookie-same-site: ${CSRF_COOKIE_SAME_SITE:Lax}
   livekit:
     url: ${LIVEKIT_URL}
+    api-url: ${LIVEKIT_API_URL:}
     api-key: ${LIVEKIT_API_KEY}
     api-secret: ${LIVEKIT_API_SECRET}
     verification-enabled: ${APP_LIVEKIT_VERIFICATION_ENABLED:true}

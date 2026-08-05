@@ -30,7 +30,7 @@ class LiveKitWebhookServiceTest {
     void setUp() {
         callRoomService = mock(CallRoomService.class);
         service = new LiveKitWebhookService(
-                new LiveKitProperties("wss://livekit.example.com", API_KEY, API_SECRET, true),
+                new LiveKitProperties("wss://livekit.example.com", "", API_KEY, API_SECRET, true),
                 new CallRoomNamingPolicy(),
                 callRoomService
         );

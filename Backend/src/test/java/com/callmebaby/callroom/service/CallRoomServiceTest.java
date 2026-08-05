@@ -103,7 +103,7 @@ class CallRoomServiceTest {
                 redisService,
                 namingPolicy,
                 properties,
-                new LiveKitProperties("wss://livekit.example.com", "dev-key", "dev-secret", false),
+                new LiveKitProperties("wss://livekit.example.com", "", "dev-key", "dev-secret", false),
                 liveKitTokenService,
                 liveKitRoomStateService,
                 drawingStorageService,

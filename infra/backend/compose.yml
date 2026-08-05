@@ -34,6 +34,7 @@ services:
       CSRF_COOKIE_SECURE: ${CSRF_COOKIE_SECURE:-true}
       CSRF_COOKIE_SAME_SITE: ${CSRF_COOKIE_SAME_SITE:-Lax}
       LIVEKIT_URL: ${LIVEKIT_URL:-ws://localhost:7880}
+      LIVEKIT_API_URL: ${LIVEKIT_API_URL:-http://host.docker.internal:7880}
       LIVEKIT_API_KEY: ${LIVEKIT_API_KEY:-devkey}
       LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET:-}
       APP_LIVEKIT_VERIFICATION_ENABLED: ${APP_LIVEKIT_VERIFICATION_ENABLED:-true}
@@ -65,6 +66,8 @@ services:
       MANAGEMENT_HEALTH_REDIS_ENABLED: "false"
     ports:
       - "${BACKEND_PORT:-8080}:8080"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     networks:
       - callmebaby
 

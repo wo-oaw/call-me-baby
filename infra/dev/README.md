@@ -51,6 +51,7 @@ IntelliJ의 `BackendApplication` Run Configuration에 다음 환경 변수를 �
 
 ```text
 LIVEKIT_URL=wss://192.168.31.21:8443
+LIVEKIT_API_URL=http://localhost:7880
 LIVEKIT_API_SECRET=callmebaby-livekit-local-secret-2026-07-23
 ```
 
