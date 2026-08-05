@@ -1,4 +1,9 @@
 import {
+  useLocalParticipant,
+  useRemoteParticipants,
+  useRoomContext,
+} from "@livekit/components-react";
+import {
   useEffect,
   useRef,
   useState,
@@ -371,6 +376,9 @@ export function StickerStudio({
   onBroadcast,
   onChange,
 }: StickerStudioProps) {
+  const room = useRoomContext();
+  const { localParticipant } = useLocalParticipant();
+  const remoteParticipants = useRemoteParticipants();
   const stickersRef = useRef(stickers);
   const onBroadcastRef = useRef(onBroadcast);
   const pendingStickerBroadcastsRef = useRef(
@@ -512,6 +520,21 @@ export function StickerStudio({
       size: option.defaultSize ?? 1,
     };
 
+    console.info("[AnimalFilter][Target]", {
+      action: option.category === "animal" ? "apply" : "place",
+      eventId: sticker.id,
+      roomName: room.name || null,
+      senderParticipantIdentity: localParticipant.identity || null,
+      stickerId: sticker.id,
+      stickerOptionId: option.id,
+      targetParticipantIdentity:
+        target === localTarget
+          ? localParticipant.identity || null
+          : remoteParticipants[0]?.identity ?? null,
+      targetRole: target,
+      timestamp: Date.now(),
+    });
+
     const previousAnimalFilters =
       option.category === "animal"
         ? stickersRef.current.filter(
@@ -628,6 +651,19 @@ export function StickerStudio({
       .map((sticker) => sticker.id);
     const removedSticker = stickersRef.current.find((sticker) => sticker.id === id);
     const next = stickersRef.current.filter((sticker) => sticker.id !== id);
+    console.info("[AnimalFilter][Remove]", {
+      action: "remove",
+      roomName: room.name || null,
+      senderParticipantIdentity: localParticipant.identity || null,
+      stickerId: id,
+      stickerOptionId: removedSticker?.optionId ?? null,
+      targetParticipantIdentity:
+        removedSticker?.target === localTarget
+          ? localParticipant.identity || null
+          : remoteParticipants[0]?.identity ?? null,
+      targetRole: removedSticker?.target ?? null,
+      timestamp: Date.now(),
+    });
     stickersRef.current = next;
     onChange(next);
     setSelectedSticker(null);
@@ -748,6 +784,14 @@ export function StickerStudio({
               data-sticker-option={option.id}
               key={option.id}
               onClick={() => {
+                console.info("[AnimalFilter][Select]", {
+                  category: option.category,
+                  roomName: room.name || null,
+                  selectedByParticipantIdentity:
+                    localParticipant.identity || null,
+                  stickerOptionId: option.id,
+                  timestamp: Date.now(),
+                });
                 pendingOptionRef.current = option;
                 setPendingOption(option);
                 setSelectedSticker(null);
@@ -1533,6 +1577,37 @@ export function StickerLayer({
     activeAnimalSticker && isAnimalFilterId(activeAnimalSticker.optionId)
       ? activeAnimalSticker.optionId
       : null;
+  const activeAnimalStickerId = activeAnimalSticker?.id ?? null;
+  const animalFilterVisible = Boolean(
+    activeAnimalStickerId && activeAnimalId && trackedFace && faceTrackingVisible,
+  );
+  useEffect(() => {
+    if (!animalFilterVisible || !activeAnimalStickerId || !activeAnimalId) return;
+
+    const layer = layerRef.current;
+    const videoTile = layer?.closest<HTMLElement>(".call-sticker-video") ??
+      layer?.closest<HTMLElement>(".parent-call-video-tile") ?? null;
+    const video = videoTile?.querySelector("video") ?? null;
+    const videoSurface = video?.closest<HTMLElement>(
+      ".livekit-video-surface",
+    ) ?? null;
+
+    console.info("[AnimalFilter][Render]", {
+      canvasElement: null,
+      overlayElement: layer,
+      renderer: "dom-overlay",
+      stickerId: activeAnimalStickerId,
+      stickerOptionId: activeAnimalId,
+      targetParticipantIdentity:
+        videoSurface?.dataset.participantIdentity ?? null,
+      targetRole: target,
+      timestamp: Date.now(),
+      videoElement: video,
+      videoSlot:
+        videoTile?.dataset.livekitVideoSlot ??
+        videoSurface?.dataset.livekitVideoSlot ?? null,
+    });
+  }, [activeAnimalId, activeAnimalStickerId, animalFilterVisible, target]);
   const animalSelected =
     selectedSticker?.category === "animal" &&
     selectedSticker.faceTarget === target;

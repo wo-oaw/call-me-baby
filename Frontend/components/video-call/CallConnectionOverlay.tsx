@@ -1,4 +1,3 @@
-import { LoadingDots } from "../common/LoadingDots";
 import {
   getCallConnectionPresentation,
   type CallConnectionAction,
@@ -7,7 +6,7 @@ import {
 import "../../styles/call-connection-overlay.css";
 
 type CallConnectionOverlayProps = {
-  state: CallConnectionState;
+  state: CallConnectionState | null;
   homeLabel?: string;
   onHome?: () => void;
   onLogin?: () => void;
@@ -30,6 +29,7 @@ export function CallConnectionOverlay({
   onRecheckInvite,
   onRetry,
 }: CallConnectionOverlayProps) {
+  if (!state) return null;
   const presentation = getCallConnectionPresentation(state);
   if (!presentation.visible) return null;
 
@@ -52,19 +52,13 @@ export function CallConnectionOverlay({
     <section
       aria-describedby="call-connection-overlay-description"
       aria-labelledby="call-connection-overlay-title"
-      aria-live={presentation.busy ? "polite" : "assertive"}
-      aria-modal={!presentation.busy || undefined}
+      aria-live="assertive"
+      aria-modal="true"
       className={`call-connection-overlay is-${state}`}
       data-connection-state={state}
-      role={presentation.busy ? "status" : "alertdialog"}
+      role="alertdialog"
     >
       <div className="call-connection-overlay-card">
-        {presentation.busy && (
-          <span className="call-connection-overlay-loader">
-            <LoadingDots />
-            <span className="sr-only">연결 상태 확인 중</span>
-          </span>
-        )}
         <h2 id="call-connection-overlay-title">{presentation.title}</h2>
         <p id="call-connection-overlay-description">
           {presentation.description}

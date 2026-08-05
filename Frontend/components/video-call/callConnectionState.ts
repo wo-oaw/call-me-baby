@@ -21,7 +21,6 @@ export type CallConnectionAction =
 
 export type CallConnectionPresentation = {
   visible: boolean;
-  busy: boolean;
   title: string;
   description: string;
   primaryAction: CallConnectionAction;
@@ -48,7 +47,6 @@ type FinalizeGuard = {
 
 const HIDDEN_PRESENTATION: CallConnectionPresentation = {
   visible: false,
-  busy: false,
   title: "",
   description: "",
   primaryAction: null,
@@ -59,34 +57,15 @@ export function getCallConnectionPresentation(
 ): CallConnectionPresentation {
   switch (state) {
     case "connecting":
-      return {
-        visible: true,
-        busy: true,
-        title: "통화에 연결하고 있어요",
-        description: "잠시만 기다려 주세요.",
-        primaryAction: null,
-      };
     case "reconnecting":
     case "disconnected":
-      return {
-        visible: true,
-        busy: true,
-        title: "통화에 다시 연결하고 있어요",
-        description: "잠시만 기다려 주세요.",
-        primaryAction: null,
-      };
     case "livekit-token-refreshing":
-      return {
-        visible: true,
-        busy: true,
-        title: "통화 연결 정보를 새로 확인하고 있어요",
-        description: "잠시만 기다려 주세요.",
-        primaryAction: null,
-      };
+    case "connected":
+    case "reconnected":
+      return HIDDEN_PRESENTATION;
     case "auth-expired":
       return {
         visible: true,
-        busy: false,
         title: "로그인 정보가 만료되었습니다",
         description: "다시 로그인한 뒤 통화를 이용해 주세요.",
         primaryAction: "login",
@@ -94,7 +73,6 @@ export function getCallConnectionPresentation(
     case "guest-session-expired":
       return {
         visible: true,
-        busy: false,
         title: "통화 연결 정보가 만료되었어요",
         description: "부모님께 새로운 초대 링크를 요청해 주세요.",
         primaryAction: "recheck-invite",
@@ -102,7 +80,6 @@ export function getCallConnectionPresentation(
     case "room-ended":
       return {
         visible: true,
-        busy: false,
         title: "이미 종료된 통화입니다",
         description: "새로운 통화를 시작하려면 홈으로 이동해 주세요.",
         primaryAction: "home",
@@ -110,7 +87,6 @@ export function getCallConnectionPresentation(
     case "forbidden":
       return {
         visible: true,
-        busy: false,
         title: "이 통화방에 입장할 수 없어요",
         description: "계정이나 초대 링크를 다시 확인해 주세요.",
         primaryAction: "home",
@@ -118,7 +94,6 @@ export function getCallConnectionPresentation(
     case "network-error":
       return {
         visible: true,
-        busy: false,
         title: "인터넷 연결이 원활하지 않아요",
         description: "연결 상태를 확인한 뒤 다시 시도해 주세요.",
         primaryAction: "retry",
@@ -126,14 +101,10 @@ export function getCallConnectionPresentation(
     case "unrecoverable-error":
       return {
         visible: true,
-        busy: false,
         title: "통화 연결을 복구하지 못했어요",
         description: "잠시 후 다시 시도해 주세요.",
         primaryAction: "retry",
       };
-    case "connected":
-    case "reconnected":
-      return HIDDEN_PRESENTATION;
   }
 }
 

@@ -15,28 +15,20 @@ import {
   shouldStartCallRecovery,
 } from "../node_modules/.tmp/components/video-call/callConnectionState.js";
 
-test("initial connection and LiveKit reconnecting states show a busy overlay", () => {
-  const connecting = getCallConnectionPresentation("connecting");
-  const reconnecting = getCallConnectionPresentation("reconnecting");
-  const refreshing = getCallConnectionPresentation(
+test("connection progress states keep the existing call screen unobstructed", () => {
+  for (const state of [
+    "connecting",
+    "reconnecting",
     "livekit-token-refreshing",
-  );
-
-  assert.equal(connecting.visible, true);
-  assert.equal(connecting.busy, true);
-  assert.match(connecting.title, /연결하고/);
-  assert.equal(reconnecting.visible, true);
-  assert.match(reconnecting.title, /다시 연결/);
-  assert.equal(refreshing.visible, true);
-  assert.match(refreshing.title, /연결 정보를 새로 확인/);
+    "disconnected",
+    "connected",
+    "reconnected",
+  ]) {
+    assert.equal(getCallConnectionPresentation(state).visible, false);
+  }
 });
 
-test("connected and reconnected states remove the overlay and old errors", () => {
-  assert.equal(getCallConnectionPresentation("connected").visible, false);
-  assert.equal(getCallConnectionPresentation("reconnected").visible, false);
-});
-
-test("the shared overlay renders reconnect copy and a manual retry button", () => {
+test("the shared overlay only renders actionable connection failures", () => {
   const reconnectingMarkup = renderToStaticMarkup(
     createElement(CallConnectionOverlay, { state: "reconnecting" }),
   );
@@ -51,9 +43,7 @@ test("the shared overlay renders reconnect copy and a manual retry button", () =
     createElement(CallConnectionOverlay, { state: "connected" }),
   );
 
-  assert.match(reconnectingMarkup, /data-connection-state="reconnecting"/);
-  assert.match(reconnectingMarkup, /통화에 다시 연결하고 있어요/);
-  assert.doesNotMatch(reconnectingMarkup, /<button/);
+  assert.equal(reconnectingMarkup, "");
   assert.match(networkMarkup, /인터넷 연결이 원활하지 않아요/);
   assert.match(networkMarkup, />다시 연결<\/button>/);
   assert.match(networkMarkup, />홈으로 이동<\/button>/);
