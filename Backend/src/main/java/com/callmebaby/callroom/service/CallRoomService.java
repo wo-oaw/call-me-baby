@@ -526,6 +526,7 @@ public class CallRoomService {
         if (!isDrawingUploadAllowed(callRoom.getRoomStatus())) {
             throw new BusinessException(ErrorCode.INVALID_STATUS_TRANSITION);
         }
+        rejectShortEndedCall(callRoom, now());
 
         return drawingStorageService.issueUploadUrl(
                 parentId,
@@ -546,6 +547,7 @@ public class CallRoomService {
         if (!isDrawingUploadAllowed(callRoom.getRoomStatus())) {
             throw new BusinessException(ErrorCode.INVALID_STATUS_TRANSITION);
         }
+        rejectShortCall(callRoom, now());
 
         Integer childId = callRoom.getChild().getId();
         drawingStorageService.validateFinalDrawingObjectKey(
@@ -883,6 +885,19 @@ public class CallRoomService {
         return status == RoomStatus.WAITING
                 || status == RoomStatus.ACTIVE
                 || status == RoomStatus.ENDED;
+    }
+
+    private void rejectShortCall(CallRoom callRoom, Instant referenceTime) {
+        if (!CallRoomDurationPolicy.meetsMinimumDuration(callRoom, referenceTime)) {
+            throw new BusinessException(ErrorCode.CALL_TOO_SHORT);
+        }
+    }
+
+    private void rejectShortEndedCall(CallRoom callRoom, Instant referenceTime) {
+        if (callRoom.getRoomStatus() == RoomStatus.ENDED
+                && !CallRoomDurationPolicy.meetsMinimumDuration(callRoom, referenceTime)) {
+            throw new BusinessException(ErrorCode.CALL_TOO_SHORT);
+        }
     }
 
     private String issueToken(Integer callRoomId, ParticipantRole role, Integer participantId, String name) {
