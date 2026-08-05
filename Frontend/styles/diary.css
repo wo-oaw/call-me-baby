@@ -1418,6 +1418,7 @@
   outline: 2px solid transparent;
   background: transparent;
   color: #403a34;
+  overflow-x: hidden;
   overflow-y: auto;
   scrollbar-color: #bea172 rgba(235, 218, 177, .3);
   scrollbar-width: thin;
@@ -1426,6 +1427,7 @@
   font-weight: 700;
   line-height: 24px;
   word-break: keep-all;
+  overflow-wrap: anywhere;
   white-space: pre-wrap;
   transition: background-color 120ms ease, box-shadow 120ms ease;
 }
