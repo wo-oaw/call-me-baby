@@ -36,13 +36,11 @@ export function shouldShowParentConnectionOverlay(
   state: CallConnectionState | null,
 ) {
   return (
-    state !== null &&
-    state !== "connecting" &&
-    state !== "connected" &&
-    state !== "reconnected" &&
-    state !== "reconnecting" &&
-    state !== "livekit-token-refreshing" &&
-    state !== "disconnected"
+    state === "auth-expired" ||
+    state === "room-ended" ||
+    state === "forbidden" ||
+    state === "network-error" ||
+    state === "unrecoverable-error"
   );
 }
 

@@ -323,12 +323,14 @@ export function CallConnectingPage() {
         <section className="call-target-state" aria-live="polite">
           <h1>{restoring ? "통화를 다시 연결하고 있어요" : "통화 연결을 복원하지 못했어요"}</h1>
         </section>
-        <CallConnectionOverlay
-          onHome={returnHomeFromConnectionError}
-          onLogin={() => navigate(ROUTES.login, { replace: true })}
-          onRetry={retryConnection}
-          state={connectionState}
-        />
+        {shouldShowParentConnectionOverlay(connectionState) && (
+          <CallConnectionOverlay
+            onHome={returnHomeFromConnectionError}
+            onLogin={() => navigate(ROUTES.login, { replace: true })}
+            onRetry={retryConnection}
+            state={connectionState}
+          />
+        )}
       </main>
     );
   }

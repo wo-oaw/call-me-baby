@@ -127,7 +127,7 @@ test("page lifecycle cleanup preserves the parent session, explicit end clears i
   assert.equal(readFreshParentCallConnection(), null);
 });
 
-test("connection progress stays unobstructed while actionable failures show the overlay", () => {
+test("parent preparation screen never renders a busy connection overlay", () => {
   assert.equal(shouldShowParentConnectionOverlay(null), false);
   assert.equal(shouldShowParentConnectionOverlay("connecting"), false);
   assert.equal(shouldShowParentConnectionOverlay("connected"), false);
@@ -139,6 +139,7 @@ test("connection progress stays unobstructed while actionable failures show the 
   );
   assert.equal(shouldShowParentConnectionOverlay("disconnected"), false);
   assert.equal(shouldShowParentConnectionOverlay("network-error"), true);
+  assert.equal(shouldShowParentConnectionOverlay("auth-expired"), true);
 });
 
 test("concurrent token recovery calls share one request and return a fresh token", async () => {
