@@ -24,18 +24,9 @@ from .prompt import (
 )
 from .provider import EVENT_EXTRACTION_JSON_SCHEMA, DiaryModelProvider
 from .security import fit_to_grid, sanitize_untrusted_text, validate_safe_output
-from .speech_quality import select_diary_speech
 
 
 _JSON_OBJECT = re.compile(r"\{.*\}", re.DOTALL)
-
-
-class InsufficientChildSpeechError(ValueError):
-    """그림일기로 만들 수 있는 아이 발화가 부족함."""
-
-
-class DiaryEvidenceCheckUnavailableError(RuntimeError):
-    """짧은 발화의 사건 근거를 모델에서 확인하지 못함."""
 
 
 @dataclass(frozen=True)
@@ -232,16 +223,10 @@ class DiaryGenerationService:
     def _extract_event_context(
         self,
         request: DiaryGenerationRequest,
-        *,
-        required: bool = False,
     ) -> GroundedEvent | None:
         """모델에서 사건을 추출하고 실제 CHILD 발화로 근거를 고정한다."""
         generate_structured = getattr(self.provider, "generate_structured", None)
         if not callable(generate_structured):
-            if required:
-                raise DiaryEvidenceCheckUnavailableError(
-                    "diary evidence checker is unavailable"
-                )
             return None
         prompt = build_event_extraction_prompt(
             request,
@@ -254,16 +239,7 @@ class DiaryGenerationService:
             )
             extraction = self._parse_event_extraction(raw)
             return self._ground_event_extraction(request, extraction)
-        except (
-            RuntimeError,
-            ValueError,
-            ValidationError,
-            json.JSONDecodeError,
-        ) as exception:
-            if required:
-                raise DiaryEvidenceCheckUnavailableError(
-                    "diary evidence check failed"
-                ) from exception
+        except (RuntimeError, ValueError, ValidationError, json.JSONDecodeError):
             return None
 
     @classmethod
@@ -352,26 +328,9 @@ class DiaryGenerationService:
     def generate(self, request: DiaryGenerationRequest) -> DiaryGenerationData:
         """그림일기 생성."""
         started = time.perf_counter()
-        speech = select_diary_speech(request.transcript)
-        if not speech.has_child_speech:
-            raise InsufficientChildSpeechError(
-                "no usable child speech remains after repetition filtering"
-            )
-
-        filtered_request = request.model_copy(
-            update={"transcript": list(speech.transcript)}
-        )
-        event = self._extract_event_context(
-            filtered_request,
-            required=speech.is_short,
-        )
-        if speech.is_short and event is None:
-            raise InsufficientChildSpeechError(
-                "short child speech contains no grounded diary event"
-            )
-
+        event = self._extract_event_context(request)
         prompt = build_prompt(
-            filtered_request,
+            request,
             redact_pii=self.provider.redact_pii,
             event_context=event.as_prompt_context() if event else None,
         )
@@ -383,13 +342,13 @@ class DiaryGenerationService:
             raw = self.provider.generate(prompt.messages)
             try:
                 grounded = self._ground_output(
-                    filtered_request,
+                    request,
                     self._parse_output(raw),
                     event,
                 )
                 if self._repeats_previous_body(
                     grounded.output.body,
-                    filtered_request.previous_bodies,
+                    request.previous_bodies,
                 ):
                     raise ValueError("generated body repeats a previous diary")
             except (ValueError, ValidationError, json.JSONDecodeError):
@@ -397,28 +356,28 @@ class DiaryGenerationService:
                     build_repair_prompt(
                         prompt.messages,
                         raw,
-                        filtered_request.previous_bodies,
+                        request.previous_bodies,
                     )
                 )
                 grounded = self._ground_output(
-                    filtered_request,
+                    request,
                     self._parse_output(repaired),
                     event,
                 )
                 if self._repeats_previous_body(
                     grounded.output.body,
-                    filtered_request.previous_bodies,
+                    request.previous_bodies,
                 ):
                     raise ValueError("repaired body repeats a previous diary")
             output = grounded.output
             filtered_clause_count = grounded.filtered_clause_count
         except (RuntimeError, ValueError, ValidationError, json.JSONDecodeError):
-            output = self._fallback(filtered_request)
+            output = self._fallback(request)
             fallback_used = True
 
         latency_ms = round((time.perf_counter() - started) * 1000)
         return DiaryGenerationData(
-            requestId=filtered_request.request_id,
+            requestId=request.request_id,
             body=output.body,
             modelName=self.provider.model_name,
             modelRevision=self.provider.model_revision,

@@ -73,7 +73,7 @@ class DiaryEventExtraction(ApiModel):
     """그림일기 생성을 위한 사건 추출 결과."""
 
     selected_event_id: str | None = Field(default=None, alias="selectedEventId")
-    events: list[ExtractedEvent] = Field(default_factory=list, max_length=5)
+    events: list[ExtractedEvent] = Field(min_length=1, max_length=5)
 
 
 class DiaryGenerationRequest(ApiModel):
