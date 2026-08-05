@@ -1,4 +1,10 @@
-import type { CallRoomSession, CallRole, GuestCallSession } from "../../api/callRooms";
+import {
+  getCallRoomTiming,
+  reissueGuestLiveKitToken,
+  type CallRoomSession,
+  type CallRole,
+  type GuestCallSession,
+} from "../../api/callRooms";
 import { LiveKitRoomProvider } from "./LiveKitRoomProvider";
 import { ParentCallLayout } from "./ParentCallLayout";
 import { ChildCallLayout } from "./ChildCallLayout";
@@ -47,12 +53,18 @@ export function CallRoomPage(props: CallRoomPageProps) {
           onBeforeEnd={props.onBeforeEnd}
           onCopyInvite={props.onCopyInvite}
           onEnd={onEnd}
+          onResyncTiming={() => getCallRoomTiming(session.callRoomId)}
+          timing={session}
         />
       ) : (
         <ChildCallLayout
           childName={props.childName}
           onEnd={onEnd}
+          onResyncTiming={async () =>
+            reissueGuestLiveKitToken(session.guestSessionToken)
+          }
           parentName={props.parentName}
+          timing={session}
         />
       )}
     </LiveKitRoomProvider>

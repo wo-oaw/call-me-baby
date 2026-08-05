@@ -2,7 +2,14 @@ import { ApiClientError, requestApiData } from "./apiClient";
 
 export type CallRole = "PARENT" | "CHILD";
 
-export type CallRoomSession = {
+export type CallTiming = {
+  startedAt: string | null;
+  endedAt: string | null;
+  elapsedSeconds: number;
+  serverNow: string;
+};
+
+export type CallRoomSession = CallTiming & {
   callRoomId: number;
   childId: number;
   roomStatus: string;
@@ -37,7 +44,7 @@ export type ParentCallConnectionData = {
 
 type ParentCallDataInput = ParentCallConnectionData;
 
-export type CallRoomLiveKitToken = {
+export type CallRoomLiveKitToken = CallTiming & {
   callRoomId: number;
   livekitToken: string;
   livekitUrl: string;
@@ -55,7 +62,7 @@ export type CallInviteInfo = {
   expiresAt?: string;
 };
 
-export type GuestCallSession = {
+export type GuestCallSession = CallTiming & {
   callRoomId: number;
   guestSessionToken: string;
   livekitToken: string;
@@ -185,6 +192,39 @@ function parseRole(value: unknown): CallRole {
   throw new CallRoomApiError("참여자 역할을 확인할 수 없습니다.", 200);
 }
 
+function parseCallTiming(value: unknown): CallTiming {
+  if (!isRecord(value)) {
+    throw new CallRoomApiError(
+      "통화 시간 응답 형식을 확인할 수 없습니다.",
+      200,
+      "INVALID_CALL_TIMING_RESPONSE",
+    );
+  }
+  const startedAt = value.startedAt;
+  const endedAt = value.endedAt;
+  const serverNow = value.serverNow;
+  const elapsedSeconds = value.elapsedSeconds;
+  if (
+    (startedAt !== null &&
+      (typeof startedAt !== "string" || !Number.isFinite(Date.parse(startedAt)))) ||
+    (endedAt !== null &&
+      (typeof endedAt !== "string" || !Number.isFinite(Date.parse(endedAt)))) ||
+    typeof serverNow !== "string" ||
+    !Number.isFinite(Date.parse(serverNow)) ||
+    typeof elapsedSeconds !== "number" ||
+    !Number.isInteger(elapsedSeconds) ||
+    elapsedSeconds < 0
+  ) {
+    throw new CallRoomApiError(
+      "통화 시간 응답 형식을 확인할 수 없습니다.",
+      200,
+      "INVALID_CALL_TIMING_RESPONSE",
+    );
+  }
+
+  return { startedAt, endedAt, elapsedSeconds, serverNow };
+}
+
 function parseCallRoomSession(value: unknown): CallRoomSession {
   if (
     !isRecord(value) ||
@@ -201,6 +241,7 @@ function parseCallRoomSession(value: unknown): CallRoomSession {
   }
 
   return {
+    ...parseCallTiming(value),
     callRoomId: value.callRoomId,
     childId: value.childId,
     roomStatus: value.roomStatus,
@@ -228,6 +269,7 @@ function parseCallRoomLiveKitToken(value: unknown): CallRoomLiveKitToken {
   }
 
   return {
+    ...parseCallTiming(value),
     callRoomId: value.callRoomId,
     livekitToken: value.livekitToken,
     livekitUrl: value.livekitUrl,
@@ -271,6 +313,7 @@ function parseGuestCallSession(value: unknown): GuestCallSession {
   }
 
   return {
+    ...parseCallTiming(value),
     callRoomId: value.callRoomId,
     guestSessionToken: value.guestSessionToken,
     livekitToken: value.livekitToken,
@@ -582,6 +625,15 @@ export async function reconnectCallRoom(childId: number) {
   );
 }
 
+export async function getCallRoomTiming(callRoomId: number): Promise<CallTiming> {
+  const data = await requestData(
+    `/api/call-rooms/${callRoomId}`,
+    {},
+    { requiresAuth: true },
+  );
+  return parseCallTiming(data);
+}
+
 const parentLiveKitTokenRequests = new Map<
   number,
   Promise<CallRoomLiveKitToken>
@@ -689,11 +741,12 @@ export async function replaceActiveCallRoom(childId: number) {
 }
 
 export async function endCallRoom(callRoomId: number) {
-  await requestData(
+  const data = await requestData(
     `/api/call-rooms/${callRoomId}/end`,
     { method: "POST" },
     { requiresAuth: true },
   );
+  return parseCallTiming(data);
 }
 
 // 관심사 분석 상태 조회
@@ -1034,6 +1087,7 @@ export async function restoreGuestCallSession(
   }
 
   return {
+    ...parseCallTiming(connection),
     callRoomId: connection.callRoomId,
     guestSessionToken: snapshot.guestSessionToken,
     livekitToken: connection.livekitToken,
