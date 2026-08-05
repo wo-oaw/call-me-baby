@@ -126,7 +126,7 @@ pipeline {
                             ['http://localhost:8010/health/ready', 'http://localhost:8011/health/ready']
                     )
 
-                    echo """
+echo """
 Resolved deployment config:
   branch=${branch}
   deployEnv=${env.DEPLOY_ENV}
@@ -137,7 +137,7 @@ Resolved deployment config:
   containerNamePrefix=${env.EFFECTIVE_CONTAINER_NAME_PREFIX}
   gcpSttEnvFile=${env.EFFECTIVE_GCP_STT_ENV_FILE}
   gcpSttManagerHealthUrl=${env.EFFECTIVE_GCP_STT_MANAGER_HEALTH_URL}
-                    """.stripIndent().trim()
+""".stripIndent().trim()
                 }
             }
         }
