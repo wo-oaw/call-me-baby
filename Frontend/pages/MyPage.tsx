@@ -45,9 +45,11 @@ export function MyPage() {
     errorMessage,
     reloadUser,
     logout,
+    withdraw,
   } = useAuth();
   const [activeTab, setActiveTab] = useState<MyPageTab>("account");
   const [isLoggingOut, setIsLoggingOut] = useState(false);
+  const [isWithdrawing, setIsWithdrawing] = useState(false);
   const [isWithdrawConfirmOpen, setIsWithdrawConfirmOpen] = useState(false);
   const [actionMessage, setActionMessage] = useState<string | null>(null);
 
@@ -58,7 +60,7 @@ export function MyPage() {
     "";
 
   const handleLogout = async () => {
-    if (isLoggingOut) {
+    if (isLoggingOut || isWithdrawing) {
       return;
     }
 
@@ -78,11 +80,26 @@ export function MyPage() {
     }
   };
 
-  const handleWithdraw = () => {
+  const handleWithdraw = async () => {
+    if (isWithdrawing || isLoggingOut) {
+      return;
+    }
+
     setIsWithdrawConfirmOpen(false);
-    setActionMessage(
-      "회원탈퇴 API가 백엔드에 구현된 뒤 연결할 예정입니다.",
-    );
+    setIsWithdrawing(true);
+    setActionMessage(null);
+
+    try {
+      await withdraw();
+      navigate(ROUTES.login, { replace: true });
+    } catch (error) {
+      setActionMessage(
+        error instanceof Error
+          ? error.message
+          : "회원탈퇴를 처리하지 못했습니다. 잠시 후 다시 시도해 주세요.",
+      );
+      setIsWithdrawing(false);
+    }
   };
 
   return (
@@ -157,7 +174,7 @@ export function MyPage() {
                 <button
                   type="button"
                   className="mypage-account-action mypage-account-action-logout"
-                  disabled={isLoggingOut}
+                  disabled={isLoggingOut || isWithdrawing}
                   onClick={() => void handleLogout()}
                 >
                   {isLoggingOut ? "로그아웃 중..." : "로그아웃"}
@@ -165,9 +182,10 @@ export function MyPage() {
                 <button
                   type="button"
                   className="mypage-account-action mypage-account-action-withdraw"
+                  disabled={isLoggingOut || isWithdrawing}
                   onClick={() => setIsWithdrawConfirmOpen(true)}
                 >
-                  회원탈퇴
+                  {isWithdrawing ? "탈퇴 처리 중..." : "회원탈퇴"}
                 </button>
                 {actionMessage && (
                   <p className="mypage-action-message" role="status">
@@ -251,7 +269,7 @@ export function MyPage() {
         cancelLabel="취소"
         confirmLabel="회원탈퇴 확인"
         onCancel={() => setIsWithdrawConfirmOpen(false)}
-        onConfirm={handleWithdraw}
+        onConfirm={() => void handleWithdraw()}
       />
     </div>
   );
