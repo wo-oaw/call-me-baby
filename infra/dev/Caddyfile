@@ -1,12 +1,17 @@
-{
-    auto_https disable_redirects
+https://{$DEV_HOST} {
+    @livekit path /rtc /rtc/*
+    reverse_proxy @livekit livekit-dev:7880
+
+    reverse_proxy host.docker.internal:{$DEV_BACKEND_PORT}
 }
 
-https://{$DEV_HOST}:8443 {
-    tls internal
+https://{$PROD_API_HOST} {
+    @livekit path /rtc /rtc/*
+    reverse_proxy @livekit livekit-prod:7890
 
-    @livekit path /rtc/*
-    reverse_proxy @livekit livekit:7880
+    reverse_proxy host.docker.internal:{$PROD_BACKEND_PORT}
+}
 
-    reverse_proxy host.docker.internal:8080
+https://{$JENKINS_HOST} {
+    reverse_proxy jenkins:8080
 }

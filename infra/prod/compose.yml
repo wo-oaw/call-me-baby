@@ -31,9 +31,9 @@ services:
       CSRF_COOKIE_DOMAIN: ${CSRF_COOKIE_DOMAIN:-.callmebaby.kro.kr}
       CSRF_COOKIE_SECURE: ${CSRF_COOKIE_SECURE:-true}
       CSRF_COOKIE_SAME_SITE: ${CSRF_COOKIE_SAME_SITE:-Lax}
-      LIVEKIT_URL: ${LIVEKIT_URL:-ws://localhost:7880}
-      LIVEKIT_API_URL: ${LIVEKIT_API_URL:-http://host.docker.internal:7880}
-      LIVEKIT_API_KEY: ${LIVEKIT_API_KEY:-devkey}
+      LIVEKIT_URL: ${LIVEKIT_URL:-wss://api.callmebaby.kro.kr}
+      LIVEKIT_API_URL: ${LIVEKIT_API_URL:-http://host.docker.internal:7890}
+      LIVEKIT_API_KEY: ${LIVEKIT_API_KEY:-prodkey}
       LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET:-}
       APP_LIVEKIT_VERIFICATION_ENABLED: ${APP_LIVEKIT_VERIFICATION_ENABLED:-true}
       AI_TOPIC_BASE_URL: ${AI_TOPIC_BASE_URL:?AI_TOPIC_BASE_URL is required}
