@@ -115,11 +115,28 @@ export function VideoCallPage() {
       try {
         // A full browser restart loses the session-scoped token, but the
         // backend can recover the same WAITING/ACTIVE room by child ID.
+        console.info("[CallFlow] reconnect room request started", {
+          childId: selectedChild.id,
+        });
         session = await reconnectCallRoom(selectedChild.id);
+        console.info("[CallFlow] reconnect room response received", {
+          callRoomId: session.callRoomId,
+          roomStatus: session.roomStatus,
+          participantRole: session.participantRole,
+          hasToken: Boolean(session.livekitToken),
+        });
       } catch (error) {
+        console.warn("[CallFlow] reconnect room request failed", {
+          childId: selectedChild.id,
+          status: error instanceof CallRoomApiError ? error.status : undefined,
+          code: error instanceof CallRoomApiError ? error.code : undefined,
+        });
         if (!(error instanceof CallRoomApiError) || error.status !== 404) {
           throw error;
         }
+        console.info("[CallFlow] no joinable room found; creating new room", {
+          childId: selectedChild.id,
+        });
         session = await createCallRoom(selectedChild.id);
       }
       const callData = {

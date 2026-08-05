@@ -206,6 +206,7 @@ class CallRoomServiceTest {
         assertThat(response.roomStatus()).isEqualTo(RoomStatus.ACTIVE);
         assertThat(response.livekitToken()).isEqualTo("reconnected-parent-token");
         verify(callRoomRepository, org.mockito.Mockito.never()).saveAndFlush(any());
+        verify(redisService).cancelReconnectionTermination(15);
         verify(redisService).saveInviteTokenForCallRoom(eq(15), eq(response.inviteToken()));
     }
 
