@@ -293,6 +293,11 @@ public class CallRoomService {
             throw new BusinessException(ErrorCode.CHILD_ALREADY_IN_CALL);
         }
 
+        // A parent refresh/reconnect must cancel the pending abnormal-exit
+        // finalizer before the room is reused. Otherwise the same room can be
+        // returned successfully and still be ended by the old grace timer.
+        redisService.cancelReconnectionTermination(callRoom.getId());
+
         InviteReference invite = findOrIssueInvite(callRoom);
         String liveKitToken = issueToken(
                 callRoom.getId(),
