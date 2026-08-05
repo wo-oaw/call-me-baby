@@ -53,6 +53,7 @@ import {
 } from "./performanceMeasurement";
 import {
   FACE_INFERENCE_SCHEDULER_MODE,
+  getFaceInferenceSchedulerDiagnostics,
   registerFaceInferenceParticipant,
   SHARED_FACE_INFERENCE_INTERVAL_MS,
   type FaceInferenceReadiness,
@@ -104,6 +105,12 @@ export type PlacedSticker = {
 
 export const STICKER_DATA_TOPIC = "callmebaby-tools";
 
+// 전송 경로 진단용 와이어 버전. 수신 로그의 protocolVersion이 null이면
+// 이 필드를 모르는(다른 배포 버전의) 클라이언트가 보낸 패킷입니다.
+export const STICKER_SYNC_PROTOCOL_VERSION = 2;
+
+export type StickerReceiptStatus = "applied" | "rejected" | "ignored";
+
 export type StickerSyncMessage =
   | {
       type: "sticker";
@@ -116,6 +123,17 @@ export type StickerSyncMessage =
       type: "sticker-state";
       participant: StickerTarget;
       stickers: PlacedSticker[];
+    }
+  | {
+      // 수신자가 커밋된 명령을 어떻게 처리했는지 회신해, 보낸 쪽 콘솔만으로
+      // 전달-적용 여부를 추적할 수 있게 합니다. 상태를 바꾸지 않는 진단 전용 메시지입니다.
+      type: "sticker-receipt";
+      eventId: string;
+      refType: "sticker" | "sticker-delete";
+      status: StickerReceiptStatus;
+      reason?: string;
+      receiverRole: StickerTarget;
+      originSenderIdentity?: string | null;
     };
 
 type StickerOption = {
@@ -971,6 +989,8 @@ type StickerLayerProps = {
 const FACE_INFERENCE_INTERVAL_MS = { coarse: 48, fine: 32 } as const;
 const TRACKING_HOLD_MS = 180;
 const TRACKING_CLEAR_MS = 320;
+// 필터 상태는 있는데 얼굴 추적이 이 시간 안에 시작되지 못하면 렌더 단계 실패로 보고합니다.
+const TRACKING_STALL_WARN_MS = 3000;
 const TRACKING_SNAP_DISTANCE = 8;
 const TRACKING_SNAP_ROTATION = 18;
 const TRACKING_SNAP_SCALE_RATIO = 0.22;
@@ -1212,7 +1232,33 @@ export function StickerLayer({
 
   useEffect(() => {
     schedulerWakeRef.current?.();
-  }, [faceTrackingRequested]);
+    if (!faceTrackingRequested) return;
+
+    // 얼굴 스티커가 있는데도 추적이 시작되지 못하면(비디오 미발견·추론 미실행 등)
+    // 어떤 조건에서 막혔는지 남깁니다. 수신까지 됐지만 렌더에서 끊긴 경우를 드러냅니다.
+    const stallTimer = window.setTimeout(() => {
+      if (trackedFaceRef.current) return;
+      const layer = layerRef.current;
+      const videoTile = layer?.closest<HTMLElement>(".call-sticker-video") ??
+        layer?.closest<HTMLElement>(".parent-call-video-tile") ?? null;
+      const video = videoTile?.querySelector("video") ?? null;
+      console.warn("[AnimalFilter][TrackStall]", {
+        delegate: getFaceLandmarkerDelegate(),
+        documentVisibility: document.visibilityState,
+        hasVideoElement: Boolean(video),
+        hasVideoTile: Boolean(videoTile),
+        scheduler: getFaceInferenceSchedulerDiagnostics(),
+        stalledForMs: TRACKING_STALL_WARN_MS,
+        stickerCount: layerStickersRef.current.length,
+        targetRole: target,
+        timestamp: Date.now(),
+        videoPaused: video?.paused ?? null,
+        videoReadyState: video?.readyState ?? null,
+        videoSlot: videoTile?.dataset.livekitVideoSlot ?? null,
+      });
+    }, TRACKING_STALL_WARN_MS);
+    return () => window.clearTimeout(stallTimer);
+  }, [faceTrackingRequested, target]);
 
   useEffect(() => {
     // 로컬/원격 영상은 서로 다른 얼굴을 담으므로 슬롯별 FaceLandmarker 인스턴스를 사용합니다.
@@ -1226,6 +1272,7 @@ export function StickerLayer({
     let lastFaceVideoTime = -1;
     let lastFaceSeenAt = 0;
     let shouldSnapOnNextFace = false;
+    let trackingEpisodeCount = 0;
     let fpsSampleStartedAt = performance.now();
     let inferenceCount = 0;
     let inferenceDurationTotal = 0;
@@ -1269,6 +1316,19 @@ export function StickerLayer({
           video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA ||
           document.visibilityState !== "visible")
       ) {
+        console.info("[AnimalFilter][Track]", {
+          phase: "released",
+          reason: !shouldTrackFace
+            ? "no-face-effect"
+            : !video
+              ? "video-missing"
+              : video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA
+                ? "video-not-ready"
+                : "document-hidden",
+          targetRole: target,
+          timestamp: Date.now(),
+          videoSlot: videoSlotPoolKey ?? "default",
+        });
         trackedFaceRef.current = null;
         setTrackedFace(null);
         setFaceTrackingVisible(false);
@@ -1338,6 +1398,19 @@ export function StickerLayer({
         if (face && face.confidence >= 0.5) {
           lastFaceSeenAt = detectedAt;
           const previousFace = trackedFaceRef.current;
+          if (!previousFace) {
+            // acquired/lost가 빠르게 반복되면(episode 증가) 두 영상이 추적을
+            // 서로 망가뜨리는 상황을 의심할 수 있습니다.
+            trackingEpisodeCount += 1;
+            console.info("[AnimalFilter][Track]", {
+              phase: "acquired",
+              confidence: Number(face.confidence.toFixed(3)),
+              episode: trackingEpisodeCount,
+              targetRole: target,
+              timestamp: Date.now(),
+              videoSlot: videoSlotPoolKey ?? "default",
+            });
+          }
           const shouldSnap = Boolean(
             previousFace &&
             (shouldSnapOnNextFace || shouldSnapTrackedFace(previousFace, face)),
@@ -1354,6 +1427,16 @@ export function StickerLayer({
           const missingFor = detectedAt - lastFaceSeenAt;
           if (missingFor >= TRACKING_HOLD_MS) setFaceTrackingVisible(false);
           if (missingFor >= TRACKING_CLEAR_MS) {
+            if (trackedFaceRef.current) {
+              console.info("[AnimalFilter][Track]", {
+                phase: "lost",
+                episode: trackingEpisodeCount,
+                missingForMs: Math.round(missingFor),
+                targetRole: target,
+                timestamp: Date.now(),
+                videoSlot: videoSlotPoolKey ?? "default",
+              });
+            }
             trackedFaceRef.current = null;
             setTrackedFace(null);
           }

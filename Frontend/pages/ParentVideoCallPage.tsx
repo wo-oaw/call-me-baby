@@ -74,9 +74,11 @@ import {
   mergeSynchronizedSticker,
   reconcileStickerState,
   STICKER_DATA_TOPIC,
+  STICKER_SYNC_PROTOCOL_VERSION,
   StickerLayer,
   StickerStudio,
   type PlacedSticker,
+  type StickerReceiptStatus,
   type StickerSyncMessage,
   type StickerTarget,
 } from "../components/video-call/StickerStudio";
@@ -105,6 +107,15 @@ type CallModeMessage =
 
 const CALL_MODE_DATA_TOPIC = "callmebaby-call-mode";
 const CALL_PROFILE_DATA_TOPIC = "callmebaby-call-profile";
+
+// 스티커 토픽으로 들어온 해석 불가/미지원 패킷을 조용히 버리지 않되,
+// 반복 유입(구버전 클라이언트·다른 기능의 레거시 패킷)으로 콘솔이 잠기지 않게 제한합니다.
+let stickerPayloadErrorCount = 0;
+let stickerForeignMessageCount = 0;
+
+function shouldLogThrottled(occurrence: number) {
+  return occurrence <= 5 || occurrence % 25 === 0;
+}
 
 type CallProfileMessage = {
   type: "child-profile";
@@ -621,16 +632,30 @@ export function ParentVideoCallExperience({
   ]);
 
   const sendStickerMessage = useCallback(
-    (message: StickerSyncMessage, reliable = true) => {
-      const payload = new TextEncoder().encode(JSON.stringify(message));
+    (
+      message: StickerSyncMessage,
+      reliable = true,
+      logContext?: Record<string, unknown>,
+    ) => {
+      const payload = new TextEncoder().encode(
+        JSON.stringify({ ...message, v: STICKER_SYNC_PROTOCOL_VERSION }),
+      );
       const sticker = message.type === "sticker" ? message.sticker : null;
+      const stateStickers =
+        message.type === "sticker-state" ? message.stickers : null;
       const eventId = sticker?.id ??
-        (message.type === "sticker-delete" ? message.stickerId : null);
+        (message.type === "sticker-delete"
+          ? message.stickerId
+          : message.type === "sticker-receipt"
+            ? message.eventId
+            : null);
       const action = message.type === "sticker"
         ? "apply-or-update"
         : message.type === "sticker-delete"
           ? "remove"
-          : message.type;
+          : message.type === "sticker-receipt"
+            ? "receipt"
+            : message.type;
 
       console.info("[AnimalFilter][Send]", {
         action,
@@ -647,9 +672,30 @@ export function ParentVideoCallExperience({
           (message.type === "sticker-delete" ? message.stickerId : null),
         stickerOptionId: sticker?.optionId ?? null,
         targetRole: sticker?.target ??
-          ("participant" in message ? message.participant : null),
+          ("participant" in message
+            ? message.participant
+            : message.type === "sticker-receipt"
+              ? message.receiverRole
+              : null),
         timestamp: Date.now(),
         topic: STICKER_DATA_TOPIC,
+        // 상태 방송이 무엇을 실어 보냈는지 남겨, 수신 측에서 스티커가
+        // 사라졌을 때 어느 상태 방송이 지웠는지 대조할 수 있게 합니다.
+        ...(stateStickers
+          ? {
+              stickerCountsByTarget: countStickersByTarget(stateStickers),
+              stickerIds: stateStickers.map(({ id }) => id),
+              stickersCount: stateStickers.length,
+            }
+          : {}),
+        ...(message.type === "sticker-receipt"
+          ? {
+              receiptReason: message.reason ?? null,
+              receiptRefType: message.refType,
+              receiptStatus: message.status,
+            }
+          : {}),
+        ...logContext,
       });
 
       void room.localParticipant
@@ -685,13 +731,20 @@ export function ParentVideoCallExperience({
     [callRoomId, room],
   );
 
-  const sendCurrentStickerState = useCallback(() => {
-    sendStickerMessage({
-      type: "sticker-state",
-      participant: localTarget,
-      stickers: stickersRef.current,
-    });
-  }, [localTarget, sendStickerMessage]);
+  const sendCurrentStickerState = useCallback(
+    (trigger: string) => {
+      sendStickerMessage(
+        {
+          type: "sticker-state",
+          participant: localTarget,
+          stickers: stickersRef.current,
+        },
+        true,
+        { trigger },
+      );
+    },
+    [localTarget, sendStickerMessage],
+  );
 
   const broadcastStickerMessage = useCallback(
     (message: StickerSyncMessage, reliable = true) => {
@@ -701,7 +754,10 @@ export function ParentVideoCallExperience({
         reliable &&
         (message.type === "sticker" || message.type === "sticker-delete")
       ) {
-        window.setTimeout(sendCurrentStickerState, 0);
+        window.setTimeout(
+          () => sendCurrentStickerState("after-local-commit"),
+          0,
+        );
       }
     },
     [isParentViewer, sendCurrentStickerState, sendStickerMessage],
@@ -760,10 +816,15 @@ export function ParentVideoCallExperience({
     ) => {
       if (topic !== STICKER_DATA_TOPIC) return;
 
+      let decodedPayload = "";
       try {
-        const message = JSON.parse(
-          new TextDecoder().decode(payload),
-        ) as StickerSyncMessage;
+        decodedPayload = new TextDecoder().decode(payload);
+        const message = JSON.parse(decodedPayload) as StickerSyncMessage;
+        // 구버전 클라이언트는 이 필드가 없어 null로 남습니다(버전 혼재 감지용).
+        const wireProtocolVersion =
+          typeof (message as { v?: unknown }).v === "number"
+            ? (message as unknown as { v: number }).v
+            : null;
         const sticker = message.type === "sticker" ? message.sticker : null;
         const receivedStickerForDelete = message.type === "sticker-delete"
           ? stickersRef.current.find(
@@ -771,17 +832,42 @@ export function ParentVideoCallExperience({
             ) ?? null
           : null;
 
+        // 커밋된 명령을 어떻게 처리했는지 보낸 쪽에 회신합니다(진단 전용, 상태 불변).
+        const sendReceipt = (
+          refType: "sticker" | "sticker-delete",
+          eventId: string,
+          status: StickerReceiptStatus,
+          reason?: string,
+        ) => {
+          sendStickerMessage({
+            type: "sticker-receipt",
+            eventId,
+            refType,
+            status,
+            ...(reason ? { reason } : {}),
+            receiverRole: localTarget,
+            originSenderIdentity: participant?.identity ?? null,
+          });
+        };
+
         console.info("[AnimalFilter][Receive]", {
           action: message.type === "sticker"
             ? "apply-or-update"
             : message.type === "sticker-delete"
               ? "remove"
-              : message.type,
+              : message.type === "sticker-receipt"
+                ? "receipt"
+                : message.type,
           callRoomId: callRoomId ?? null,
           connectionState: room.state,
           eventId: sticker?.id ??
-            (message.type === "sticker-delete" ? message.stickerId : null),
+            (message.type === "sticker-delete"
+              ? message.stickerId
+              : message.type === "sticker-receipt"
+                ? message.eventId
+                : null),
           messageType: message.type,
+          protocolVersion: wireProtocolVersion,
           roomName: room.name || null,
           senderParticipantIdentity: participant?.identity ?? null,
           stickerOptionId:
@@ -791,22 +877,77 @@ export function ParentVideoCallExperience({
             ("participant" in message ? message.participant : null),
           timestamp: Date.now(),
           topic,
+          ...(message.type === "sticker-state" &&
+          Array.isArray(message.stickers)
+            ? { stickersCount: message.stickers.length }
+            : {}),
+          ...(message.type === "sticker-receipt"
+            ? {
+                originSenderIdentity: message.originSenderIdentity ?? null,
+                receiptReason: message.reason ?? null,
+                receiptRefType: message.refType,
+                receiptStatus: message.status,
+                receiverRole: message.receiverRole,
+              }
+            : {}),
         });
 
+        if (message.type === "sticker-receipt") {
+          // 내가 보낸 명령이 상대에게 도달했지만 적용되지 못한 경우를 소리 나게 만듭니다.
+          if (message.status === "rejected") {
+            console.warn("[AnimalFilter][Receipt]", {
+              callRoomId: callRoomId ?? null,
+              eventId: message.eventId,
+              from: participant?.identity ?? null,
+              reason: message.reason ?? null,
+              receiverRole: message.receiverRole,
+              refType: message.refType,
+              roomName: room.name || null,
+              status: message.status,
+              timestamp: Date.now(),
+            });
+          }
+          return;
+        }
+
         if (message.type === "sticker-state-request") {
-          if (isParentViewer) sendCurrentStickerState();
+          if (isParentViewer) sendCurrentStickerState("state-request");
           return;
         }
 
         if (message.type === "sticker-state") {
           if (isParentViewer || message.participant !== "parent") return;
-          replaceStickers(
-            reconcileStickerState(message.stickers
-              .map((sticker) => normalizePlacedSticker(sticker, remoteTarget))
-              .filter(
-                (sticker): sticker is PlacedSticker => sticker !== null,
-              )),
+          const nextStickers = reconcileStickerState(message.stickers
+            .map((sticker) => normalizePlacedSticker(sticker, remoteTarget))
+            .filter(
+              (sticker): sticker is PlacedSticker => sticker !== null,
+            ));
+          // 상태 교체가 로컬 스티커를 지우거나 새로 만들면 그 차이를 남깁니다.
+          // "방금 붙인 스티커가 사라졌다"가 어느 상태 방송 때문인지 추적하는 근거입니다.
+          const nextStickerIds = new Set(nextStickers.map(({ id }) => id));
+          const removedStickerIds = stickersRef.current
+            .filter(({ id }) => !nextStickerIds.has(id))
+            .map(({ id }) => id);
+          const currentStickerIds = new Set(
+            stickersRef.current.map(({ id }) => id),
           );
+          const addedStickerIds = nextStickers
+            .filter(({ id }) => !currentStickerIds.has(id))
+            .map(({ id }) => id);
+          if (removedStickerIds.length > 0 || addedStickerIds.length > 0) {
+            console.info("[AnimalFilter][State]", {
+              action: "state-replace",
+              addedStickerIds,
+              callRoomId: callRoomId ?? null,
+              removedStickerIds,
+              roomName: room.name || null,
+              senderParticipantIdentity: participant?.identity ?? null,
+              stickerCountsByTarget: countStickersByTarget(nextStickers),
+              stickersCount: nextStickers.length,
+              timestamp: Date.now(),
+            });
+          }
+          replaceStickers(nextStickers);
           return;
         }
 
@@ -830,9 +971,20 @@ export function ParentVideoCallExperience({
               (sticker) => sticker.id !== message.stickerId,
             ),
           );
+          // 이미 없는 ID의 삭제(부모의 재방송을 원 발신자가 다시 받는 정상 경로 포함)는
+          // "ignored"로 회신되어 수신 여부만 증명합니다.
+          sendReceipt(
+            "sticker-delete",
+            message.stickerId,
+            receivedStickerForDelete ? "applied" : "ignored",
+            receivedStickerForDelete ? undefined : "unknown-sticker-id",
+          );
           if (isParentViewer) {
             sendStickerMessage(message);
-            window.setTimeout(sendCurrentStickerState, 0);
+            window.setTimeout(
+              () => sendCurrentStickerState("after-remote-delete"),
+              0,
+            );
           }
           return;
         }
@@ -861,27 +1013,95 @@ export function ParentVideoCallExperience({
           );
           const merged = mergeSynchronizedSticker(stickersRef.current, sticker);
           if (!merged.accepted) {
-            if (isParentViewer) sendCurrentStickerState();
+            // 수신 측 정원 초과 거부는 지금까지 아무 흔적 없이 스티커만 사라지게 했습니다.
+            console.warn("[AnimalFilter][Reject]", {
+              action: "capacity-reject",
+              callRoomId: callRoomId ?? null,
+              reason: "background-capacity",
+              roomName: room.name || null,
+              senderParticipantIdentity: participant?.identity ?? null,
+              stickerId: sticker.id,
+              stickerOptionId: sticker.optionId,
+              targetCounts:
+                countStickersByTarget(stickersRef.current)[sticker.target],
+              targetRole: sticker.target,
+              timestamp: Date.now(),
+            });
+            if (message.committed !== false) {
+              sendReceipt(
+                "sticker",
+                sticker.id,
+                "rejected",
+                "background-capacity",
+              );
+            }
+            if (isParentViewer) {
+              sendCurrentStickerState("capacity-reject-resync");
+            }
             return;
           }
           replaceStickers(merged.stickers);
+          // 드래그 중 미커밋 업데이트(committed:false)는 초당 수십 건이라 회신하지 않습니다.
+          if (message.committed !== false) {
+            sendReceipt("sticker", sticker.id, "applied");
+          }
           if (isParentViewer) {
             const committed = message.committed ?? !exists;
             sendStickerMessage(
               { type: "sticker", sticker, committed },
               committed,
             );
-            if (committed) window.setTimeout(sendCurrentStickerState, 0);
+            if (committed) {
+              window.setTimeout(
+                () => sendCurrentStickerState("after-remote-commit"),
+                0,
+              );
+            }
           }
+          return;
         }
-      } catch {
-        // 다른 버전의 클라이언트가 보낸 패킷은 무시합니다.
+
+        // 스티커 토픽에 도착했지만 알 수 없는 타입(구버전 클라이언트,
+        // 같은 토픽을 쓰던 레거시 기능)의 패킷도 흔적을 남깁니다.
+        stickerForeignMessageCount += 1;
+        if (shouldLogThrottled(stickerForeignMessageCount)) {
+          console.info("[AnimalFilter][ReceiveIgnored]", {
+            callRoomId: callRoomId ?? null,
+            messageType:
+              typeof (message as { type?: unknown }).type === "string"
+                ? (message as { type: string }).type
+                : null,
+            occurrence: stickerForeignMessageCount,
+            payloadBytes: payload.byteLength,
+            protocolVersion: wireProtocolVersion,
+            roomName: room.name || null,
+            senderParticipantIdentity: participant?.identity ?? null,
+            timestamp: Date.now(),
+          });
+        }
+      } catch (error) {
+        // 파싱조차 안 되는 패킷은 버리되, 어떤 패킷이었는지는 남깁니다.
+        // (전송 실패가 조용히 사라지던 지점)
+        stickerPayloadErrorCount += 1;
+        if (shouldLogThrottled(stickerPayloadErrorCount)) {
+          console.warn("[AnimalFilter][ReceiveError]", {
+            callRoomId: callRoomId ?? null,
+            error,
+            occurrence: stickerPayloadErrorCount,
+            payloadBytes: payload.byteLength,
+            payloadHead: decodedPayload.slice(0, 120),
+            roomName: room.name || null,
+            senderParticipantIdentity: participant?.identity ?? null,
+            timestamp: Date.now(),
+            topic,
+          });
+        }
       }
     };
 
     const synchronizeStickers = () => {
       if (isParentViewer) {
-        sendCurrentStickerState();
+        sendCurrentStickerState("participant-sync");
       } else {
         sendStickerMessage({
           type: "sticker-state-request",
