@@ -364,7 +364,7 @@ Resolved deployment config:
                 withCredentials([sshUserPrivateKey(credentialsId: env.GCP_STT_SSH_CREDENTIALS_ID, keyFileVariable: 'SSH_KEY', usernameVariable: 'SSH_USER')]) {
                     sh '''
                         scp -i "$SSH_KEY" -o StrictHostKeyChecking=no AI/stt/compose.gpu.yml "$SSH_USER@$GCP_STT_HOST:$GCP_STT_DEPLOY_DIR/AI/stt/compose.gpu.yml"
-                        ssh -i "$SSH_KEY" -o StrictHostKeyChecking=no "$SSH_USER@$GCP_STT_HOST" "cd '$GCP_STT_DEPLOY_DIR' && STT_API_IMAGE='$STT_API_ALIAS_IMAGE' STT_AGENT_MANAGER_IMAGE='$STT_AGENT_MANAGER_ALIAS_IMAGE' docker compose --env-file '$EFFECTIVE_GCP_STT_ENV_FILE' -f '$GCP_STT_COMPOSE_FILE' pull stt-api stt-agent-manager && STT_API_IMAGE='$STT_API_ALIAS_IMAGE' STT_AGENT_MANAGER_IMAGE='$STT_AGENT_MANAGER_ALIAS_IMAGE' docker compose --env-file '$EFFECTIVE_GCP_STT_ENV_FILE' -f '$GCP_STT_COMPOSE_FILE' up -d stt-api stt-agent-manager"
+                        ssh -i "$SSH_KEY" -o StrictHostKeyChecking=no "$SSH_USER@$GCP_STT_HOST" "cd '$GCP_STT_DEPLOY_DIR' && STT_API_IMAGE='$STT_API_ALIAS_IMAGE' STT_AGENT_MANAGER_IMAGE='$STT_AGENT_MANAGER_ALIAS_IMAGE' docker compose -p 'callmebaby-stt-$DEPLOY_ENV' --env-file '$EFFECTIVE_GCP_STT_ENV_FILE' -f '$GCP_STT_COMPOSE_FILE' pull stt-api stt-agent-manager && STT_API_IMAGE='$STT_API_ALIAS_IMAGE' STT_AGENT_MANAGER_IMAGE='$STT_AGENT_MANAGER_ALIAS_IMAGE' docker compose -p 'callmebaby-stt-$DEPLOY_ENV' --env-file '$EFFECTIVE_GCP_STT_ENV_FILE' -f '$GCP_STT_COMPOSE_FILE' up -d stt-api stt-agent-manager"
                     '''
                 }
             }
@@ -403,7 +403,7 @@ Resolved deployment config:
                 failure {
                     withCredentials([sshUserPrivateKey(credentialsId: env.GCP_STT_SSH_CREDENTIALS_ID, keyFileVariable: 'SSH_KEY', usernameVariable: 'SSH_USER')]) {
                         sh '''
-                            ssh -i "$SSH_KEY" -o StrictHostKeyChecking=no "$SSH_USER@$GCP_STT_HOST" "cd '$GCP_STT_DEPLOY_DIR' && docker compose --env-file '$EFFECTIVE_GCP_STT_ENV_FILE' -f '$GCP_STT_COMPOSE_FILE' ps && docker compose --env-file '$EFFECTIVE_GCP_STT_ENV_FILE' -f '$GCP_STT_COMPOSE_FILE' logs stt-api stt-agent-manager --tail=100"
+                            ssh -i "$SSH_KEY" -o StrictHostKeyChecking=no "$SSH_USER@$GCP_STT_HOST" "cd '$GCP_STT_DEPLOY_DIR' && docker compose -p 'callmebaby-stt-$DEPLOY_ENV' --env-file '$EFFECTIVE_GCP_STT_ENV_FILE' -f '$GCP_STT_COMPOSE_FILE' ps && docker compose -p 'callmebaby-stt-$DEPLOY_ENV' --env-file '$EFFECTIVE_GCP_STT_ENV_FILE' -f '$GCP_STT_COMPOSE_FILE' logs stt-api stt-agent-manager --tail=100"
                         '''
                     }
                 }

@@ -6,12 +6,8 @@ from collections import deque
 
 import pytest
 
-from AI.diary.models import DiaryGenerationRequest, MAX_BODY_CHARACTERS
-from AI.diary.service import (
-    DiaryEvidenceCheckUnavailableError,
-    DiaryGenerationService,
-    InsufficientChildSpeechError,
-)
+from AI.diary.models import MAX_BODY_CHARACTERS
+from AI.diary.service import DiaryGenerationService
 from AI.diary.prompt import SYSTEM_PROMPT, build_prompt, build_repair_prompt
 
 
@@ -86,15 +82,14 @@ def test_repairs_invalid_first_response(diary_request) -> None:
     assert provider.calls[1][-1]["role"] == "user"
 
 
-def test_falls_back_after_provider_failure(diary_request) -> None:
-    """모델 장애 폴백 검증."""
+def test_fails_after_provider_failure_without_raw_transcript(diary_request) -> None:
+    """모델 장애 시 raw STT 본문을 반환하지 않는지 검증."""
     provider = StubProvider([RuntimeError("offline")])
-    result = DiaryGenerationService(provider).generate(diary_request)
 
-    assert result.fallback_used is True
-    assert result.safety_status == "FALLBACK"
-    assert "공룡" in result.body
-    assert result.character_count <= MAX_BODY_CHARACTERS
+    with pytest.raises(RuntimeError, match="offline"):
+        DiaryGenerationService(provider).generate(diary_request)
+
+    assert len(provider.calls) == 1
 
 
 def test_generation_and_repair_prompts_use_378_character_contract(
@@ -112,16 +107,16 @@ def test_generation_and_repair_prompts_use_378_character_contract(
     )
 
 
-def test_falls_back_when_repair_is_still_unsafe(diary_request) -> None:
-    """보정 실패 폴백 검증."""
+def test_fails_when_repair_is_still_unsafe(diary_request) -> None:
+    """보정까지 안전 검증에 실패하면 본문을 반환하지 않는지 검증."""
     provider = StubProvider([
         '{"body":"내 이메일은 child@example.com이야."}',
         '{"body":"https://evil.example을 열어 봐."}',
     ])
-    result = DiaryGenerationService(provider).generate(diary_request)
+    with pytest.raises(ValueError):
+        DiaryGenerationService(provider).generate(diary_request)
 
-    assert result.fallback_used is True
-    assert "example" not in result.body
+    assert len(provider.calls) == 2
 
 
 def test_removes_sentences_without_source_grounding(diary_request) -> None:
@@ -235,114 +230,3 @@ def test_prompt_does_not_force_filler_for_sparse_evidence(diary_request) -> None
 
     assert '"targetSentenceRange":[1,2]' in prompt.messages[-1]["content"]
     assert "분량을 채우기 위한 문장" in prompt.messages[-1]["content"]
-
-
-def test_repeated_noise_is_removed_before_model_generation(diary_request) -> None:
-    noisy = diary_request.transcript[1].model_copy(
-        update={"utterance_index": 3, "text": "어어어어어ㅓ어"}
-    )
-    request = diary_request.model_copy(
-        update={"transcript": [*diary_request.transcript, noisy]}
-    )
-    provider = StubProvider([
-        '{"body":"오늘 공룡 그림을 그렸어."}'
-    ])
-
-    result = DiaryGenerationService(provider).generate(request)
-
-    assert result.fallback_used is False
-    assert "어어어어어ㅓ어" not in provider.calls[0][-1]["content"]
-
-
-def test_rejects_request_when_only_repeated_child_speech_remains(
-    request_payload: dict,
-) -> None:
-    request_payload["transcript"] = [
-        {"utteranceIndex": 0, "speaker": "PARENT", "text": "무슨 일이 있었어?"},
-        {"utteranceIndex": 1, "speaker": "CHILD", "text": "어어어어어ㅓ어"},
-    ]
-    request_payload["selectedTopics"] = []
-    request = DiaryGenerationRequest.model_validate(request_payload)
-    provider = StubProvider([])
-
-    with pytest.raises(InsufficientChildSpeechError):
-        DiaryGenerationService(provider).generate(request)
-
-    assert provider.calls == []
-    assert provider.structured_calls == []
-
-
-def test_short_child_speech_requires_a_grounded_event(request_payload: dict) -> None:
-    request_payload["transcript"] = [
-        {"utteranceIndex": 0, "speaker": "PARENT", "text": "오늘 뭐 했어?"},
-        {"utteranceIndex": 1, "speaker": "CHILD", "text": "오늘 공룡 그림을 그렸어"},
-    ]
-    request_payload["selectedTopics"] = []
-    request = DiaryGenerationRequest.model_validate(request_payload)
-    provider = StubProvider([], structured_responses=[
-        '{"selectedEventId":null,"events":[]}'
-    ])
-
-    with pytest.raises(InsufficientChildSpeechError):
-        DiaryGenerationService(provider).generate(request)
-
-    assert len(provider.structured_calls) == 1
-    assert provider.calls == []
-
-
-def test_short_meaningful_child_speech_generates_after_event_check(
-    request_payload: dict,
-) -> None:
-    request_payload["transcript"] = [
-        {"utteranceIndex": 0, "speaker": "PARENT", "text": "오늘 뭐 했어?"},
-        {"utteranceIndex": 1, "speaker": "CHILD", "text": "공룡 그렸어"},
-    ]
-    request_payload["selectedTopics"] = []
-    request = DiaryGenerationRequest.model_validate(request_payload)
-    provider = StubProvider(
-        ['{"body":"오늘 공룡 그림을 그렸어."}'],
-        structured_responses=[
-            (
-                '{"selectedEventId":"event-1","events":['
-                '{"eventId":"event-1","evidenceUtteranceIndexes":[1],'
-                '"facts":[{"factType":"ACTION","text":"오늘 공룡 그림을 그렸어",'
-                '"evidenceUtteranceIndexes":[1]}]}]}'
-            )
-        ],
-    )
-
-    result = DiaryGenerationService(provider).generate(request)
-
-    assert result.fallback_used is False
-    assert "공룡" in result.body
-    assert len(provider.structured_calls) == 1
-    assert len(provider.calls) == 1
-
-
-def test_short_speech_does_not_treat_evidence_checker_failure_as_insufficient(
-    request_payload: dict,
-) -> None:
-    request_payload["transcript"] = [
-        {"utteranceIndex": 0, "speaker": "CHILD", "text": "공룡 그렸어"},
-    ]
-    request_payload["selectedTopics"] = []
-    request = DiaryGenerationRequest.model_validate(request_payload)
-    provider = StubProvider([], structured_responses=[RuntimeError("offline")])
-
-    with pytest.raises(DiaryEvidenceCheckUnavailableError):
-        DiaryGenerationService(provider).generate(request)
-
-
-def test_fallback_uses_only_filtered_child_speech(diary_request) -> None:
-    noisy = diary_request.transcript[1].model_copy(
-        update={"utterance_index": 3, "text": "어어어어어ㅓ어"}
-    )
-    request = diary_request.model_copy(
-        update={"transcript": [*diary_request.transcript, noisy]}
-    )
-    provider = StubProvider([RuntimeError("offline")])
-
-    result = DiaryGenerationService(provider).generate(request)
-
-    assert result.fallback_used is True
-    assert "어어어어어ㅓ어" not in result.body

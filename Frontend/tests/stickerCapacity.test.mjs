@@ -3,16 +3,32 @@ import test from "node:test";
 
 import {
   MAX_STICKERS_PER_TARGET,
-  canSelectPlacedAnimalFilter,
+  STICKER_SELECTION_SUPPRESSION_MS,
+  canActivatePlacedSticker,
+  canAddBackgroundStickerToTarget,
   countStickersByTarget,
   mergeSynchronizedSticker,
   reconcileStickerState,
 } from "../node_modules/.tmp/StickerStudio.mjs";
 
-test("동물 필터 배치 중에는 기존 얼굴 선택 영역이 클릭을 가로채지 않는다", () => {
-  assert.equal(canSelectPlacedAnimalFilter("animal"), false);
-  assert.equal(canSelectPlacedAnimalFilter("background"), true);
-  assert.equal(canSelectPlacedAnimalFilter("select"), true);
+test("배치 직후 잔여 클릭은 스티커를 활성화하지 않는다", () => {
+  const placedAt = 1_000;
+  assert.equal(canActivatePlacedSticker(placedAt, placedAt + 1), false);
+  assert.equal(
+    canActivatePlacedSticker(
+      placedAt,
+      placedAt + STICKER_SELECTION_SUPPRESSION_MS - 1,
+    ),
+    false,
+  );
+  assert.equal(
+    canActivatePlacedSticker(
+      placedAt,
+      placedAt + STICKER_SELECTION_SUPPRESSION_MS,
+    ),
+    true,
+  );
+  assert.equal(canActivatePlacedSticker(undefined, placedAt), true);
 });
 
 function sticker(id, optionId, target) {
@@ -71,6 +87,11 @@ test("배경 제한은 다른 화면의 수량과 섞이지 않는다", () => {
   assert.equal(parentFourth.accepted, false);
   assert.equal(childThird.accepted, true);
   assert.equal(countStickersByTarget(childThird.stickers).child.background, 3);
+  assert.equal(canAddBackgroundStickerToTarget(reconciled, "parent"), false);
+  assert.equal(
+    canAddBackgroundStickerToTarget(childWithTwoBackgrounds, "child"),
+    true,
+  );
 });
 
 test("새 동물 필터는 같은 화면의 동물만 교체한다", () => {

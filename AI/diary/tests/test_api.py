@@ -44,19 +44,15 @@ def test_api_returns_alias_contract(monkeypatch, request_payload: dict) -> None:
     assert data["fallbackUsed"] is False
 
 
-def test_api_returns_specific_error_for_insufficient_child_speech(
+def test_api_does_not_return_raw_transcript_when_provider_fails(
     monkeypatch,
     request_payload: dict,
 ) -> None:
+    """모델 장애가 raw STT 성공 응답으로 바뀌지 않는지 검증."""
     api_key = "x" * 32
     monkeypatch.setenv("AI_INTERNAL_API_KEY", api_key)
-    request_payload["transcript"] = [
-        {"utteranceIndex": 0, "speaker": "PARENT", "text": "오늘 뭐 했어?"},
-        {"utteranceIndex": 1, "speaker": "CHILD", "text": "어어어어어ㅓ어"},
-    ]
-    request_payload["selectedTopics"] = []
-    service = DiaryGenerationService(StubProvider([]))
-    client = TestClient(create_app(service))
+    service = DiaryGenerationService(StubProvider([RuntimeError("offline")]))
+    client = TestClient(create_app(service), raise_server_exceptions=False)
 
     response = client.post(
         "/internal/ai/diaries/generate",
@@ -64,33 +60,5 @@ def test_api_returns_specific_error_for_insufficient_child_speech(
         headers={"X-Internal-Api-Key": api_key},
     )
 
-    assert response.status_code == 422
-    assert response.json()["detail"]["code"] == "INSUFFICIENT_CHILD_SPEECH"
-
-
-def test_api_separates_short_speech_checker_failure_from_insufficient_speech(
-    monkeypatch,
-    request_payload: dict,
-) -> None:
-    api_key = "x" * 32
-    monkeypatch.setenv("AI_INTERNAL_API_KEY", api_key)
-    request_payload["transcript"] = [
-        {"utteranceIndex": 0, "speaker": "CHILD", "text": "공룡 그렸어"},
-    ]
-    request_payload["selectedTopics"] = []
-    service = DiaryGenerationService(
-        StubProvider([], structured_responses=[RuntimeError("offline")])
-    )
-    client = TestClient(create_app(service))
-
-    response = client.post(
-        "/internal/ai/diaries/generate",
-        json=request_payload,
-        headers={"X-Internal-Api-Key": api_key},
-    )
-
-    assert response.status_code == 503
-    assert (
-        response.json()["detail"]["code"]
-        == "DIARY_EVIDENCE_CHECK_UNAVAILABLE"
-    )
+    assert response.status_code == 500
+    assert "공룡 그림을 그렸어" not in response.text

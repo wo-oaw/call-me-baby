@@ -49,10 +49,6 @@ public class Diary {
     @Column(name = "diary_status", nullable = false, length = 10)
     private DiaryStatus diaryStatus = DiaryStatus.PENDING;
 
-    @Enumerated(EnumType.STRING)
-    @Column(name = "failure_code", nullable = true, length = 32)
-    private DiaryFailureCode failureCode;
-
     @Column(name = "drawing_object_key", nullable = true, length = 500)
     private String drawingObjectKey;
 
@@ -70,13 +66,11 @@ public class Diary {
 
     public void startProcessing() {
         this.diaryStatus = DiaryStatus.PROCESSING;
-        this.failureCode = null;
     }
 
     public void complete(String body) {
         this.body = requireMaxLength(body, BODY_MAX_LENGTH, "Diary body");
         this.diaryStatus = DiaryStatus.COMPLETED;
-        this.failureCode = null;
     }
 
     public void updateBody(String body) {
@@ -84,17 +78,11 @@ public class Diary {
     }
 
     public void fail() {
-        fail(null);
-    }
-
-    public void fail(DiaryFailureCode failureCode) {
         this.diaryStatus = DiaryStatus.FAILED;
-        this.failureCode = failureCode;
     }
 
     public void retry() {
         this.diaryStatus = DiaryStatus.PENDING;
-        this.failureCode = null;
     }
 
     public void confirm() {

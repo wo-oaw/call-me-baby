@@ -1677,7 +1677,7 @@ components:
         childName: { type: string, maxLength: 100 }
         childProfileImageKey: { type: [string, 'null'], maxLength: 500 }
         diaryDate: { type: string, format: date }
-        body: { type: [string, 'null'], maxLength: 500 }
+        body: { type: [string, 'null'], maxLength: 378 }
         diaryStatus: { type: string, enum: [PENDING, PROCESSING, COMPLETED, FAILED, CONFIRMED] }
         drawingUrl: { type: [string, 'null'], format: uri }
         hasMemo: { type: boolean }
@@ -1705,7 +1705,7 @@ components:
         childName: { type: string, maxLength: 100 }
         childProfileImageKey: { type: [string, 'null'], maxLength: 500 }
         diaryDate: { type: string, format: date }
-        body: { type: [string, 'null'], maxLength: 500 }
+        body: { type: [string, 'null'], maxLength: 378 }
         diaryStatus: { type: string, enum: [PENDING, PROCESSING, COMPLETED, FAILED, CONFIRMED] }
         drawingUrl: { type: [string, 'null'], format: uri }
         hasMemo: { type: boolean }
@@ -1837,7 +1837,7 @@ components:
       type: object
       required: [body]
       properties:
-        body: { type: string, minLength: 1, maxLength: 500 }
+        body: { type: string, minLength: 1, maxLength: 378 }
     MemoRequest:
       type: object
       required: [memoContent]

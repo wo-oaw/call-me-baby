@@ -16,7 +16,6 @@ import com.callmebaby.diary.dto.DiaryStatusResponse;
 import com.callmebaby.diary.dto.DiaryUpdateRequest;
 import com.callmebaby.diary.entity.Diary;
 import com.callmebaby.diary.entity.DiaryStatus;
-import com.callmebaby.diary.entity.DiaryFailureCode;
 import com.callmebaby.diary.repository.DiaryRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationEventPublisher;
@@ -142,23 +141,15 @@ public class DiaryCommandService {
     public void updateDiary(Integer parentId, Integer diaryId, DiaryUpdateRequest request) {
         Diary diary = diaryRepository.findByIdAndCallRoom_Child_Parent_Id(diaryId, parentId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.RESOURCE_NOT_FOUND));
-        boolean isInsufficientSpeechFailure = diary.getDiaryStatus() == DiaryStatus.FAILED
-                && diary.getFailureCode() == DiaryFailureCode.INSUFFICIENT_CHILD_SPEECH;
         if (diary.getDiaryStatus() != DiaryStatus.COMPLETED
-                && diary.getDiaryStatus() != DiaryStatus.CONFIRMED
-                && !isInsufficientSpeechFailure) {
+                && diary.getDiaryStatus() != DiaryStatus.CONFIRMED) {
             throw new BusinessException(ErrorCode.INVALID_STATUS_TRANSITION);
         }
         if (request.body() == null || request.body().isBlank()) {
             throw new BusinessException(ErrorCode.INVALID_REQUEST, "body must contain a value");
         }
 
-        String body = normalize(request.body());
-        if (isInsufficientSpeechFailure) {
-            diary.complete(body);
-            return;
-        }
-        diary.updateBody(body);
+        diary.updateBody(normalize(request.body()));
     }
 
     @Transactional
