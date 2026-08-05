@@ -66,7 +66,7 @@ pipeline {
         string(name: 'GCP_STT_COMPOSE_FILE', defaultValue: 'AI/stt/compose.gpu.yml', description: 'STT compose file path from GCP deploy dir')
         string(name: 'GCP_STT_MANAGER_HEALTH_URL', defaultValue: 'auto', description: 'STT agent manager health URL on GCP. auto resolves by branch.')
         string(name: 'VERCEL_ORG_ID', defaultValue: 'team_lfiAss8SFPneV5h7n2AsXBWs', description: 'Vercel team/org ID')
-        string(name: 'VERCEL_PROJECT_ID', defaultValue: 'prj_1IiwaxEvdEjLxNZuzAmHsEKjH1Or', description: 'Vercel frontend project ID')
+        string(name: 'VERCEL_PROJECT_ID', defaultValue: 'auto', description: 'Vercel frontend project ID. auto resolves by branch.')
     }
 
     environment {
@@ -125,6 +125,11 @@ pipeline {
                             isProdBranch ? 'http://localhost:8011/health/ready' : 'http://localhost:8010/health/ready',
                             ['http://localhost:8010/health/ready', 'http://localhost:8011/health/ready']
                     )
+                    env.EFFECTIVE_VERCEL_PROJECT_ID = resolveBranchValue(
+                            params.VERCEL_PROJECT_ID,
+                            isProdBranch ? 'prj_1IiwaxEvdEjLxNZuzAmHsEKjH1Or' : 'prj_upfYIR7zUVLXQuVJ6STt76wsSNXT',
+                            ['prj_1IiwaxEvdEjLxNZuzAmHsEKjH1Or', 'prj_upfYIR7zUVLXQuVJ6STt76wsSNXT']
+                    )
 
 echo """
 Resolved deployment config:
@@ -137,6 +142,7 @@ Resolved deployment config:
   containerNamePrefix=${env.EFFECTIVE_CONTAINER_NAME_PREFIX}
   gcpSttEnvFile=${env.EFFECTIVE_GCP_STT_ENV_FILE}
   gcpSttManagerHealthUrl=${env.EFFECTIVE_GCP_STT_MANAGER_HEALTH_URL}
+  vercelProjectId=${env.EFFECTIVE_VERCEL_PROJECT_ID}
 """.stripIndent().trim()
                 }
             }
@@ -501,7 +507,7 @@ Resolved deployment config:
                     withEnv([
                             "VERCEL_WORKDIR=${env.WORKSPACE}/Frontend",
                             "VERCEL_ORG_ID=${params.VERCEL_ORG_ID}",
-                            "VERCEL_PROJECT_ID=${params.VERCEL_PROJECT_ID}"
+                            "VERCEL_PROJECT_ID=${env.EFFECTIVE_VERCEL_PROJECT_ID}"
                     ]) {
                         withCredentials([string(credentialsId: env.VERCEL_CREDENTIALS_ID, variable: 'VERCEL_TOKEN')]) {
                             def deployOutput = sh(
