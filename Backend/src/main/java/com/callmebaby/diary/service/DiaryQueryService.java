@@ -20,15 +20,18 @@ public class DiaryQueryService {
     private final DiaryRepository diaryRepository;
     private final ChildRepository childRepository;
     private final DrawingStorageService drawingStorageService;
+    private final DiaryRegenerationSourceStore regenerationSourceStore;
 
     public DiaryQueryService(
             DiaryRepository diaryRepository,
             ChildRepository childRepository,
-            DrawingStorageService drawingStorageService
+            DrawingStorageService drawingStorageService,
+            DiaryRegenerationSourceStore regenerationSourceStore
     ) {
         this.diaryRepository = diaryRepository;
         this.childRepository = childRepository;
         this.drawingStorageService = drawingStorageService;
+        this.regenerationSourceStore = regenerationSourceStore;
     }
 
     public DiaryListResponse getDiaries(Integer parentId, Integer childId, int page, int size) {
@@ -59,7 +62,11 @@ public class DiaryQueryService {
 
     public DiaryResponse getDiary(Integer parentId, Integer diaryId) {
         return diaryRepository.findByIdAndCallRoom_Child_Parent_Id(diaryId, parentId)
-                .map(diary -> DiaryResponse.from(diary, drawingUrl(diary)))
+                .map(diary -> DiaryResponse.from(
+                        diary,
+                        drawingUrl(diary),
+                        regenerationSourceStore.getRemainingAttempts(diary.getId())
+                ))
                 .orElseThrow(() -> new BusinessException(ErrorCode.RESOURCE_NOT_FOUND));
     }
 

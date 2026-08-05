@@ -53,6 +53,10 @@ public class DiaryRegenerationSourceStore {
         );
     }
 
+    public int getRemainingAttempts(Integer diaryId) {
+        return redisService.getRemainingDiaryRegenerationAttempts(diaryId);
+    }
+
     public List<String> findGeneratedBodies(Integer diaryId) {
         return redisService.findDiaryRegenerationBodies(diaryId);
     }
