@@ -132,7 +132,7 @@ class DiaryGenerationData(ApiModel):
     model_name: str = Field(alias="modelName")
     model_revision: str = Field(alias="modelRevision")
     prompt_version: str = Field(alias="promptVersion")
-    safety_status: Literal["PASSED", "FALLBACK"] = Field(alias="safetyStatus")
+    safety_status: Literal["PASSED"] = Field(alias="safetyStatus")
     fallback_used: bool = Field(alias="fallbackUsed")
     injection_signals_detected: int = Field(alias="injectionSignalsDetected", ge=0)
     grounding_filtered_clause_count: int = Field(

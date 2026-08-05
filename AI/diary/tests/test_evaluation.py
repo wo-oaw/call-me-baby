@@ -58,7 +58,14 @@ def test_generate_candidate_writes_all_cases(monkeypatch, tmp_path: Path) -> Non
         redact_pii = False
 
         def generate(self, messages):
-            return '{"body":"오늘 이야기를 기록했어."}'
+            source_data = json.loads(messages[1]["content"].splitlines()[-1])
+            child_sentences = [
+                item["quotedText"].split(".", maxsplit=1)[0].strip()
+                for item in source_data["transcript"]
+                if item["speaker"] == "CHILD"
+            ]
+            grounded_sentence = " ".join(child_sentences) + "."
+            return json.dumps({"body": grounded_sentence}, ensure_ascii=False)
 
     monkeypatch.setattr(
         generate_candidate,

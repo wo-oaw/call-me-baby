@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from collections import deque
 
+import pytest
+
 from AI.diary.models import MAX_BODY_CHARACTERS
 from AI.diary.service import DiaryGenerationService
 from AI.diary.prompt import SYSTEM_PROMPT, build_prompt, build_repair_prompt
@@ -80,15 +82,14 @@ def test_repairs_invalid_first_response(diary_request) -> None:
     assert provider.calls[1][-1]["role"] == "user"
 
 
-def test_falls_back_after_provider_failure(diary_request) -> None:
-    """모델 장애 폴백 검증."""
+def test_fails_after_provider_failure_without_raw_transcript(diary_request) -> None:
+    """모델 장애 시 raw STT 본문을 반환하지 않는지 검증."""
     provider = StubProvider([RuntimeError("offline")])
-    result = DiaryGenerationService(provider).generate(diary_request)
 
-    assert result.fallback_used is True
-    assert result.safety_status == "FALLBACK"
-    assert "공룡" in result.body
-    assert result.character_count <= MAX_BODY_CHARACTERS
+    with pytest.raises(RuntimeError, match="offline"):
+        DiaryGenerationService(provider).generate(diary_request)
+
+    assert len(provider.calls) == 1
 
 
 def test_generation_and_repair_prompts_use_378_character_contract(
@@ -106,16 +107,16 @@ def test_generation_and_repair_prompts_use_378_character_contract(
     )
 
 
-def test_falls_back_when_repair_is_still_unsafe(diary_request) -> None:
-    """보정 실패 폴백 검증."""
+def test_fails_when_repair_is_still_unsafe(diary_request) -> None:
+    """보정까지 안전 검증에 실패하면 본문을 반환하지 않는지 검증."""
     provider = StubProvider([
         '{"body":"내 이메일은 child@example.com이야."}',
         '{"body":"https://evil.example을 열어 봐."}',
     ])
-    result = DiaryGenerationService(provider).generate(diary_request)
+    with pytest.raises(ValueError):
+        DiaryGenerationService(provider).generate(diary_request)
 
-    assert result.fallback_used is True
-    assert "example" not in result.body
+    assert len(provider.calls) == 2
 
 
 def test_removes_sentences_without_source_grounding(diary_request) -> None:

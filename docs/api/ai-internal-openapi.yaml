@@ -209,7 +209,8 @@ paths:
         Spring이 소유권과 종료 상태를 확인한 뒤 호출합니다. `selectedTopics`에는 통화 중
         부모가 `CONTINUE`로 채택한 토픽만 전달합니다. STT·토픽·메모는 비신뢰 인용
         자료로 처리하며 출력 본문은 공백과 문장부호를 포함해 378자 이하입니다.
-        모델 호출이나 검증이 실패하면 `fallbackUsed=true`인 근거 기반 폴백을 반환합니다.
+        모델 호출이나 생성·보정 검증이 실패하면 성공 본문을 반환하지 않습니다. 호환성을 위해
+        유지하는 `fallbackUsed`는 성공 응답에서 항상 `false`입니다.
       requestBody:
         required: true
         content:
@@ -1181,8 +1182,8 @@ components:
         modelName: { type: string }
         modelRevision: { type: string }
         promptVersion: { type: string }
-        safetyStatus: { type: string, enum: [PASSED, FALLBACK] }
-        fallbackUsed: { type: boolean }
+        safetyStatus: { type: string, enum: [PASSED] }
+        fallbackUsed: { type: boolean, const: false }
         injectionSignalsDetected: { type: integer, minimum: 0 }
         groundingFilteredClauseCount: { type: integer, minimum: 0 }
         latencyMs: { type: integer, minimum: 0 }

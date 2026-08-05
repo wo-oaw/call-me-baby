@@ -290,41 +290,6 @@ class DiaryGenerationService:
             filtered_clause_count=len(clauses) - len(grounded_clauses),
         )
 
-    @staticmethod
-    def _fallback(request: DiaryGenerationRequest) -> ModelDiaryOutput:
-        """근거 기반 폴백 생성."""
-        topic = None
-        if request.selected_topics:
-            topic = sanitize_untrusted_text(
-                request.selected_topics[0].topic_name,
-                redact_pii=True,
-            ).text
-        child_texts = [
-            sanitize_untrusted_text(item.text, redact_pii=True).text
-            for item in request.transcript
-            if item.speaker == "CHILD"
-        ]
-        evidence = " ".join(text for text in child_texts if text)[:220]
-        variation_prefixes = [
-            "오늘 통화에서 ",
-            "오늘 아이가 들려준 이야기는 ",
-            "오늘 가장 기억에 남은 장면은 ",
-            "오늘 아이가 보여준 모습은 ",
-        ]
-        variation_prefix = variation_prefixes[
-            request.generation_attempt % len(variation_prefixes)
-        ]
-        if topic:
-            prefix = f"오늘 통화에서 {topic} 이야기를 했다. "
-        else:
-            prefix = "오늘 통화에서 있었던 이야기를 떠올렸다. "
-        if request.generation_attempt > 0:
-            prefix = variation_prefix + prefix
-        body = fit_to_grid(prefix + evidence)
-        if len(body) < 20:
-            body = "오늘 통화에서 내가 기억하는 이야기를 들려주었다."
-        return ModelDiaryOutput(body=body)
-
     def generate(self, request: DiaryGenerationRequest) -> DiaryGenerationData:
         """그림일기 생성."""
         started = time.perf_counter()
@@ -334,46 +299,40 @@ class DiaryGenerationService:
             redact_pii=self.provider.redact_pii,
             event_context=event.as_prompt_context() if event else None,
         )
-        output: ModelDiaryOutput | None = None
-        fallback_used = False
         filtered_clause_count = 0
 
+        raw = self.provider.generate(prompt.messages)
         try:
-            raw = self.provider.generate(prompt.messages)
-            try:
-                grounded = self._ground_output(
-                    request,
-                    self._parse_output(raw),
-                    event,
-                )
-                if self._repeats_previous_body(
-                    grounded.output.body,
+            grounded = self._ground_output(
+                request,
+                self._parse_output(raw),
+                event,
+            )
+            if self._repeats_previous_body(
+                grounded.output.body,
+                request.previous_bodies,
+            ):
+                raise ValueError("generated body repeats a previous diary")
+        except (ValueError, ValidationError, json.JSONDecodeError):
+            repaired = self.provider.generate(
+                build_repair_prompt(
+                    prompt.messages,
+                    raw,
                     request.previous_bodies,
-                ):
-                    raise ValueError("generated body repeats a previous diary")
-            except (ValueError, ValidationError, json.JSONDecodeError):
-                repaired = self.provider.generate(
-                    build_repair_prompt(
-                        prompt.messages,
-                        raw,
-                        request.previous_bodies,
-                    )
                 )
-                grounded = self._ground_output(
-                    request,
-                    self._parse_output(repaired),
-                    event,
-                )
-                if self._repeats_previous_body(
-                    grounded.output.body,
-                    request.previous_bodies,
-                ):
-                    raise ValueError("repaired body repeats a previous diary")
-            output = grounded.output
-            filtered_clause_count = grounded.filtered_clause_count
-        except (RuntimeError, ValueError, ValidationError, json.JSONDecodeError):
-            output = self._fallback(request)
-            fallback_used = True
+            )
+            grounded = self._ground_output(
+                request,
+                self._parse_output(repaired),
+                event,
+            )
+            if self._repeats_previous_body(
+                grounded.output.body,
+                request.previous_bodies,
+            ):
+                raise ValueError("repaired body repeats a previous diary")
+        output = grounded.output
+        filtered_clause_count = grounded.filtered_clause_count
 
         latency_ms = round((time.perf_counter() - started) * 1000)
         return DiaryGenerationData(
@@ -382,8 +341,8 @@ class DiaryGenerationService:
             modelName=self.provider.model_name,
             modelRevision=self.provider.model_revision,
             promptVersion=PIPELINE_PROMPT_VERSION,
-            safetyStatus="FALLBACK" if fallback_used else "PASSED",
-            fallbackUsed=fallback_used,
+            safetyStatus="PASSED",
+            fallbackUsed=False,
             injectionSignalsDetected=prompt.injection_signals,
             groundingFilteredClauseCount=filtered_clause_count,
             latencyMs=latency_ms,
