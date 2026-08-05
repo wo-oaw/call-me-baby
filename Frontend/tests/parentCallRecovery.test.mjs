@@ -65,6 +65,10 @@ function parentCallSession(livekitToken = "old-livekit-token") {
     livekitToken,
     participantRole: "PARENT",
     expiresAt: "2026-08-05T00:00:00Z",
+    startedAt: "2026-08-04T23:58:30Z",
+    endedAt: null,
+    elapsedSeconds: 90,
+    serverNow: "2026-08-05T00:00:00Z",
   };
 }
 
@@ -82,6 +86,10 @@ function tokenResponse(token = "new-livekit-token") {
     livekitUrl: "wss://fresh-livekit.example.test",
     participantRole: "PARENT",
     expiresAt: "2026-08-05T01:00:00Z",
+    startedAt: "2026-08-04T23:58:30Z",
+    endedAt: null,
+    elapsedSeconds: 90,
+    serverNow: "2026-08-05T00:00:00Z",
   };
 }
 

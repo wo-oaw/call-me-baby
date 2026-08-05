@@ -2,6 +2,7 @@ import { ensureCsrfToken, refreshAccessToken } from "./auth";
 import { getAccessToken, setAccessToken } from "../auth/authStorage";
 import { CHILD_CHARACTERS } from "../constants/figmaAssets";
 import { saveStoredChildren } from "../data/childrenStorage";
+import { resolveChildProfileImage } from "../utils/profileImage";
 
 const API_BASE_URL =
   import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8080";
@@ -395,31 +396,11 @@ function toChild(child: BackendChild, interests: ChildInterest[]): Child {
         : child.gender === "MALE"
           ? "male"
           : "none",
-    profileImage: resolveProfileImage(child.profileImageKey),
+    profileImage: resolveChildProfileImage(child.profileImageKey),
     interestIds: activeInterests.map((interest) => interest.id),
     tags: activeInterests.map((interest) => interest.name),
     accent: accents[Math.abs(child.id) % accents.length],
   };
-}
-
-function resolveProfileImage(profileImageKey: string | null) {
-  if (!profileImageKey) return null;
-
-  const characterMatch = /^character-(\d{2})$/.exec(profileImageKey);
-  if (characterMatch) {
-    return CHILD_CHARACTERS[Number(characterMatch[1]) - 1] ?? null;
-  }
-
-  const profileImageBaseUrl = import.meta.env.VITE_PROFILE_IMAGE_BASE_URL;
-  if (
-    profileImageBaseUrl &&
-    !profileImageKey.startsWith("/") &&
-    !/^https?:\/\//.test(profileImageKey)
-  ) {
-    return `${profileImageBaseUrl.replace(/\/$/, "")}/${profileImageKey}`;
-  }
-
-  return profileImageKey;
 }
 
 function toProfileImageKey(profileImage: string | null) {

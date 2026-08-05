@@ -9,6 +9,10 @@ public record CallRoomLiveKitTokenResponse(
         String livekitToken,
         String livekitUrl,
         ParticipantRole participantRole,
-        Instant expiresAt
+        Instant expiresAt,
+        Instant startedAt,
+        Instant endedAt,
+        long elapsedSeconds,
+        Instant serverNow
 ) {
 }

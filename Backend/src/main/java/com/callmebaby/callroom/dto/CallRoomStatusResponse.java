@@ -7,6 +7,9 @@ import com.callmebaby.callroom.entity.RoomStatus;
 public record CallRoomStatusResponse(
         Integer callRoomId,
         RoomStatus roomStatus,
-        Instant endedAt
+        Instant startedAt,
+        Instant endedAt,
+        long elapsedSeconds,
+        Instant serverNow
 ) {
 }
