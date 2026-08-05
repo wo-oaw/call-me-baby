@@ -3,10 +3,17 @@ import test from "node:test";
 
 import {
   MAX_STICKERS_PER_TARGET,
+  canSelectPlacedAnimalFilter,
   countStickersByTarget,
   mergeSynchronizedSticker,
   reconcileStickerState,
 } from "../node_modules/.tmp/StickerStudio.mjs";
+
+test("동물 필터 배치 중에는 기존 얼굴 선택 영역이 클릭을 가로채지 않는다", () => {
+  assert.equal(canSelectPlacedAnimalFilter("animal"), false);
+  assert.equal(canSelectPlacedAnimalFilter("background"), true);
+  assert.equal(canSelectPlacedAnimalFilter("select"), true);
+});
 
 function sticker(id, optionId, target) {
   return {
@@ -41,10 +48,10 @@ test("각 화면은 동물 1개와 배경 3개를 독립적으로 유지한다",
   ]);
   const counts = countStickersByTarget(reconciled);
 
-  assert.equal(MAX_STICKERS_PER_TARGET, 4);
+  assert.equal(MAX_STICKERS_PER_TARGET, 3);
   assert.equal(reconciled.length, 8);
-  assert.deepEqual(counts.parent, { animal: 1, background: 3, total: 4 });
-  assert.deepEqual(counts.child, { animal: 1, background: 3, total: 4 });
+  assert.deepEqual(counts.parent, { animal: 1, background: 3, total: 3 });
+  assert.deepEqual(counts.child, { animal: 1, background: 3, total: 3 });
 });
 
 test("배경 제한은 다른 화면의 수량과 섞이지 않는다", () => {
@@ -78,7 +85,28 @@ test("새 동물 필터는 같은 화면의 동물만 교체한다", () => {
     ["child-cat", "parent-dog"],
   );
   assert.deepEqual(countStickersByTarget(replaced), {
-    child: { animal: 1, background: 0, total: 1 },
-    parent: { animal: 1, background: 0, total: 1 },
+    child: { animal: 1, background: 0, total: 0 },
+    parent: { animal: 1, background: 0, total: 0 },
   });
+});
+
+test("동물 필터는 화면별 스티커 제한에 포함되지 않는다", () => {
+  const parentAtStickerLimit = fullCapacity.filter(
+    ({ target }) => target === "parent",
+  );
+  const replacedAnimal = mergeSynchronizedSticker(
+    parentAtStickerLimit,
+    sticker("parent-elephant", "animal-elephant", "parent"),
+  );
+
+  assert.equal(replacedAnimal.accepted, true);
+  assert.deepEqual(countStickersByTarget(replacedAnimal.stickers).parent, {
+    animal: 1,
+    background: 3,
+    total: 3,
+  });
+  assert.equal(
+    replacedAnimal.stickers.some(({ id }) => id === "parent-elephant"),
+    true,
+  );
 });

@@ -6,6 +6,7 @@ import {
   CallRoomApiError,
   clearCallSessionStorage,
   endCallRoom,
+  readFreshParentCallConnection,
   readParentCallSession,
   reissueParentLiveKitToken,
   replaceActiveCallRoom,
@@ -36,6 +37,7 @@ import {
   PARENT_RECONNECT_DELAYS_MS,
   PARENT_RECONNECT_MAX_ATTEMPTS,
   shouldClearParentCallSession,
+  shouldShowParentConnectionOverlay,
 } from "../components/video-call/parentCallRecovery";
 import { FIGMA_ASSETS } from "../constants/figmaAssets";
 import { ROUTES } from "../constants/routes";
@@ -53,18 +55,23 @@ function waitForRecoveryDelay(delay: number) {
 
 export function CallConnectingPage() {
   const navigate = useNavigate();
+  const [initialCallData] = useState<CallData | null>(() =>
+    readFreshParentCallConnection(),
+  );
   const [error, setError] = useState<string | null>(null);
   const [childJoined, setChildJoined] = useState(false);
-  const [connectEnabled, setConnectEnabled] = useState(false);
-  const [callData, setCallData] = useState<CallData | null>(null);
-  const [restoring, setRestoring] = useState(true);
+  const [connectEnabled, setConnectEnabled] = useState(
+    initialCallData !== null,
+  );
+  const [callData, setCallData] = useState<CallData | null>(initialCallData);
+  const [restoring, setRestoring] = useState(initialCallData === null);
   const [roomEnded, setRoomEnded] = useState(false);
   const [connectionState, setConnectionState] =
     useState<CallConnectionState | null>(null);
   const [storedCallData] = useState<ParentCallData | null>(() =>
     readParentCallSession(),
   );
-  const currentCallDataRef = useRef<CallData | null>(null);
+  const currentCallDataRef = useRef<CallData | null>(initialCallData);
   const recoveryPromiseRef = useRef<Promise<void> | null>(null);
   const recoveryAttemptRef = useRef(0);
   const explicitEndRef = useRef(false);
@@ -181,8 +188,8 @@ export function CallConnectingPage() {
   }, [storedCallData]);
 
   useEffect(() => {
-    if (storedCallData) void recoverParentConnection();
-  }, [recoverParentConnection, storedCallData]);
+    if (storedCallData && !initialCallData) void recoverParentConnection();
+  }, [initialCallData, recoverParentConnection, storedCallData]);
 
   const handleLiveKitError = useCallback(
     (livekitError: Error) => {
@@ -430,12 +437,14 @@ export function CallConnectingPage() {
           onRegenerate={regenerateInvite}
         />
       </LiveKitRoomProvider>
-      <CallConnectionOverlay
-        onHome={returnHomeFromConnectionError}
-        onLogin={() => navigate(ROUTES.login, { replace: true })}
-        onRetry={retryConnection}
-        state={connectionState}
-      />
+      {shouldShowParentConnectionOverlay(connectionState) && (
+        <CallConnectionOverlay
+          onHome={returnHomeFromConnectionError}
+          onLogin={() => navigate(ROUTES.login, { replace: true })}
+          onRetry={retryConnection}
+          state={connectionState}
+        />
+      )}
     </>
   );
 }

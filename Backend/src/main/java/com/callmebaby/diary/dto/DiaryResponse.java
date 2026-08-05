@@ -23,13 +23,14 @@ public record DiaryResponse(
         Instant callStartedAt,
         Instant callEndedAt,
         Long callDurationSeconds,
-        String memoContent
+        String memoContent,
+        int remainingRegenerationAttempts
 ) {
-    public static DiaryResponse from(Diary diary) {
-        return from(diary, null);
-    }
-
-    public static DiaryResponse from(Diary diary, String drawingUrl) {
+    public static DiaryResponse from(
+            Diary diary,
+            String drawingUrl,
+            int remainingRegenerationAttempts
+    ) {
         return new DiaryResponse(
                 diary.getId(),
                 diary.getCallRoom().getId(),
@@ -45,7 +46,8 @@ public record DiaryResponse(
                 diary.getCallRoom().getStartedAt(),
                 diary.getCallRoom().getEndedAt(),
                 callDurationSeconds(diary),
-                diary.getMemoContent()
+                diary.getMemoContent(),
+                remainingRegenerationAttempts
         );
     }
 

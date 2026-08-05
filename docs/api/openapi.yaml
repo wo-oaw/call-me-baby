@@ -319,6 +319,28 @@ paths:
         '201': { $ref: '#/components/responses/CallRoomCreateSuccess' }
         '400': { $ref: '#/components/responses/Error' }
         default: { $ref: '#/components/responses/Error' }
+  /call-rooms/reconnect:
+    post:
+      tags: [Call Rooms]
+      operationId: reconnectCallRoom
+      summary: 비정상 종료 통화방 재접속
+      description: |
+        인증된 보호자가 아이를 선택해 가장 최근의 WAITING 또는 ACTIVE 통화방을 복구합니다.
+        기존 통화방이 있으면 새 방을 만들지 않고 같은 방의 초대 정보와 새 부모 LiveKit 토큰을 반환합니다.
+        LiveKit에 실제 아이 참가자가 없는데 Redis에 stale 상태가 남은 경우 해당 상태를 보정합니다.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CallRoomCreateRequest' }
+      responses:
+        '200': { $ref: '#/components/responses/CallRoomCreateSuccess' }
+        '400': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
   /call-rooms/{callRoomId}/retry:
     parameters:
       - { $ref: '#/components/parameters/CallRoomId' }
@@ -1675,7 +1697,7 @@ components:
         totalPages: { type: integer, minimum: 0 }
     Diary:
       type: object
-      required: [id, callRoomId, childId, childName, childProfileImageKey, diaryDate, body, diaryStatus, drawingUrl, hasMemo, callStartedAt, callEndedAt, callDurationSeconds, memoContent]
+      required: [id, callRoomId, childId, childName, childProfileImageKey, diaryDate, body, diaryStatus, drawingUrl, hasMemo, callStartedAt, callEndedAt, callDurationSeconds, memoContent, remainingRegenerationAttempts]
       properties:
         id: { type: integer, format: int32, minimum: 1 }
         callRoomId: { type: integer, format: int32, minimum: 1 }
@@ -1691,6 +1713,7 @@ components:
         callEndedAt: { type: [string, 'null'], format: date-time }
         callDurationSeconds: { type: [integer, 'null'], minimum: 0 }
         memoContent: { type: [string, 'null'], maxLength: 5000 }
+        remainingRegenerationAttempts: { type: integer, minimum: 0, description: Redis counter 기준 남은 이야기 재생성 가능 횟수 }
     DiaryGenerationData:
       type: object
       required: [diaryId, callRoomId, diaryStatus, requestedAt]

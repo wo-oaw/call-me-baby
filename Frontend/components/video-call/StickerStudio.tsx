@@ -70,6 +70,10 @@ export type FaceAnchor =
 export type StickerAnchor = FaceAnchor | "free";
 export type StickerMode = "animal" | "background" | "select";
 
+export function canSelectPlacedAnimalFilter(mode: StickerMode) {
+  return mode !== "animal";
+}
+
 export type SelectedSticker =
   | { category: "animal"; faceTarget: StickerTarget }
   | { category: "background"; stickerId: string }
@@ -132,8 +136,7 @@ const STICKER_OPTIONS: StickerOption[] = [
 
 export const MAX_ANIMAL_FILTERS_PER_TARGET = 1;
 export const MAX_BACKGROUND_STICKERS = 3;
-export const MAX_STICKERS_PER_TARGET =
-  MAX_ANIMAL_FILTERS_PER_TARGET + MAX_BACKGROUND_STICKERS;
+export const MAX_STICKERS_PER_TARGET = MAX_BACKGROUND_STICKERS;
 
 export type StickerCountsByTarget = Record<
   StickerTarget,
@@ -155,7 +158,6 @@ export function countStickersByTarget(
 
     if (isAnimalFilter(sticker.optionId)) {
       counts[sticker.target].animal += 1;
-      counts[sticker.target].total += 1;
       return;
     }
     if (isBackgroundStickerEffect(sticker.optionId)) {
@@ -682,6 +684,8 @@ export function StickerStudio({
   };
 
   const selectBackgroundSticker = (stickerId: string) => {
+    pendingOptionRef.current = null;
+    setPendingOption(null);
     setSelectedSticker({ category: "background", stickerId });
     debugStickerInteraction("stickerSelect", {
       category: "background",
@@ -692,6 +696,8 @@ export function StickerStudio({
   };
 
   const selectAnimalSticker = (target: StickerTarget) => {
+    pendingOptionRef.current = null;
+    setPendingOption(null);
     setSelectedSticker({ category: "animal", faceTarget: target });
     debugStickerInteraction("stickerSelect", {
       category: "animal",
@@ -731,10 +737,9 @@ export function StickerStudio({
         >
           <StickerLayer
             filterDebugEnabled={filterDebugEnabled}
-            interactive={stickerMode === "select"}
+            interactive
             animalFaceFilterSettings={animalFaceFilterSettings}
             mode={stickerMode}
-            placementOptionId={pendingOption?.id ?? null}
             selectedSticker={selectedSticker}
             stickers={stickers.filter((sticker) => sticker.target === remoteTarget)}
             target={remoteTarget}
@@ -758,10 +763,9 @@ export function StickerStudio({
         >
           <StickerLayer
             filterDebugEnabled={filterDebugEnabled}
-            interactive={stickerMode === "select"}
+            interactive
             animalFaceFilterSettings={animalFaceFilterSettings}
             mode={stickerMode}
-            placementOptionId={pendingOption?.id ?? null}
             selectedSticker={selectedSticker}
             stickers={stickers.filter((sticker) => sticker.target === localTarget)}
             target={localTarget}
@@ -899,7 +903,6 @@ type StickerLayerProps = {
   filterDebugEnabled?: boolean;
   interactive?: boolean;
   mode?: StickerMode;
-  placementOptionId?: string | null;
   selectedSticker?: SelectedSticker;
   stickers: PlacedSticker[];
   target?: StickerTarget;
@@ -1107,7 +1110,6 @@ export function StickerLayer({
   filterDebugEnabled = false,
   interactive = false,
   mode = "select",
-  placementOptionId = null,
   selectedSticker = null,
   stickers,
   target = "parent",
@@ -1493,6 +1495,7 @@ export function StickerLayer({
     };
     beginStickerInteraction();
     setInteractingStickerId(sticker.id);
+    onSelectBackground?.(sticker.id);
   };
 
   const moveSticker = (event: ReactPointerEvent<HTMLDivElement>) => {
@@ -1611,8 +1614,7 @@ export function StickerLayer({
   const animalSelected =
     selectedSticker?.category === "animal" &&
     selectedSticker.faceTarget === target;
-  const animalSelectable =
-    mode !== "animal" || placementOptionId === activeAnimalSticker?.optionId;
+  const animalSelectable = canSelectPlacedAnimalFilter(mode);
 
   return (
     <div className={`call-sticker-layer is-${mode}-mode`} ref={layerRef}>
@@ -1686,6 +1688,45 @@ export function StickerLayer({
               type="button"
             >
               ×
+            </button>
+          )}
+          {animalSelected && interactive && onUpdate && (
+            <button
+              aria-label="동물 얼굴 스티커 크기 조절"
+              className="call-sticker-handle is-resize"
+              onKeyDown={(event) => {
+                const grows =
+                  event.key === "ArrowRight" || event.key === "ArrowUp";
+                const shrinks =
+                  event.key === "ArrowLeft" || event.key === "ArrowDown";
+                if (!grows && !shrinks) return;
+                event.preventDefault();
+                event.stopPropagation();
+                onUpdate(
+                  activeAnimalSticker.id,
+                  {
+                    size: Math.min(
+                      2.2,
+                      Math.max(
+                        0.5,
+                        activeAnimalSticker.size + (grows ? 0.1 : -0.1),
+                      ),
+                    ),
+                  },
+                  true,
+                );
+              }}
+              onPointerCancel={stopResize}
+              onPointerDown={(event) =>
+                startResize(event, activeAnimalSticker)
+              }
+              onLostPointerCapture={stopResize}
+              onPointerMove={resizeSticker}
+              onPointerUp={stopResize}
+              title="드래그해서 동물 얼굴 스티커 크기 조절"
+              type="button"
+            >
+              <span aria-hidden="true">↘</span>
             </button>
           )}
         </div>

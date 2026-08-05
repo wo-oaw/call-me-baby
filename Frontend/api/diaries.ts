@@ -28,6 +28,7 @@ export type DiarySummary = {
 
 export type DiaryDetail = DiarySummary & {
   memoContent: string | null;
+  remainingRegenerationAttempts: number;
 };
 
 export type DiaryGenerationResult = {
@@ -135,13 +136,23 @@ function parseDiarySummary(value: unknown): DiarySummary {
 
 function parseDiaryDetail(value: unknown): DiaryDetail {
   const summary = parseDiarySummary(value);
-  if (!isRecord(value) || !isNullableString(value.memoContent)) {
+  if (
+    !isRecord(value) ||
+    !isNullableString(value.memoContent) ||
+    typeof value.remainingRegenerationAttempts !== "number" ||
+    !Number.isInteger(value.remainingRegenerationAttempts) ||
+    value.remainingRegenerationAttempts < 0
+  ) {
     throw new DiaryApiError(
       "그림일기 상세 응답 형식을 확인해 주세요.",
       200,
     );
   }
-  return { ...summary, memoContent: value.memoContent };
+  return {
+    ...summary,
+    memoContent: value.memoContent,
+    remainingRegenerationAttempts: value.remainingRegenerationAttempts,
+  };
 }
 
 function parseDiaryGenerationResult(value: unknown): DiaryGenerationResult {

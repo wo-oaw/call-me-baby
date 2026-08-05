@@ -691,7 +691,7 @@ WHERE is_default = TRUE
 | 기존 후보 | 현재 결정 |
 |---|---|
 | 통화방 참여 토큰 별도 발급 | 참여 API 응답에 통합 |
-| 통화방 재접속 API | 제거, LiveKit 자동 재연결 사용 |
+| 통화방 재접속 API | `POST /api/call-rooms/reconnect` 사용; 부모가 로그인·브라우저 재시작 후 기존 WAITING/ACTIVE 방을 복구 |
 | 통화방 취소 DELETE | `POST /cancel` 사용 |
 | 이메일·비밀번호 회원가입·로그인 | OAuth 로그인으로 통합 |
 | 비밀번호 재설정·변경 | OAuth 전용 서비스이므로 제거 |

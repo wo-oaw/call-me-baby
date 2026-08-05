@@ -290,6 +290,39 @@ class CallRoomRedisServiceTest {
     }
 
     @Test
+    void returnsRemainingDiaryRegenerationAttemptsFromStoredCounter() {
+        when(redisTemplate.execute(
+                org.mockito.ArgumentMatchers.<RedisScript<Long>>any(),
+                eq(List.of("diary:regeneration:source:25", "diary:regeneration:used:25")),
+                eq("3")
+        )).thenReturn(1L);
+
+        assertThat(service.getRemainingDiaryRegenerationAttempts(25)).isEqualTo(1);
+    }
+
+    @Test
+    void returnsMaximumDiaryRegenerationAttemptsWhenSourceExistsAndCounterDoesNot() {
+        when(redisTemplate.execute(
+                org.mockito.ArgumentMatchers.<RedisScript<Long>>any(),
+                eq(List.of("diary:regeneration:source:25", "diary:regeneration:used:25")),
+                eq("3")
+        )).thenReturn(3L);
+
+        assertThat(service.getRemainingDiaryRegenerationAttempts(25)).isEqualTo(3);
+    }
+
+    @Test
+    void returnsNoRemainingDiaryRegenerationAttemptsWhenSourceExpired() {
+        when(redisTemplate.execute(
+                org.mockito.ArgumentMatchers.<RedisScript<Long>>any(),
+                eq(List.of("diary:regeneration:source:25", "diary:regeneration:used:25")),
+                eq("3")
+        )).thenReturn(0L);
+
+        assertThat(service.getRemainingDiaryRegenerationAttempts(25)).isZero();
+    }
+
+    @Test
     void savesCanvasSnapshotOnlyWhenVersionIsNewer() {
         when(redisTemplate.execute(
                 org.mockito.ArgumentMatchers.<RedisScript<Long>>any(),

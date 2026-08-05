@@ -331,6 +331,25 @@ class DiaryControllerTest {
     }
 
     @Test
+    void getDiaryExposesRemainingRegenerationAttempts() throws Exception {
+        Parent parent = parentRepository.save(Parent.create("Diary Remaining Attempts Parent"));
+        Child child = childRepository.save(Child.create(
+                parent,
+                "Child",
+                LocalDate.of(2020, 1, 1),
+                null,
+                null
+        ));
+        Diary diary = saveDiary(child, LocalDate.of(2026, 8, 5), "Regenerated diary body");
+        when(regenerationSourceStore.getRemainingAttempts(diary.getId())).thenReturn(1);
+
+        mockMvc.perform(get("/api/diaries/{diaryId}", diary.getId())
+                        .with(jwt().jwt(token -> token.subject(parent.getId().toString()))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.remainingRegenerationAttempts").value(1));
+    }
+
+    @Test
     void retryDiaryGenerationRejectsNonFailedDiary() throws Exception {
         Parent parent = parentRepository.save(Parent.create("Diary Retry Invalid Parent"));
         Child child = childRepository.save(Child.create(

@@ -29,18 +29,13 @@ export type ParentCallData = {
   childProfileImage: string | null;
 };
 
-type ParentCallDataInput = {
-  session: {
-    callRoomId: number;
-    childId: number;
-    roomStatus: string;
-    inviteToken: string;
-    inviteUrl: string;
-    participantRole: CallRole;
-  };
+export type ParentCallConnectionData = {
+  session: CallRoomSession;
   childName: string;
   childProfileImage: string | null;
 };
+
+type ParentCallDataInput = ParentCallConnectionData;
 
 export type CallRoomLiveKitToken = {
   callRoomId: number;
@@ -488,6 +483,7 @@ const GUEST_CALL_SESSION_VERSION = 1;
 // intentionally memory-only so LiveKit credentials never enter browser
 // history and disappear on a full page reload.
 let volatileParentCallSession: ParentCallData | null = null;
+let volatileParentCallConnection: ParentCallConnectionData | null = null;
 
 type ActiveParentCall = {
   callRoomId: number;
@@ -527,6 +523,7 @@ function readActiveParentCall(): ActiveParentCall | null {
 
 function clearParentCallSessionStorage() {
   volatileParentCallSession = null;
+  volatileParentCallConnection = null;
   try {
     sessionStorage.removeItem(PARENT_CALL_SESSION_STORAGE_KEY);
   } catch {
@@ -570,6 +567,19 @@ export async function createCallRoom(childId: number) {
   });
 
   return parseCallRoomSession(data);
+}
+
+export async function reconnectCallRoom(childId: number) {
+  return parseCallRoomSession(
+    await requestData(
+      "/api/call-rooms/reconnect",
+      {
+        method: "POST",
+        body: JSON.stringify({ childId }),
+      },
+      { requiresAuth: true },
+    ),
+  );
 }
 
 const parentLiveKitTokenRequests = new Map<
@@ -1054,6 +1064,11 @@ export function saveParentCallSession(value: ParentCallDataInput) {
     childName: value.childName,
     childProfileImage: value.childProfileImage,
   };
+  volatileParentCallConnection = {
+    session: { ...value.session },
+    childName: value.childName,
+    childProfileImage: value.childProfileImage,
+  };
   volatileParentCallSession = snapshot;
   try {
     sessionStorage.setItem(
@@ -1085,6 +1100,10 @@ export function saveParentCallSession(value: ParentCallDataInput) {
     // Do not block a successfully created call when persistent storage is
     // unavailable. The session-scoped call data remains usable.
   }
+}
+
+export function readFreshParentCallConnection() {
+  return volatileParentCallConnection;
 }
 
 function parseParentCallSessionSnapshot(value: unknown): ParentCallSessionSnapshot {
@@ -1161,6 +1180,7 @@ export function discardParentCallSession(callRoomId?: number) {
   // Keep ACTIVE_PARENT_CALL_STORAGE_KEY so replaceActiveCallRoom() can still
   // end the abandoned backend room before creating the next one.
   volatileParentCallSession = null;
+  volatileParentCallConnection = null;
   try {
     sessionStorage.removeItem(PARENT_CALL_SESSION_STORAGE_KEY);
   } catch {
