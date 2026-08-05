@@ -1,3 +1,4 @@
+import { createPortal } from "react-dom";
 import { Button } from "./Button";
 
 type ConfirmModalProps = {
@@ -23,7 +24,7 @@ export function ConfirmModal({
 
   const singleAction = cancelLabel === null;
 
-  return (
+  const modal = (
     <div className="modal-backdrop" role="presentation" onMouseDown={onCancel}>
       <section
         className={`modal confirm-modal${singleAction ? " is-single-action" : ""}`}
@@ -46,4 +47,8 @@ export function ConfirmModal({
       </section>
     </div>
   );
+
+  return typeof document === "undefined"
+    ? modal
+    : createPortal(modal, document.body);
 }
