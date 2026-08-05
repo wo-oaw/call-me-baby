@@ -1209,6 +1209,10 @@ export function StickerLayer({
     initialOffsetY: number;
     width: number;
     height: number;
+    minOffsetX: number;
+    maxOffsetX: number;
+    minOffsetY: number;
+    maxOffsetY: number;
   } | null>(null);
   const resizeRef = useRef<{
     id: string;
@@ -1625,6 +1629,13 @@ export function StickerLayer({
     const layer = event.currentTarget.parentElement?.getBoundingClientRect();
     if (!layer) return;
     event.currentTarget.setPointerCapture(event.pointerId);
+    // 이동 한계는 생성 위치 기준 상대 거리(±36)가 아니라, 스티커의 절대
+    // 중심(x + offset)이 레이어 모서리를 벗어나지 않는 범위로 계산합니다.
+    const stickerRect = event.currentTarget.getBoundingClientRect();
+    const halfWidthPct =
+      (stickerRect.width / 2 / Math.max(1, layer.width)) * 100;
+    const halfHeightPct =
+      (stickerRect.height / 2 / Math.max(1, layer.height)) * 100;
     dragRef.current = {
       id: sticker.id,
       pointerId: event.pointerId,
@@ -1634,6 +1645,10 @@ export function StickerLayer({
       initialOffsetY: sticker.offsetY,
       width: layer.width,
       height: layer.height,
+      minOffsetX: Math.min(50, halfWidthPct) - sticker.x,
+      maxOffsetX: Math.max(50, 100 - halfWidthPct) - sticker.x,
+      minOffsetY: Math.min(50, halfHeightPct) - sticker.y,
+      maxOffsetY: Math.max(50, 100 - halfHeightPct) - sticker.y,
     };
     beginStickerInteraction();
     setInteractingStickerId(sticker.id);
@@ -1648,8 +1663,14 @@ export function StickerLayer({
     const deltaX = ((event.clientX - drag.startX) / drag.width) * 100;
     const deltaY = ((event.clientY - drag.startY) / drag.height) * 100;
     queueInteractionUpdate(drag.id, {
-      offsetX: Math.min(36, Math.max(-36, drag.initialOffsetX + deltaX)),
-      offsetY: Math.min(36, Math.max(-36, drag.initialOffsetY + deltaY)),
+      offsetX: Math.min(
+        drag.maxOffsetX,
+        Math.max(drag.minOffsetX, drag.initialOffsetX + deltaX),
+      ),
+      offsetY: Math.min(
+        drag.maxOffsetY,
+        Math.max(drag.minOffsetY, drag.initialOffsetY + deltaY),
+      ),
     });
   };
 
