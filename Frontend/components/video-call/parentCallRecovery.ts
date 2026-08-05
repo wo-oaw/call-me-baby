@@ -36,9 +36,11 @@ export function shouldShowParentConnectionOverlay(
   state: CallConnectionState,
 ) {
   return (
-    state !== "connecting" &&
-    state !== "connected" &&
-    state !== "reconnected"
+    state === "auth-expired" ||
+    state === "room-ended" ||
+    state === "forbidden" ||
+    state === "network-error" ||
+    state === "unrecoverable-error"
   );
 }
 

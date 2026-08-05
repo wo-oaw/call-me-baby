@@ -127,16 +127,18 @@ test("page lifecycle cleanup preserves the parent session, explicit end clears i
   assert.equal(readFreshParentCallConnection(), null);
 });
 
-test("initial connection skips the loading overlay while recovery states keep it", () => {
+test("parent preparation screen never renders a busy connection overlay", () => {
   assert.equal(shouldShowParentConnectionOverlay("connecting"), false);
   assert.equal(shouldShowParentConnectionOverlay("connected"), false);
   assert.equal(shouldShowParentConnectionOverlay("reconnected"), false);
-  assert.equal(shouldShowParentConnectionOverlay("reconnecting"), true);
+  assert.equal(shouldShowParentConnectionOverlay("reconnecting"), false);
   assert.equal(
     shouldShowParentConnectionOverlay("livekit-token-refreshing"),
-    true,
+    false,
   );
+  assert.equal(shouldShowParentConnectionOverlay("disconnected"), false);
   assert.equal(shouldShowParentConnectionOverlay("network-error"), true);
+  assert.equal(shouldShowParentConnectionOverlay("auth-expired"), true);
 });
 
 test("concurrent token recovery calls share one request and return a fresh token", async () => {
