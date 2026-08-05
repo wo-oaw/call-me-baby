@@ -367,7 +367,21 @@ export function reconcileStickerState(
 
     if (!isBackgroundStickerEffect(sticker.optionId)) return;
     const backgroundCount = backgroundCountByTarget.get(sticker.target) ?? 0;
-    if (backgroundCount >= MAX_BACKGROUND_STICKERS) return;
+    if (backgroundCount >= MAX_BACKGROUND_STICKERS) {
+      // 정원이 가득 차면 가장 최근에 추가된 배경 스티커를 새 스티커로 교체합니다(스택 방식).
+      for (let index = next.length - 1; index >= 0; index -= 1) {
+        const candidate = next[index];
+        if (
+          candidate.target === sticker.target &&
+          isBackgroundStickerEffect(candidate.optionId)
+        ) {
+          next.splice(index, 1);
+          break;
+        }
+      }
+      next.push(sticker);
+      return;
+    }
     backgroundCountByTarget.set(sticker.target, backgroundCount + 1);
     next.push(sticker);
   });
@@ -387,13 +401,8 @@ export function mergeSynchronizedSticker(
     return { accepted: true, stickers: reconcileStickerState(updated) };
   }
 
-  if (
-    isBackgroundStickerEffect(sticker.optionId) &&
-    !canAddBackgroundStickerToTarget(current, sticker.target)
-  ) {
-    return { accepted: false, stickers: [...current] };
-  }
-
+  // 정원 초과 수신은 거부하지 않고 reconcile 단계에서 가장 최근 배경 스티커를
+  // 교체해, 보낸 쪽의 스택 방식 교체 결과와 상태가 수렴하도록 합니다.
   return {
     accepted: true,
     stickers: reconcileStickerState([...current, sticker]),
@@ -428,7 +437,6 @@ export function StickerStudio({
   const pendingOptionRef = useRef<StickerOption | null>(null);
   const stickerPlacedAtRef = useRef(new Map<string, number>());
   const [selectedSticker, setSelectedSticker] = useState<SelectedSticker>(null);
-  const [limitMessage, setLimitMessage] = useState("");
   const [hintVisible, setHintVisible] = useState(true);
   const [filterDebugEnabled, setFilterDebugEnabled] = useState(isFilterDebugEnabled);
   const [animalFaceFilterSettings, setAnimalFaceFilterSettings] = useState<AnimalFaceFilterSettingsMap>(
@@ -471,12 +479,6 @@ export function StickerStudio({
         : null;
     });
   }, [stickers]);
-
-  useEffect(() => {
-    if (!limitMessage) return;
-    const timeout = window.setTimeout(() => setLimitMessage(""), 2400);
-    return () => window.clearTimeout(timeout);
-  }, [limitMessage]);
 
   useEffect(() => {
     const timeout = window.setTimeout(() => setHintVisible(false), 3000);
@@ -524,21 +526,19 @@ export function StickerStudio({
 
     const targetCounts = countStickersByTarget(stickersRef.current)[target];
     const backgroundStickerCount = targetCounts.background;
-    if (
+    // 정원이 가득 찬 화면에서는 가장 최근에 붙인 배경 스티커를 제거하고
+    // 새 스티커로 교체합니다(스택 방식).
+    const replacedBackgroundSticker =
       option.category === "background" &&
       !canAddBackgroundStickerToTarget(stickersRef.current, target)
-    ) {
-      pendingOptionRef.current = null;
-      setPendingOption(null);
-      setSelectedSticker(null);
-      setLimitMessage("각 화면에는 배경 스티커를 최대 3개까지 붙일 수 있어요.");
-      debugStickerInteraction("backgroundStickerLimit", {
-        currentCount: backgroundStickerCount,
-        maxCount: MAX_BACKGROUND_STICKERS,
-        attemptedStickerType: option.id,
-      });
-      return;
-    }
+        ? [...stickersRef.current]
+            .reverse()
+            .find(
+              (current) =>
+                current.target === target &&
+                isBackgroundStickerEffect(current.optionId),
+            ) ?? null
+        : null;
 
     const position =
       option.anchor === "free"
@@ -590,7 +590,10 @@ export function StickerStudio({
               current.target === target && isAnimalFilter(current.optionId),
           )
         : [];
-    const replacedIds = new Set(previousAnimalFilters.map(({ id }) => id));
+    const replacedStickers = replacedBackgroundSticker
+      ? [...previousAnimalFilters, replacedBackgroundSticker]
+      : previousAnimalFilters;
+    const replacedIds = new Set(replacedStickers.map(({ id }) => id));
     const next = [
       ...stickersRef.current.filter(
         (current) => !replacedIds.has(current.id),
@@ -602,7 +605,7 @@ export function StickerStudio({
     onChange(next);
     setPendingOption(null);
     setSelectedSticker(null);
-    previousAnimalFilters.forEach((current) => {
+    replacedStickers.forEach((current) => {
       pendingStickerBroadcastsRef.current.delete(current.id);
       onBroadcast({ type: "sticker-delete", stickerId: current.id });
     });
@@ -622,7 +625,10 @@ export function StickerStudio({
         stickerType: option.id,
         pointer: pointerPosition,
         previousCount: backgroundStickerCount,
-        nextCount: backgroundStickerCount + 1,
+        nextCount: replacedBackgroundSticker
+          ? backgroundStickerCount
+          : backgroundStickerCount + 1,
+        replacedStickerId: replacedBackgroundSticker?.id ?? null,
       });
     }
   };
@@ -877,13 +883,6 @@ export function StickerStudio({
           ))}
         </div>
       </div>
-      <p
-        aria-live="polite"
-        className={`call-sticker-limit-toast${limitMessage ? " is-visible" : ""}`}
-        role="status"
-      >
-        {limitMessage}
-      </p>
       <div className="call-mode-pet-overlay">{conversationPet}</div>
       {import.meta.env.DEV && (
         <AnimalFaceFilterDebugPanel

@@ -70,12 +70,39 @@ test("각 화면은 동물 1개와 배경 3개를 독립적으로 유지한다",
   assert.deepEqual(counts.child, { animal: 1, background: 3, total: 3 });
 });
 
-test("배경 제한은 다른 화면의 수량과 섞이지 않는다", () => {
+test("가득 찬 화면에 배경 스티커를 붙이면 가장 최근 스티커를 교체한다", () => {
   const reconciled = reconcileStickerState(fullCapacity);
   const parentFourth = mergeSynchronizedSticker(
     reconciled,
     sticker("parent-background-4", "background-balloons", "parent"),
   );
+
+  assert.equal(parentFourth.accepted, true);
+  assert.deepEqual(countStickersByTarget(parentFourth.stickers).parent, {
+    animal: 1,
+    background: 3,
+    total: 3,
+  });
+  assert.deepEqual(
+    parentFourth.stickers
+      .filter(
+        ({ target, optionId }) =>
+          target === "parent" && !optionId.startsWith("animal-"),
+      )
+      .map(({ id }) => id),
+    ["parent-background-1", "parent-background-2", "parent-background-4"],
+  );
+  // 다른 화면(child)의 스티커는 영향을 받지 않는다.
+  assert.deepEqual(countStickersByTarget(parentFourth.stickers).child, {
+    animal: 1,
+    background: 3,
+    total: 3,
+  });
+  assert.equal(canAddBackgroundStickerToTarget(reconciled, "parent"), false);
+});
+
+test("배경 제한은 다른 화면의 수량과 섞이지 않는다", () => {
+  const reconciled = reconcileStickerState(fullCapacity);
   const childWithTwoBackgrounds = reconciled.filter(
     ({ id }) => id !== "child-background-3",
   );
@@ -84,10 +111,12 @@ test("배경 제한은 다른 화면의 수량과 섞이지 않는다", () => {
     sticker("child-background-4", "background-balloons", "child"),
   );
 
-  assert.equal(parentFourth.accepted, false);
   assert.equal(childThird.accepted, true);
   assert.equal(countStickersByTarget(childThird.stickers).child.background, 3);
-  assert.equal(canAddBackgroundStickerToTarget(reconciled, "parent"), false);
+  assert.equal(
+    childThird.stickers.some(({ id }) => id === "child-background-2"),
+    true,
+  );
   assert.equal(
     canAddBackgroundStickerToTarget(childWithTwoBackgrounds, "child"),
     true,
