@@ -70,6 +70,18 @@ public class CallRoomRedisService {
                     + "return next",
             Long.class
     );
+    private static final DefaultRedisScript<Long> GET_DIARY_REGENERATION_REMAINING = new DefaultRedisScript<>(
+            "if redis.call('exists', KEYS[1]) == 0 then "
+                    + "return 0 "
+                    + "end "
+                    + "local maximum = tonumber(ARGV[1]) "
+                    + "local used = tonumber(redis.call('get', KEYS[2]) or '0') "
+                    + "if used == nil or used >= maximum then "
+                    + "return 0 "
+                    + "end "
+                    + "return maximum - used",
+            Long.class
+    );
     private static final DefaultRedisScript<Long> REFRESH_DIARY_REGENERATION = new DefaultRedisScript<>(
             "local refreshed = redis.call('expire', KEYS[1], ARGV[1]) "
                     + "if redis.call('exists', KEYS[2]) == 1 then "
@@ -311,6 +323,20 @@ public class CallRoomRedisService {
 
     public DiaryRegenerationClaim claimDiaryRegeneration(Integer diaryId) {
         return claimDiaryRegenerationWithAttempt(diaryId).claim();
+    }
+
+    public int getRemainingDiaryRegenerationAttempts(Integer diaryId) {
+        return withRedis(() -> {
+            Long remaining = redisTemplate.execute(
+                    GET_DIARY_REGENERATION_REMAINING,
+                    List.of(
+                            keyPolicy.diaryRegenerationSourceKey(diaryId),
+                            keyPolicy.diaryRegenerationUsedKey(diaryId)
+                    ),
+                    String.valueOf(keyPolicy.diaryRegenerationMaxAttempts())
+            );
+            return remaining == null ? 0 : remaining.intValue();
+        });
     }
 
     public DiaryRegenerationClaimResult claimDiaryRegenerationWithAttempt(Integer diaryId) {

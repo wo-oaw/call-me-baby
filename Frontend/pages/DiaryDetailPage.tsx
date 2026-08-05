@@ -116,6 +116,9 @@ export function DiaryDetailPage() {
         setIsEditingMemo(false);
         setMemoSaveError(null);
         setMemoSaveMessage(null);
+        setRemainingRegenerationAttempts(
+          result.remainingRegenerationAttempts,
+        );
         setActivePage("diary");
       })
       .catch((requestError: unknown) => {
@@ -155,10 +158,6 @@ export function DiaryDetailPage() {
   useEffect(() => {
     setStoryPageIndex(0);
   }, [diary?.body]);
-
-  useEffect(() => {
-    setRemainingRegenerationAttempts(3);
-  }, [numericDiaryId]);
 
   useEffect(() => {
     if (!diary?.callEndedAt) {
@@ -208,6 +207,9 @@ export function DiaryDetailPage() {
             if (controller.signal.aborted) return;
 
             setDiary(result);
+            setRemainingRegenerationAttempts(
+              result.remainingRegenerationAttempts,
+            );
             pollCount += 1;
             if (
               pollCount < maxPollCount &&
@@ -279,10 +281,11 @@ export function DiaryDetailPage() {
         throw new Error("이야기를 다시 만들지 못했어요. 잠시 후 다시 시도해 주세요.");
       }
 
-      setRemainingRegenerationAttempts((current) => Math.max(0, current - 1));
-
       const refreshedDiary = await getDiaryDetail(numericDiaryId);
       setDiary(refreshedDiary);
+      setRemainingRegenerationAttempts(
+        refreshedDiary.remainingRegenerationAttempts,
+      );
       setStoryDraft(
         diaryBody(refreshedDiary.body).slice(0, MAX_DIARY_BODY_LENGTH),
       );
