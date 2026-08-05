@@ -33,8 +33,6 @@ const MANUSCRIPT_COLUMNS = 14;
 const MANUSCRIPT_ROWS_PER_PAGE = 12;
 const MANUSCRIPT_PAGE_SIZE = MANUSCRIPT_COLUMNS * MANUSCRIPT_ROWS_PER_PAGE;
 const DIARY_REGENERATION_WINDOW_MS = 10 * 60 * 1000;
-const INSUFFICIENT_SPEECH_MESSAGE =
-  "이번 통화에서는 그림일기로 만들 수 있는 이야기를 찾지 못했어요. 다음 통화에서 있었던 일을 조금 더 들려주세요.";
 
 function createManuscriptPages(story: string) {
   const characters = Array.from(story.replace(/\r?\n/g, " "));
@@ -334,11 +332,7 @@ export function DiaryDetailPage() {
     if (!diary || isSavingStory) return;
 
     setActivePage("diary");
-    setStoryDraft(
-      diary.failureCode === "INSUFFICIENT_CHILD_SPEECH"
-        ? ""
-        : diaryBody(diary.body).slice(0, MAX_DIARY_BODY_LENGTH),
-    );
+    setStoryDraft(diaryBody(diary.body).slice(0, MAX_DIARY_BODY_LENGTH));
     setStorySaveError(null);
     setStorySaveMessage(null);
     setIsEditingStory(true);
@@ -347,11 +341,7 @@ export function DiaryDetailPage() {
   const cancelEditingStory = () => {
     if (!diary || isSavingStory) return;
 
-    setStoryDraft(
-      diary.failureCode === "INSUFFICIENT_CHILD_SPEECH"
-        ? ""
-        : diaryBody(diary.body).slice(0, MAX_DIARY_BODY_LENGTH),
-    );
+    setStoryDraft(diaryBody(diary.body).slice(0, MAX_DIARY_BODY_LENGTH));
     setStorySaveError(null);
     setIsEditingStory(false);
   };
@@ -534,10 +524,7 @@ export function DiaryDetailPage() {
     );
   }
 
-  const isInsufficientSpeech =
-    diary.diaryStatus === "FAILED" &&
-    diary.failureCode === "INSUFFICIENT_CHILD_SPEECH";
-  const story = isInsufficientSpeech ? "" : diaryBody(diary.body);
+  const story = diaryBody(diary.body);
   const savedMemo = diary.memoContent ?? "";
   const isMemoOverLimit = memoDraft.length > MAX_MEMO_LENGTH;
   const canRegenerateStory =
@@ -545,9 +532,7 @@ export function DiaryDetailPage() {
     remainingRegenerationAttempts > 0 &&
     !isRegenerationExpired;
   const canEditStory =
-    diary.diaryStatus === "COMPLETED" ||
-    diary.diaryStatus === "CONFIRMED" ||
-    isInsufficientSpeech;
+    diary.diaryStatus === "COMPLETED" || diary.diaryStatus === "CONFIRMED";
   const isStoryDirty = storyDraft.trim() !== story;
   const manuscriptPages = createManuscriptPages(story);
   const manuscriptCells = manuscriptPages[storyPageIndex] ?? manuscriptPages[0];
@@ -580,27 +565,25 @@ export function DiaryDetailPage() {
         </div>
         <div className="diary-detail-actions">
           <div className="diary-detail-action-buttons">
-            {!isInsufficientSpeech && (
-              <button
-                type="button"
-                className="diary-detail-regenerate"
-                disabled={
-                  !canRegenerateStory ||
-                  isEditingStory ||
-                  isSavingStory ||
-                  isRegenerating ||
-                  isDeleting ||
-                  isDownloading
-                }
-                onClick={() => {
-                  setRegenerateError(null);
-                  setStorySaveMessage(null);
-                  setIsRegenerateConfirmOpen(true);
-                }}
-              >
-                {isRegenerating ? "이야기 만드는 중..." : "이야기 다시 만들기"}
-              </button>
-            )}
+            <button
+              type="button"
+              className="diary-detail-regenerate"
+              disabled={
+                !canRegenerateStory ||
+                isEditingStory ||
+                isSavingStory ||
+                isRegenerating ||
+                isDeleting ||
+                isDownloading
+              }
+              onClick={() => {
+                setRegenerateError(null);
+                setStorySaveMessage(null);
+                setIsRegenerateConfirmOpen(true);
+              }}
+            >
+              {isRegenerating ? "이야기 만드는 중..." : "이야기 다시 만들기"}
+            </button>
             <button
               type="button"
               className="diary-detail-edit"
@@ -632,11 +615,9 @@ export function DiaryDetailPage() {
               삭제하기
             </button>
           </div>
-          {!isInsufficientSpeech && (
-            <p className="diary-detail-regenerate-hint" aria-live="polite">
-              {regenerationHint}
-            </p>
-          )}
+          <p className="diary-detail-regenerate-hint" aria-live="polite">
+            {regenerationHint}
+          </p>
           {(deleteError || regenerateError || storySaveMessage) && (
             <p
               className={`diary-detail-action-feedback ${
@@ -872,10 +853,6 @@ export function DiaryDetailPage() {
                       </p>
                     )}
                   </form>
-                ) : isInsufficientSpeech ? (
-                  <div className="diary-story-failure" role="status">
-                    <p>{INSUFFICIENT_SPEECH_MESSAGE}</p>
-                  </div>
                 ) : (
                   <div className="diary-story-paper">
                     <p className="diary-story-accessible">{story}</p>

@@ -37,15 +37,10 @@ EVENT_EXTRACTION_JSON_SCHEMA = {
         "additionalProperties": False,
         "required": ["selectedEventId", "events"],
         "properties": {
-            "selectedEventId": {
-                "anyOf": [
-                    {"type": "string", "minLength": 1, "maxLength": 64},
-                    {"type": "null"},
-                ],
-            },
+            "selectedEventId": {"type": "string", "minLength": 1, "maxLength": 64},
             "events": {
                 "type": "array",
-                "minItems": 0,
+                "minItems": 1,
                 "maxItems": 5,
                 "items": {
                     "type": "object",
