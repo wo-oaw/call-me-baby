@@ -29,8 +29,16 @@ test("connection progress states keep the existing call screen unobstructed", ()
 });
 
 test("the shared overlay only renders actionable connection failures", () => {
+  const connectingMarkup = renderToStaticMarkup(
+    createElement(CallConnectionOverlay, { state: "connecting" }),
+  );
   const reconnectingMarkup = renderToStaticMarkup(
     createElement(CallConnectionOverlay, { state: "reconnecting" }),
+  );
+  const refreshingMarkup = renderToStaticMarkup(
+    createElement(CallConnectionOverlay, {
+      state: "livekit-token-refreshing",
+    }),
   );
   const networkMarkup = renderToStaticMarkup(
     createElement(CallConnectionOverlay, {
@@ -43,7 +51,9 @@ test("the shared overlay only renders actionable connection failures", () => {
     createElement(CallConnectionOverlay, { state: "connected" }),
   );
 
+  assert.equal(connectingMarkup, "");
   assert.equal(reconnectingMarkup, "");
+  assert.equal(refreshingMarkup, "");
   assert.match(networkMarkup, /인터넷 연결이 원활하지 않아요/);
   assert.match(networkMarkup, />다시 연결<\/button>/);
   assert.match(networkMarkup, />홈으로 이동<\/button>/);

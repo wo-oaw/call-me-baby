@@ -214,6 +214,7 @@ class CallRoomServiceTest {
         assertThat(response.elapsedSeconds()).isZero();
         assertThat(response.serverNow()).isEqualTo(NOW);
         verify(callRoomRepository, org.mockito.Mockito.never()).saveAndFlush(any());
+        verify(redisService).cancelReconnectionTermination(15);
         verify(redisService).saveInviteTokenForCallRoom(eq(15), eq(response.inviteToken()));
     }
 

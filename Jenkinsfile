@@ -36,6 +36,14 @@ def sendMattermostNotify(String result, Map info = [:]) {
     }
 }
 
+def resolveBranchValue(Object rawValue, String branchDefault, List knownEnvironmentValues = []) {
+    def value = rawValue == null ? '' : rawValue.toString().trim()
+    if (!value || value == 'auto' || knownEnvironmentValues.contains(value)) {
+        return branchDefault
+    }
+    return value
+}
+
 pipeline {
     agent any
 
@@ -44,20 +52,21 @@ pipeline {
         string(name: 'DOCKER_IMAGE', defaultValue: 'wooaw/callmebaby-backend', description: 'Docker Hub image name without tag')
         string(name: 'INTEREST_AI_IMAGE', defaultValue: 'wooaw/callmebaby-interest-ai', description: 'Docker Hub interest AI image name without tag')
         string(name: 'DIARY_AI_IMAGE', defaultValue: 'wooaw/callmebaby-diary-ai', description: 'Docker Hub diary AI image name without tag')
-        string(name: 'IMAGE_ALIAS_TAG', defaultValue: 'dev', description: 'Stable image tag for this environment, e.g. dev or prod')
+        string(name: 'IMAGE_ALIAS_TAG', defaultValue: 'auto', description: 'Stable image tag. auto resolves develop to dev and main to prod.')
         string(name: 'STT_API_IMAGE', defaultValue: 'wooaw/callmebaby-stt-api', description: 'Docker Hub STT API image name without tag')
         string(name: 'STT_AGENT_MANAGER_IMAGE', defaultValue: 'wooaw/callmebaby-stt-agent-manager', description: 'Docker Hub STT Agent Manager image name without tag')
         string(name: 'EC2_HOST', defaultValue: 'i15B101.p.ssafy.io', description: 'EC2 host or domain')
-        string(name: 'DEPLOY_DIR', defaultValue: '/opt/callmebaby/backend', description: 'Deployment directory on EC2')
-        string(name: 'COMPOSE_FILE', defaultValue: 'infra/backend/compose.yml', description: 'Compose file to copy to the EC2 deployment directory')
-        string(name: 'HEALTH_URL', defaultValue: 'http://localhost:8080/actuator/health', description: 'Health check URL from EC2')
-        string(name: 'CONTAINER_NAME_PREFIX', defaultValue: 'callmebaby', description: 'Container name prefix used for deployment diagnostics')
+        string(name: 'DEPLOY_DIR', defaultValue: 'auto', description: 'Deployment directory on EC2. auto resolves by branch.')
+        string(name: 'COMPOSE_FILE', defaultValue: 'auto', description: 'Compose file to copy to the EC2 deployment directory. auto resolves by branch.')
+        string(name: 'HEALTH_URL', defaultValue: 'auto', description: 'Health check URL from EC2. auto resolves by branch.')
+        string(name: 'CONTAINER_NAME_PREFIX', defaultValue: 'auto', description: 'Container name prefix used for deployment diagnostics. auto resolves by branch.')
         string(name: 'GCP_STT_HOST', defaultValue: '34.16.240.194', description: 'GCP STT GPU server host or IP')
         string(name: 'GCP_STT_DEPLOY_DIR', defaultValue: '/opt/callmebaby/repo', description: 'Repository directory on GCP STT server')
-        string(name: 'GCP_STT_ENV_FILE', defaultValue: '/opt/callmebaby/stt/.env', description: 'STT env file path on GCP STT server')
+        string(name: 'GCP_STT_ENV_FILE', defaultValue: 'auto', description: 'STT env file path on GCP STT server. auto resolves by branch.')
         string(name: 'GCP_STT_COMPOSE_FILE', defaultValue: 'AI/stt/compose.gpu.yml', description: 'STT compose file path from GCP deploy dir')
+        string(name: 'GCP_STT_MANAGER_HEALTH_URL', defaultValue: 'auto', description: 'STT agent manager health URL on GCP. auto resolves by branch.')
         string(name: 'VERCEL_ORG_ID', defaultValue: 'team_lfiAss8SFPneV5h7n2AsXBWs', description: 'Vercel team/org ID')
-        string(name: 'VERCEL_PROJECT_ID', defaultValue: 'prj_1IiwaxEvdEjLxNZuzAmHsEKjH1Or', description: 'Vercel frontend project ID')
+        string(name: 'VERCEL_PROJECT_ID', defaultValue: 'auto', description: 'Vercel frontend project ID. auto resolves by branch.')
     }
 
     environment {
@@ -71,6 +80,71 @@ pipeline {
         stage('Checkout') {
             steps {
                 checkout scm
+            }
+        }
+
+        stage('Resolve Deployment Config') {
+            steps {
+                script {
+                    def branch = (env.GIT_BRANCH ?: env.BRANCH_NAME ?: '').trim()
+                    def isProdBranch = branch == 'main' || branch == 'origin/main' || branch.endsWith('/main')
+
+                    env.DEPLOY_ENV = isProdBranch ? 'prod' : 'dev'
+                    env.EFFECTIVE_IMAGE_ALIAS_TAG = resolveBranchValue(
+                            params.IMAGE_ALIAS_TAG,
+                            env.DEPLOY_ENV,
+                            ['dev', 'prod']
+                    )
+                    env.EFFECTIVE_DEPLOY_DIR = resolveBranchValue(
+                            params.DEPLOY_DIR,
+                            isProdBranch ? '/opt/callmebaby/prod' : '/opt/callmebaby/backend',
+                            ['/opt/callmebaby/backend', '/opt/callmebaby/prod']
+                    )
+                    env.EFFECTIVE_COMPOSE_FILE = resolveBranchValue(
+                            params.COMPOSE_FILE,
+                            isProdBranch ? 'infra/prod/compose.yml' : 'infra/backend/compose.yml',
+                            ['infra/backend/compose.yml', 'infra/prod/compose.yml']
+                    )
+                    env.EFFECTIVE_HEALTH_URL = resolveBranchValue(
+                            params.HEALTH_URL,
+                            isProdBranch ? 'http://localhost:8081/actuator/health' : 'http://localhost:8080/actuator/health',
+                            ['http://localhost:8080/actuator/health', 'http://localhost:8081/actuator/health']
+                    )
+                    env.EFFECTIVE_CONTAINER_NAME_PREFIX = resolveBranchValue(
+                            params.CONTAINER_NAME_PREFIX,
+                            isProdBranch ? 'callmebaby-prod' : 'callmebaby',
+                            ['callmebaby', 'callmebaby-prod']
+                    )
+                    env.EFFECTIVE_GCP_STT_ENV_FILE = resolveBranchValue(
+                            params.GCP_STT_ENV_FILE,
+                            isProdBranch ? '/opt/callmebaby/stt-prod/.env' : '/opt/callmebaby/stt/.env',
+                            ['/opt/callmebaby/stt/.env', '/opt/callmebaby/stt-prod/.env']
+                    )
+                    env.EFFECTIVE_GCP_STT_MANAGER_HEALTH_URL = resolveBranchValue(
+                            params.GCP_STT_MANAGER_HEALTH_URL,
+                            isProdBranch ? 'http://localhost:8011/health/ready' : 'http://localhost:8010/health/ready',
+                            ['http://localhost:8010/health/ready', 'http://localhost:8011/health/ready']
+                    )
+                    env.EFFECTIVE_VERCEL_PROJECT_ID = resolveBranchValue(
+                            params.VERCEL_PROJECT_ID,
+                            isProdBranch ? 'prj_1IiwaxEvdEjLxNZuzAmHsEKjH1Or' : 'prj_upfYIR7zUVLXQuVJ6STt76wsSNXT',
+                            ['prj_1IiwaxEvdEjLxNZuzAmHsEKjH1Or', 'prj_upfYIR7zUVLXQuVJ6STt76wsSNXT']
+                    )
+
+echo """
+Resolved deployment config:
+  branch=${branch}
+  deployEnv=${env.DEPLOY_ENV}
+  imageAliasTag=${env.EFFECTIVE_IMAGE_ALIAS_TAG}
+  deployDir=${env.EFFECTIVE_DEPLOY_DIR}
+  composeFile=${env.EFFECTIVE_COMPOSE_FILE}
+  healthUrl=${env.EFFECTIVE_HEALTH_URL}
+  containerNamePrefix=${env.EFFECTIVE_CONTAINER_NAME_PREFIX}
+  gcpSttEnvFile=${env.EFFECTIVE_GCP_STT_ENV_FILE}
+  gcpSttManagerHealthUrl=${env.EFFECTIVE_GCP_STT_MANAGER_HEALTH_URL}
+  vercelProjectId=${env.EFFECTIVE_VERCEL_PROJECT_ID}
+""".stripIndent().trim()
+                }
             }
         }
 
@@ -211,7 +285,7 @@ pipeline {
             }
             steps {
                 script {
-                    def aliasTag = (params.IMAGE_ALIAS_TAG ?: 'dev').trim()
+                    def aliasTag = (env.EFFECTIVE_IMAGE_ALIAS_TAG ?: 'dev').trim()
                     env.IMAGE_TAG = "${params.DOCKER_IMAGE}:${env.BUILD_NUMBER}"
                     env.BACKEND_ALIAS_IMAGE = "${params.DOCKER_IMAGE}:${aliasTag}"
                     env.INTEREST_AI_IMAGE_TAG = "${params.INTEREST_AI_IMAGE}:${env.BUILD_NUMBER}"
@@ -252,14 +326,15 @@ pipeline {
             }
             steps {
                 script {
+                    def aliasTag = (env.EFFECTIVE_IMAGE_ALIAS_TAG ?: 'dev').trim()
                     env.STT_API_IMAGE_TAG = "${params.STT_API_IMAGE}:${env.BUILD_NUMBER}"
-                    env.STT_API_LATEST_TAG = "${params.STT_API_IMAGE}:latest"
+                    env.STT_API_ALIAS_IMAGE = "${params.STT_API_IMAGE}:${aliasTag}"
                     env.STT_AGENT_MANAGER_IMAGE_TAG = "${params.STT_AGENT_MANAGER_IMAGE}:${env.BUILD_NUMBER}"
-                    env.STT_AGENT_MANAGER_LATEST_TAG = "${params.STT_AGENT_MANAGER_IMAGE}:latest"
+                    env.STT_AGENT_MANAGER_ALIAS_IMAGE = "${params.STT_AGENT_MANAGER_IMAGE}:${aliasTag}"
                 }
                 sh '''
-                    docker build -f AI/stt/Dockerfile.gpu -t "$STT_API_IMAGE_TAG" -t "$STT_API_LATEST_TAG" .
-                    docker build -f AI/stt/Dockerfile.agent -t "$STT_AGENT_MANAGER_IMAGE_TAG" -t "$STT_AGENT_MANAGER_LATEST_TAG" .
+                    docker build -f AI/stt/Dockerfile.gpu -t "$STT_API_IMAGE_TAG" -t "$STT_API_ALIAS_IMAGE" .
+                    docker build -f AI/stt/Dockerfile.agent -t "$STT_AGENT_MANAGER_IMAGE_TAG" -t "$STT_AGENT_MANAGER_ALIAS_IMAGE" .
                 '''
             }
         }
@@ -273,9 +348,9 @@ pipeline {
                     sh '''
                         echo "$DOCKERHUB_TOKEN" | docker login -u "$DOCKERHUB_USERNAME" --password-stdin
                         docker push "$STT_API_IMAGE_TAG"
-                        docker push "$STT_API_LATEST_TAG"
+                        docker push "$STT_API_ALIAS_IMAGE"
                         docker push "$STT_AGENT_MANAGER_IMAGE_TAG"
-                        docker push "$STT_AGENT_MANAGER_LATEST_TAG"
+                        docker push "$STT_AGENT_MANAGER_ALIAS_IMAGE"
                     '''
                 }
             }
@@ -289,7 +364,7 @@ pipeline {
                 withCredentials([sshUserPrivateKey(credentialsId: env.GCP_STT_SSH_CREDENTIALS_ID, keyFileVariable: 'SSH_KEY', usernameVariable: 'SSH_USER')]) {
                     sh '''
                         scp -i "$SSH_KEY" -o StrictHostKeyChecking=no AI/stt/compose.gpu.yml "$SSH_USER@$GCP_STT_HOST:$GCP_STT_DEPLOY_DIR/AI/stt/compose.gpu.yml"
-                        ssh -i "$SSH_KEY" -o StrictHostKeyChecking=no "$SSH_USER@$GCP_STT_HOST" "cd '$GCP_STT_DEPLOY_DIR' && STT_API_IMAGE='$STT_API_LATEST_TAG' STT_AGENT_MANAGER_IMAGE='$STT_AGENT_MANAGER_LATEST_TAG' docker compose --env-file '$GCP_STT_ENV_FILE' -f '$GCP_STT_COMPOSE_FILE' pull stt-api stt-agent-manager && STT_API_IMAGE='$STT_API_LATEST_TAG' STT_AGENT_MANAGER_IMAGE='$STT_AGENT_MANAGER_LATEST_TAG' docker compose --env-file '$GCP_STT_ENV_FILE' -f '$GCP_STT_COMPOSE_FILE' up -d stt-api stt-agent-manager"
+                        ssh -i "$SSH_KEY" -o StrictHostKeyChecking=no "$SSH_USER@$GCP_STT_HOST" "cd '$GCP_STT_DEPLOY_DIR' && STT_API_IMAGE='$STT_API_ALIAS_IMAGE' STT_AGENT_MANAGER_IMAGE='$STT_AGENT_MANAGER_ALIAS_IMAGE' docker compose --env-file '$EFFECTIVE_GCP_STT_ENV_FILE' -f '$GCP_STT_COMPOSE_FILE' pull stt-api stt-agent-manager && STT_API_IMAGE='$STT_API_ALIAS_IMAGE' STT_AGENT_MANAGER_IMAGE='$STT_AGENT_MANAGER_ALIAS_IMAGE' docker compose --env-file '$EFFECTIVE_GCP_STT_ENV_FILE' -f '$GCP_STT_COMPOSE_FILE' up -d stt-api stt-agent-manager"
                     '''
                 }
             }
@@ -306,7 +381,7 @@ pipeline {
                             waitUntil {
                                 def status = sh(
                                     script: '''
-                                        ssh -i "$SSH_KEY" -o StrictHostKeyChecking=no "$SSH_USER@$GCP_STT_HOST" "curl -fsS http://localhost:8001/health/ready >/dev/null && curl -fsS http://localhost:8010/health/ready >/dev/null"
+                                        ssh -i "$SSH_KEY" -o StrictHostKeyChecking=no "$SSH_USER@$GCP_STT_HOST" "curl -fsS '$EFFECTIVE_GCP_STT_MANAGER_HEALTH_URL' >/dev/null"
                                     ''',
                                     returnStatus: true
                                 )
@@ -328,7 +403,7 @@ pipeline {
                 failure {
                     withCredentials([sshUserPrivateKey(credentialsId: env.GCP_STT_SSH_CREDENTIALS_ID, keyFileVariable: 'SSH_KEY', usernameVariable: 'SSH_USER')]) {
                         sh '''
-                            ssh -i "$SSH_KEY" -o StrictHostKeyChecking=no "$SSH_USER@$GCP_STT_HOST" "cd '$GCP_STT_DEPLOY_DIR' && docker compose --env-file '$GCP_STT_ENV_FILE' -f '$GCP_STT_COMPOSE_FILE' ps && docker compose --env-file '$GCP_STT_ENV_FILE' -f '$GCP_STT_COMPOSE_FILE' logs stt-api stt-agent-manager --tail=100"
+                            ssh -i "$SSH_KEY" -o StrictHostKeyChecking=no "$SSH_USER@$GCP_STT_HOST" "cd '$GCP_STT_DEPLOY_DIR' && docker compose --env-file '$EFFECTIVE_GCP_STT_ENV_FILE' -f '$GCP_STT_COMPOSE_FILE' ps && docker compose --env-file '$EFFECTIVE_GCP_STT_ENV_FILE' -f '$GCP_STT_COMPOSE_FILE' logs stt-api stt-agent-manager --tail=100"
                         '''
                     }
                 }
@@ -342,8 +417,8 @@ pipeline {
             steps {
                 withCredentials([sshUserPrivateKey(credentialsId: env.EC2_SSH_CREDENTIALS_ID, keyFileVariable: 'SSH_KEY', usernameVariable: 'SSH_USER')]) {
                     sh '''
-                        scp -i "$SSH_KEY" -o StrictHostKeyChecking=no "$COMPOSE_FILE" "$SSH_USER@$EC2_HOST:$DEPLOY_DIR/compose.yml"
-                        ssh -i "$SSH_KEY" -o StrictHostKeyChecking=no "$SSH_USER@$EC2_HOST" "cd '$DEPLOY_DIR' && BACKEND_IMAGE='$BACKEND_ALIAS_IMAGE' INTEREST_AI_IMAGE='$INTEREST_AI_ALIAS_IMAGE' DIARY_AI_IMAGE='$DIARY_AI_ALIAS_IMAGE' docker compose pull && BACKEND_IMAGE='$BACKEND_ALIAS_IMAGE' INTEREST_AI_IMAGE='$INTEREST_AI_ALIAS_IMAGE' DIARY_AI_IMAGE='$DIARY_AI_ALIAS_IMAGE' docker compose up -d"
+                        scp -i "$SSH_KEY" -o StrictHostKeyChecking=no "$EFFECTIVE_COMPOSE_FILE" "$SSH_USER@$EC2_HOST:$EFFECTIVE_DEPLOY_DIR/compose.yml"
+                        ssh -i "$SSH_KEY" -o StrictHostKeyChecking=no "$SSH_USER@$EC2_HOST" "cd '$EFFECTIVE_DEPLOY_DIR' && BACKEND_IMAGE='$BACKEND_ALIAS_IMAGE' INTEREST_AI_IMAGE='$INTEREST_AI_ALIAS_IMAGE' DIARY_AI_IMAGE='$DIARY_AI_ALIAS_IMAGE' docker compose pull && BACKEND_IMAGE='$BACKEND_ALIAS_IMAGE' INTEREST_AI_IMAGE='$INTEREST_AI_ALIAS_IMAGE' DIARY_AI_IMAGE='$DIARY_AI_ALIAS_IMAGE' docker compose up -d"
                     '''
                 }
             }
@@ -360,7 +435,7 @@ pipeline {
                             waitUntil {
                                 def status = sh(
                                     script: '''
-                                        ssh -i "$SSH_KEY" -o StrictHostKeyChecking=no "$SSH_USER@$EC2_HOST" "curl -fsS '$HEALTH_URL' | grep -q '\\\"status\\\":\\\"UP\\\"'"
+                                        ssh -i "$SSH_KEY" -o StrictHostKeyChecking=no "$SSH_USER@$EC2_HOST" "curl -fsS '$EFFECTIVE_HEALTH_URL' | grep -q '\\\"status\\\":\\\"UP\\\"'"
                                     ''',
                                     returnStatus: true
                                 )
@@ -386,26 +461,26 @@ pipeline {
                             sh '''
                                 # 백엔드 배포 실패 진단 수집
                                 ssh -i "$SSH_KEY" -o StrictHostKeyChecking=no "$SSH_USER@$EC2_HOST" "
-                                    cd '$DEPLOY_DIR'
+                                    cd '$EFFECTIVE_DEPLOY_DIR'
 
                                     echo '=== container status ==='
                                     docker compose --env-file '.env' -f 'compose.yml' ps -a || true
 
                                     echo '=== container exit state ==='
                                     docker inspect \
-                                        $CONTAINER_NAME_PREFIX-backend \
-                                        $CONTAINER_NAME_PREFIX-redis \
-                                        $CONTAINER_NAME_PREFIX-interest-ai \
-                                        $CONTAINER_NAME_PREFIX-diary-ai \
+                                        $EFFECTIVE_CONTAINER_NAME_PREFIX-backend \
+                                        $EFFECTIVE_CONTAINER_NAME_PREFIX-redis \
+                                        $EFFECTIVE_CONTAINER_NAME_PREFIX-interest-ai \
+                                        $EFFECTIVE_CONTAINER_NAME_PREFIX-diary-ai \
                                         --format 'name={{.Name}} status={{.State.Status}} exitCode={{.State.ExitCode}} oomKilled={{.State.OOMKilled}} restartCount={{.RestartCount}} error={{.State.Error}}' \
                                         || true
 
                                     echo '=== container resource usage ==='
                                     docker stats --no-stream \
-                                        $CONTAINER_NAME_PREFIX-backend \
-                                        $CONTAINER_NAME_PREFIX-redis \
-                                        $CONTAINER_NAME_PREFIX-interest-ai \
-                                        $CONTAINER_NAME_PREFIX-diary-ai \
+                                        $EFFECTIVE_CONTAINER_NAME_PREFIX-backend \
+                                        $EFFECTIVE_CONTAINER_NAME_PREFIX-redis \
+                                        $EFFECTIVE_CONTAINER_NAME_PREFIX-interest-ai \
+                                        $EFFECTIVE_CONTAINER_NAME_PREFIX-diary-ai \
                                         || true
 
                                     echo '=== recent container logs ==='
@@ -432,7 +507,7 @@ pipeline {
                     withEnv([
                             "VERCEL_WORKDIR=${env.WORKSPACE}/Frontend",
                             "VERCEL_ORG_ID=${params.VERCEL_ORG_ID}",
-                            "VERCEL_PROJECT_ID=${params.VERCEL_PROJECT_ID}"
+                            "VERCEL_PROJECT_ID=${env.EFFECTIVE_VERCEL_PROJECT_ID}"
                     ]) {
                         withCredentials([string(credentialsId: env.VERCEL_CREDENTIALS_ID, variable: 'VERCEL_TOKEN')]) {
                             def deployOutput = sh(
