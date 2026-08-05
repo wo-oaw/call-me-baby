@@ -1,7 +1,7 @@
 services:
-  livekit:
+  livekit-dev:
     image: livekit/livekit-server:v1.13.4
-    container_name: callmebaby-livekit
+    container_name: callmebaby-livekit-dev
     restart: unless-stopped
     command:
       - --config
@@ -9,13 +9,33 @@ services:
       - --bind
       - 0.0.0.0
       - --node-ip
-      - ${LIVEKIT_NODE_IP:?LIVEKIT_NODE_IP is required}
+      - ${LIVEKIT_DEV_NODE_IP:?LIVEKIT_DEV_NODE_IP is required}
     ports:
-      - "7880:7880"
-      - "7881:7881"
-      - "7882:7882/udp"
+      - "${LIVEKIT_DEV_HTTP_PORT:-7880}:7880"
+      - "${LIVEKIT_DEV_TCP_PORT:-7881}:7881"
+      - "${LIVEKIT_DEV_UDP_PORT:-7882}:7882/udp"
     volumes:
-      - ../livekit/livekit.yaml:/etc/livekit.yaml:ro
+      - ${LIVEKIT_DEV_CONFIG_PATH:-../livekit/livekit-dev.yaml}:/etc/livekit.yaml:ro
+    networks:
+      - callmebaby-dev
+
+  livekit-prod:
+    image: livekit/livekit-server:v1.13.4
+    container_name: callmebaby-livekit-prod
+    restart: unless-stopped
+    command:
+      - --config
+      - /etc/livekit.yaml
+      - --bind
+      - 0.0.0.0
+      - --node-ip
+      - ${LIVEKIT_PROD_NODE_IP:?LIVEKIT_PROD_NODE_IP is required}
+    ports:
+      - "${LIVEKIT_PROD_HTTP_PORT:-7890}:7890"
+      - "${LIVEKIT_PROD_TCP_PORT:-7891}:7891"
+      - "${LIVEKIT_PROD_UDP_PORT:-7892}:7892/udp"
+    volumes:
+      - ${LIVEKIT_PROD_CONFIG_PATH:-../livekit/livekit-prod.yaml}:/etc/livekit.yaml:ro
     networks:
       - callmebaby-dev
 
@@ -42,8 +62,14 @@ services:
     restart: unless-stopped
     environment:
       DEV_HOST: ${DEV_HOST:?DEV_HOST is required}
+      PROD_API_HOST: ${PROD_API_HOST:?PROD_API_HOST is required}
+      JENKINS_HOST: ${JENKINS_HOST:-jenkins.callmebaby.kro.kr}
+      DEV_BACKEND_PORT: ${DEV_BACKEND_PORT:-8080}
+      PROD_BACKEND_PORT: ${PROD_BACKEND_PORT:-8081}
+      JENKINS_PORT: ${JENKINS_PORT:-9090}
     ports:
-      - "8443:8443"
+      - "${CADDY_HTTP_PORT:-80}:80"
+      - "${CADDY_HTTPS_PORT:-443}:443"
     extra_hosts:
       - "host.docker.internal:host-gateway"
     volumes:
@@ -51,7 +77,8 @@ services:
       - caddy-data:/data
       - caddy-config:/config
     depends_on:
-      - livekit
+      - livekit-dev
+      - livekit-prod
     networks:
       - callmebaby-dev
 
