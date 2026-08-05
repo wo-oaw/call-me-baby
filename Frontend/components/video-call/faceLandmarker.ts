@@ -82,12 +82,37 @@ const FACE_INFERENCE_INPUT_MODE = "downscaled" as FaceInferenceInputMode;
 const FACE_INFERENCE_MAX_WIDTH = 480;
 const FACE_INFERENCE_MAX_HEIGHT = 270;
 
-let faceLandmarkerPromise: Promise<FaceLandmarker> | null = null;
-let lastDetectionTimestamp = 0;
-let faceLandmarkerConsumers = 0;
+// MediaPipe FaceLandmarker는 VIDEO 모드에서 단일 영상의 시간축 추적을 전제하므로,
+// 로컬/원격처럼 서로 다른 영상을 하나의 인스턴스로 번갈아 추론하면 추적이 손상됩니다.
+// 영상 소스(poolKey)별로 인스턴스를 분리해 유지합니다.
+type FaceLandmarkerPoolEntry = {
+  consumers: number;
+  lastDetectionTimestamp: number;
+  promise: Promise<FaceLandmarker> | null;
+};
+
+export const DEFAULT_FACE_LANDMARKER_POOL_KEY = "default";
+const faceLandmarkerPool = new Map<string, FaceLandmarkerPoolEntry>();
 let faceInferenceCanvas: HTMLCanvasElement | null = null;
 let faceInferenceContext: CanvasRenderingContext2D | null = null;
 let faceInferenceDownscaleDisabled = false;
+
+function getFaceLandmarkerPoolEntry(poolKey: string) {
+  const existing = faceLandmarkerPool.get(poolKey);
+  if (existing) return existing;
+
+  const created: FaceLandmarkerPoolEntry = {
+    consumers: 0,
+    lastDetectionTimestamp: 0,
+    promise: null,
+  };
+  faceLandmarkerPool.set(poolKey, created);
+  return created;
+}
+
+function hasActiveFaceLandmarker() {
+  return [...faceLandmarkerPool.values()].some((entry) => entry.promise !== null);
+}
 
 export type FaceLandmarkerDelegate = "GPU" | "CPU" | "unknown";
 let faceLandmarkerDelegate: FaceLandmarkerDelegate = "unknown";
@@ -143,31 +168,38 @@ export function getFaceLandmarkerDelegate() {
   return faceLandmarkerDelegate;
 }
 
-export function getFaceLandmarker() {
-  if (!faceLandmarkerPromise) {
-    faceLandmarkerPromise = createFaceLandmarker().catch((error) => {
-      faceLandmarkerPromise = null;
-      faceLandmarkerDelegate = "unknown";
+export function getFaceLandmarker(
+  poolKey = DEFAULT_FACE_LANDMARKER_POOL_KEY,
+) {
+  const entry = getFaceLandmarkerPoolEntry(poolKey);
+  if (!entry.promise) {
+    entry.promise = createFaceLandmarker().catch((error) => {
+      entry.promise = null;
+      if (!hasActiveFaceLandmarker()) faceLandmarkerDelegate = "unknown";
       throw error;
     });
   }
-  return faceLandmarkerPromise;
+  return entry.promise;
 }
 
-export function retainFaceLandmarker() {
-  faceLandmarkerConsumers += 1;
+export function retainFaceLandmarker(
+  poolKey = DEFAULT_FACE_LANDMARKER_POOL_KEY,
+) {
+  const entry = getFaceLandmarkerPoolEntry(poolKey);
+  entry.consumers += 1;
   let released = false;
   return () => {
     if (released) return;
     released = true;
-    faceLandmarkerConsumers = Math.max(0, faceLandmarkerConsumers - 1);
-    const current = faceLandmarkerPromise;
-    if (!current || faceLandmarkerConsumers > 0) return;
+    entry.consumers = Math.max(0, entry.consumers - 1);
+    const current = entry.promise;
+    if (!current || entry.consumers > 0) return;
     void current.then((landmarker) => {
-      if (faceLandmarkerConsumers === 0 && faceLandmarkerPromise === current) {
+      if (entry.consumers === 0 && entry.promise === current) {
         landmarker.close();
-        faceLandmarkerPromise = null;
-        faceLandmarkerDelegate = "unknown";
+        entry.promise = null;
+        entry.lastDetectionTimestamp = 0;
+        if (!hasActiveFaceLandmarker()) faceLandmarkerDelegate = "unknown";
       }
     }).catch(() => undefined);
   };
@@ -334,12 +366,17 @@ export async function detectTrackedFace(
   video: HTMLVideoElement,
   overlay: HTMLElement,
   includeDebugLandmarks = false,
+  poolKey = DEFAULT_FACE_LANDMARKER_POOL_KEY,
 ): Promise<TrackedFace | null> {
   if (video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) return null;
 
-  const landmarker = await getFaceLandmarker();
-  const timestamp = Math.max(performance.now(), lastDetectionTimestamp + 1);
-  lastDetectionTimestamp = timestamp;
+  const entry = getFaceLandmarkerPoolEntry(poolKey);
+  const landmarker = await getFaceLandmarker(poolKey);
+  const timestamp = Math.max(
+    performance.now(),
+    entry.lastDetectionTimestamp + 1,
+  );
+  entry.lastDetectionTimestamp = timestamp;
   const inferenceStartedAt = PERF_MEASUREMENT_ENABLED ? performance.now() : 0;
   const inferenceSource = resolveFaceInferenceSource(video);
   let result: ReturnType<FaceLandmarker["detectForVideo"]>;
@@ -352,9 +389,9 @@ export async function detectTrackedFace(
       faceInferenceDownscaleDisabled = true;
       const fallbackTimestamp = Math.max(
         performance.now(),
-        lastDetectionTimestamp + 1,
+        entry.lastDetectionTimestamp + 1,
       );
-      lastDetectionTimestamp = fallbackTimestamp;
+      entry.lastDetectionTimestamp = fallbackTimestamp;
       result = landmarker.detectForVideo(video, fallbackTimestamp);
     }
   } catch (error) {
