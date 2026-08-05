@@ -1697,7 +1697,7 @@ components:
         totalPages: { type: integer, minimum: 0 }
     Diary:
       type: object
-      required: [id, callRoomId, childId, childName, childProfileImageKey, diaryDate, body, diaryStatus, drawingUrl, hasMemo, callStartedAt, callEndedAt, callDurationSeconds, memoContent]
+      required: [id, callRoomId, childId, childName, childProfileImageKey, diaryDate, body, diaryStatus, drawingUrl, hasMemo, callStartedAt, callEndedAt, callDurationSeconds, memoContent, remainingRegenerationAttempts]
       properties:
         id: { type: integer, format: int32, minimum: 1 }
         callRoomId: { type: integer, format: int32, minimum: 1 }
@@ -1713,6 +1713,7 @@ components:
         callEndedAt: { type: [string, 'null'], format: date-time }
         callDurationSeconds: { type: [integer, 'null'], minimum: 0 }
         memoContent: { type: [string, 'null'], maxLength: 5000 }
+        remainingRegenerationAttempts: { type: integer, minimum: 0, description: Redis counter 기준 남은 이야기 재생성 가능 횟수 }
     DiaryGenerationData:
       type: object
       required: [diaryId, callRoomId, diaryStatus, requestedAt]
