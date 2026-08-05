@@ -3,10 +3,17 @@ import test from "node:test";
 
 import {
   MAX_STICKERS_PER_TARGET,
+  canSelectPlacedAnimalFilter,
   countStickersByTarget,
   mergeSynchronizedSticker,
   reconcileStickerState,
 } from "../node_modules/.tmp/StickerStudio.mjs";
+
+test("동물 필터 배치 중에는 기존 얼굴 선택 영역이 클릭을 가로채지 않는다", () => {
+  assert.equal(canSelectPlacedAnimalFilter("animal"), false);
+  assert.equal(canSelectPlacedAnimalFilter("background"), true);
+  assert.equal(canSelectPlacedAnimalFilter("select"), true);
+});
 
 function sticker(id, optionId, target) {
   return {
