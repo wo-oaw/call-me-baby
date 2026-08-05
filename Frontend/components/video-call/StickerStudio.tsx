@@ -70,8 +70,18 @@ export type FaceAnchor =
 export type StickerAnchor = FaceAnchor | "free";
 export type StickerMode = "animal" | "background" | "select";
 
-export function canSelectPlacedAnimalFilter(mode: StickerMode) {
-  return mode !== "animal";
+export const STICKER_SELECTION_SUPPRESSION_MS = 400;
+
+// 배치한 클릭과 같은 제스처에서 이어지는 잔여 클릭(더블탭·지연 클릭)이
+// 방금 만든 스티커를 곧바로 선택-활성화하지 않도록 짧게 차단합니다.
+export function canActivatePlacedSticker(
+  placedAt: number | undefined,
+  now: number,
+) {
+  return (
+    placedAt === undefined ||
+    now - placedAt >= STICKER_SELECTION_SUPPRESSION_MS
+  );
 }
 
 export type SelectedSticker =
@@ -167,6 +177,16 @@ export function countStickersByTarget(
   });
 
   return counts;
+}
+
+export function canAddBackgroundStickerToTarget(
+  stickers: readonly PlacedSticker[],
+  target: StickerTarget,
+) {
+  return (
+    countStickersByTarget(stickers)[target].background <
+    MAX_STICKERS_PER_TARGET
+  );
 }
 
 type StickerStudioProps = {
@@ -351,8 +371,7 @@ export function mergeSynchronizedSticker(
 
   if (
     isBackgroundStickerEffect(sticker.optionId) &&
-    countStickersByTarget(current)[sticker.target].background >=
-      MAX_BACKGROUND_STICKERS
+    !canAddBackgroundStickerToTarget(current, sticker.target)
   ) {
     return { accepted: false, stickers: [...current] };
   }
@@ -389,6 +408,7 @@ export function StickerStudio({
   const stickerBroadcastTimerRef = useRef<number | null>(null);
   const [pendingOption, setPendingOption] = useState<StickerOption | null>(null);
   const pendingOptionRef = useRef<StickerOption | null>(null);
+  const stickerPlacedAtRef = useRef(new Map<string, number>());
   const [selectedSticker, setSelectedSticker] = useState<SelectedSticker>(null);
   const [limitMessage, setLimitMessage] = useState("");
   const [hintVisible, setHintVisible] = useState(true);
@@ -488,7 +508,7 @@ export function StickerStudio({
     const backgroundStickerCount = targetCounts.background;
     if (
       option.category === "background" &&
-      backgroundStickerCount >= MAX_BACKGROUND_STICKERS
+      !canAddBackgroundStickerToTarget(stickersRef.current, target)
     ) {
       pendingOptionRef.current = null;
       setPendingOption(null);
@@ -521,6 +541,14 @@ export function StickerStudio({
       offsetY: 0,
       size: option.defaultSize ?? 1,
     };
+
+    const placedAt = performance.now();
+    stickerPlacedAtRef.current.forEach((placedTime, stickerId) => {
+      if (canActivatePlacedSticker(placedTime, placedAt)) {
+        stickerPlacedAtRef.current.delete(stickerId);
+      }
+    });
+    stickerPlacedAtRef.current.set(sticker.id, placedAt);
 
     console.info("[AnimalFilter][Target]", {
       action: option.category === "animal" ? "apply" : "place",
@@ -684,6 +712,14 @@ export function StickerStudio({
   };
 
   const selectBackgroundSticker = (stickerId: string) => {
+    if (
+      !canActivatePlacedSticker(
+        stickerPlacedAtRef.current.get(stickerId),
+        performance.now(),
+      )
+    ) {
+      return;
+    }
     pendingOptionRef.current = null;
     setPendingOption(null);
     setSelectedSticker({ category: "background", stickerId });
@@ -696,6 +732,21 @@ export function StickerStudio({
   };
 
   const selectAnimalSticker = (target: StickerTarget) => {
+    const animalSticker = [...stickersRef.current]
+      .reverse()
+      .find(
+        (sticker) =>
+          sticker.target === target && isAnimalFilter(sticker.optionId),
+      );
+    if (
+      animalSticker &&
+      !canActivatePlacedSticker(
+        stickerPlacedAtRef.current.get(animalSticker.id),
+        performance.now(),
+      )
+    ) {
+      return;
+    }
     pendingOptionRef.current = null;
     setPendingOption(null);
     setSelectedSticker({ category: "animal", faceTarget: target });
@@ -1164,7 +1215,11 @@ export function StickerLayer({
   }, [faceTrackingRequested]);
 
   useEffect(() => {
-    const releaseFaceLandmarker = retainFaceLandmarker();
+    // 로컬/원격 영상은 서로 다른 얼굴을 담으므로 슬롯별 FaceLandmarker 인스턴스를 사용합니다.
+    const videoSlotPoolKey = layerRef.current
+      ?.closest<HTMLElement>(".call-sticker-video")
+      ?.dataset.livekitVideoSlot;
+    const releaseFaceLandmarker = retainFaceLandmarker(videoSlotPoolKey);
     let active = true;
     let legacyAnimationFrame = 0;
     let lastFaceRun = 0;
@@ -1261,7 +1316,12 @@ export function StickerLayer({
       lastFaceRun = now;
       lastFaceVideoTime = video.currentTime;
       const inferenceStartedAt = performance.now();
-      const faceResult = await detectTrackedFace(video, layer, filterDebugEnabled)
+      const faceResult = await detectTrackedFace(
+        video,
+        layer,
+        filterDebugEnabled,
+        videoSlotPoolKey,
+      )
         .then((value) => ({ status: "fulfilled" as const, value }))
         .catch(() => ({ status: "rejected" as const, value: null }));
       inferenceDurationTotal += performance.now() - inferenceStartedAt;
@@ -1614,7 +1674,8 @@ export function StickerLayer({
   const animalSelected =
     selectedSticker?.category === "animal" &&
     selectedSticker.faceTarget === target;
-  const animalSelectable = canSelectPlacedAnimalFilter(mode);
+  // 팔레트에서 스티커를 고른 상태여도 배치된 필터를 클릭하면 편집 영역이 열립니다.
+  const animalSelectable = Boolean(onSelectAnimal);
 
   return (
     <div className={`call-sticker-layer is-${mode}-mode`} ref={layerRef}>

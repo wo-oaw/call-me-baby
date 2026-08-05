@@ -6,6 +6,7 @@ import {
   CallRoomApiError,
   clearCallSessionStorage,
   endCallRoom,
+  getCallRoomTiming,
   readFreshParentCallConnection,
   readParentCallSession,
   reissueParentLiveKitToken,
@@ -124,11 +125,7 @@ export function CallConnectingPage() {
             childProfileImage: storedCallData.childProfileImage,
             session: {
               ...previousSession,
-              callRoomId: connection.callRoomId,
-              livekitToken: connection.livekitToken,
-              livekitUrl: connection.livekitUrl,
-              participantRole: connection.participantRole,
-              expiresAt: connection.expiresAt,
+              ...connection,
             },
           };
 
@@ -370,7 +367,17 @@ export function CallConnectingPage() {
   const endCall = async () => {
     explicitEndRef.current = true;
     try {
-      await endCallRoom(callData.session.callRoomId);
+      const finalTiming = await endCallRoom(callData.session.callRoomId);
+      const endedCallData: CallData = {
+        ...callData,
+        session: {
+          ...callData.session,
+          ...finalTiming,
+          roomStatus: "ENDED",
+        },
+      };
+      currentCallDataRef.current = endedCallData;
+      setCallData(endedCallData);
       if (shouldClearParentCallSession("EXPLICIT_END")) {
         clearCallSessionStorage();
       }
@@ -437,6 +444,9 @@ export function CallConnectingPage() {
           onLeave={() => void leaveCall()}
           onError={(livekitError) => setError(livekitError.message)}
           onRegenerate={regenerateInvite}
+          onResyncTiming={() =>
+            getCallRoomTiming(callData.session.callRoomId)
+          }
         />
       </LiveKitRoomProvider>
       {shouldShowParentConnectionOverlay(connectionState) && (
@@ -461,6 +471,7 @@ function CallConnectingExperience({
   onLeave,
   onError,
   onRegenerate,
+  onResyncTiming,
 }: {
   callData: CallData;
   childJoined: boolean;
@@ -471,6 +482,7 @@ function CallConnectingExperience({
   onLeave: () => void;
   onError: (error: Error) => void;
   onRegenerate: () => Promise<string>;
+  onResyncTiming: () => ReturnType<typeof getCallRoomTiming>;
 }) {
   const microphone = useMicrophoneToggle();
   const camera = useCameraToggle();
@@ -553,6 +565,8 @@ function CallConnectingExperience({
         onBeforeEnd={onBeforeEnd}
         onEnd={onEnd}
         onError={onError}
+        onResyncTiming={onResyncTiming}
+        timing={callData.session}
         viewerRole="PARENT"
       />
     );

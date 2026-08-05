@@ -65,6 +65,10 @@ function joinedSession(livekitToken = "old-livekit-token") {
     livekitUrl: "wss://old-livekit.example.test",
     participantRole: "CHILD",
     expiresAt: "2026-08-05T01:00:00Z",
+    startedAt: "2026-08-04T23:58:30Z",
+    endedAt: null,
+    elapsedSeconds: 90,
+    serverNow: "2026-08-05T00:00:00Z",
   };
 }
 
@@ -91,6 +95,10 @@ function freshTokenResponse(token = "fresh-livekit-token") {
     livekitUrl: "wss://fresh-livekit.example.test",
     participantRole: "CHILD",
     expiresAt: "2026-08-05T01:30:00Z",
+    startedAt: "2026-08-04T23:58:00Z",
+    endedAt: null,
+    elapsedSeconds: 120,
+    serverNow: "2026-08-05T00:00:00Z",
   };
 }
 

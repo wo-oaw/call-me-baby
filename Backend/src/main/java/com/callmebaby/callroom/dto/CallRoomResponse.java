@@ -1,5 +1,6 @@
 package com.callmebaby.callroom.dto;
 
+import java.time.Duration;
 import java.time.Instant;
 
 import com.callmebaby.callroom.entity.CallRoom;
@@ -11,9 +12,13 @@ public record CallRoomResponse(
         RoomStatus roomStatus,
         Instant startedAt,
         Instant endedAt,
+        long elapsedSeconds,
+        Instant serverNow,
         Participants participants
 ) {
-    public static CallRoomResponse from(CallRoom callRoom) {
+    public static CallRoomResponse from(CallRoom callRoom, Instant serverNow) {
+        Instant startedAt = callRoom.getStartedAt();
+        Instant endedAt = callRoom.getEndedAt();
         return new CallRoomResponse(
                 callRoom.getId(),
                 new ChildSummary(
@@ -22,10 +27,20 @@ public record CallRoomResponse(
                         callRoom.getChild().getProfileImageKey()
                 ),
                 callRoom.getRoomStatus(),
-                callRoom.getStartedAt(),
-                callRoom.getEndedAt(),
+                startedAt,
+                endedAt,
+                elapsedSeconds(startedAt, endedAt, serverNow),
+                serverNow,
                 new Participants(false, false)
         );
+    }
+
+    private static long elapsedSeconds(Instant startedAt, Instant endedAt, Instant serverNow) {
+        if (startedAt == null) {
+            return 0;
+        }
+        Instant effectiveEnd = endedAt == null ? serverNow : endedAt;
+        return Math.max(0, Duration.between(startedAt, effectiveEnd).getSeconds());
     }
 
     public record ChildSummary(Integer id, String name, String profileImageUrl) {

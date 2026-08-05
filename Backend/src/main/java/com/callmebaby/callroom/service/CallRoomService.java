@@ -2,6 +2,7 @@ package com.callmebaby.callroom.service;
 
 import java.security.SecureRandom;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
@@ -252,6 +253,7 @@ public class CallRoomService {
                     parent.getId(),
                     parent.getName()
             );
+            Instant serverNow = now();
             return new CallRoomCreateResponse(
                     callRoomId,
                     child.getId(),
@@ -261,7 +263,11 @@ public class CallRoomService {
                     liveKitProperties.url(),
                     liveKitToken,
                     ParticipantRole.PARENT,
-                    expiresAt
+                    expiresAt,
+                    callRoom.getStartedAt(),
+                    callRoom.getEndedAt(),
+                    elapsedSeconds(callRoom, serverNow),
+                    serverNow
             );
         } catch (RuntimeException exception) {
             releaseLockAfterFailure(child.getId(), callRoomId, lockValue);
@@ -305,6 +311,7 @@ public class CallRoomService {
                 parent.getId(),
                 parent.getName()
         );
+        Instant serverNow = now();
         return new CallRoomCreateResponse(
                 callRoom.getId(),
                 callRoom.getChild().getId(),
@@ -314,14 +321,18 @@ public class CallRoomService {
                 liveKitProperties.url(),
                 liveKitToken,
                 ParticipantRole.PARENT,
-                now().plus(properties.liveKitTokenTtl())
+                serverNow.plus(properties.liveKitTokenTtl()),
+                callRoom.getStartedAt(),
+                callRoom.getEndedAt(),
+                elapsedSeconds(callRoom, serverNow),
+                serverNow
         );
     }
 
     @Transactional(readOnly = true)
     public CallRoomResponse getCallRoom(Integer parentId, Integer callRoomId) {
         findActiveParent(parentId);
-        return CallRoomResponse.from(findOwnedCallRoom(parentId, callRoomId));
+        return CallRoomResponse.from(findOwnedCallRoom(parentId, callRoomId), now());
     }
 
     @Transactional(readOnly = true)
@@ -338,12 +349,17 @@ public class CallRoomService {
                 parent.getId(),
                 parent.getName()
         );
+        Instant serverNow = now();
         return new CallRoomLiveKitTokenResponse(
                 callRoom.getId(),
                 liveKitToken,
                 liveKitProperties.url(),
                 ParticipantRole.PARENT,
-                now().plus(properties.liveKitTokenTtl())
+                serverNow.plus(properties.liveKitTokenTtl()),
+                callRoom.getStartedAt(),
+                callRoom.getEndedAt(),
+                elapsedSeconds(callRoom, serverNow),
+                serverNow
         );
     }
 
@@ -367,12 +383,17 @@ public class CallRoomService {
                 child.getId(),
                 child.getName()
         );
+        Instant serverNow = now();
         return new CallRoomLiveKitTokenResponse(
                 callRoom.getId(),
                 liveKitToken,
                 liveKitProperties.url(),
                 ParticipantRole.CHILD,
-                now().plus(properties.liveKitTokenTtl())
+                serverNow.plus(properties.liveKitTokenTtl()),
+                callRoom.getStartedAt(),
+                callRoom.getEndedAt(),
+                elapsedSeconds(callRoom, serverNow),
+                serverNow
         );
     }
 
@@ -446,7 +467,11 @@ public class CallRoomService {
                 liveKitToken,
                 liveKitProperties.url(),
                 ParticipantRole.CHILD,
-                expiresAt
+                expiresAt,
+                callRoom.getStartedAt(),
+                callRoom.getEndedAt(),
+                elapsedSeconds(callRoom, joinedAt),
+                joinedAt
         );
     }
 
@@ -872,7 +897,24 @@ public class CallRoomService {
     }
 
     private CallRoomStatusResponse toStatusResponse(CallRoom callRoom) {
-        return new CallRoomStatusResponse(callRoom.getId(), callRoom.getRoomStatus(), callRoom.getEndedAt());
+        Instant serverNow = now();
+        return new CallRoomStatusResponse(
+                callRoom.getId(),
+                callRoom.getRoomStatus(),
+                callRoom.getStartedAt(),
+                callRoom.getEndedAt(),
+                elapsedSeconds(callRoom, serverNow),
+                serverNow
+        );
+    }
+
+    private long elapsedSeconds(CallRoom callRoom, Instant serverNow) {
+        Instant startedAt = callRoom.getStartedAt();
+        if (startedAt == null) {
+            return 0;
+        }
+        Instant effectiveEnd = callRoom.getEndedAt() == null ? serverNow : callRoom.getEndedAt();
+        return Math.max(0, Duration.between(startedAt, effectiveEnd).getSeconds());
     }
 
     private Instant now() {

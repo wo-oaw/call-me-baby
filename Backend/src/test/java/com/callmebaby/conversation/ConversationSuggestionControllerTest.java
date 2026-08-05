@@ -3,6 +3,7 @@ package com.callmebaby.conversation;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -17,6 +18,8 @@ import com.callmebaby.parent.entity.Parent;
 import com.callmebaby.parent.repository.ParentRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.parallel.Execution;
+import org.junit.jupiter.api.parallel.ExecutionMode;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -46,6 +49,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("dev")
+@Execution(ExecutionMode.SAME_THREAD)
 class ConversationSuggestionControllerTest {
     @Autowired
     private MockMvc mockMvc;
@@ -91,10 +95,14 @@ class ConversationSuggestionControllerTest {
             Optional<String> expected = invocation.getArgument(1);
             String updated = invocation.getArgument(2);
             String expectedPayload = expected.orElse(null);
-            if (expectedPayload == null) {
-                return storedPayload.putIfAbsent(callRoomId, updated) == null;
+            synchronized (storedPayload) {
+                String currentPayload = storedPayload.get(callRoomId);
+                if (!Objects.equals(currentPayload, expectedPayload)) {
+                    return false;
+                }
+                storedPayload.put(callRoomId, updated);
+                return true;
             }
-            return storedPayload.replace(callRoomId, expectedPayload, updated);
         });
     }
 

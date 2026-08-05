@@ -28,6 +28,7 @@ import com.callmebaby.common.exception.BusinessException;
 import com.callmebaby.common.exception.ErrorCode;
 import com.callmebaby.diary.repository.DiaryRepository;
 import com.callmebaby.integration.livekit.config.LiveKitProperties;
+import com.callmebaby.interest.service.PostCallInterestAnalysisProcessor;
 import com.callmebaby.parent.entity.Parent;
 import com.callmebaby.parent.repository.ParentRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -92,6 +93,9 @@ class CallRoomLiveKitIntegrationTest {
     @MockitoBean
     private DrawingStorageService drawingStorageService;
 
+    @MockitoBean
+    private PostCallInterestAnalysisProcessor postCallInterestAnalysisProcessor;
+
     @BeforeEach
     void setUp() {
         invitePayloads.clear();
@@ -144,6 +148,8 @@ class CallRoomLiveKitIntegrationTest {
                 .andExpect(jsonPath("$.success").value(true))
                 .andExpect(jsonPath("$.data.roomStatus").value("WAITING"))
                 .andExpect(jsonPath("$.data.participantRole").value("PARENT"))
+                .andExpect(jsonPath("$.data.elapsedSeconds").value(0))
+                .andExpect(jsonPath("$.data.serverNow").isNotEmpty())
                 .andReturn();
 
         String createBody = createResult.getResponse().getContentAsString();
@@ -156,6 +162,9 @@ class CallRoomLiveKitIntegrationTest {
                 .andExpect(jsonPath("$.success").value(true))
                 .andExpect(jsonPath("$.data.callRoomId").value(callRoomId))
                 .andExpect(jsonPath("$.data.participantRole").value("CHILD"))
+                .andExpect(jsonPath("$.data.startedAt").isNotEmpty())
+                .andExpect(jsonPath("$.data.elapsedSeconds").value(0))
+                .andExpect(jsonPath("$.data.serverNow").isNotEmpty())
                 .andReturn();
 
         String childToken = responseValue(
@@ -171,6 +180,8 @@ class CallRoomLiveKitIntegrationTest {
                 .andExpect(jsonPath("$.success").value(true))
                 .andExpect(jsonPath("$.data.callRoomId").value(callRoomId))
                 .andExpect(jsonPath("$.data.participantRole").value("CHILD"))
+                .andExpect(jsonPath("$.data.startedAt").isNotEmpty())
+                .andExpect(jsonPath("$.data.serverNow").isNotEmpty())
                 .andReturn();
         String reconnectToken = responseValue(
                 reconnectResult.getResponse().getContentAsString(),

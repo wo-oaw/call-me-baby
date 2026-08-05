@@ -19,8 +19,10 @@ import {
   type RemoteParticipant,
 } from "livekit-client";
 import {
+  getCallRoomTiming,
   type CallRole,
   type CallRoomSession,
+  type CallTiming,
   type DrawingSaveResult,
 } from "../api/callRooms";
 import cameraIcon from "../assets/parent-video-call/camera.svg";
@@ -82,6 +84,10 @@ import { ROUTES } from "../constants/routes";
 import { useConversationSuggestions } from "../hooks/useConversationSuggestions";
 import "../styles/parent-video-call.css";
 import type { ConversationSuggestion } from "../api/conversationSuggestions";
+import {
+  formatCallDuration,
+  useCallDuration,
+} from "../components/video-call/useCallDuration";
 
 type CallMode = "call" | "drawing" | "stickers";
 type CallModeVersion = {
@@ -184,15 +190,12 @@ function CallControlButton({
   );
 }
 
-function formatDuration(totalSeconds: number) {
-  const hours = Math.floor(totalSeconds / 3600);
-  const minutes = Math.floor((totalSeconds % 3600) / 60);
-  const seconds = totalSeconds % 60;
-
-  return [hours, minutes, seconds]
-    .map((value) => value.toString().padStart(2, "0"))
-    .join(":");
-}
+const INACTIVE_CALL_TIMING: CallTiming = {
+  startedAt: null,
+  endedAt: null,
+  elapsedSeconds: 0,
+  serverNow: "1970-01-01T00:00:00Z",
+};
 
 export function ParentVideoCallPage({
   session,
@@ -229,6 +232,12 @@ export function ParentVideoCallPage({
         onBeforeEnd={onBeforeEnd}
         onEnd={onEnd}
         onError={onError}
+        onResyncTiming={
+          session
+            ? () => getCallRoomTiming(session.callRoomId)
+            : undefined
+        }
+        timing={session ?? INACTIVE_CALL_TIMING}
         viewerRole="PARENT"
       />
     </LiveKitRoomProvider>
@@ -242,6 +251,8 @@ export type ParentVideoCallExperienceProps = Omit<
   callRoomId?: number;
   childId?: number;
   parentName?: string;
+  timing: CallTiming;
+  onResyncTiming?: () => Promise<CallTiming>;
   viewerRole?: CallRole;
 };
 
@@ -253,7 +264,9 @@ export function ParentVideoCallExperience({
   onBeforeEnd,
   onEnd,
   onError,
+  onResyncTiming,
   parentName = "부모님",
+  timing,
   viewerRole = "PARENT",
 }: ParentVideoCallExperienceProps) {
   const navigate = useNavigate();
@@ -281,7 +294,11 @@ export function ParentVideoCallExperience({
   const localProfileImage = isParentViewer
     ? parentProfileImage
     : sharedChildProfileImage;
-  const [duration, setDuration] = useState(0);
+  const { duration, resyncDuration } = useCallDuration({
+    timing,
+    resync: onResyncTiming,
+    resyncOnMount: isParentViewer,
+  });
   const [isSpeakerEnabled, setIsSpeakerEnabled] = useState(true);
   const [mode, setMode] = useState<CallMode>("call");
   const [petOpen, setPetOpen] = useState(false);
@@ -363,6 +380,16 @@ export function ParentVideoCallExperience({
       room.off(RoomEvent.ConnectionStateChanged, handleConnectionStateChanged);
     };
   }, [callRoomId, room, viewerRole]);
+
+  useEffect(() => {
+    const handleReconnected = () => {
+      void resyncDuration();
+    };
+    room.on(RoomEvent.Reconnected, handleReconnected);
+    return () => {
+      room.off(RoomEvent.Reconnected, handleReconnected);
+    };
+  }, [resyncDuration, room]);
 
   useEffect(() => {
     if (!connectionAvailable) {
@@ -990,14 +1017,6 @@ export function ParentVideoCallExperience({
   }, [mode, petOpen]);
 
   useEffect(() => {
-    const timer = window.setInterval(() => {
-      setDuration((currentDuration) => currentDuration + 1);
-    }, 1000);
-
-    return () => window.clearInterval(timer);
-  }, []);
-
-  useEffect(() => {
     const closeModeWithEscape = (event: KeyboardEvent) => {
       if (
         event.key === "Escape" &&
@@ -1139,7 +1158,7 @@ export function ParentVideoCallExperience({
         <div className="parent-call-session-meta">
           <ConnectionIndicator status={connectionStatus} />
           <time className="parent-call-duration" dateTime={`PT${duration}S`}>
-            {formatDuration(duration)}
+            {formatCallDuration(duration)}
           </time>
         </div>
       </div>

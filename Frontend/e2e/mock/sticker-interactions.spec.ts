@@ -71,6 +71,8 @@ test("부모와 아이 화면의 필터·스티커를 독립적으로 배치하�
   await expect(childBubble).toBeVisible();
 
   await parent.locator('[data-sticker-option="background-stars"]').click();
+  // 배치 직후에는 잔여 클릭 억제로 선택이 차단되므로 억제 시간이 지난 뒤 클릭합니다.
+  await parent.waitForTimeout(500);
   await parentBubble.click();
   await expect(parentBubble).toHaveClass(/is-selected/);
   await expect(

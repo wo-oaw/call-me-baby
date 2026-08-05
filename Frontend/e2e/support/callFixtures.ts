@@ -8,23 +8,45 @@ export const GUEST_SESSION_KEY = "callmebaby.guest-call-session";
 
 export type ApiState = {
   ended: number;
+  endedAt: string | null;
   guestTokens: number;
   inviteChecks: number;
   inviteJoins: number;
   parentTokens: number;
   snapshot: Record<string, unknown> | null;
   snapshotWrites: number;
+  startedAt: string;
+  timingReads: number;
 };
 
 export function createApiState(): ApiState {
   return {
     ended: 0,
+    endedAt: null,
     guestTokens: 0,
     inviteChecks: 0,
     inviteJoins: 0,
     parentTokens: 0,
     snapshot: null,
     snapshotWrites: 0,
+    startedAt: new Date(Date.now() - 65_000).toISOString(),
+    timingReads: 0,
+  };
+}
+
+export function timingResponse(state: ApiState) {
+  const serverNow = new Date().toISOString();
+  const effectiveEnd = state.endedAt ?? serverNow;
+  return {
+    startedAt: state.startedAt,
+    endedAt: state.endedAt,
+    elapsedSeconds: Math.max(
+      0,
+      Math.floor(
+        (Date.parse(effectiveEnd) - Date.parse(state.startedAt)) / 1000,
+      ),
+    ),
+    serverNow,
   };
 }
 
@@ -113,6 +135,7 @@ export async function fulfillApi(
     if (overrides.parentToken) return overrides.parentToken(route, state);
     return route.fulfill({
       json: success({
+        ...timingResponse(state),
         callRoomId: CALL_ROOM_ID,
         livekitToken: `fresh-parent-room-${CALL_ROOM_ID}-${state.parentTokens}`,
         livekitUrl: "wss://e2e-livekit.local",
@@ -127,6 +150,7 @@ export async function fulfillApi(
     expect(request.headers()["x-guest-session-token"]).toBe("guest-session-394");
     return route.fulfill({
       json: success({
+        ...timingResponse(state),
         callRoomId: CALL_ROOM_ID,
         livekitToken: `fresh-child-room-${CALL_ROOM_ID}-${state.guestTokens}`,
         livekitUrl: "wss://e2e-livekit.local",
@@ -138,6 +162,16 @@ export async function fulfillApi(
   if (path === `/api/call-invites/${INVITE_TOKEN}`) {
     state.inviteChecks += 1;
     return route.fulfill({ status: 409, json: { success: false, error: { code: "CHILD_ALREADY_IN_CALL" } } });
+  }
+  if (path === `/api/call-rooms/${CALL_ROOM_ID}` && method === "GET") {
+    state.timingReads += 1;
+    return route.fulfill({
+      json: success({
+        ...timingResponse(state),
+        callRoomId: CALL_ROOM_ID,
+        roomStatus: state.endedAt ? "ENDED" : "ACTIVE",
+      }),
+    });
   }
   if (path === `/api/call-invites/${INVITE_TOKEN}/join`) {
     state.inviteJoins += 1;
@@ -185,7 +219,14 @@ export async function fulfillApi(
   }
   if (path === `/api/call-rooms/${CALL_ROOM_ID}/end`) {
     state.ended += 1;
-    return route.fulfill({ status: 204, body: "" });
+    state.endedAt ??= new Date().toISOString();
+    return route.fulfill({
+      json: success({
+        ...timingResponse(state),
+        callRoomId: CALL_ROOM_ID,
+        roomStatus: "ENDED",
+      }),
+    });
   }
   if (path.endsWith("/conversation-suggestions")) {
     return route.fulfill({ json: success({ items: [] }) });

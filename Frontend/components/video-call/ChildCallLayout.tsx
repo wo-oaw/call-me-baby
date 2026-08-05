@@ -1,33 +1,32 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useRemoteParticipants } from "@livekit/components-react";
+import type { CallTiming } from "../../api/callRooms";
 import type { CallMode } from "./CallControls";
 import { CallControls } from "./CallControls";
 import { CallTools } from "./CallTools";
 import { LocalVideo } from "./LocalVideo";
 import { RemoteVideo } from "./RemoteVideo";
+import { formatCallDuration, useCallDuration } from "./useCallDuration";
 
 type ChildCallLayoutProps = {
   childName: string;
   parentName?: string;
   onEnd: () => void;
+  timing: CallTiming;
+  onResyncTiming: () => Promise<CallTiming>;
 };
 
-function formatDuration(totalSeconds: number) {
-  const minutes = Math.floor(totalSeconds / 60).toString().padStart(2, "0");
-  const seconds = (totalSeconds % 60).toString().padStart(2, "0");
-  return `00:${minutes}:${seconds}`;
-}
-
-export function ChildCallLayout({ childName, parentName = "부모님", onEnd }: ChildCallLayoutProps) {
+export function ChildCallLayout({
+  childName,
+  parentName = "부모님",
+  onEnd,
+  timing,
+  onResyncTiming,
+}: ChildCallLayoutProps) {
   const [mode, setMode] = useState<CallMode>("call");
-  const [duration, setDuration] = useState(0);
+  const { duration } = useCallDuration({ timing, resync: onResyncTiming });
   const remoteParticipants = useRemoteParticipants();
   const parentJoined = remoteParticipants.length > 0;
-
-  useEffect(() => {
-    const timer = window.setInterval(() => setDuration((value) => value + 1), 1000);
-    return () => window.clearInterval(timer);
-  }, []);
 
   return (
     <main className="role-call-page role-call-child">
@@ -44,7 +43,7 @@ export function ChildCallLayout({ childName, parentName = "부모님", onEnd }: 
             <i aria-hidden="true" />
             {parentJoined ? "연결됐어요" : "부모님 화면을 기다리는 중"}
           </span>
-          <time dateTime={`PT${duration}S`}>{formatDuration(duration)}</time>
+          <time dateTime={`PT${duration}S`}>{formatCallDuration(duration)}</time>
         </div>
       </header>
 
