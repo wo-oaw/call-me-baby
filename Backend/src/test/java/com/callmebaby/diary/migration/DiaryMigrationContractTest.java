@@ -13,6 +13,9 @@ class DiaryMigrationContractTest {
     private static final Path MIGRATION_PATH = Path.of(
             "src/main/resources/db/migration/V5__remove_diary_title.sql"
     );
+    private static final Path FAILURE_CODE_MIGRATION_PATH = Path.of(
+            "src/main/resources/db/migration/V7__add_diary_failure_code.sql"
+    );
 
     @Test
     void v5IsRetryableWhenTitleColumnWasAlreadyRemoved() throws Exception {
@@ -27,5 +30,14 @@ class DiaryMigrationContractTest {
                 .contains("PREPARE diary_title_migration_statement")
                 .contains("EXECUTE diary_title_migration_statement")
                 .contains("DEALLOCATE PREPARE diary_title_migration_statement");
+    }
+
+    @Test
+    void v7AddsNullableDiaryFailureCode() throws Exception {
+        String migration = Files.readString(FAILURE_CODE_MIGRATION_PATH, StandardCharsets.UTF_8);
+
+        assertThat(migration)
+                .contains("ADD COLUMN `failure_code` VARCHAR(32) NULL")
+                .contains("AFTER `diary_status`");
     }
 }

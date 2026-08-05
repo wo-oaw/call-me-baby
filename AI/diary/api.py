@@ -15,7 +15,11 @@ from .models import (
     HealthResponse,
 )
 from .provider import OpenAICompatibleConfig, OpenAICompatibleProvider
-from .service import DiaryGenerationService
+from .service import (
+    DiaryEvidenceCheckUnavailableError,
+    DiaryGenerationService,
+    InsufficientChildSpeechError,
+)
 
 
 def _required_api_key() -> str:
@@ -66,7 +70,24 @@ def create_app(
     )
     def generate_diary(request: DiaryGenerationRequest) -> DiaryGenerationResponse:
         """그림일기 생성"""
-        return DiaryGenerationResponse(data=diary_service.generate(request))
+        try:
+            return DiaryGenerationResponse(data=diary_service.generate(request))
+        except InsufficientChildSpeechError as exception:
+            raise HTTPException(
+                status_code=422,
+                detail={
+                    "code": "INSUFFICIENT_CHILD_SPEECH",
+                    "message": "아이의 이야기가 충분하지 않아 그림일기를 만들 수 없습니다.",
+                },
+            ) from exception
+        except DiaryEvidenceCheckUnavailableError as exception:
+            raise HTTPException(
+                status_code=503,
+                detail={
+                    "code": "DIARY_EVIDENCE_CHECK_UNAVAILABLE",
+                    "message": "짧은 발화의 일기 생성 가능 여부를 확인하지 못했습니다.",
+                },
+            ) from exception
 
     @app.get("/health/live", response_model=HealthResponse)
     def liveness() -> HealthResponse:

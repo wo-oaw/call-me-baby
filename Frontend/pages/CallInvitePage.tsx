@@ -1,12 +1,31 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useParams } from "react-router-dom";
+import { DisconnectReason } from "livekit-client";
 import {
-  clearCallSessionStorage,
+  clearGuestCallSessionStorage,
+  guestCallInviteInfo,
   joinCallInvite,
+  readGuestCallSessionForAccess,
+  restoreGuestCallSession,
+  saveGuestCallSession,
   type CallInviteInfo,
   type GuestCallSession,
+  type GuestCallSessionSnapshot,
   verifyCallInvite,
 } from "../api/callRooms";
+import {
+  connectionStateFromGuestRecoveryFailure,
+  isRecoverableLiveKitConnectionError,
+  shouldFinalizeCall,
+  shouldStartCallRecovery,
+  type CallConnectionState,
+} from "../components/video-call/callConnectionState";
+import {
+  classifyGuestCallRecoveryFailure,
+  GUEST_RECONNECT_DELAYS_MS,
+  GUEST_RECONNECT_MAX_ATTEMPTS,
+  guestCallRecoveryMessage,
+} from "../components/video-call/guestCallRecovery";
 import { ChildCallPage } from "./ChildCallPage";
 
 const CHILD_ROOM_ASSETS = {
@@ -63,23 +82,156 @@ function closeInvitePage() {
   }, 100);
 }
 
+function waitForRecoveryDelay(delay: number) {
+  return new Promise<void>((resolve) => window.setTimeout(resolve, delay));
+}
+
 export function CallInvitePage() {
   const { inviteToken } = useParams<{ inviteToken: string }>();
   const [invite, setInvite] = useState<CallInviteInfo | null>(null);
   const [session, setSession] = useState<GuestCallSession | null>(null);
+  const [connectEnabled, setConnectEnabled] = useState(false);
   const [status, setStatus] = useState<
-    "loading" | "ready" | "joining" | "error"
+    "loading" | "restoring" | "ready" | "joining" | "error"
   >("loading");
-  const [errorKind, setErrorKind] = useState<"verify" | "join" | null>(
-    null,
-  );
+  const [errorKind, setErrorKind] = useState<
+    "verify" | "join" | "guest-session" | "recovery" | null
+  >(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [pageEnded, setPageEnded] = useState(false);
+  const [connectionState, setConnectionState] =
+    useState<CallConnectionState | null>(null);
+  const guestSnapshotRef = useRef<GuestCallSessionSnapshot | null>(null);
+  const currentSessionRef = useRef<GuestCallSession | null>(null);
+  const recoveryPromiseRef = useRef<Promise<void> | null>(null);
+  const recoveryAttemptRef = useRef(0);
+  const explicitEndRef = useRef(false);
+  const roomEndedRef = useRef(false);
+  const connectedRef = useRef(false);
+  const automaticRecoveryBlockedRef = useRef(false);
+  const initializationRef = useRef<{
+    inviteToken: string;
+    promise: Promise<void>;
+  } | null>(null);
 
   const finishInvitePage = () => {
+    explicitEndRef.current = true;
+    clearGuestCallSessionStorage();
     setPageEnded(true);
     closeInvitePage();
   };
+
+  const recoverGuestConnection = useCallback(
+    (snapshot: GuestCallSessionSnapshot) => {
+      if (recoveryPromiseRef.current) return recoveryPromiseRef.current;
+      if (
+        automaticRecoveryBlockedRef.current ||
+        !shouldStartCallRecovery({
+          connected: connectedRef.current,
+          explicitLeave: explicitEndRef.current,
+          inFlight: false,
+          roomEnded: roomEndedRef.current,
+        })
+      ) {
+        return Promise.resolve();
+      }
+
+      const recovery = (async () => {
+        connectedRef.current = false;
+        setConnectEnabled(false);
+        if (!currentSessionRef.current) setStatus("restoring");
+        setErrorKind(null);
+        setErrorMessage(null);
+        setConnectionState(null);
+
+        while (recoveryAttemptRef.current < GUEST_RECONNECT_MAX_ATTEMPTS) {
+          const attempt = recoveryAttemptRef.current;
+          recoveryAttemptRef.current += 1;
+          const delay = GUEST_RECONNECT_DELAYS_MS[attempt] ?? 0;
+          if (delay > 0) await waitForRecoveryDelay(delay);
+
+          try {
+            const restoredSession = await restoreGuestCallSession(snapshot);
+            if (explicitEndRef.current || roomEndedRef.current) return;
+
+            guestSnapshotRef.current = snapshot;
+            currentSessionRef.current = restoredSession;
+            automaticRecoveryBlockedRef.current = false;
+            setInvite(guestCallInviteInfo(snapshot));
+            setSession(restoredSession);
+            setConnectEnabled(true);
+            setStatus("ready");
+            setErrorKind(null);
+            setErrorMessage(null);
+            return;
+          } catch (restoreError) {
+            const failure = classifyGuestCallRecoveryFailure(restoreError);
+            const nextConnectionState =
+              connectionStateFromGuestRecoveryFailure(restoreError);
+            if (nextConnectionState === "room-ended") {
+              roomEndedRef.current = true;
+              explicitEndRef.current = true;
+              automaticRecoveryBlockedRef.current = true;
+              clearGuestCallSessionStorage();
+              guestSnapshotRef.current = null;
+              currentSessionRef.current = null;
+              setConnectEnabled(false);
+              setSession(null);
+              setConnectionState("room-ended");
+              setPageEnded(true);
+              return;
+            }
+
+            if (
+              nextConnectionState === "guest-session-expired" ||
+              nextConnectionState === "forbidden"
+            ) {
+              const hadActiveSession = currentSessionRef.current !== null;
+              automaticRecoveryBlockedRef.current = true;
+              clearGuestCallSessionStorage();
+              guestSnapshotRef.current = null;
+              currentSessionRef.current = null;
+              setConnectEnabled(false);
+              setConnectionState(nextConnectionState);
+              if (hadActiveSession) {
+                setStatus("ready");
+                setErrorKind(null);
+                setErrorMessage(null);
+              } else {
+                setSession(null);
+                setStatus("error");
+                setErrorKind("guest-session");
+                setErrorMessage(guestCallRecoveryMessage(failure));
+              }
+              return;
+            }
+
+            if (
+              recoveryAttemptRef.current >= GUEST_RECONNECT_MAX_ATTEMPTS
+            ) {
+              setConnectEnabled(false);
+              automaticRecoveryBlockedRef.current = true;
+              setConnectionState(nextConnectionState);
+              setStatus(currentSessionRef.current ? "ready" : "error");
+              setErrorKind("recovery");
+              setErrorMessage(guestCallRecoveryMessage(failure));
+              return;
+            }
+          }
+        }
+      })();
+
+      recoveryPromiseRef.current = recovery;
+      const clearRecovery = () => {
+        if (recoveryPromiseRef.current === recovery) {
+          recoveryPromiseRef.current = null;
+        }
+      };
+      void recovery.then(clearRecovery, clearRecovery);
+      return recovery;
+    },
+    [],
+  );
 
   useEffect(() => {
     if (!inviteToken) {
@@ -89,35 +241,146 @@ export function CallInvitePage() {
       return;
     }
 
-    let active = true;
-    void verifyCallInvite(inviteToken)
-      .then((result) => {
-        if (!active) return;
+    if (initializationRef.current?.inviteToken === inviteToken) return;
+    explicitEndRef.current = false;
+    roomEndedRef.current = false;
+    recoveryAttemptRef.current = 0;
+
+    const initialize = (async () => {
+      const storedSession = readGuestCallSessionForAccess({ inviteToken });
+      if (storedSession) {
+        guestSnapshotRef.current = storedSession;
+        setInvite(guestCallInviteInfo(storedSession));
+        await recoverGuestConnection(storedSession);
+        return;
+      }
+
+      setStatus("loading");
+      try {
+        const result = await verifyCallInvite(inviteToken);
         setInvite(result);
         setErrorKind(null);
+        setErrorMessage(null);
         setStatus("ready");
-      })
-      .catch((error: unknown) => {
-        if (!active) return;
+      } catch (error: unknown) {
+        if (classifyGuestCallRecoveryFailure(error) === "ROOM_ENDED") {
+          roomEndedRef.current = true;
+          explicitEndRef.current = true;
+          clearGuestCallSessionStorage();
+          setPageEnded(true);
+          return;
+        }
         setStatus("error");
         setErrorKind("verify");
         setErrorMessage(getFriendlyInviteError(error));
-      });
+      }
+    })();
 
-    return () => {
-      active = false;
-    };
-  }, [inviteToken]);
+    initializationRef.current = { inviteToken, promise: initialize };
+  }, [inviteToken, recoverGuestConnection]);
 
   if (session && invite) {
     return (
       <ChildCallPage
+        childId={invite.childId}
         childName={invite.childName ?? "아이"}
         childProfileImage={invite.childProfileImage ?? null}
+        connect={connectEnabled}
+        connectionState={connectionState}
+        onBeforeEnd={async () => {
+          explicitEndRef.current = true;
+        }}
+        onConnected={() => {
+          connectedRef.current = true;
+          automaticRecoveryBlockedRef.current = false;
+          recoveryAttemptRef.current = 0;
+          setErrorKind(null);
+          setErrorMessage(null);
+          setConnectionState(null);
+        }}
+        onConnecting={() => {
+          if (
+            explicitEndRef.current ||
+            roomEndedRef.current ||
+            automaticRecoveryBlockedRef.current
+          ) {
+            return;
+          }
+          connectedRef.current = false;
+        }}
+        onConnectionError={(connectionError) => {
+          connectedRef.current = false;
+          const snapshot = guestSnapshotRef.current;
+          if (!snapshot || automaticRecoveryBlockedRef.current) return;
+          if (!isRecoverableLiveKitConnectionError(connectionError)) {
+            automaticRecoveryBlockedRef.current = true;
+            setConnectEnabled(false);
+            setConnectionState("unrecoverable-error");
+            return;
+          }
+          setConnectEnabled(false);
+          void recoverGuestConnection(snapshot);
+        }}
+        onDisconnected={(reason) => {
+          if (
+            shouldFinalizeCall({
+              backendRoomEnded: roomEndedRef.current,
+              explicitLeave: explicitEndRef.current,
+            }) ||
+            automaticRecoveryBlockedRef.current ||
+            reason === DisconnectReason.CLIENT_INITIATED
+          ) {
+            return;
+          }
+          const snapshot = guestSnapshotRef.current;
+          if (!snapshot) return;
+          connectedRef.current = false;
+          setConnectEnabled(false);
+          void recoverGuestConnection(snapshot);
+        }}
         onEnd={() => {
-          clearCallSessionStorage();
+          explicitEndRef.current = true;
+          clearGuestCallSessionStorage();
+          guestSnapshotRef.current = null;
+          currentSessionRef.current = null;
           setSession(null);
+          setConnectionState("room-ended");
           finishInvitePage();
+        }}
+        onHome={finishInvitePage}
+        onRecheckInvite={() => window.location.reload()}
+        onReconnected={() => {
+          if (
+            explicitEndRef.current ||
+            roomEndedRef.current ||
+            automaticRecoveryBlockedRef.current
+          ) {
+            return;
+          }
+          connectedRef.current = true;
+          automaticRecoveryBlockedRef.current = false;
+          recoveryAttemptRef.current = 0;
+          setErrorKind(null);
+          setErrorMessage(null);
+          setConnectionState(null);
+        }}
+        onReconnecting={() => {
+          if (
+            explicitEndRef.current ||
+            roomEndedRef.current ||
+            automaticRecoveryBlockedRef.current
+          ) {
+            return;
+          }
+          connectedRef.current = false;
+        }}
+        onRetry={() => {
+          const snapshot = guestSnapshotRef.current;
+          if (!snapshot) return;
+          if (connectedRef.current || recoveryPromiseRef.current) return;
+          automaticRecoveryBlockedRef.current = false;
+          recoveryAttemptRef.current = 0;
+          void recoverGuestConnection(snapshot);
         }}
         parentName={invite.parentName}
         session={session}
@@ -133,8 +396,26 @@ export function CallInvitePage() {
 
     try {
       const result = await joinCallInvite(inviteToken);
+      if (!invite) {
+        throw new Error("초대 정보를 확인하지 못했어요.");
+      }
+      const snapshot = saveGuestCallSession(inviteToken, invite, result);
+      guestSnapshotRef.current = snapshot;
+      currentSessionRef.current = result;
+      recoveryAttemptRef.current = 0;
+      connectedRef.current = false;
+      automaticRecoveryBlockedRef.current = false;
+      setConnectionState(null);
       setSession(result);
+      setConnectEnabled(true);
     } catch (error: unknown) {
+      if (classifyGuestCallRecoveryFailure(error) === "ROOM_ENDED") {
+        roomEndedRef.current = true;
+        explicitEndRef.current = true;
+        clearGuestCallSessionStorage();
+        setPageEnded(true);
+        return;
+      }
       setStatus("error");
       setErrorKind("join");
       setErrorMessage(
@@ -145,10 +426,20 @@ export function CallInvitePage() {
     }
   };
 
-  const isLoading = status === "loading";
+  const isLoading = status === "loading" || status === "restoring";
   const isError = status === "error";
   const isJoinError = isError && errorKind === "join" && Boolean(invite);
+  const isGuestSessionError = isError && errorKind === "guest-session";
+  const isRecoveryError = isError && errorKind === "recovery";
   const formattedExpiry = formatInviteExpiry(invite?.expiresAt);
+  const retryGuestRecovery = () => {
+    const snapshot = guestSnapshotRef.current;
+    if (!snapshot) return;
+    if (recoveryPromiseRef.current) return;
+    automaticRecoveryBlockedRef.current = false;
+    recoveryAttemptRef.current = 0;
+    void recoverGuestConnection(snapshot);
+  };
 
   if (pageEnded) {
     return (
@@ -266,15 +557,21 @@ export function CallInvitePage() {
               type="button"
               disabled={isLoading || status === "joining"}
               onClick={
-                isError && !isJoinError
-                  ? () => window.location.reload()
-                  : () => void join()
+                isGuestSessionError
+                  ? closeInvitePage
+                  : isRecoveryError
+                    ? retryGuestRecovery
+                    : isError && !isJoinError
+                      ? () => window.location.reload()
+                      : () => void join()
               }
             >
               {isError
-                ? isJoinError
-                  ? "다시 연결하기"
-                  : "다시 확인하기"
+                ? isGuestSessionError
+                  ? "탭 닫기"
+                  : isJoinError || isRecoveryError
+                    ? "다시 연결하기"
+                    : "다시 확인하기"
                 : status === "joining"
                   ? "연결 중..."
                   : "연결하기"}

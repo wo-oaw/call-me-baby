@@ -102,6 +102,7 @@ class TemplateQuestionService:
     _MAX_TOPIC_LENGTH = 60
     _MAX_EVIDENCE_LENGTH = 2000
     _MAX_QUESTION_LENGTH = 100
+    _MIN_COMMON_TEMPLATES = 5
 
     def __init__(self, template_path: str | Path | None = None) -> None:
         path = Path(template_path) if template_path else Path(__file__).with_name(
@@ -111,6 +112,10 @@ class TemplateQuestionService:
             catalog = json.load(file)
         self._version = self._required_text(catalog.get("version"), "version")
         self._common = self._templates(catalog.get("common"), "common")
+        if len(self._common) < self._MIN_COMMON_TEMPLATES:
+            raise ValueError(
+                f"common must contain at least {self._MIN_COMMON_TEMPLATES} templates"
+            )
         self._relations = self._template_groups(
             catalog.get("relations", {}),
             "relations",
@@ -241,8 +246,10 @@ class TemplateQuestionService:
         request: QuestionRequest,
     ) -> tuple[dict[str, str], ...]:
         candidates: list[dict[str, str]] = []
-        related_name = self._related_interest_name(request)
-        if request.relation_to_active != "RELATED_TO_ACTIVE" or related_name:
+        # RELATED_TO_ACTIVE is inferred from E5 similarity alone. It does not prove
+        # that the two topics are comparable, so it must never select a relation
+        # template that mentions the existing interest.
+        if request.relation_to_active != "RELATED_TO_ACTIVE":
             candidates.extend(self._relations.get(request.relation_to_active, ()))
         if request.category_code:
             candidates.extend(self._categories.get(request.category_code, ()))

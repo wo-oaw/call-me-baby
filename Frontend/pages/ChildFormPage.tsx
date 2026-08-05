@@ -17,6 +17,7 @@ import { InterestPickerModal } from "../components/common/InterestPickerModal";
 import { Loading } from "../components/common/Loading";
 import { FIGMA_ASSETS } from "../constants/figmaAssets";
 import { ROUTES } from "../constants/routes";
+import { MAX_CHILD_NAME_LENGTH } from "../constants/textLimits";
 
 type EditForm = {
   name: string;
@@ -27,7 +28,7 @@ type EditForm = {
 
 function getInitialForm(child?: Child): EditForm {
   return {
-    name: child?.name ?? "",
+    name: (child?.name ?? "").slice(0, MAX_CHILD_NAME_LENGTH),
     birthDate: child?.birthDate ?? "",
     gender: child?.gender ?? "",
     interestIds: child?.interestIds ?? [],
@@ -181,16 +182,12 @@ export function ChildFormPage() {
     <div
       className="child-edit-backdrop"
       role="presentation"
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget) navigate(ROUTES.children);
-      }}
     >
       <section
         className="child-edit-modal"
         role="dialog"
         aria-modal="true"
         aria-labelledby="child-edit-title"
-        onMouseDown={(event) => event.stopPropagation()}
       >
         <div className="child-edit-content">
           <div className="child-edit-intro">
@@ -220,13 +217,24 @@ export function ChildFormPage() {
           <form className="child-edit-form" onSubmit={submit}>
           <label className="child-edit-field">
             <span>아이 이름</span>
-            <input
-              value={form.name}
-              onChange={(event) => updateField("name", event.target.value)}
-              placeholder="아이 이름"
-              maxLength={100}
-              required
-            />
+            <div className="text-input-with-count">
+              <input
+                aria-describedby="child-edit-name-count"
+                value={form.name}
+                onChange={(event) =>
+                  updateField(
+                    "name",
+                    event.target.value.slice(0, MAX_CHILD_NAME_LENGTH),
+                  )
+                }
+                placeholder="아이 이름"
+                maxLength={MAX_CHILD_NAME_LENGTH}
+                required
+              />
+              <span className="text-input-count" id="child-edit-name-count">
+                {form.name.length}/{MAX_CHILD_NAME_LENGTH}
+              </span>
+            </div>
           </label>
 
           <div className="child-edit-field-row">

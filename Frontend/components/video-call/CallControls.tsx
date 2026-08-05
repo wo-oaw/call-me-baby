@@ -1,9 +1,7 @@
-import {
-  useRoomContext,
-  useTrackToggle,
-} from "@livekit/components-react";
-import { Track } from "livekit-client";
+import { useRoomContext } from "@livekit/components-react";
 import microphoneIcon from "../../assets/parent-video-call/microphone.svg";
+import { useCameraToggle } from "./useCameraToggle";
+import { useMicrophoneToggle } from "./useMicrophoneToggle";
 
 export type CallMode = "call" | "drawing" | "stickers";
 
@@ -38,17 +36,20 @@ function CameraIcon() {
 
 function CallControl({
   active,
+  ariaDisabled = false,
   label,
   onClick,
   icon,
 }: {
   active: boolean;
+  ariaDisabled?: boolean;
   label: string;
   onClick: () => void;
   icon: React.ReactNode;
 }) {
   return (
     <button
+      aria-disabled={ariaDisabled}
       aria-label={`${label} ${active ? "끄기" : "켜기"}`}
       aria-pressed={active}
       className={`livekit-control${active ? " is-active" : " is-off"}`}
@@ -68,8 +69,8 @@ export function CallControls({
   onEnd,
 }: CallControlsProps) {
   const room = useRoomContext();
-  const microphone = useTrackToggle({ source: Track.Source.Microphone });
-  const camera = useTrackToggle({ source: Track.Source.Camera });
+  const microphone = useMicrophoneToggle();
+  const camera = useCameraToggle();
 
   const disconnect = async () => {
     await onBeforeEnd?.();
@@ -81,15 +82,17 @@ export function CallControls({
     <nav aria-label="통화 제어" className="livekit-controls">
       <CallControl
         active={microphone.enabled}
+        ariaDisabled={microphone.pending}
         icon={<MicIcon />}
         label="마이크"
-        onClick={() => void microphone.toggle()}
+        onClick={() => void microphone.toggle().catch(() => undefined)}
       />
       <CallControl
         active={camera.enabled}
+        ariaDisabled={camera.pending}
         icon={<CameraIcon />}
         label="카메라"
-        onClick={() => void camera.toggle()}
+        onClick={() => void camera.toggle().catch(() => undefined)}
       />
       <button
         aria-pressed={mode === "drawing"}

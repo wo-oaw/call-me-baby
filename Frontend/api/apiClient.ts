@@ -13,6 +13,11 @@ type ApiErrorBody = {
   message?: string;
 };
 
+type ApiRequestOptions = {
+  requiresAuth?: boolean;
+  onResponse?: (response: Response) => void;
+};
+
 export class ApiClientError extends Error {
   readonly status: number;
   readonly code?: string;
@@ -82,9 +87,10 @@ function getApiError(body: unknown): ApiErrorBody {
 export async function requestApiData(
   path: string,
   init: RequestInit = {},
-  options: { requiresAuth?: boolean } = {},
+  options: ApiRequestOptions = {},
 ): Promise<unknown> {
   const response = await requestApiResponse(path, init, options);
+  options.onResponse?.(response);
   const body = await readBody(response);
   const apiError = getApiError(body);
   if (!response.ok) {
@@ -109,7 +115,7 @@ export async function requestApiData(
 export async function requestApiResponse(
   path: string,
   init: RequestInit = {},
-  options: { requiresAuth?: boolean } = {},
+  options: ApiRequestOptions = {},
 ): Promise<Response> {
   const requiresAuth = options.requiresAuth ?? true;
   let accessToken = requiresAuth
@@ -139,7 +145,6 @@ export async function requestApiResponse(
 
   let response = await send();
   if (requiresAuth && response.status === 401) {
-    let refreshFailed = false;
     try {
       // Another request (or the proactive timer) may have refreshed the
       // token while this request was in flight. Reuse it before rotating the
@@ -156,10 +161,14 @@ export async function requestApiResponse(
       // Keep protected-route state in sync with the storage token. Otherwise
       // every follow-up request surfaces the backend's authentication message.
       expireAuthSession();
-      refreshFailed = true;
+      throw new ApiClientError(
+        "로그인 정보가 만료되었습니다.",
+        401,
+        "AUTH_REFRESH_FAILED",
+      );
     }
 
-    if (!refreshFailed && response.status === 401) {
+    if (response.status === 401) {
       expireAuthSession();
     }
   }

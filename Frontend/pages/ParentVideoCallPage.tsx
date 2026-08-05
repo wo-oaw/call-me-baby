@@ -3,7 +3,6 @@ import {
   useLocalParticipant,
   useRemoteParticipants,
   useRoomContext,
-  useTrackToggle,
 } from "@livekit/components-react";
 import {
   useCallback,
@@ -15,12 +14,11 @@ import {
 } from "react";
 import { useNavigate } from "react-router-dom";
 import {
-  ConnectionQuality as LiveKitConnectionQuality,
+  ConnectionState,
   RoomEvent,
-  Track,
+  type RemoteParticipant,
 } from "livekit-client";
 import {
-  CallRoomApiError,
   type CallRole,
   type CallRoomSession,
   type DrawingSaveResult,
@@ -40,22 +38,39 @@ import {
   DrawingBoard,
   type DrawingBoardHandle,
 } from "../components/video-call/DrawingBoard";
-import { FloatingPanel } from "../components/video-call/FloatingPanel";
 import { LiveKitRoomProvider } from "../components/video-call/LiveKitRoomProvider";
 import { LocalVideo } from "../components/video-call/LocalVideo";
+import { ConnectionIndicator } from "../components/video-call/ConnectionIndicator";
 import { MediaStatusBadge } from "../components/video-call/ParentMediaStatus";
 import { PostCallFlow } from "../components/video-call/PostCallFlow";
 import { RemoteVideo } from "../components/video-call/RemoteVideo";
-import { playStickerEffectSound } from "../components/video-call/StickerEffectVisual";
+import { isAnimalFilter } from "../components/video-call/StickerEffectVisual";
 import { PerformanceMeasurementPanel } from "../components/video-call/PerformanceMeasurementPanel";
 import { PERF_MEASUREMENT_ENABLED } from "../components/video-call/performanceMeasurement";
 import {
+  useCameraToggle,
+  type CameraTransition,
+} from "../components/video-call/useCameraToggle";
+import {
+  useMicrophoneToggle,
+  useRemoteMicrophoneEnabled,
+} from "../components/video-call/useMicrophoneToggle";
+import {
+  isConnectionAvailable,
+  resolveConnectionStatus,
+} from "../components/video-call/connectionStatus";
+import {
   CALL_LIFECYCLE_DATA_TOPIC,
+  createCallEndRequestPayload,
   createCallEndedPayload,
+  isCallEndRequestPayload,
   isCallEndedPayload,
 } from "../components/video-call/callLifecycleChannel";
 import {
+  countStickersByTarget,
   normalizePlacedSticker,
+  mergeSynchronizedSticker,
+  reconcileStickerState,
   STICKER_DATA_TOPIC,
   StickerLayer,
   StickerStudio,
@@ -69,7 +84,6 @@ import "../styles/parent-video-call.css";
 import type { ConversationSuggestion } from "../api/conversationSuggestions";
 
 type CallMode = "call" | "drawing" | "stickers";
-type ConnectionQuality = "excellent" | "good" | "poor" | "unknown";
 type CallModeVersion = {
   revision: number;
   source: CallRole;
@@ -95,10 +109,6 @@ function isCallMode(value: unknown): value is CallMode {
   return value === "call" || value === "drawing" || value === "stickers";
 }
 
-function isUnauthorizedCallError(error: unknown) {
-  return error instanceof CallRoomApiError && error.status === 401;
-}
-
 function isNewerModeVersion(
   next: CallModeVersion,
   current: CallModeVersion,
@@ -122,6 +132,7 @@ type ParentVideoCallPageProps = {
 
 type ControlButtonProps = {
   active?: boolean;
+  ariaDisabled?: boolean;
   controlClassName?: string;
   danger?: boolean;
   feature?: boolean;
@@ -134,15 +145,9 @@ type ControlButtonProps = {
   visibleLabel?: string;
 };
 
-const CONNECTION_LABELS: Record<ConnectionQuality, string> = {
-  excellent: "쾌적",
-  good: "양호",
-  poor: "불량",
-  unknown: "확인 중",
-};
-
 function CallControlButton({
   active = true,
+  ariaDisabled = false,
   controlClassName = "",
   danger = false,
   feature = false,
@@ -159,6 +164,7 @@ function CallControlButton({
 
   return (
     <button
+      aria-disabled={ariaDisabled}
       aria-label={tooltip}
       aria-pressed={isToggle ? active : undefined}
       className={`parent-call-control${controlClassName ? ` ${controlClassName}` : ""}${feature ? " is-feature" : ""}${active && !danger ? " is-active" : ""}${isToggle && !active ? " is-off" : ""}${danger ? " is-danger" : ""}${!toggle && !danger && !feature ? " is-action" : ""}`}
@@ -175,30 +181,6 @@ function CallControlButton({
         {tooltip}
       </span>
     </button>
-  );
-}
-
-function ConnectionIndicator({ quality }: { quality: ConnectionQuality }) {
-  const label = CONNECTION_LABELS[quality];
-
-  return (
-    <div
-      aria-label={`연결 상태 ${label}`}
-      className={`parent-call-connection-indicator is-${quality}`}
-      data-connection-quality={quality}
-      role="status"
-      tabIndex={0}
-    >
-      <svg aria-hidden="true" fill="none" viewBox="0 0 24 24">
-        <path d="M3.8 8.8a12.2 12.2 0 0 1 16.4 0" />
-        <path d="M6.9 12.1a7.8 7.8 0 0 1 10.2 0" />
-        <path d="M10 15.4a3.3 3.3 0 0 1 4 0" />
-        <circle cx="12" cy="18.5" r="1.35" />
-      </svg>
-      <span aria-hidden="true" className="parent-call-connection-tooltip">
-        {label}
-      </span>
-    </div>
   );
 }
 
@@ -232,6 +214,7 @@ export function ParentVideoCallPage({
 
   return (
     <LiveKitRoomProvider
+      callRoomId={session?.callRoomId}
       connect={Boolean(session)}
       livekitToken={session?.livekitToken ?? ""}
       livekitUrl={session?.livekitUrl ?? ""}
@@ -275,13 +258,15 @@ export function ParentVideoCallExperience({
 }: ParentVideoCallExperienceProps) {
   const navigate = useNavigate();
   const room = useRoomContext();
-  const microphone = useTrackToggle({ source: Track.Source.Microphone });
-  const camera = useTrackToggle({ source: Track.Source.Camera });
+  const microphone = useMicrophoneToggle();
+  const camera = useCameraToggle();
   const { localParticipant } = useLocalParticipant();
   const remoteParticipants = useRemoteParticipants();
   const { quality } = useConnectionQualityIndicator({
     participant: localParticipant,
   });
+  const [roomConnectionState, setRoomConnectionState] = useState(room.state);
+  const [connectionRecovered, setConnectionRecovered] = useState(false);
   const activeChildName = childName.trim() || "아이";
   const isParentViewer = viewerRole === "PARENT";
   const remoteName = isParentViewer ? activeChildName : parentName.trim() || "부모님";
@@ -301,9 +286,13 @@ export function ParentVideoCallExperience({
   const [mode, setMode] = useState<CallMode>("call");
   const [petOpen, setPetOpen] = useState(false);
   const [stickers, setStickers] = useState<PlacedSticker[]>([]);
+  const stickerCounts = countStickersByTarget(stickers);
+  const appliedStickerCount =
+    stickerCounts.parent.total + stickerCounts.child.total;
   const [endCallPending, setEndCallPending] = useState(false);
   const [endingCall, setEndingCall] = useState(false);
   const [postCallOpen, setPostCallOpen] = useState(false);
+  const [finalSaveRetryNeeded, setFinalSaveRetryNeeded] = useState(false);
   const [savedDrawing, setSavedDrawing] = useState<DrawingSaveResult | null>(
     null,
   );
@@ -315,14 +304,17 @@ export function ParentVideoCallExperience({
     source: "PARENT",
   });
   const callFinishStartedRef = useRef(false);
+  const hadStableConnectionRef = useRef(false);
+  const interruptionObservedRef = useRef(false);
   const stickersRef = useRef<PlacedSticker[]>([]);
   const drawingBoardRef = useRef<DrawingBoardHandle>(null);
   const callLayoutRef = useRef<HTMLElement | null>(null);
   const remoteTileRef = useRef<HTMLDivElement | null>(null);
   const isMicEnabled = microphone.enabled;
   const isCameraEnabled = camera.enabled;
-  const remoteMicrophoneOn =
-    remoteParticipants[0]?.isMicrophoneEnabled ?? false;
+  const remoteMicrophoneOn = useRemoteMicrophoneEnabled(
+    remoteParticipants[0]?.identity,
+  );
   const remoteCameraEnabled =
     remoteParticipants[0]?.isCameraEnabled ?? true;
   const {
@@ -333,15 +325,68 @@ export function ParentVideoCallExperience({
     exposeSuggestion,
     decideSuggestion,
   } = useConversationSuggestions(callRoomId, isParentViewer);
-  const connectionQuality: ConnectionQuality =
-    quality === LiveKitConnectionQuality.Poor ||
-    quality === LiveKitConnectionQuality.Lost
-      ? "poor"
-      : quality === LiveKitConnectionQuality.Unknown
-        ? "unknown"
-        : quality === LiveKitConnectionQuality.Good
-        ? "good"
-        : "excellent";
+  const remoteConnectionQualities = remoteParticipants.map(
+    (participant) => participant.connectionQuality,
+  );
+  const connectionAvailable = isConnectionAvailable({
+    localQuality: quality,
+    remoteQualities: remoteConnectionQualities,
+    roomState: roomConnectionState,
+  });
+  const connectionStatus = resolveConnectionStatus({
+    localQuality: quality,
+    recovered: connectionRecovered,
+    remoteQualities: remoteConnectionQualities,
+    roomState: roomConnectionState,
+  });
+
+  useEffect(() => {
+    const handleConnectionStateChanged = (state: ConnectionState) => {
+      setRoomConnectionState(state);
+      console.info("[AnimalFilter][Room]", {
+        callRoomId: callRoomId ?? null,
+        roomName: room.name || null,
+        connectionState: state,
+        viewerRole,
+        localParticipantIdentity: room.localParticipant.identity || null,
+        remoteParticipantIdentities: [...room.remoteParticipants.keys()],
+        canPublishData:
+          room.localParticipant.permissions?.canPublishData ?? null,
+        timestamp: Date.now(),
+      });
+    };
+
+    setRoomConnectionState(room.state);
+    handleConnectionStateChanged(room.state);
+    room.on(RoomEvent.ConnectionStateChanged, handleConnectionStateChanged);
+    return () => {
+      room.off(RoomEvent.ConnectionStateChanged, handleConnectionStateChanged);
+    };
+  }, [callRoomId, room, viewerRole]);
+
+  useEffect(() => {
+    if (!connectionAvailable) {
+      setConnectionRecovered(false);
+      if (hadStableConnectionRef.current) {
+        interruptionObservedRef.current = true;
+      }
+      return;
+    }
+
+    if (
+      hadStableConnectionRef.current &&
+      interruptionObservedRef.current
+    ) {
+      interruptionObservedRef.current = false;
+      setConnectionRecovered(true);
+      const restoredMessageTimer = window.setTimeout(() => {
+        setConnectionRecovered(false);
+      }, 3000);
+      return () => window.clearTimeout(restoredMessageTimer);
+    }
+
+    hadStableConnectionRef.current = true;
+  }, [connectionAvailable]);
 
   useEffect(() => {
     setSharedChildProfileImage(childProfileImage);
@@ -436,13 +481,9 @@ export function ParentVideoCallExperience({
   }, []);
 
   const applyMode = useCallback((nextMode: CallMode) => {
-    const currentMode = modeRef.current;
     modeRef.current = nextMode;
-    if (nextMode === "call" && currentMode === "stickers") {
-      replaceStickers([]);
-    }
     setMode(nextMode);
-  }, [replaceStickers]);
+  }, []);
 
   const sendCurrentMode = useCallback(() => {
     sendModeMessage({
@@ -554,16 +595,66 @@ export function ParentVideoCallExperience({
   const sendStickerMessage = useCallback(
     (message: StickerSyncMessage, reliable = true) => {
       const payload = new TextEncoder().encode(JSON.stringify(message));
+      const sticker = message.type === "sticker" ? message.sticker : null;
+      const eventId = sticker?.id ??
+        (message.type === "sticker-delete" ? message.stickerId : null);
+      const action = message.type === "sticker"
+        ? "apply-or-update"
+        : message.type === "sticker-delete"
+          ? "remove"
+          : message.type;
+
+      console.info("[AnimalFilter][Send]", {
+        action,
+        callRoomId: callRoomId ?? null,
+        canPublishData:
+          room.localParticipant.permissions?.canPublishData ?? null,
+        connectionState: room.state,
+        eventId,
+        messageType: message.type,
+        reliable,
+        roomName: room.name || null,
+        senderParticipantIdentity: room.localParticipant.identity || null,
+        stickerId: sticker?.id ??
+          (message.type === "sticker-delete" ? message.stickerId : null),
+        stickerOptionId: sticker?.optionId ?? null,
+        targetRole: sticker?.target ??
+          ("participant" in message ? message.participant : null),
+        timestamp: Date.now(),
+        topic: STICKER_DATA_TOPIC,
+      });
+
       void room.localParticipant
         .publishData(payload, {
           reliable,
           topic: STICKER_DATA_TOPIC,
         })
-        .catch(() => {
-          // 재연결되면 전체 스티커 상태를 다시 교환합니다.
+        .then(() => {
+          console.info("[AnimalFilter][Send]", {
+            callRoomId: callRoomId ?? null,
+            eventId,
+            messageType: message.type,
+            publishDataResolved: true,
+            roomName: room.name || null,
+            timestamp: Date.now(),
+          });
+        })
+        .catch((error: unknown) => {
+          console.error("[AnimalFilter][Send]", {
+            callRoomId: callRoomId ?? null,
+            canPublishData:
+              room.localParticipant.permissions?.canPublishData ?? null,
+            connectionState: room.state,
+            error,
+            eventId,
+            messageType: message.type,
+            publishDataResolved: false,
+            roomName: room.name || null,
+            timestamp: Date.now(),
+          });
         });
     },
-    [room],
+    [callRoomId, room],
   );
 
   const sendCurrentStickerState = useCallback(() => {
@@ -574,27 +665,68 @@ export function ParentVideoCallExperience({
     });
   }, [localTarget, sendStickerMessage]);
 
-  const clearStickersForTarget = useCallback(
+  const broadcastStickerMessage = useCallback(
+    (message: StickerSyncMessage, reliable = true) => {
+      sendStickerMessage(message, reliable);
+      if (
+        isParentViewer &&
+        reliable &&
+        (message.type === "sticker" || message.type === "sticker-delete")
+      ) {
+        window.setTimeout(sendCurrentStickerState, 0);
+      }
+    },
+    [isParentViewer, sendCurrentStickerState, sendStickerMessage],
+  );
+
+  const clearAnimalFilterForTarget = useCallback(
     (target: StickerTarget) => {
       const removedStickerIds = stickersRef.current
-        .filter((sticker) => sticker.target === target)
+        .filter(
+          (sticker) =>
+            sticker.target === target && isAnimalFilter(sticker.optionId),
+        )
         .map((sticker) => sticker.id);
       if (removedStickerIds.length === 0) return;
 
+      console.info("[AnimalFilter][Remove]", {
+        action: "remove",
+        callRoomId: callRoomId ?? null,
+        reason: "camera-disabled",
+        roomName: room.name || null,
+        stickerIds: removedStickerIds,
+        targetParticipantIdentity:
+          target === localTarget
+            ? room.localParticipant.identity || null
+            : remoteParticipants[0]?.identity ?? null,
+        targetRole: target,
+        timestamp: Date.now(),
+      });
+
       replaceStickers(
-        stickersRef.current.filter((sticker) => sticker.target !== target),
+        stickersRef.current.filter(
+          (sticker) =>
+            sticker.target !== target || !isAnimalFilter(sticker.optionId),
+        ),
       );
       removedStickerIds.forEach((stickerId) => {
         sendStickerMessage({ type: "sticker-delete", stickerId });
       });
     },
-    [replaceStickers, sendStickerMessage],
+    [
+      callRoomId,
+      localTarget,
+      remoteParticipants,
+      replaceStickers,
+      room,
+      sendStickerMessage,
+    ],
   );
 
   useEffect(() => {
     const handleStickerData = (
       payload: Uint8Array,
-      _participant?: unknown,
+      participant?: RemoteParticipant,
       _kind?: unknown,
       topic?: string,
     ) => {
@@ -604,6 +736,34 @@ export function ParentVideoCallExperience({
         const message = JSON.parse(
           new TextDecoder().decode(payload),
         ) as StickerSyncMessage;
+        const sticker = message.type === "sticker" ? message.sticker : null;
+        const receivedStickerForDelete = message.type === "sticker-delete"
+          ? stickersRef.current.find(
+              (current) => current.id === message.stickerId,
+            ) ?? null
+          : null;
+
+        console.info("[AnimalFilter][Receive]", {
+          action: message.type === "sticker"
+            ? "apply-or-update"
+            : message.type === "sticker-delete"
+              ? "remove"
+              : message.type,
+          callRoomId: callRoomId ?? null,
+          connectionState: room.state,
+          eventId: sticker?.id ??
+            (message.type === "sticker-delete" ? message.stickerId : null),
+          messageType: message.type,
+          roomName: room.name || null,
+          senderParticipantIdentity: participant?.identity ?? null,
+          stickerOptionId:
+            sticker?.optionId ?? receivedStickerForDelete?.optionId ?? null,
+          targetRole:
+            sticker?.target ?? receivedStickerForDelete?.target ??
+            ("participant" in message ? message.participant : null),
+          timestamp: Date.now(),
+          topic,
+        });
 
         if (message.type === "sticker-state-request") {
           if (isParentViewer) sendCurrentStickerState();
@@ -613,22 +773,39 @@ export function ParentVideoCallExperience({
         if (message.type === "sticker-state") {
           if (isParentViewer || message.participant !== "parent") return;
           replaceStickers(
-            message.stickers
+            reconcileStickerState(message.stickers
               .map((sticker) => normalizePlacedSticker(sticker, remoteTarget))
               .filter(
                 (sticker): sticker is PlacedSticker => sticker !== null,
-              ),
+              )),
           );
           return;
         }
 
         if (message.type === "sticker-delete") {
+          console.info("[AnimalFilter][Remove]", {
+            action: "remove",
+            callRoomId: callRoomId ?? null,
+            roomName: room.name || null,
+            senderParticipantIdentity: participant?.identity ?? null,
+            stickerId: message.stickerId,
+            stickerOptionId: receivedStickerForDelete?.optionId ?? null,
+            targetParticipantIdentity:
+              receivedStickerForDelete?.target === localTarget
+                ? room.localParticipant.identity || null
+                : remoteParticipants[0]?.identity ?? null,
+            targetRole: receivedStickerForDelete?.target ?? null,
+            timestamp: Date.now(),
+          });
           replaceStickers(
             stickersRef.current.filter(
               (sticker) => sticker.id !== message.stickerId,
             ),
           );
-          if (isParentViewer) sendStickerMessage(message);
+          if (isParentViewer) {
+            sendStickerMessage(message);
+            window.setTimeout(sendCurrentStickerState, 0);
+          }
           return;
         }
 
@@ -638,23 +815,35 @@ export function ParentVideoCallExperience({
             remoteTarget,
           );
           if (!sticker) return;
+          console.info("[AnimalFilter][Target]", {
+            callRoomId: callRoomId ?? null,
+            roomName: room.name || null,
+            senderParticipantIdentity: participant?.identity ?? null,
+            stickerId: sticker.id,
+            stickerOptionId: sticker.optionId,
+            targetParticipantIdentity:
+              sticker.target === localTarget
+                ? room.localParticipant.identity || null
+                : remoteParticipants[0]?.identity ?? null,
+            targetRole: sticker.target,
+            timestamp: Date.now(),
+          });
           const exists = stickersRef.current.some(
             (current) => current.id === sticker.id,
           );
-          if (!exists) void playStickerEffectSound(sticker.optionId);
-          replaceStickers(
-            exists
-              ? stickersRef.current.map((current) =>
-                  current.id === sticker.id ? sticker : current,
-                )
-              : [...stickersRef.current, sticker],
-          );
+          const merged = mergeSynchronizedSticker(stickersRef.current, sticker);
+          if (!merged.accepted) {
+            if (isParentViewer) sendCurrentStickerState();
+            return;
+          }
+          replaceStickers(merged.stickers);
           if (isParentViewer) {
             const committed = message.committed ?? !exists;
             sendStickerMessage(
               { type: "sticker", sticker, committed },
               committed,
             );
+            if (committed) window.setTimeout(sendCurrentStickerState, 0);
           }
         }
       } catch {
@@ -690,7 +879,9 @@ export function ParentVideoCallExperience({
     };
   }, [
     isParentViewer,
+    callRoomId,
     localTarget,
+    remoteParticipants,
     remoteTarget,
     replaceStickers,
     room,
@@ -699,13 +890,13 @@ export function ParentVideoCallExperience({
   ]);
 
   useEffect(() => {
-    if (!isCameraEnabled) clearStickersForTarget(localTarget);
-  }, [clearStickersForTarget, isCameraEnabled, localTarget, stickers]);
+    if (!isCameraEnabled) clearAnimalFilterForTarget(localTarget);
+  }, [clearAnimalFilterForTarget, isCameraEnabled, localTarget, stickers]);
 
   useEffect(() => {
-    if (!remoteCameraEnabled) clearStickersForTarget(remoteTarget);
+    if (!remoteCameraEnabled) clearAnimalFilterForTarget(remoteTarget);
   }, [
-    clearStickersForTarget,
+    clearAnimalFilterForTarget,
     remoteCameraEnabled,
     remoteTarget,
     stickers,
@@ -715,29 +906,31 @@ export function ParentVideoCallExperience({
     if (!isParentViewer || callFinishStartedRef.current) return;
 
     callFinishStartedRef.current = true;
+    setFinalSaveRetryNeeded(false);
     const pendingDrawingSave = drawingBoardRef.current?.saveIfNeeded();
     setEndCallPending(false);
     setEndingCall(true);
 
     void (async () => {
       try {
-        try {
-          await pendingDrawingSave;
-        } catch (saveError) {
-          if (!isUnauthorizedCallError(saveError)) throw saveError;
-        }
+        await pendingDrawingSave;
         await onBeforeEnd?.();
+        await room.disconnect().catch(() => {
+          // 원격 참가자가 먼저 나간 경우 이미 연결이 닫혀 있을 수 있습니다.
+        });
+        setPostCallOpen(true);
       } catch (error) {
         const endError =
           error instanceof Error
             ? error
             : new Error("종료된 통화 정보를 정리하지 못했어요.");
         onError?.(endError);
-      } finally {
-        await room.disconnect().catch(() => {
-          // 원격 참가자가 먼저 나간 경우 이미 연결이 닫혀 있을 수 있습니다.
-        });
-        setPostCallOpen(true);
+        setAnnouncement(
+          "최종 그림을 저장하지 못했어요. 다시 시도한 뒤 통화를 종료해 주세요.",
+        );
+        setFinalSaveRetryNeeded(true);
+        callFinishStartedRef.current = false;
+        setEndingCall(false);
       }
     })();
   }, [isParentViewer, onBeforeEnd, onError, room]);
@@ -753,25 +946,18 @@ export function ParentVideoCallExperience({
     ) => {
       if (
         topic === CALL_LIFECYCLE_DATA_TOPIC &&
-        isCallEndedPayload(payload)
+        (isCallEndRequestPayload(payload) || isCallEndedPayload(payload))
       ) {
+        // A child sends a call-end-request because only the parent has the
+        // authenticated endpoint that changes the call-room status. The
+        // call-ended fallback keeps the existing protocol backwards-compatible
+        // while older clients are still connected.
         finishParentAfterRemoteEnd();
       }
     };
-    const handleParticipantDisconnected = () => {
-      if (room.remoteParticipants.size === 0) {
-        finishParentAfterRemoteEnd();
-      }
-    };
-
     room.on(RoomEvent.DataReceived, handleLifecycleData);
-    room.on(RoomEvent.ParticipantDisconnected, handleParticipantDisconnected);
     return () => {
       room.off(RoomEvent.DataReceived, handleLifecycleData);
-      room.off(
-        RoomEvent.ParticipantDisconnected,
-        handleParticipantDisconnected,
-      );
     };
   }, [finishParentAfterRemoteEnd, isParentViewer, room]);
 
@@ -839,10 +1025,18 @@ export function ParentVideoCallExperience({
         return;
       }
 
-      const control = device === "microphone" ? microphone : camera;
-      const wasEnabled = control.enabled;
-      await control.toggle();
-      setAnnouncement(`${label}가 ${wasEnabled ? "꺼졌어요" : "켜졌어요"}.`);
+      if (device === "camera") {
+        const actualEnabled = await camera.toggle();
+        if (actualEnabled !== null) {
+          setAnnouncement(`${label}가 ${actualEnabled ? "켜졌어요" : "꺼졌어요"}.`);
+        }
+        return;
+      }
+
+      const actualEnabled = await microphone.toggle();
+      if (actualEnabled !== null) {
+        setAnnouncement(`${label}가 ${actualEnabled ? "켜졌어요" : "꺼졌어요"}.`);
+      }
     } catch (error) {
       const mediaError =
         error instanceof Error ? error : new Error(`${label} 상태를 바꾸지 못했어요.`);
@@ -928,28 +1122,37 @@ export function ParentVideoCallExperience({
           그림일기 #{savedDrawing.diaryId} 저장 완료
         </div>
       )}
+      {isParentViewer && finalSaveRetryNeeded && (
+        <div className="role-call-toast is-actionable" role="alert">
+          <span>최종 그림 저장에 실패했어요. 임시 그림은 보관되어 있습니다.</span>
+          <button onClick={() => setEndCallPending(true)} type="button">
+            저장 다시 시도
+          </button>
+        </div>
+      )}
 
-      <FloatingPanel
+      <div
+        aria-label="통신 상태 바"
         className="parent-call-session-bar"
-        defaultBottom={24}
-        label="통신 상태 바"
-        narrowTop={56}
-        storageKey="callmebaby-connection-status"
+        role="group"
       >
         <div className="parent-call-session-meta">
-          <ConnectionIndicator quality={connectionQuality} />
+          <ConnectionIndicator status={connectionStatus} />
           <time className="parent-call-duration" dateTime={`PT${duration}S`}>
             {formatDuration(duration)}
           </time>
         </div>
-      </FloatingPanel>
+      </div>
 
       <DrawingBoard
         callRoomId={callRoomId}
-        cameraOn={isCameraEnabled}
+        childId={childId}
+        cameraTransition={camera.transition}
         conversationPet={conversationPetPanel}
         conversationPetOpen={petOpen}
+        finalizing={endingCall}
         hidden={mode !== "drawing"}
+        interactionAvailable={connectionAvailable}
         localProfileImage={localProfileImage}
         microphoneOn={isMicEnabled}
         onSaved={(result) => {
@@ -966,7 +1169,7 @@ export function ParentVideoCallExperience({
 
       {mode === "stickers" && (
         <StickerStudio
-          cameraOn={isCameraEnabled}
+          cameraTransition={camera.transition}
           childName={activeChildName}
           childProfileImage={sharedChildProfileImage}
           conversationPet={conversationPetPanel}
@@ -977,7 +1180,7 @@ export function ParentVideoCallExperience({
           remoteMicrophoneOn={remoteMicrophoneOn}
           stickers={stickers}
           viewerRole={viewerRole}
-          onBroadcast={sendStickerMessage}
+          onBroadcast={broadcastStickerMessage}
           onChange={replaceStickers}
         />
       )}
@@ -1002,6 +1205,7 @@ export function ParentVideoCallExperience({
 
             <aside className="parent-call-side-column">
               <VideoTile
+                cameraTransition={camera.transition}
                 className="is-local"
                 isLocal
                 label="나"
@@ -1021,6 +1225,7 @@ export function ParentVideoCallExperience({
         <div className="parent-call-toolbar-group is-device-group">
           <CallControlButton
             active={isMicEnabled}
+            ariaDisabled={microphone.pending}
             controlClassName="is-microphone-control"
             icon={microphoneIcon}
             iconClassName="is-microphone-icon"
@@ -1030,6 +1235,7 @@ export function ParentVideoCallExperience({
           />
           <CallControlButton
             active={isCameraEnabled}
+            ariaDisabled={camera.pending}
             icon={cameraIcon}
             iconClassName="is-camera-icon"
             label="비디오"
@@ -1074,7 +1280,7 @@ export function ParentVideoCallExperience({
             icon={stickerIcon}
             label="스티커"
             onClick={() => openMode(mode === "stickers" ? "call" : "stickers")}
-            status={mode === "stickers" ? "닫기" : `${stickers.length}개 적용`}
+            status={mode === "stickers" ? "닫기" : `${appliedStickerCount}개 적용`}
             visibleLabel="스티커"
           />
           {isParentViewer && (
@@ -1106,6 +1312,7 @@ export function ParentVideoCallExperience({
           setEndCallPending(false);
           void (async () => {
             callFinishStartedRef.current = true;
+            setFinalSaveRetryNeeded(false);
             setEndingCall(true);
             setAnnouncement(
               isParentViewer
@@ -1114,18 +1321,13 @@ export function ParentVideoCallExperience({
             );
             try {
               if (isParentViewer) {
-                try {
-                  await drawingBoardRef.current?.saveIfNeeded();
-                } catch (saveError) {
-                  if (!isUnauthorizedCallError(saveError)) throw saveError;
-                  setAnnouncement(
-                    "로그인 세션이 만료되어 그림 저장을 건너뛰고 통화를 종료할게요.",
-                  );
-                }
+                await drawingBoardRef.current?.saveIfNeeded();
               }
               await onBeforeEnd?.();
               await room.localParticipant.publishData(
-                createCallEndedPayload(),
+                isParentViewer
+                  ? createCallEndedPayload()
+                  : createCallEndRequestPayload(),
                 {
                   reliable: true,
                   topic: CALL_LIFECYCLE_DATA_TOPIC,
@@ -1148,6 +1350,8 @@ export function ParentVideoCallExperience({
                   : new Error("통화를 종료하지 못했어요.");
               onError?.(endError);
               setAnnouncement(endError.message);
+              if (isParentViewer) setFinalSaveRetryNeeded(true);
+              callFinishStartedRef.current = false;
               setEndingCall(false);
             }
           })();
@@ -1158,6 +1362,7 @@ export function ParentVideoCallExperience({
 }
 
 type VideoTileProps = {
+  cameraTransition?: CameraTransition;
   className?: string;
   isLocal: boolean;
   label: string;
@@ -1169,6 +1374,7 @@ type VideoTileProps = {
 };
 
 function VideoTile({
+  cameraTransition = null,
   className = "",
   isLocal,
   label,
@@ -1187,7 +1393,11 @@ function VideoTile({
     >
       <div className="parent-call-livekit-slot">
         {isLocal ? (
-          <LocalVideo label={label} profileImage={profileImage} />
+          <LocalVideo
+            cameraTransition={cameraTransition}
+            label={label}
+            profileImage={profileImage}
+          />
         ) : (
           <RemoteVideo label={label} profileImage={profileImage} />
         )}
@@ -1269,17 +1479,25 @@ function ConversationPetPanel({
             >
               {suggestion.suggestionType === "QUESTION"
                 ? "이 질문 사용"
-                : "이어가기"}
+                : "이 주제로 이어가기"}
             </button>
             <button
-              aria-label="다른 주제"
+              aria-label={
+                suggestion.suggestionType === "QUESTION"
+                  ? "다른 질문"
+                  : "다른 주제"
+              }
               className="conversation-pet-next"
               disabled={!open || acting}
               onClick={onNext}
               type="button"
             >
               <img aria-hidden="true" src={resetAltIcon} alt="" />
-              <span>다른 주제</span>
+              <span>
+                {suggestion.suggestionType === "QUESTION"
+                  ? "다른 질문"
+                  : "다른 주제"}
+              </span>
             </button>
           </div>
         )}

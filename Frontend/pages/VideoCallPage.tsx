@@ -1,13 +1,57 @@
-import { useEffect, useState, type CSSProperties } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+} from "react";
 import { useNavigate } from "react-router-dom";
 import {
-  replaceActiveCallRoom,
+  CallRoomApiError,
+  createCallRoom,
+  reconnectCallRoom,
   saveParentCallSession,
 } from "../api/callRooms";
 import { getChildren, type Child } from "../api/children";
 import { FIGMA_ASSETS } from "../constants/figmaAssets";
 import { ROUTES } from "../constants/routes";
 import "../styles/call-selection.css";
+
+function AutoFitChildName({ name }: { name: string }) {
+  const nameRef = useRef<HTMLElement>(null);
+
+  useLayoutEffect(() => {
+    const element = nameRef.current;
+    if (!element) return;
+
+    const fitName = () => {
+      element.style.fontSize = "";
+
+      const availableWidth = element.clientWidth;
+      const requiredWidth = element.scrollWidth;
+      if (availableWidth === 0 || requiredWidth <= availableWidth) return;
+
+      const baseFontSize = Number.parseFloat(
+        window.getComputedStyle(element).fontSize,
+      );
+      const fittedFontSize = Math.floor(
+        baseFontSize * (availableWidth / requiredWidth) * 100,
+      ) / 100;
+
+      element.style.fontSize = `${fittedFontSize}px`;
+    };
+
+    fitName();
+
+    const resizeObserver = new ResizeObserver(fitName);
+    resizeObserver.observe(element);
+    void document.fonts?.ready.then(fitName);
+
+    return () => resizeObserver.disconnect();
+  }, [name]);
+
+  return <strong ref={nameRef}>{name}</strong>;
+}
 
 export function VideoCallPage() {
   const navigate = useNavigate();
@@ -59,11 +103,25 @@ export function VideoCallPage() {
   const startCall = async () => {
     if (!selectedChild) return;
 
+    console.info("[CallFlow] child selected", {
+      childId: selectedChild.id,
+    });
+
     setStatus("creating");
     setErrorMessage(null);
 
     try {
-      const session = await replaceActiveCallRoom(selectedChild.id);
+      let session;
+      try {
+        // A full browser restart loses the session-scoped token, but the
+        // backend can recover the same WAITING/ACTIVE room by child ID.
+        session = await reconnectCallRoom(selectedChild.id);
+      } catch (error) {
+        if (!(error instanceof CallRoomApiError) || error.status !== 404) {
+          throw error;
+        }
+        session = await createCallRoom(selectedChild.id);
+      }
       const callData = {
         childName: selectedChild.name,
         childProfileImage: selectedChild.profileImage,
@@ -71,8 +129,18 @@ export function VideoCallPage() {
       };
 
       saveParentCallSession(callData);
-      navigate(ROUTES.callConnecting, { state: callData });
+      // Keep LiveKit credentials out of browser history. The connecting page
+      // reads and validates the session-scoped copy saved immediately above.
+      console.info("[CallFlow] navigating", {
+        target: ROUTES.callConnecting,
+      });
+      navigate(ROUTES.callConnecting);
     } catch (error: unknown) {
+      console.error("[CallFlow] call start failed", {
+        name: error instanceof Error ? error.name : "UnknownError",
+        message: error instanceof Error ? error.message : String(error),
+        stack: error instanceof Error ? error.stack : undefined,
+      });
       setStatus("error");
       setErrorMessage(
         error instanceof Error
@@ -120,7 +188,7 @@ export function VideoCallPage() {
                     alt=""
                   />
                 </span>
-                <strong>{child.name}</strong>
+                <AutoFitChildName name={child.name} />
               </button>
             );
           })}

@@ -76,10 +76,14 @@
 }
 
 .parent-call-session-bar {
-  min-height: 44px;
+  min-height: 36px;
+  position: fixed;
+  left: 50%;
+  bottom: 18px;
   z-index: 72;
   border-radius: 12px;
   pointer-events: auto;
+  transform: translateX(-50%);
 }
 
 .parent-call-session-meta {
@@ -90,26 +94,27 @@
 }
 
 .parent-call-session-meta {
-  min-height: 36px;
-  gap: 12px;
-  padding: 0 13px;
+  min-height: 32px;
+  gap: 8px;
+  padding: 0 9px;
   border: 1px solid rgba(228, 218, 202, 0.9);
-  border-radius: 12px;
+  border-radius: 10px;
   background: rgba(255, 255, 255, 0.72);
-  box-shadow: 0 5px 18px rgba(67, 49, 24, 0.05);
+  box-shadow: 0 3px 12px rgba(67, 49, 24, 0.05);
   backdrop-filter: blur(10px);
 }
 
 .parent-call-connection-indicator {
-  width: 40px;
-  height: 40px;
+  min-width: 32px;
+  height: 32px;
   position: relative;
-  display: grid;
-  place-items: center;
-  margin: -2px 0;
-  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  border-radius: 8px;
   color: #be8b20;
-  outline: none;
   transition-property: background, color;
   transition-duration: 140ms;
 }
@@ -118,38 +123,65 @@
   color: #4d9062;
 }
 
-.parent-call-connection-indicator.is-poor {
+.parent-call-connection-indicator.is-poor,
+.parent-call-connection-indicator.is-disconnected,
+.parent-call-connection-indicator.is-remote-disconnected {
   color: #d9554c;
 }
 
-.parent-call-connection-indicator.is-unknown {
-  color: #8b8d91;
+.parent-call-connection-indicator.is-restored {
+  color: #4d9062;
 }
 
-.parent-call-connection-indicator:hover,
-.parent-call-connection-indicator:focus-visible {
-  background: rgba(36, 38, 41, 0.05);
+.parent-call-connection-indicator.is-connecting > img,
+.parent-call-connection-indicator.is-reconnecting > img {
+  animation: call-connection-pulse 1.1s ease-in-out infinite;
 }
 
-.parent-call-connection-indicator:focus-visible {
-  box-shadow: 0 0 0 3px rgba(140, 114, 214, 0.34);
+.parent-call-connection-indicator.is-restored > img {
+  animation: call-connection-restored 360ms cubic-bezier(0.2, 0, 0, 1) both;
 }
 
-.parent-call-connection-indicator svg {
-  width: 21px;
-  height: 21px;
-  overflow: visible;
-  stroke: currentColor;
-  stroke-linecap: round;
-  stroke-width: 1.9;
+.parent-call-connection-indicator > img {
+  width: 20px;
+  height: 16px;
+  display: block;
+  object-fit: contain;
 }
 
-.parent-call-connection-indicator circle {
-  fill: currentColor;
-  stroke: none;
+.parent-call-connection-label {
+  color: var(--call-ink);
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1.25;
+  white-space: nowrap;
 }
 
-.parent-call-connection-tooltip,
+@keyframes call-connection-pulse {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+
+  50% {
+    opacity: 0.55;
+    transform: scale(0.9);
+  }
+}
+
+@keyframes call-connection-restored {
+  from {
+    opacity: 0;
+    transform: scale(0.72);
+  }
+
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
 .parent-call-control-tooltip {
   position: absolute;
   z-index: 40;
@@ -171,12 +203,6 @@
   transition-timing-function: cubic-bezier(0.2, 0, 0, 1);
 }
 
-.parent-call-connection-tooltip {
-  top: calc(100% + 7px);
-}
-
-.parent-call-connection-indicator:hover .parent-call-connection-tooltip,
-.parent-call-connection-indicator:focus-visible .parent-call-connection-tooltip,
 .parent-call-control:hover .parent-call-control-tooltip,
 .parent-call-control:focus-visible .parent-call-control-tooltip {
   opacity: 1;
@@ -185,10 +211,10 @@
 }
 
 .parent-call-duration {
-  padding-left: 12px;
+  padding-left: 8px;
   border-left: 1px solid #e7dfd2;
   color: var(--call-ink);
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
 }
@@ -1556,6 +1582,34 @@
   cursor: cell;
 }
 
+.call-drawing-canvas-wrap.is-locked .call-drawing-canvas {
+  cursor: wait;
+  pointer-events: none;
+}
+
+.call-drawing-lock {
+  position: absolute;
+  inset: 0;
+  z-index: 7;
+  display: grid;
+  place-content: center;
+  gap: 6px;
+  text-align: center;
+  color: #33412f;
+  background: rgba(255, 255, 255, 0.76);
+  backdrop-filter: blur(2px);
+}
+
+.call-drawing-lock strong {
+  font-size: 14px;
+}
+
+.call-drawing-lock span {
+  font-size: 11px;
+  font-weight: 700;
+  color: #667361;
+}
+
 .call-collab-pointer {
   --pointer-color: #242629;
   --pointer-x: 0px;
@@ -1642,6 +1696,7 @@
 .call-drawing-save-toast.is-error {
   border-color: #f1c7c3;
   color: #a63d35;
+  pointer-events: auto;
 }
 
 .call-drawing-save-toast.is-error span {
@@ -1655,6 +1710,17 @@
   place-items: center;
   border-radius: 50%;
   background: #dff3c4;
+}
+
+.call-drawing-save-toast button {
+  margin-left: 4px;
+  padding: 5px 8px;
+  border: 0;
+  border-radius: 8px;
+  color: #fff;
+  background: #a63d35;
+  font: inherit;
+  cursor: pointer;
 }
 
 /* Sticker mode */
@@ -3069,6 +3135,64 @@
   pointer-events: none;
 }
 
+.call-sticker-limit-toast {
+  position: absolute;
+  z-index: 24;
+  top: 18px;
+  left: 50%;
+  max-width: min(90%, 360px);
+  margin: 0;
+  padding: 11px 16px;
+  border: 1px solid rgba(255, 255, 255, 0.34);
+  border-radius: 12px;
+  background: rgba(45, 40, 36, 0.9);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1.4;
+  text-align: center;
+  opacity: 0;
+  box-shadow: 0 8px 22px rgba(45, 40, 36, 0.2);
+  pointer-events: none;
+  transform: translate(-50%, -8px);
+  transition-property: opacity, transform;
+  transition-duration: 180ms;
+  transition-timing-function: ease-out;
+}
+
+.call-sticker-limit-toast.is-visible {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+.call-animal-filter-hit-target {
+  position: absolute;
+  z-index: 9;
+  min-width: 44px;
+  min-height: 44px;
+  border: 1px solid transparent;
+  border-radius: 42%;
+  background: transparent;
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+}
+
+.call-animal-filter-hit-target.is-selectable {
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.call-animal-filter-hit-target.is-selected {
+  border-color: rgba(255, 255, 255, 0.92);
+  border-style: dashed;
+  filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.16));
+}
+
+.call-animal-filter-hit-target:focus-visible {
+  outline: 3px solid rgba(255, 197, 5, 0.9);
+  outline-offset: 3px;
+}
+
 .call-filter-debug {
   position: absolute;
   z-index: 30;
@@ -3512,6 +3636,7 @@
   width: clamp(62px, 9vw, 120px);
   aspect-ratio: 1;
   position: absolute;
+  z-index: 10;
   display: grid;
   place-items: center;
   pointer-events: auto;
@@ -3565,7 +3690,7 @@
   height: 100%;
   position: relative;
   display: block;
-  pointer-events: none;
+  pointer-events: auto;
 }
 
 .call-placed-sticker.has-effect > .call-effect-sticker-image {
@@ -5077,6 +5202,11 @@
     border-left: 0;
   }
 
+  .parent-call-session-bar {
+    top: 56px;
+    bottom: auto;
+  }
+
   .parent-call-main-layout {
     display: grid;
     grid-template-columns: 1fr;
@@ -5559,7 +5689,6 @@
   .parent-call-control-icon::after,
   .parent-call-control-tooltip,
   .parent-call-connection-indicator,
-  .parent-call-connection-tooltip,
   .call-media-status-badge,
   .conversation-pet-panel button,
   .conversation-pet-panel,
@@ -5580,6 +5709,10 @@
   .interest-picker footer button,
   .post-call-saved-content button {
     transition: none;
+  }
+
+  .parent-call-connection-indicator > img {
+    animation: none;
   }
 
   .post-call-dialog,

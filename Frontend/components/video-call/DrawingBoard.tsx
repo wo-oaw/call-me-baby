@@ -12,10 +12,12 @@ import {
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from "react";
-import { RoomEvent } from "livekit-client";
+import { ConnectionState, RoomEvent } from "livekit-client";
 import { createPortal } from "react-dom";
 import {
   CallRoomApiError,
+  getCanvasSnapshot,
+  saveCanvasSnapshot,
   saveDrawingToDiary,
   type CallRole,
   type DrawingSaveResult,
@@ -24,26 +26,37 @@ import clearIcon from "../../assets/video-call/drawing/clear.svg";
 import eraserIcon from "../../assets/video-call/drawing/eraser.svg";
 import penIcon from "../../assets/video-call/drawing/pen.svg";
 import redoIcon from "../../assets/video-call/drawing/redo.svg";
-import saveIcon from "../../assets/video-call/drawing/save.svg";
 import undoIcon from "../../assets/video-call/drawing/undo.svg";
-import {
-  CameraOffPlaceholder,
-  MediaStatusBadge,
-} from "./ParentMediaStatus";
+import { MediaStatusBadge } from "./ParentMediaStatus";
 import { FloatingPanel } from "./FloatingPanel";
 import { LocalVideo } from "./LocalVideo";
 import { RemoteVideo } from "./RemoteVideo";
+import type { CameraTransition } from "./useCameraToggle";
 import {
   type DrawingParticipant,
   clampPointerPercent,
 } from "./drawingPointerChannel";
+import {
+  CANVAS_SNAPSHOT_DEBOUNCE_MS,
+  SerialCanvasSnapshotSaver,
+  chooseLatestCanvasSnapshot,
+  createRasterSnapshotObject,
+  deleteLocalCanvasSnapshot,
+  getLocalCanvasSnapshot,
+  readRasterSnapshotObject,
+  saveLocalCanvasSnapshot,
+  type LocalCanvasSnapshot,
+} from "./canvasSnapshot";
 
 type DrawingBoardProps = {
   callRoomId?: number;
-  cameraOn: boolean;
+  childId?: number;
+  cameraTransition?: CameraTransition;
   conversationPet?: ReactNode;
   conversationPetOpen?: boolean;
+  finalizing?: boolean;
   hidden?: boolean;
+  interactionAvailable?: boolean;
   localProfileImage?: string | null;
   microphoneOn: boolean;
   onSaved?: (result: DrawingSaveResult) => void;
@@ -55,6 +68,7 @@ type DrawingBoardProps = {
 };
 
 export type DrawingBoardHandle = {
+  flushTemporarySnapshot: () => Promise<void>;
   saveIfNeeded: () => Promise<DrawingSaveResult | null>;
 };
 
@@ -146,7 +160,13 @@ const DRAWING_POINTER_BROADCAST_INTERVAL = 32;
 const DRAWING_HISTORY_SETTLE_DELAY = 180;
 const DRAWING_CANVAS_WIDTH = 1600;
 const DRAWING_CANVAS_HEIGHT = 1200;
-type SaveStatus = "idle" | "saving" | "saved" | "error";
+type SaveStatus =
+  | "idle"
+  | "dirty"
+  | "saving"
+  | "saved"
+  | "save-failed"
+  | "restoring";
 
 const DRAWING_COLORS = [
   "#1f2124",
@@ -183,10 +203,13 @@ function drawImageContained(
 export const DrawingBoard = forwardRef<DrawingBoardHandle, DrawingBoardProps>(
   function DrawingBoard({
     callRoomId,
-    cameraOn,
+    childId,
+    cameraTransition = null,
     conversationPet,
     conversationPetOpen = true,
+    finalizing = false,
     hidden = false,
+    interactionAvailable = true,
     localProfileImage = null,
     microphoneOn,
     onSaved,
@@ -216,6 +239,18 @@ export const DrawingBoard = forwardRef<DrawingBoardHandle, DrawingBoardProps>(
   const hasDrawingRef = useRef(false);
   const hasUnsavedChangesRef = useRef(false);
   const drawingVersionRef = useRef(0);
+  const snapshotVersionRef = useRef(0);
+  const lastTemporarySavedVersionRef = useRef(0);
+  const temporarySaveTimerRef = useRef<number | null>(null);
+  const temporarySavePromiseRef = useRef<Promise<void> | null>(null);
+  const temporarySaveSchedulerRef = useRef<() => void>(() => undefined);
+  const restoreLatestSnapshotRef = useRef<() => Promise<void>>(
+    () => Promise.resolve(),
+  );
+  const restorePromiseRef = useRef<Promise<void> | null>(null);
+  const hasRestoredOnceRef = useRef(false);
+  const snapshotSaverRef = useRef(new SerialCanvasSnapshotSaver());
+  const restoringRef = useRef(Boolean(callRoomId && childId));
   const savePromiseRef = useRef<Promise<DrawingSaveResult> | null>(null);
   const lastSavedDrawingRef = useRef<DrawingSaveResult | null>(null);
   const lastPointRef = useRef({ x: 0, y: 0 });
@@ -253,6 +288,11 @@ export const DrawingBoard = forwardRef<DrawingBoardHandle, DrawingBoardProps>(
   const [strokeWidth, setStrokeWidth] = useState<number>(STROKE_WIDTHS[1]);
   const [saveStatus, setSaveStatus] = useState<SaveStatus>("idle");
   const [saveMessage, setSaveMessage] = useState("");
+  const [finalSaveFailed, setFinalSaveFailed] = useState(false);
+  const [restoring, setRestoring] = useState(Boolean(callRoomId && childId));
+  const [canvasConnectionState, setCanvasConnectionState] = useState(
+    room.state,
+  );
   const [savedDrawing, setSavedDrawing] = useState<DrawingSaveResult | null>(
     null,
   );
@@ -260,6 +300,11 @@ export const DrawingBoard = forwardRef<DrawingBoardHandle, DrawingBoardProps>(
     viewerRole === "PARENT" ? "parent" : "child";
   const remoteDrawingParticipant: DrawingParticipant =
     localDrawingParticipant === "parent" ? "child" : "parent";
+  const canvasInteractionLocked =
+    restoring ||
+    finalizing ||
+    !interactionAvailable ||
+    canvasConnectionState !== ConnectionState.Connected;
   const pointerStatesRef = useRef<Record<DrawingParticipant, DrawingPointerState>>({
     parent: { x: 78, y: 35, active: false, visible: true },
     child: { x: 48, y: 56, active: false, visible: true },
@@ -354,8 +399,10 @@ export const DrawingBoard = forwardRef<DrawingBoardHandle, DrawingBoardProps>(
 
   const markDrawingChanged = useCallback(() => {
     drawingVersionRef.current += 1;
+    snapshotVersionRef.current += 1;
     hasUnsavedChangesRef.current = true;
-    setSaveStatus((current) => current === "saving" ? current : "idle");
+    setFinalSaveFailed(false);
+    temporarySaveSchedulerRef.current();
   }, []);
 
   const commitSnapshot = useCallback((markDirty = true) => {
@@ -537,6 +584,7 @@ export const DrawingBoard = forwardRef<DrawingBoardHandle, DrawingBoardProps>(
   }, [localDrawingParticipant, sendDrawingMessage]);
 
   const sendCurrentDrawingState = useCallback(() => {
+    if (restoringRef.current) return;
     const canvas = canvasRef.current;
     if (canvas && hasDrawingRef.current) {
       if (drawingStateTransferRef.current) return;
@@ -561,6 +609,130 @@ export const DrawingBoard = forwardRef<DrawingBoardHandle, DrawingBoardProps>(
     sendDrawingMessage,
   ]);
 
+  const captureTemporarySnapshot = useCallback((version?: number) => {
+    const canvas = canvasRef.current;
+    if (!canvas || !callRoomId || !childId) return null;
+    const savedAt = new Date().toISOString();
+    return {
+      callRoomId,
+      childId,
+      role: viewerRole,
+      version: Math.max(1, version ?? snapshotVersionRef.current),
+      width: canvas.width,
+      height: canvas.height,
+      objects: [
+        createRasterSnapshotObject(
+          canvas.toDataURL("image/png"),
+          hasDrawingRef.current,
+        ),
+      ],
+      savedAt,
+    } satisfies Omit<
+      LocalCanvasSnapshot,
+      "schemaVersion" | "expiresAt"
+    >;
+  }, [callRoomId, childId, viewerRole]);
+
+  const persistTemporarySnapshot = useCallback(async (
+    captured: Omit<LocalCanvasSnapshot, "schemaVersion" | "expiresAt">,
+  ) => {
+    let effectiveSnapshot = captured;
+    await saveLocalCanvasSnapshot(effectiveSnapshot);
+
+    if (viewerRole === "PARENT") {
+      try {
+        await saveCanvasSnapshot(callRoomId!, effectiveSnapshot);
+      } catch (error) {
+        if (
+          !(error instanceof CallRoomApiError) ||
+          error.code !== "CANVAS_SNAPSHOT_VERSION_CONFLICT"
+        ) {
+          throw error;
+        }
+
+        const serverSnapshot = await getCanvasSnapshot(callRoomId!);
+        const rebasedVersion = Math.max(
+          snapshotVersionRef.current,
+          serverSnapshot?.version ?? 0,
+        ) + 1;
+        snapshotVersionRef.current = rebasedVersion;
+        effectiveSnapshot =
+          captureTemporarySnapshot(rebasedVersion) ?? {
+            ...effectiveSnapshot,
+            version: rebasedVersion,
+            savedAt: new Date().toISOString(),
+          };
+        await saveLocalCanvasSnapshot(effectiveSnapshot);
+        await saveCanvasSnapshot(callRoomId!, effectiveSnapshot);
+      }
+    }
+
+    lastTemporarySavedVersionRef.current = Math.max(
+      lastTemporarySavedVersionRef.current,
+      effectiveSnapshot.version,
+    );
+  }, [callRoomId, captureTemporarySnapshot, viewerRole]);
+
+  const saveTemporarySnapshotNow = useCallback(() => {
+    if (temporarySaveTimerRef.current !== null) {
+      window.clearTimeout(temporarySaveTimerRef.current);
+      temporarySaveTimerRef.current = null;
+    }
+    if (restoringRef.current) return Promise.resolve();
+    const captured = captureTemporarySnapshot();
+    if (!captured) return Promise.resolve();
+
+    const task = snapshotSaverRef.current.enqueue(
+      captured,
+      () => persistTemporarySnapshot(captured),
+    );
+    temporarySavePromiseRef.current = task;
+    void task.catch(() => undefined).finally(() => {
+      if (temporarySavePromiseRef.current === task) {
+        temporarySavePromiseRef.current = null;
+      }
+    });
+    return task;
+  }, [captureTemporarySnapshot, persistTemporarySnapshot]);
+
+  const scheduleTemporarySnapshot = useCallback(() => {
+    if (restoringRef.current) return;
+    if (temporarySaveTimerRef.current !== null) {
+      window.clearTimeout(temporarySaveTimerRef.current);
+    }
+    temporarySaveTimerRef.current = window.setTimeout(
+      () => void saveTemporarySnapshotNow().catch(() => undefined),
+      CANVAS_SNAPSHOT_DEBOUNCE_MS,
+    );
+  }, [saveTemporarySnapshotNow]);
+  temporarySaveSchedulerRef.current = scheduleTemporarySnapshot;
+
+  const flushTemporarySnapshot = useCallback(async () => {
+    flushScheduledSnapshot();
+    if (
+      snapshotVersionRef.current > lastTemporarySavedVersionRef.current ||
+      temporarySaveTimerRef.current !== null
+    ) {
+      await saveTemporarySnapshotNow();
+    }
+    await snapshotSaverRef.current.flush();
+    if (snapshotVersionRef.current > lastTemporarySavedVersionRef.current) {
+      await saveTemporarySnapshotNow();
+      await snapshotSaverRef.current.flush();
+    }
+  }, [flushScheduledSnapshot, saveTemporarySnapshotNow]);
+
+  const persistLocalSnapshotBestEffort = useCallback(() => {
+    if (
+      restoringRef.current ||
+      snapshotVersionRef.current <= lastTemporarySavedVersionRef.current
+    ) {
+      return;
+    }
+    const captured = captureTemporarySnapshot();
+    if (captured) void saveLocalCanvasSnapshot(captured).catch(() => undefined);
+  }, [captureTemporarySnapshot]);
+
   useEffect(() => {
     const handleData = (
       payload: Uint8Array,
@@ -569,6 +741,7 @@ export const DrawingBoard = forwardRef<DrawingBoardHandle, DrawingBoardProps>(
       topic?: string,
     ) => {
       if (topic !== DRAWING_DATA_TOPIC && topic !== LEGACY_DRAWING_DATA_TOPIC) return;
+      if (restoringRef.current) return;
 
       try {
         const message = JSON.parse(new TextDecoder().decode(payload)) as DrawingMessage;
@@ -774,6 +947,7 @@ export const DrawingBoard = forwardRef<DrawingBoardHandle, DrawingBoardProps>(
             hasDrawingRef.current = true;
             if (message.replaceHistory) {
               resetHistoryFromCanvas(false);
+              markDrawingChanged();
             } else {
               commitSnapshot(viewerRole === "PARENT");
             }
@@ -810,6 +984,7 @@ export const DrawingBoard = forwardRef<DrawingBoardHandle, DrawingBoardProps>(
     };
 
     const synchronizeDrawing = () => {
+      if (restoringRef.current) return;
       void sendDrawingMessage({
         type: "capabilities",
         participant: localDrawingParticipant,
@@ -881,6 +1056,191 @@ export const DrawingBoard = forwardRef<DrawingBoardHandle, DrawingBoardProps>(
     updateHistoryState(index, historyRef.current.length);
     markDrawingChanged();
   }, [markDrawingChanged, sendDrawingImage, updateHistoryState]);
+
+  const applyPersistedSnapshot = useCallback(async (
+    snapshot: LocalCanvasSnapshot | Awaited<ReturnType<typeof getCanvasSnapshot>>,
+  ) => {
+    if (!snapshot) return false;
+    const raster = readRasterSnapshotObject(snapshot.objects);
+    const canvas = canvasRef.current;
+    const context = canvas?.getContext("2d");
+    if (!raster || !canvas || !context) return false;
+
+    const image = new Image();
+    await new Promise<void>((resolve, reject) => {
+      image.onload = () => resolve();
+      image.onerror = () => reject(new Error("임시 저장된 그림을 불러오지 못했어요."));
+      image.src = raster.dataUrl;
+    });
+    context.clearRect(0, 0, canvas.width, canvas.height);
+    drawImageContained(
+      context,
+      image,
+      snapshot.width,
+      snapshot.height,
+    );
+    hasDrawingRef.current = raster.hasDrawing;
+    snapshotVersionRef.current = Math.max(
+      snapshotVersionRef.current,
+      snapshot.version,
+    );
+    drawingVersionRef.current = Math.max(
+      drawingVersionRef.current,
+      snapshot.version,
+    );
+    resetHistoryFromCanvas(false);
+    return true;
+  }, [resetHistoryFromCanvas]);
+
+  const restoreLatestSnapshot = useCallback(() => {
+    if (restorePromiseRef.current) return restorePromiseRef.current;
+    if (!callRoomId || !childId) {
+      restoringRef.current = false;
+      setRestoring(false);
+      return Promise.resolve();
+    }
+
+    const task = (async () => {
+      restoringRef.current = true;
+      setRestoring(true);
+      setSaveStatus("restoring");
+      setSaveMessage("임시 저장된 그림을 복구하고 있어요.");
+
+      let serverSnapshot: Awaited<ReturnType<typeof getCanvasSnapshot>> = null;
+      let serverError: unknown = null;
+      const localSnapshotPromise = getLocalCanvasSnapshot({
+        callRoomId,
+        childId,
+        role: viewerRole,
+      }).catch(() => null);
+      const inMemorySnapshot =
+        hasRestoredOnceRef.current && snapshotVersionRef.current > 0
+          ? captureTemporarySnapshot()
+          : null;
+      if (viewerRole === "PARENT") {
+        try {
+          serverSnapshot = await getCanvasSnapshot(callRoomId);
+        } catch (error) {
+          serverError = error;
+        }
+      }
+      const localSnapshot = await localSnapshotPromise;
+      const latestPersistedSnapshot = chooseLatestCanvasSnapshot(
+        serverSnapshot,
+        localSnapshot,
+      );
+      const latestSnapshot = chooseLatestCanvasSnapshot(
+        latestPersistedSnapshot,
+        inMemorySnapshot,
+      );
+      const restored = await applyPersistedSnapshot(latestSnapshot);
+
+      lastTemporarySavedVersionRef.current = viewerRole === "PARENT"
+        ? serverSnapshot?.version ?? 0
+        : localSnapshot?.version ?? 0;
+      if (!restored && serverError) throw serverError;
+
+      if (restored) {
+        setSaveStatus(
+          snapshotVersionRef.current > lastTemporarySavedVersionRef.current
+            ? "dirty"
+            : "saved",
+        );
+        setSaveMessage("임시 저장된 그림을 복구했어요.");
+      } else {
+        setSaveStatus("idle");
+        setSaveMessage("");
+      }
+    })()
+      .catch((error) => {
+        setSaveStatus("save-failed");
+        setSaveMessage(
+          error instanceof Error
+            ? error.message
+            : "임시 저장된 그림을 복구하지 못했어요.",
+        );
+      })
+      .finally(() => {
+        hasRestoredOnceRef.current = true;
+        restoringRef.current = false;
+        setRestoring(false);
+        if (
+          viewerRole === "PARENT" &&
+          snapshotVersionRef.current > lastTemporarySavedVersionRef.current
+        ) {
+          scheduleTemporarySnapshot();
+        }
+        if (viewerRole === "PARENT") {
+          sendCurrentDrawingState();
+        } else {
+          void sendDrawingMessage({
+            type: "drawing-state-request",
+            participant: localDrawingParticipant,
+          });
+        }
+      });
+    restorePromiseRef.current = task;
+    void task.finally(() => {
+      if (restorePromiseRef.current === task) restorePromiseRef.current = null;
+    });
+    return task;
+  }, [
+    applyPersistedSnapshot,
+    callRoomId,
+    captureTemporarySnapshot,
+    childId,
+    localDrawingParticipant,
+    markDrawingChanged,
+    scheduleTemporarySnapshot,
+    sendCurrentDrawingState,
+    sendDrawingMessage,
+    viewerRole,
+  ]);
+  restoreLatestSnapshotRef.current = restoreLatestSnapshot;
+
+  useEffect(() => {
+    void restoreLatestSnapshot();
+  }, [restoreLatestSnapshot]);
+
+  useEffect(() => {
+    const handleConnectionStateChanged = (state: ConnectionState) => {
+      setCanvasConnectionState(state);
+      if (
+        state === ConnectionState.Reconnecting ||
+        state === ConnectionState.Disconnected
+      ) {
+        persistLocalSnapshotBestEffort();
+      }
+    };
+    const handleReconnected = () => {
+      void restoreLatestSnapshotRef.current();
+    };
+    setCanvasConnectionState(room.state);
+    room.on(RoomEvent.ConnectionStateChanged, handleConnectionStateChanged);
+    room.on(RoomEvent.Reconnected, handleReconnected);
+    return () => {
+      room.off(RoomEvent.ConnectionStateChanged, handleConnectionStateChanged);
+      room.off(RoomEvent.Reconnected, handleReconnected);
+    };
+  }, [persistLocalSnapshotBestEffort, room]);
+
+  useEffect(() => {
+    const persistWhenHidden = () => persistLocalSnapshotBestEffort();
+    const persistOnVisibilityChange = () => {
+      if (document.visibilityState === "hidden") persistWhenHidden();
+    };
+    window.addEventListener("pagehide", persistWhenHidden);
+    document.addEventListener("visibilitychange", persistOnVisibilityChange);
+    return () => {
+      window.removeEventListener("pagehide", persistWhenHidden);
+      document.removeEventListener("visibilitychange", persistOnVisibilityChange);
+      persistWhenHidden();
+    };
+  }, [persistLocalSnapshotBestEffort]);
+
+  useEffect(() => {
+    if (!interactionAvailable) persistLocalSnapshotBestEffort();
+  }, [interactionAvailable, persistLocalSnapshotBestEffort]);
 
   useLayoutEffect(() => {
     const canvas = canvasRef.current;
@@ -975,6 +1335,9 @@ export const DrawingBoard = forwardRef<DrawingBoardHandle, DrawingBoardProps>(
     }
     if (snapshotTimerRef.current !== null) {
       window.clearTimeout(snapshotTimerRef.current);
+    }
+    if (temporarySaveTimerRef.current !== null) {
+      window.clearTimeout(temporarySaveTimerRef.current);
     }
     if (pointerAnimationFrameRef.current !== null) {
       window.cancelAnimationFrame(pointerAnimationFrameRef.current);
@@ -1074,6 +1437,7 @@ export const DrawingBoard = forwardRef<DrawingBoardHandle, DrawingBoardProps>(
   };
 
   const startDrawing = (event: ReactPointerEvent<HTMLCanvasElement>) => {
+    if (canvasInteractionLocked) return;
     const canvas = canvasRef.current;
     if (!canvas) return;
     event.preventDefault();
@@ -1103,6 +1467,7 @@ export const DrawingBoard = forwardRef<DrawingBoardHandle, DrawingBoardProps>(
   };
 
   const draw = (event: ReactPointerEvent<HTMLCanvasElement>) => {
+    if (canvasInteractionLocked) return;
     measureInputToPaint();
     const canvas = canvasRef.current;
     if (!canvas || !drawingRef.current) {
@@ -1140,6 +1505,7 @@ export const DrawingBoard = forwardRef<DrawingBoardHandle, DrawingBoardProps>(
   };
 
   const finishDrawing = (event: ReactPointerEvent<HTMLCanvasElement>) => {
+    if (canvasInteractionLocked) return;
     if (!drawingRef.current) return;
     drawingRef.current = false;
     if (event.currentTarget.hasPointerCapture(event.pointerId)) {
@@ -1159,6 +1525,22 @@ export const DrawingBoard = forwardRef<DrawingBoardHandle, DrawingBoardProps>(
     strokeChangedRef.current = false;
   };
 
+  useEffect(() => {
+    if (!canvasInteractionLocked || !drawingRef.current) return;
+    drawingRef.current = false;
+    flushPendingStrokes();
+    if (strokeChangedRef.current) {
+      if (tool === "pen") hasDrawingRef.current = true;
+      scheduleSnapshot();
+    }
+    strokeChangedRef.current = false;
+  }, [
+    canvasInteractionLocked,
+    flushPendingStrokes,
+    scheduleSnapshot,
+    tool,
+  ]);
+
   const hideLocalPointer = () => {
     const localPointer =
       pendingPointerRef.current ?? pointerStatesRef.current[localDrawingParticipant];
@@ -1171,18 +1553,21 @@ export const DrawingBoard = forwardRef<DrawingBoardHandle, DrawingBoardProps>(
   };
 
   const undo = () => {
+    if (canvasInteractionLocked) return;
     flushScheduledSnapshot();
     if (historyIndexRef.current <= 0) return;
     restoreSnapshot(historyIndexRef.current - 1);
   };
 
   const redo = () => {
+    if (canvasInteractionLocked) return;
     flushScheduledSnapshot();
     if (historyIndexRef.current >= historyRef.current.length - 1) return;
     restoreSnapshot(historyIndexRef.current + 1);
   };
 
   const clearCanvas = () => {
+    if (canvasInteractionLocked) return;
     const canvas = canvasRef.current;
     const context = canvas?.getContext("2d");
     if (!canvas || !context) return;
@@ -1224,13 +1609,14 @@ export const DrawingBoard = forwardRef<DrawingBoardHandle, DrawingBoardProps>(
     if (viewerRole !== "PARENT") return null;
     if (!callRoomId) {
       const error = new Error("통화방 정보를 확인하지 못했습니다.");
-      setSaveStatus("error");
+      setFinalSaveFailed(true);
+      setSaveStatus("save-failed");
       setSaveMessage(error.message);
       throw error;
     }
     if (!hasDrawingRef.current) {
-      setSaveStatus("error");
-      setSaveMessage("먼저 그림을 그려 주세요.");
+      setSaveStatus("idle");
+      setSaveMessage("");
       return null;
     }
     if (
@@ -1241,12 +1627,21 @@ export const DrawingBoard = forwardRef<DrawingBoardHandle, DrawingBoardProps>(
     }
 
     const savingVersion = drawingVersionRef.current;
+    setFinalSaveFailed(false);
     setSaveStatus("saving");
-    setSaveMessage("그림일기에 저장하는 중이에요.");
+    setSaveMessage("최종 그림을 그림일기에 저장하는 중이에요.");
 
     const savePromise = (async () => {
       const blob = await createPngBlob();
       const result = await saveDrawingToDiary(callRoomId, blob);
+
+      if (childId) {
+        await deleteLocalCanvasSnapshot({
+          callRoomId,
+          childId,
+          role: viewerRole,
+        }).catch(() => undefined);
+      }
 
       lastSavedDrawingRef.current = result;
       setSavedDrawing(result);
@@ -1263,7 +1658,8 @@ export const DrawingBoard = forwardRef<DrawingBoardHandle, DrawingBoardProps>(
     try {
       return await savePromise;
     } catch (error) {
-      setSaveStatus("error");
+      setFinalSaveFailed(true);
+      setSaveStatus("save-failed");
       setSaveMessage(
         error instanceof Error
           ? error.message
@@ -1273,11 +1669,18 @@ export const DrawingBoard = forwardRef<DrawingBoardHandle, DrawingBoardProps>(
     } finally {
       savePromiseRef.current = null;
     }
-  }, [callRoomId, createPngBlob, onSaved, viewerRole]);
+  }, [callRoomId, childId, createPngBlob, onSaved, viewerRole]);
 
   const saveIfNeeded = useCallback(async () => {
     if (viewerRole !== "PARENT") return null;
     let result = lastSavedDrawingRef.current;
+
+    try {
+      await flushTemporarySnapshot();
+    } catch {
+      // The local fallback is kept. The final PNG remains authoritative and
+      // must still be attempted before the call can finish.
+    }
 
     if (savePromiseRef.current) {
       result = await savePromiseRef.current;
@@ -1287,9 +1690,13 @@ export const DrawingBoard = forwardRef<DrawingBoardHandle, DrawingBoardProps>(
     }
 
     return result;
-  }, [saveDrawing, viewerRole]);
+  }, [flushTemporarySnapshot, saveDrawing, viewerRole]);
 
-  useImperativeHandle(ref, () => ({ saveIfNeeded }), [saveIfNeeded]);
+  useImperativeHandle(
+    ref,
+    () => ({ flushTemporarySnapshot, saveIfNeeded }),
+    [flushTemporarySnapshot, saveIfNeeded],
+  );
 
   return (
     <div
@@ -1305,7 +1712,7 @@ export const DrawingBoard = forwardRef<DrawingBoardHandle, DrawingBoardProps>(
             profileImage={remoteProfileImage}
           />
           <MiniVideoTile
-            cameraOn={cameraOn}
+            cameraTransition={cameraTransition}
             isLocal
             label="나"
             microphoneOn={microphoneOn}
@@ -1334,6 +1741,7 @@ export const DrawingBoard = forwardRef<DrawingBoardHandle, DrawingBoardProps>(
                   aria-label={`색상 ${drawingColor}`}
                   aria-pressed={color === drawingColor}
                   className={color === drawingColor ? "is-active" : ""}
+                  disabled={canvasInteractionLocked}
                   key={drawingColor}
                   onClick={() => {
                     setColor(drawingColor);
@@ -1353,6 +1761,7 @@ export const DrawingBoard = forwardRef<DrawingBoardHandle, DrawingBoardProps>(
                     aria-label={`선 굵기 ${width}`}
                     aria-pressed={strokeWidth === width}
                     className={strokeWidth === width ? "is-active" : ""}
+                    disabled={canvasInteractionLocked}
                     key={width}
                     onClick={() => setStrokeWidth(width)}
                     title={`선 굵기 ${width}`}
@@ -1368,43 +1777,36 @@ export const DrawingBoard = forwardRef<DrawingBoardHandle, DrawingBoardProps>(
               <div className="call-drawing-actions">
                 <ToolButton
                   active={tool === "pen"}
+                  disabled={canvasInteractionLocked}
                   icon={penIcon}
                   label="펜"
                   onClick={() => setTool("pen")}
                 />
                 <ToolButton
                   active={tool === "eraser"}
+                  disabled={canvasInteractionLocked}
                   icon={eraserIcon}
                   label="지우개"
                   onClick={() => setTool("eraser")}
                 />
                 <ToolButton
-                  disabled={historyIndex <= 0}
+                  disabled={canvasInteractionLocked || historyIndex <= 0}
                   icon={undoIcon}
                   label="실행 취소"
                   onClick={undo}
                 />
                 <ToolButton
-                  disabled={historyIndex >= historyLength - 1}
+                  disabled={canvasInteractionLocked || historyIndex >= historyLength - 1}
                   icon={redoIcon}
                   label="다시 실행"
                   onClick={redo}
                 />
-                <ToolButton icon={clearIcon} label="전체 지우기" onClick={clearCanvas} />
-                {viewerRole === "PARENT" && (
-                  <button
-                    aria-label={saveStatus === "saving" ? "그림 저장 중" : "그림 저장"}
-                    className="call-drawing-tool call-drawing-save-tool"
-                    disabled={saveStatus === "saving"}
-                    onClick={() => {
-                      void saveDrawing().catch(() => undefined);
-                    }}
-                    title={saveStatus === "saving" ? "그림 저장 중" : "그림 저장"}
-                    type="button"
-                  >
-                    <img alt="" src={saveIcon} />
-                  </button>
-                )}
+                <ToolButton
+                  disabled={canvasInteractionLocked}
+                  icon={clearIcon}
+                  label="전체 지우기"
+                  onClick={clearCanvas}
+                />
               </div>
             </div>
           </div>
@@ -1413,8 +1815,12 @@ export const DrawingBoard = forwardRef<DrawingBoardHandle, DrawingBoardProps>(
         )}
 
         <div className="call-drawing-canvas-stage">
-          <div className="call-drawing-canvas-wrap">
+          <div
+            aria-busy={restoring || undefined}
+            className={`call-drawing-canvas-wrap${canvasInteractionLocked ? " is-locked" : ""}`}
+          >
             <canvas
+              aria-disabled={canvasInteractionLocked}
               aria-label="그림을 그리는 캔버스"
               className={`call-drawing-canvas is-${tool}`}
               data-livekit-data-channel="collaborative-drawing"
@@ -1427,6 +1833,18 @@ export const DrawingBoard = forwardRef<DrawingBoardHandle, DrawingBoardProps>(
               ref={canvasRef}
               width={DRAWING_CANVAS_WIDTH}
             />
+            {canvasInteractionLocked && (
+              <div className="call-drawing-lock" role="status">
+                <strong>
+                  {restoring
+                    ? "그림을 복구하고 있어요"
+                    : finalizing
+                      ? "최종 그림을 저장하고 있어요"
+                      : "연결을 복구하고 있어요"}
+                </strong>
+                <span>복구가 끝나면 이어서 그릴 수 있어요.</span>
+              </div>
+            )}
             <span
               aria-hidden="true"
               className={`call-collab-pointer is-${remoteDrawingParticipant} is-visible`}
@@ -1443,14 +1861,33 @@ export const DrawingBoard = forwardRef<DrawingBoardHandle, DrawingBoardProps>(
             </span>
             <div
               aria-live="polite"
-              className={`call-drawing-save-toast${saveStatus !== "idle" ? " is-visible" : ""}${saveStatus === "error" ? " is-error" : ""}`}
+              className={`call-drawing-save-toast${saveStatus !== "idle" ? " is-visible" : ""}${saveStatus === "save-failed" ? " is-error" : ""}`}
               data-diary-id={savedDrawing?.diaryId}
               data-drawing-url={savedDrawing?.drawingUrl}
             >
               <span aria-hidden="true">
-                {saveStatus === "error" ? "!" : saveStatus === "saving" ? "…" : "✓"}
+                {saveStatus === "save-failed"
+                  ? "!"
+                  : saveStatus === "saving" || saveStatus === "restoring"
+                    ? "…"
+                    : saveStatus === "dirty"
+                      ? "•"
+                      : "✓"}
               </span>
               {saveMessage}
+              {saveStatus === "save-failed" && (
+                <button
+                  onClick={() => {
+                    const retry = finalSaveFailed
+                      ? saveIfNeeded().then(() => undefined)
+                      : flushTemporarySnapshot();
+                    void retry.catch(() => undefined);
+                  }}
+                  type="button"
+                >
+                  다시 시도
+                </button>
+              )}
             </div>
           </div>
         </div>
@@ -1469,7 +1906,7 @@ export const DrawingBoard = forwardRef<DrawingBoardHandle, DrawingBoardProps>(
 );
 
 type MiniVideoTileProps = {
-  cameraOn?: boolean;
+  cameraTransition?: CameraTransition;
   isLocal: boolean;
   label: string;
   microphoneOn: boolean;
@@ -1477,7 +1914,7 @@ type MiniVideoTileProps = {
 };
 
 function MiniVideoTile({
-  cameraOn = true,
+  cameraTransition = null,
   isLocal,
   label,
   microphoneOn,
@@ -1486,11 +1923,11 @@ function MiniVideoTile({
   return (
     <div className="call-drawing-mini-video" data-livekit-video-slot={isLocal ? "local" : "remote"}>
       {isLocal ? (
-        cameraOn ? (
-          <LocalVideo label={label} profileImage={profileImage} />
-        ) : (
-          <CameraOffPlaceholder label={label} profileImage={profileImage} />
-        )
+        <LocalVideo
+          cameraTransition={cameraTransition}
+          label={label}
+          profileImage={profileImage}
+        />
       ) : (
         <RemoteVideo label={label} profileImage={profileImage} />
       )}

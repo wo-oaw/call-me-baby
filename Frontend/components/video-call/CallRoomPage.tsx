@@ -32,6 +32,7 @@ export function CallRoomPage(props: CallRoomPageProps) {
 
   return (
     <LiveKitRoomProvider
+      callRoomId={session.callRoomId}
       livekitToken={session.livekitToken}
       livekitUrl={session.livekitUrl}
       onError={onError}

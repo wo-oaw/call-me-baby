@@ -1,7 +1,9 @@
 import { useRoomContext } from "@livekit/components-react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { RoomEvent } from "livekit-client";
+import { RoomEvent, type DisconnectReason } from "livekit-client";
 import type { GuestCallSession } from "../api/callRooms";
+import { CallConnectionOverlay } from "../components/video-call/CallConnectionOverlay";
+import type { CallConnectionState } from "../components/video-call/callConnectionState";
 import { LiveKitRoomProvider } from "../components/video-call/LiveKitRoomProvider";
 import {
   CALL_LIFECYCLE_DATA_TOPIC,
@@ -11,18 +13,44 @@ import { ParentVideoCallExperience } from "./ParentVideoCallPage";
 
 type ChildCallPageProps = {
   session: GuestCallSession;
+  childId?: number;
   childName: string;
   childProfileImage?: string | null;
+  connect?: boolean;
+  connectionState: CallConnectionState | null;
   parentName?: string;
+  onBeforeEnd?: () => Promise<void>;
+  onConnected?: () => void;
+  onConnecting?: () => void;
+  onConnectionError?: (error: Error) => void;
+  onDisconnected?: (reason?: DisconnectReason) => void;
   onEnd: () => void;
+  onHome?: () => void;
+  onRecheckInvite?: () => void;
+  onReconnected?: () => void;
+  onReconnecting?: () => void;
+  onRetry?: () => void;
 };
 
 export function ChildCallPage({
   session,
+  childId,
   childName,
   childProfileImage = null,
+  connect = true,
+  connectionState,
   parentName,
+  onBeforeEnd,
+  onConnected,
+  onConnecting,
+  onConnectionError,
+  onDisconnected,
   onEnd,
+  onHome,
+  onRecheckInvite,
+  onReconnected,
+  onReconnecting,
+  onRetry,
 }: ChildCallPageProps) {
   const [error, setError] = useState<string | null>(null);
 
@@ -39,61 +67,84 @@ export function ChildCallPage({
   return (
     <>
       <LiveKitRoomProvider
+        callRoomId={session.callRoomId}
+        connect={connect}
         livekitToken={session.livekitToken}
         livekitUrl={session.livekitUrl}
-        onError={(livekitError) => setError(livekitError.message)}
+        onConnected={() => {
+          setError(null);
+          onConnected?.();
+        }}
+        onConnecting={onConnecting}
+        onDisconnected={onDisconnected}
+        onError={onConnectionError}
+        onReconnected={onReconnected}
+        onReconnecting={onReconnecting}
         role="CHILD"
       >
         <ChildCallExperience
+          callRoomId={session.callRoomId}
+          childId={childId}
           childName={childName}
           childProfileImage={childProfileImage}
+          onBeforeEnd={onBeforeEnd}
           onEnd={onEnd}
           onError={(livekitError) => setError(livekitError.message)}
           parentName={parentName}
         />
       </LiveKitRoomProvider>
-      {error && <p className="role-call-toast" role="status">{error}</p>}
+      {error && (
+        <p className="role-call-toast" role="status">
+          {error}
+        </p>
+      )}
+      <CallConnectionOverlay
+        homeLabel="탭 닫기"
+        onHome={onHome}
+        onRecheckInvite={onRecheckInvite}
+        onRetry={onRetry}
+        state={connectionState}
+      />
     </>
   );
 }
 
 function ChildCallExperience({
+  callRoomId,
+  childId,
   childName,
   childProfileImage,
   parentName,
+  onBeforeEnd,
   onEnd,
   onError,
-}: Omit<ChildCallPageProps, "session"> & {
+}: Omit<
+  ChildCallPageProps,
+  | "session"
+  | "connect"
+  | "connectionState"
+  | "onConnected"
+  | "onConnecting"
+  | "onConnectionError"
+  | "onDisconnected"
+  | "onHome"
+  | "onRecheckInvite"
+  | "onReconnected"
+  | "onReconnecting"
+  | "onRetry"
+> & {
+  callRoomId: number;
   onError: (error: Error) => void;
 }) {
   const room = useRoomContext();
   const endedRef = useRef(false);
-  const disconnectTimerRef = useRef<number | null>(null);
-  const cancelDisconnectTimer = useCallback(() => {
-    if (disconnectTimerRef.current === null) return;
-    window.clearTimeout(disconnectTimerRef.current);
-    disconnectTimerRef.current = null;
-  }, []);
   const finishCall = useCallback(() => {
     if (endedRef.current) return;
-    cancelDisconnectTimer();
     endedRef.current = true;
     onEnd();
-  }, [cancelDisconnectTimer, onEnd]);
+  }, [onEnd]);
 
   useEffect(() => {
-    const handleParticipantDisconnected = () => {
-      if (room.remoteParticipants.size > 0) return;
-      cancelDisconnectTimer();
-      disconnectTimerRef.current = window.setTimeout(
-        finishCall,
-        4000,
-      );
-    };
-    const handleParticipantConnected = () => cancelDisconnectTimer();
-    const handleReconnected = () => {
-      if (room.remoteParticipants.size > 0) cancelDisconnectTimer();
-    };
     const handleData = (
       payload: Uint8Array,
       _participant?: unknown,
@@ -108,29 +159,20 @@ function ChildCallExperience({
       }
     };
 
-    room.on(RoomEvent.Disconnected, finishCall);
     room.on(RoomEvent.DataReceived, handleData);
-    room.on(RoomEvent.ParticipantConnected, handleParticipantConnected);
-    room.on(RoomEvent.ParticipantDisconnected, handleParticipantDisconnected);
-    room.on(RoomEvent.Reconnected, handleReconnected);
 
     return () => {
-      cancelDisconnectTimer();
-      room.off(RoomEvent.Disconnected, finishCall);
       room.off(RoomEvent.DataReceived, handleData);
-      room.off(RoomEvent.ParticipantConnected, handleParticipantConnected);
-      room.off(
-        RoomEvent.ParticipantDisconnected,
-        handleParticipantDisconnected,
-      );
-      room.off(RoomEvent.Reconnected, handleReconnected);
     };
-  }, [cancelDisconnectTimer, finishCall, room]);
+  }, [finishCall, room]);
 
   return (
     <ParentVideoCallExperience
+      callRoomId={callRoomId}
+      childId={childId}
       childName={childName}
       childProfileImage={childProfileImage}
+      onBeforeEnd={onBeforeEnd}
       onEnd={finishCall}
       onError={onError}
       parentName={parentName}

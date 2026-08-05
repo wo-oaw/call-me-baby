@@ -10,6 +10,7 @@ import java.util.Optional;
 import com.callmebaby.callroom.config.CallRoomProperties;
 import com.callmebaby.callroom.dto.CallRoomCreateRequest;
 import com.callmebaby.callroom.dto.CallRoomCreateResponse;
+import com.callmebaby.callroom.dto.ChildJoinResponse;
 import com.callmebaby.callroom.dto.CallRoomLiveKitTokenResponse;
 import com.callmebaby.callroom.dto.CallRoomStatusResponse;
 import com.callmebaby.callroom.dto.CanvasSnapshotRequest;
@@ -30,6 +31,7 @@ import com.callmebaby.common.exception.ErrorCode;
 import com.callmebaby.diary.entity.Diary;
 import com.callmebaby.diary.repository.DiaryRepository;
 import com.callmebaby.integration.livekit.config.LiveKitProperties;
+import com.callmebaby.integration.livekit.service.LiveKitRoomStateService;
 import com.callmebaby.integration.livekit.service.LiveKitTokenService;
 import com.callmebaby.parent.entity.Parent;
 import com.callmebaby.parent.repository.ParentRepository;
@@ -46,6 +48,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -59,6 +62,7 @@ class CallRoomServiceTest {
     private ParentRepository parentRepository;
     private CallRoomRedisService redisService;
     private LiveKitTokenService liveKitTokenService;
+    private LiveKitRoomStateService liveKitRoomStateService;
     private DrawingStorageService drawingStorageService;
     private ObjectMapper objectMapper;
     private ApplicationEventPublisher eventPublisher;
@@ -72,6 +76,7 @@ class CallRoomServiceTest {
         parentRepository = mock(ParentRepository.class);
         redisService = mock(CallRoomRedisService.class);
         liveKitTokenService = mock(LiveKitTokenService.class);
+        liveKitRoomStateService = mock(LiveKitRoomStateService.class);
         drawingStorageService = mock(DrawingStorageService.class);
         objectMapper = mock(ObjectMapper.class);
         eventPublisher = mock(ApplicationEventPublisher.class);
@@ -86,7 +91,8 @@ class CallRoomServiceTest {
                 7200,
                 7200,
                 300,
-                3
+                3,
+                45
         );
         CallRoomNamingPolicy namingPolicy = new CallRoomNamingPolicy();
         service = new CallRoomService(
@@ -97,8 +103,9 @@ class CallRoomServiceTest {
                 redisService,
                 namingPolicy,
                 properties,
-                new LiveKitProperties("wss://livekit.example.com", "dev-key", "dev-secret", false),
+                new LiveKitProperties("wss://livekit.example.com", "", "dev-key", "dev-secret", false),
                 liveKitTokenService,
+                liveKitRoomStateService,
                 drawingStorageService,
                 objectMapper,
                 eventPublisher,
@@ -172,6 +179,143 @@ class CallRoomServiceTest {
     }
 
     @Test
+    void reconnectsLatestJoinableRoomWithoutCreatingAnotherRoom() {
+        Parent parent = saveParent(1, "Parent");
+        Child child = saveChild(3, parent, "Child");
+        CallRoom callRoom = saveCallRoom(15, child);
+        callRoom.activate(NOW);
+        when(parentRepository.findById(1)).thenReturn(Optional.of(parent));
+        when(callRoomRepository.findJoinableRoomsForParentAndChildForUpdate(
+                3,
+                1,
+                List.of(RoomStatus.WAITING, RoomStatus.ACTIVE)
+        )).thenReturn(List.of(callRoom));
+        when(redisService.findActiveCallRoomId(3)).thenReturn(Optional.of(15));
+        when(redisService.findInviteTokenByCallRoom(15)).thenReturn(Optional.empty());
+        when(objectMapper.writeValueAsString(any())).thenReturn("{\"callRoomId\":15}");
+        when(liveKitTokenService.issueParticipantToken(
+                "call-room-15",
+                "parent-1-room-15",
+                "Parent",
+                java.time.Duration.ofSeconds(3600)
+        )).thenReturn("reconnected-parent-token");
+
+        CallRoomCreateResponse response = service.reconnectCallRoom(1, 3);
+
+        assertThat(response.callRoomId()).isEqualTo(15);
+        assertThat(response.roomStatus()).isEqualTo(RoomStatus.ACTIVE);
+        assertThat(response.livekitToken()).isEqualTo("reconnected-parent-token");
+        verify(callRoomRepository, org.mockito.Mockito.never()).saveAndFlush(any());
+        verify(redisService).saveInviteTokenForCallRoom(eq(15), eq(response.inviteToken()));
+    }
+
+    @Test
+    void allowsOriginalInviteToRejoinWhenRedisParticipantIsStale() throws Exception {
+        Parent parent = saveParent(1, "Parent");
+        Child child = saveChild(3, parent, "Child");
+        CallRoom callRoom = saveCallRoom(15, child);
+        callRoom.activate(NOW);
+        when(redisService.findInvite("invite-token")).thenReturn(Optional.of("invite-payload"));
+        when(objectMapper.readValue("invite-payload", CallRoomService.InvitePayload.class))
+                .thenReturn(new CallRoomService.InvitePayload(15, 3, NOW.plusSeconds(600)));
+        when(callRoomRepository.findByIdAndChild_IdForUpdate(15, 3)).thenReturn(Optional.of(callRoom));
+        when(redisService.isParticipantPresent(15, "child-3-room-15")).thenReturn(true);
+        when(liveKitRoomStateService.isParticipantPresent(15, "child-3-room-15"))
+                .thenReturn(Optional.of(false));
+        when(objectMapper.writeValueAsString(any())).thenReturn("guest-session-payload");
+        when(liveKitTokenService.issueParticipantToken(
+                "call-room-15",
+                "child-3-room-15",
+                "Child",
+                java.time.Duration.ofSeconds(3600)
+        )).thenReturn("reconnected-child-token");
+
+        ChildJoinResponse response = service.joinCallRoom("invite-token");
+
+        assertThat(response.callRoomId()).isEqualTo(15);
+        assertThat(response.livekitToken()).isEqualTo("reconnected-child-token");
+        verify(redisService).markParticipantLeft(15, "child-3-room-15");
+        verify(redisService).markParticipantJoined(15, "child-3-room-15");
+    }
+
+    @Test
+    void issuesChildTokenAgainForValidGuestSessionWithoutRotatingSession() throws Exception {
+        Child child = saveChild(3, saveParent(1, "Parent"), "Child");
+        CallRoom callRoom = saveCallRoom(15, child);
+        callRoom.activate(NOW);
+        String guestSessionToken = "guest-session-token";
+        String payload = "guest-session-payload";
+        CallRoomService.GuestSessionPayload guestSession = new CallRoomService.GuestSessionPayload(15, 3, NOW.plusSeconds(3600));
+
+        when(redisService.findGuestSession(guestSessionToken)).thenReturn(Optional.of(payload));
+        when(objectMapper.readValue(payload, CallRoomService.GuestSessionPayload.class)).thenReturn(guestSession);
+        when(callRoomRepository.findByIdAndChild_Id(15, 3)).thenReturn(Optional.of(callRoom));
+        when(liveKitTokenService.issueParticipantToken(
+                "call-room-15",
+                "child-3-room-15",
+                "Child",
+                java.time.Duration.ofSeconds(3600)
+        )).thenReturn("reissued-child-token");
+
+        CallRoomLiveKitTokenResponse response = service.issueGuestLiveKitToken(guestSessionToken);
+
+        assertThat(response.callRoomId()).isEqualTo(15);
+        assertThat(response.livekitToken()).isEqualTo("reissued-child-token");
+        assertThat(response.livekitUrl()).isEqualTo("wss://livekit.example.com");
+        assertThat(response.participantRole()).isEqualTo(ParticipantRole.CHILD);
+        assertThat(response.expiresAt()).isEqualTo(NOW.plusSeconds(3600));
+        verify(redisService).findGuestSession(guestSessionToken);
+        verify(redisService, org.mockito.Mockito.never()).deleteGuestSession(guestSessionToken);
+    }
+
+    @Test
+    void rejectsMissingOrExpiredGuestSession() throws Exception {
+        when(redisService.findGuestSession("missing-token")).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.issueGuestLiveKitToken("missing-token"))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.INVALID_GUEST_SESSION);
+
+        String expiredToken = "expired-token";
+        String payload = "expired-payload";
+        when(redisService.findGuestSession(expiredToken)).thenReturn(Optional.of(payload));
+        when(objectMapper.readValue(payload, CallRoomService.GuestSessionPayload.class))
+                .thenReturn(new CallRoomService.GuestSessionPayload(15, 3, NOW.minusSeconds(1)));
+
+        assertThatThrownBy(() -> service.issueGuestLiveKitToken(expiredToken))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.INVALID_GUEST_SESSION);
+        verify(redisService).deleteGuestSession(expiredToken);
+    }
+
+    @Test
+    void rejectsGuestSessionWhenRoomBindingOrRoomStatusIsInvalid() throws Exception {
+        String token = "guest-session-token";
+        String payload = "guest-session-payload";
+        CallRoomService.GuestSessionPayload guestSession = new CallRoomService.GuestSessionPayload(15, 3, NOW.plusSeconds(3600));
+        when(redisService.findGuestSession(token)).thenReturn(Optional.of(payload));
+        when(objectMapper.readValue(payload, CallRoomService.GuestSessionPayload.class)).thenReturn(guestSession);
+        when(callRoomRepository.findByIdAndChild_Id(15, 3)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.issueGuestLiveKitToken(token))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.INVALID_GUEST_SESSION);
+
+        Child child = saveChild(3, saveParent(1, "Parent"), "Child");
+        CallRoom endedRoom = saveCallRoom(15, child);
+        endedRoom.end(NOW);
+        when(callRoomRepository.findByIdAndChild_Id(15, 3)).thenReturn(Optional.of(endedRoom));
+
+        assertThatThrownBy(() -> service.issueGuestLiveKitToken(token))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.INVALID_STATUS_TRANSITION);
+    }
+
+    @Test
     void rejectsTokenIssueForEndedRoom() {
         Parent parent = saveParent(1, "Parent");
         Child child = saveChild(3, parent, "Child");
@@ -193,7 +337,7 @@ class CallRoomServiceTest {
         CallRoom callRoom = saveCallRoom(15, child);
         callRoom.activate(NOW);
         when(parentRepository.findById(1)).thenReturn(Optional.of(parent));
-        when(callRoomRepository.findByIdAndChild_Parent_Id(15, 1)).thenReturn(Optional.of(callRoom));
+        when(callRoomRepository.findByIdAndChild_Parent_IdForUpdate(15, 1)).thenReturn(Optional.of(callRoom));
 
         CallRoomStatusResponse response = service.endCallRoom(1, 15);
 
@@ -213,7 +357,7 @@ class CallRoomServiceTest {
         Child child = saveChild(3, parent, "Child");
         CallRoom callRoom = saveCallRoom(15, child);
         when(parentRepository.findById(1)).thenReturn(Optional.of(parent));
-        when(callRoomRepository.findByIdAndChild_Parent_Id(15, 1)).thenReturn(Optional.of(callRoom));
+        when(callRoomRepository.findByIdAndChild_Parent_IdForUpdate(15, 1)).thenReturn(Optional.of(callRoom));
 
         service.endCallRoom(1, 15);
 
@@ -470,8 +614,8 @@ class CallRoomServiceTest {
                 + "550e8400-e29b-41d4-a716-446655440000.png";
         ConfirmDrawingRequest request = new ConfirmDrawingRequest(objectKey, "image/png");
         when(parentRepository.findById(1)).thenReturn(Optional.of(parent));
-        when(callRoomRepository.findByIdAndChild_Parent_Id(15, 1)).thenReturn(Optional.of(callRoom));
-        when(diaryRepository.findByCallRoom_Id(15)).thenReturn(Optional.empty());
+        when(callRoomRepository.findByIdAndChild_Parent_IdForUpdate(15, 1)).thenReturn(Optional.of(callRoom));
+        when(diaryRepository.findByCallRoom_IdForUpdate(15)).thenReturn(Optional.empty());
         when(diaryRepository.save(any(Diary.class))).thenAnswer(invocation -> {
             Diary savedDiary = invocation.getArgument(0);
             ReflectionTestUtils.setField(savedDiary, "id", 25);
@@ -502,8 +646,8 @@ class CallRoomServiceTest {
                 + "550e8400-e29b-41d4-a716-446655440000.png";
         ConfirmDrawingRequest request = new ConfirmDrawingRequest(objectKey, "image/png");
         when(parentRepository.findById(1)).thenReturn(Optional.of(parent));
-        when(callRoomRepository.findByIdAndChild_Parent_Id(15, 1)).thenReturn(Optional.of(callRoom));
-        when(diaryRepository.findByCallRoom_Id(15)).thenReturn(Optional.empty());
+        when(callRoomRepository.findByIdAndChild_Parent_IdForUpdate(15, 1)).thenReturn(Optional.of(callRoom));
+        when(diaryRepository.findByCallRoom_IdForUpdate(15)).thenReturn(Optional.empty());
         when(drawingStorageService.issueDownloadUrl(objectKey)).thenReturn("https://s3.example.com/drawing.png");
 
         DrawingResponse response = service.confirmDrawing(1, 15, request);
@@ -519,7 +663,7 @@ class CallRoomServiceTest {
         CallRoom callRoom = saveCallRoom(15, child);
         callRoom.cancel(NOW);
         when(parentRepository.findById(1)).thenReturn(Optional.of(parent));
-        when(callRoomRepository.findByIdAndChild_Parent_Id(15, 1)).thenReturn(Optional.of(callRoom));
+        when(callRoomRepository.findByIdAndChild_Parent_IdForUpdate(15, 1)).thenReturn(Optional.of(callRoom));
 
         assertThatThrownBy(() -> service.confirmDrawing(
                 1,
@@ -546,7 +690,7 @@ class CallRoomServiceTest {
         String objectKey = "drawings/final/parents/99/children/3/call-rooms/15/"
                 + "550e8400-e29b-41d4-a716-446655440000.png";
         when(parentRepository.findById(1)).thenReturn(Optional.of(parent));
-        when(callRoomRepository.findByIdAndChild_Parent_Id(15, 1)).thenReturn(Optional.of(callRoom));
+        when(callRoomRepository.findByIdAndChild_Parent_IdForUpdate(15, 1)).thenReturn(Optional.of(callRoom));
         doThrow(new BusinessException(ErrorCode.INVALID_REQUEST))
                 .when(drawingStorageService).validateFinalDrawingObjectKey(1, 3, 15, objectKey, "image/png");
 
@@ -573,6 +717,7 @@ class CallRoomServiceTest {
         assertThat(callRoom.getRoomStatus()).isEqualTo(RoomStatus.WAITING);
         assertThat(callRoom.getStartedAt()).isNull();
         verifyNoInteractions(eventPublisher);
+        verify(redisService).cancelReconnectionTermination(15);
         verify(redisService).markParticipantJoined(15, "parent-1-room-15");
     }
 
@@ -588,11 +733,12 @@ class CallRoomServiceTest {
         assertThat(callRoom.getRoomStatus()).isEqualTo(RoomStatus.ACTIVE);
         assertThat(callRoom.getStartedAt()).isEqualTo(NOW);
         verify(callRoomRepository).save(callRoom);
+        verify(redisService).cancelReconnectionTermination(15);
         verify(redisService).markParticipantJoined(15, "child-3-room-15");
     }
 
     @Test
-    void finishesRoomAndReleasesRedisStateWhenLiveKitRoomEnds() {
+    void delaysRoomFinishWhenLiveKitRoomEnds() {
         Parent parent = saveParent(1, "Parent");
         Child child = saveChild(3, parent, "Child");
         CallRoom callRoom = saveCallRoom(15, child);
@@ -601,16 +747,89 @@ class CallRoomServiceTest {
 
         service.synchronizeRoomFinished(15);
 
+        assertThat(callRoom.getRoomStatus()).isEqualTo(RoomStatus.ACTIVE);
+        assertThat(callRoom.getEndedAt()).isNull();
+        verify(redisService).scheduleReconnectionTermination(15, NOW.plusSeconds(45));
+        verifyNoInteractions(eventPublisher);
+    }
+
+    @Test
+    void schedulesGraceForAnOrphanedActiveRoomAndClearsStaleParticipants() {
+        Parent parent = saveParent(1, "Parent");
+        Child child = saveChild(3, parent, "Child");
+        CallRoom callRoom = saveCallRoom(15, child);
+        callRoom.activate(NOW);
+        when(callRoomRepository.findByIdForUpdate(15)).thenReturn(Optional.of(callRoom));
+        when(redisService.hasPendingReconnectionTermination(15)).thenReturn(false);
+
+        service.scheduleOrphanedActiveRoomTermination(15);
+
+        verify(redisService).clearParticipants(15);
+        verify(redisService).scheduleReconnectionTermination(15, NOW.plusSeconds(45));
+        assertThat(callRoom.getRoomStatus()).isEqualTo(RoomStatus.ACTIVE);
+    }
+
+    @Test
+    void finishesRoomAfterReconnectionGraceExpires() {
+        Parent parent = saveParent(1, "Parent");
+        Child child = saveChild(3, parent, "Child");
+        CallRoom callRoom = saveCallRoom(15, child);
+        callRoom.activate(NOW);
+        when(callRoomRepository.findByIdForUpdate(15)).thenReturn(Optional.of(callRoom));
+        when(redisService.hasPendingReconnectionTermination(15)).thenReturn(true);
+        when(redisService.isReconnectionTerminationExpired(15, NOW)).thenReturn(true);
+
+        service.finishExpiredReconnectionGrace(15);
+
         assertThat(callRoom.getRoomStatus()).isEqualTo(RoomStatus.ENDED);
         assertThat(callRoom.getEndedAt()).isEqualTo(NOW);
         verify(callRoomRepository).save(callRoom);
         verify(redisService).releaseChildLock(3, 15);
         verify(redisService).clearParticipants(15);
+        verify(redisService).cancelReconnectionTermination(15);
         verify(eventPublisher).publishEvent(new CallRoomEndedEvent(
                 15,
                 3,
-                CallRoomEndedEvent.EndSource.LIVEKIT_WEBHOOK
+                CallRoomEndedEvent.EndSource.RECONNECTION_GRACE_EXPIRY
         ));
+    }
+
+    @Test
+    void doesNotPublishDuplicateEndEventWhenExplicitEndAndGraceFinalizerRace() {
+        Parent parent = saveParent(1, "Parent");
+        Child child = saveChild(3, parent, "Child");
+        CallRoom callRoom = saveCallRoom(15, child);
+        callRoom.activate(NOW);
+        when(parentRepository.findById(1)).thenReturn(Optional.of(parent));
+        when(callRoomRepository.findByIdAndChild_Parent_IdForUpdate(15, 1)).thenReturn(Optional.of(callRoom));
+        when(callRoomRepository.findByIdForUpdate(15)).thenReturn(Optional.of(callRoom));
+        when(redisService.hasPendingReconnectionTermination(15)).thenReturn(true);
+        when(redisService.isReconnectionTerminationExpired(15, NOW)).thenReturn(true);
+
+        service.endCallRoom(1, 15);
+        service.finishExpiredReconnectionGrace(15);
+
+        verify(eventPublisher, times(1)).publishEvent(new CallRoomEndedEvent(
+                15,
+                3,
+                CallRoomEndedEvent.EndSource.PARENT_REQUEST
+        ));
+    }
+
+    @Test
+    void doesNotScheduleGraceWhenStaleParticipantLeftStillHasObservedParticipant() {
+        Parent parent = saveParent(1, "Parent");
+        Child child = saveChild(3, parent, "Child");
+        CallRoom callRoom = saveCallRoom(15, child);
+        callRoom.activate(NOW);
+        when(callRoomRepository.findByIdForUpdate(15)).thenReturn(Optional.of(callRoom));
+        when(redisService.hasParticipants(15)).thenReturn(true);
+
+        service.synchronizeParticipantLeft(15, "child-3-room-15", 0);
+
+        verify(redisService).markParticipantLeft(15, "child-3-room-15");
+        verify(redisService, org.mockito.Mockito.never())
+                .scheduleReconnectionTermination(any(), any());
     }
 
     @Test
@@ -625,6 +844,82 @@ class CallRoomServiceTest {
 
         assertThat(callRoom.getRoomStatus()).isEqualTo(RoomStatus.ACTIVE);
         verify(redisService).markParticipantLeft(15, "child-3-room-15");
+    }
+
+    @Test
+    void reconnectsWaitingRoomBeforeGraceExpiresWithoutActivatingIt() {
+        Parent parent = saveParent(1, "Parent");
+        Child child = saveChild(3, parent, "Child");
+        CallRoom callRoom = saveCallRoom(15, child);
+        when(callRoomRepository.findByIdForUpdate(15)).thenReturn(Optional.of(callRoom));
+        when(redisService.hasParticipants(15)).thenReturn(false);
+
+        service.synchronizeParticipantLeft(15, "parent-1-room-15", 0);
+        service.synchronizeParticipantJoined(15, "parent-1-room-15");
+
+        assertThat(callRoom.getRoomStatus()).isEqualTo(RoomStatus.WAITING);
+        assertThat(callRoom.getStartedAt()).isNull();
+        verify(redisService).scheduleReconnectionTermination(15, NOW.plusSeconds(45));
+        verify(redisService).cancelReconnectionTermination(15);
+        verify(redisService).markParticipantJoined(15, "parent-1-room-15");
+        verifyNoInteractions(eventPublisher);
+    }
+
+    @Test
+    void reconnectsActiveRoomBeforeGraceExpiresWithoutEndingIt() {
+        Parent parent = saveParent(1, "Parent");
+        Child child = saveChild(3, parent, "Child");
+        CallRoom callRoom = saveCallRoom(15, child);
+        callRoom.activate(NOW);
+        when(callRoomRepository.findByIdForUpdate(15)).thenReturn(Optional.of(callRoom));
+        when(redisService.hasParticipants(15)).thenReturn(false);
+
+        service.synchronizeParticipantLeft(15, "child-3-room-15", 0);
+        service.synchronizeParticipantJoined(15, "child-3-room-15");
+
+        assertThat(callRoom.getRoomStatus()).isEqualTo(RoomStatus.ACTIVE);
+        assertThat(callRoom.getStartedAt()).isEqualTo(NOW);
+        assertThat(callRoom.getEndedAt()).isNull();
+        verify(redisService).scheduleReconnectionTermination(15, NOW.plusSeconds(45));
+        verify(redisService).cancelReconnectionTermination(15);
+        verifyNoInteractions(eventPublisher);
+    }
+
+    @Test
+    void duplicateRoomFinishedWebhookAfterReconnectDoesNotEndActiveRoom() {
+        Parent parent = saveParent(1, "Parent");
+        Child child = saveChild(3, parent, "Child");
+        CallRoom callRoom = saveCallRoom(15, child);
+        callRoom.activate(NOW);
+        when(callRoomRepository.findByIdForUpdate(15)).thenReturn(Optional.of(callRoom));
+        when(redisService.hasPendingReconnectionTermination(15)).thenReturn(false);
+
+        service.synchronizeRoomFinished(15);
+        service.synchronizeRoomFinished(15);
+        service.synchronizeParticipantJoined(15, "child-3-room-15");
+        service.finishExpiredReconnectionGrace(15);
+
+        assertThat(callRoom.getRoomStatus()).isEqualTo(RoomStatus.ACTIVE);
+        assertThat(callRoom.getEndedAt()).isNull();
+        verify(redisService, org.mockito.Mockito.times(2))
+                .scheduleReconnectionTermination(15, NOW.plusSeconds(45));
+        verify(redisService, org.mockito.Mockito.times(2)).cancelReconnectionTermination(15);
+        verifyNoInteractions(eventPublisher);
+    }
+
+    @Test
+    void reconnectAfterEndedRoomDoesNotResurrectRoomOrUpdateParticipants() {
+        Parent parent = saveParent(1, "Parent");
+        Child child = saveChild(3, parent, "Child");
+        CallRoom callRoom = saveCallRoom(15, child);
+        callRoom.end(NOW);
+        when(callRoomRepository.findByIdForUpdate(15)).thenReturn(Optional.of(callRoom));
+
+        service.synchronizeParticipantJoined(15, "child-3-room-15");
+
+        assertThat(callRoom.getRoomStatus()).isEqualTo(RoomStatus.ENDED);
+        assertThat(callRoom.getEndedAt()).isEqualTo(NOW);
+        verifyNoInteractions(redisService, eventPublisher);
     }
 
     private Parent saveParent(Integer id, String name) {

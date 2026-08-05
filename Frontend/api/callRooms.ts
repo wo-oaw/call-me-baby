@@ -14,6 +14,37 @@ export type CallRoomSession = {
   expiresAt: string;
 };
 
+export type ParentCallSessionSnapshot = {
+  callRoomId: number;
+  childId: number;
+  roomStatus: string;
+  inviteToken: string;
+  inviteUrl: string;
+  participantRole: "PARENT";
+};
+
+export type ParentCallData = {
+  session: ParentCallSessionSnapshot;
+  childName: string;
+  childProfileImage: string | null;
+};
+
+export type ParentCallConnectionData = {
+  session: CallRoomSession;
+  childName: string;
+  childProfileImage: string | null;
+};
+
+type ParentCallDataInput = ParentCallConnectionData;
+
+export type CallRoomLiveKitToken = {
+  callRoomId: number;
+  livekitToken: string;
+  livekitUrl: string;
+  participantRole: CallRole;
+  expiresAt: string;
+};
+
 export type CallInviteInfo = {
   callRoomId?: number;
   childId?: number;
@@ -33,6 +64,21 @@ export type GuestCallSession = {
   expiresAt: string;
 };
 
+export type GuestCallSessionSnapshot = {
+  version: 1;
+  inviteToken: string;
+  callRoomId: number;
+  childId: number;
+  role: "CHILD";
+  guestSessionToken: string;
+  guestSessionExpiresAt: string;
+  inviteExpiresAt: string | null;
+  savedAt: string;
+  childName: string;
+  childProfileImage: string | null;
+  parentName: string | null;
+};
+
 export type DrawingSaveResult = {
   diaryId: number;
   callRoomId: number;
@@ -40,6 +86,26 @@ export type DrawingSaveResult = {
   diaryDate: string;
   drawingUrl: string;
   confirmedAt: string;
+};
+
+export type CanvasSnapshotObject = Record<string, unknown>;
+
+export type CanvasSnapshotRequest = {
+  version: number;
+  width: number;
+  height: number;
+  objects: CanvasSnapshotObject[];
+};
+
+export type CanvasSnapshot = CanvasSnapshotRequest & {
+  callRoomId: number;
+  savedAt: string;
+};
+
+export type CanvasSnapshotSaveResult = {
+  callRoomId: number;
+  version: number;
+  savedAt: string;
 };
 
 // 통화 후 관심사 분석 상태
@@ -88,11 +154,15 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 async function requestData(
   path: string,
   init: RequestInit = {},
-  options: { requiresAuth?: boolean } = {},
+  options: {
+    requiresAuth?: boolean;
+    onResponse?: (response: Response) => void;
+  } = {},
 ): Promise<unknown> {
   try {
     const data = await requestApiData(path, init, {
       requiresAuth: options.requiresAuth ?? false,
+      onResponse: options.onResponse,
     });
     if (!isRecord(data)) {
       throw new CallRoomApiError(
@@ -143,22 +213,46 @@ function parseCallRoomSession(value: unknown): CallRoomSession {
   };
 }
 
+function parseCallRoomLiveKitToken(value: unknown): CallRoomLiveKitToken {
+  if (
+    !isRecord(value) ||
+    typeof value.callRoomId !== "number" ||
+    typeof value.livekitToken !== "string" ||
+    typeof value.livekitUrl !== "string" ||
+    typeof value.expiresAt !== "string"
+  ) {
+    throw new CallRoomApiError(
+      "LiveKit 연결 정보를 확인하지 못했습니다.",
+      200,
+    );
+  }
+
+  return {
+    callRoomId: value.callRoomId,
+    livekitToken: value.livekitToken,
+    livekitUrl: value.livekitUrl,
+    participantRole: parseRole(value.participantRole),
+    expiresAt: value.expiresAt,
+  };
+}
+
 function parseInviteInfo(value: unknown): CallInviteInfo {
-  if (!isRecord(value)) {
+  if (!isRecord(value) || !isRecord(value.child)) {
     throw new CallRoomApiError("초대 정보 응답 형식을 확인해 주세요.", 200);
   }
 
   return {
     callRoomId:
       typeof value.callRoomId === "number" ? value.callRoomId : undefined,
-    childId: typeof value.childId === "number" ? value.childId : undefined,
-    childName: typeof value.childName === "string" ? value.childName : undefined,
+    childId:
+      typeof value.child.id === "number" ? value.child.id : undefined,
+    childName:
+      typeof value.child.name === "string" ? value.child.name : undefined,
     childProfileImage:
-      value.childProfileImage === null ||
-      typeof value.childProfileImage === "string"
-        ? value.childProfileImage
+      value.child.profileImageUrl === null ||
+      typeof value.child.profileImageUrl === "string"
+        ? value.child.profileImageUrl
         : undefined,
-    parentName: typeof value.parentName === "string" ? value.parentName : undefined,
     roomStatus: typeof value.roomStatus === "string" ? value.roomStatus : undefined,
     expiresAt: typeof value.expiresAt === "string" ? value.expiresAt : undefined,
   };
@@ -236,6 +330,88 @@ function parseDrawingSaveResult(value: unknown): DrawingSaveResult {
   };
 }
 
+function parseCanvasSnapshotRequest(value: unknown): CanvasSnapshotRequest {
+  if (
+    !isRecord(value) ||
+    typeof value.version !== "number" ||
+    !Number.isInteger(value.version) ||
+    value.version <= 0 ||
+    typeof value.width !== "number" ||
+    !Number.isInteger(value.width) ||
+    value.width <= 0 ||
+    typeof value.height !== "number" ||
+    !Number.isInteger(value.height) ||
+    value.height <= 0 ||
+    !Array.isArray(value.objects) ||
+    !value.objects.every(isRecord)
+  ) {
+    throw new CallRoomApiError(
+      "캔버스 임시 저장 응답 형식을 확인하지 못했습니다.",
+      200,
+      "INVALID_CANVAS_SNAPSHOT_RESPONSE",
+    );
+  }
+
+  return {
+    version: value.version,
+    width: value.width,
+    height: value.height,
+    objects: value.objects,
+  };
+}
+
+function parseCanvasSnapshot(value: unknown): CanvasSnapshot {
+  const snapshot = parseCanvasSnapshotRequest(value);
+  if (
+    !isRecord(value) ||
+    typeof value.callRoomId !== "number" ||
+    !Number.isInteger(value.callRoomId) ||
+    value.callRoomId <= 0 ||
+    typeof value.savedAt !== "string" ||
+    !Number.isFinite(Date.parse(value.savedAt))
+  ) {
+    throw new CallRoomApiError(
+      "캔버스 임시 저장 응답 형식을 확인하지 못했습니다.",
+      200,
+      "INVALID_CANVAS_SNAPSHOT_RESPONSE",
+    );
+  }
+
+  return {
+    ...snapshot,
+    callRoomId: value.callRoomId,
+    savedAt: value.savedAt,
+  };
+}
+
+function parseCanvasSnapshotSaveResult(
+  value: unknown,
+): CanvasSnapshotSaveResult {
+  if (
+    !isRecord(value) ||
+    typeof value.callRoomId !== "number" ||
+    !Number.isInteger(value.callRoomId) ||
+    value.callRoomId <= 0 ||
+    typeof value.version !== "number" ||
+    !Number.isInteger(value.version) ||
+    value.version <= 0 ||
+    typeof value.savedAt !== "string" ||
+    !Number.isFinite(Date.parse(value.savedAt))
+  ) {
+    throw new CallRoomApiError(
+      "캔버스 임시 저장 결과를 확인하지 못했습니다.",
+      200,
+      "INVALID_CANVAS_SNAPSHOT_RESPONSE",
+    );
+  }
+
+  return {
+    callRoomId: value.callRoomId,
+    version: value.version,
+    savedAt: value.savedAt,
+  };
+}
+
 // 관심사 분석 상태 검증
 function parseInterestAnalysisStatus(value: unknown): PostCallInterestAnalysisStatus {
   if (
@@ -296,8 +472,18 @@ function parsePostCallInterestAnalysis(value: unknown): PostCallInterestAnalysis
 }
 
 export const GUEST_SESSION_TOKEN_STORAGE_KEY = "callmebaby.guest-session-token";
+export const GUEST_CALL_SESSION_STORAGE_KEY = "callmebaby.guest-call-session";
 export const PARENT_CALL_SESSION_STORAGE_KEY = "callmebaby.parent-call-session";
 const ACTIVE_PARENT_CALL_STORAGE_KEY = "callmebaby.active-parent-call";
+const PARENT_CALL_SESSION_VERSION = 1;
+const GUEST_CALL_SESSION_VERSION = 1;
+
+// Keep the freshly-created session available for the next client-side route
+// even when browser privacy settings block sessionStorage. This fallback is
+// intentionally memory-only so LiveKit credentials never enter browser
+// history and disappear on a full page reload.
+let volatileParentCallSession: ParentCallData | null = null;
+let volatileParentCallConnection: ParentCallConnectionData | null = null;
 
 type ActiveParentCall = {
   callRoomId: number;
@@ -336,7 +522,13 @@ function readActiveParentCall(): ActiveParentCall | null {
 }
 
 function clearParentCallSessionStorage() {
-  sessionStorage.removeItem(PARENT_CALL_SESSION_STORAGE_KEY);
+  volatileParentCallSession = null;
+  volatileParentCallConnection = null;
+  try {
+    sessionStorage.removeItem(PARENT_CALL_SESSION_STORAGE_KEY);
+  } catch {
+    // The in-memory session has still been cleared.
+  }
   try {
     localStorage.removeItem(ACTIVE_PARENT_CALL_STORAGE_KEY);
   } catch {
@@ -346,16 +538,137 @@ function clearParentCallSessionStorage() {
 }
 
 export async function createCallRoom(childId: number) {
+  console.info("[CallFlow] create room request started");
+
+  let responseStatus: number | undefined;
   const data = await requestData(
     "/api/call-rooms",
     {
       method: "POST",
       body: JSON.stringify({ childId }),
     },
-    { requiresAuth: true },
+    {
+      requiresAuth: true,
+      onResponse: (response) => {
+        responseStatus = response.status;
+      },
+    },
   );
 
+  const livekitToken = isRecord(data) ? data.livekitToken : undefined;
+  console.info("[CallFlow] create room response received", {
+    status: responseStatus,
+    callRoomId: isRecord(data) ? data.callRoomId : undefined,
+    livekitUrl: isRecord(data) ? data.livekitUrl : undefined,
+    participantRole: isRecord(data) ? data.participantRole : undefined,
+    hasToken: typeof livekitToken === "string" && livekitToken.length > 0,
+    tokenLength:
+      typeof livekitToken === "string" ? livekitToken.length : undefined,
+  });
+
   return parseCallRoomSession(data);
+}
+
+export async function reconnectCallRoom(childId: number) {
+  return parseCallRoomSession(
+    await requestData(
+      "/api/call-rooms/reconnect",
+      {
+        method: "POST",
+        body: JSON.stringify({ childId }),
+      },
+      { requiresAuth: true },
+    ),
+  );
+}
+
+const parentLiveKitTokenRequests = new Map<
+  number,
+  Promise<CallRoomLiveKitToken>
+>();
+
+export function reissueParentLiveKitToken(callRoomId: number) {
+  const pendingRequest = parentLiveKitTokenRequests.get(callRoomId);
+  if (pendingRequest) return pendingRequest;
+
+  const request = requestData(
+    `/api/call-rooms/${callRoomId}/livekit-token`,
+    { method: "POST" },
+    { requiresAuth: true },
+  )
+    .then(parseCallRoomLiveKitToken)
+    .then((connection) => {
+      if (
+        connection.callRoomId !== callRoomId ||
+        connection.participantRole !== "PARENT"
+      ) {
+        throw new CallRoomApiError(
+          "부모 통화 연결 정보가 일치하지 않습니다.",
+          200,
+          "INVALID_LIVEKIT_TOKEN_RESPONSE",
+        );
+      }
+      return connection;
+    });
+
+  parentLiveKitTokenRequests.set(callRoomId, request);
+  const clearPendingRequest = () => {
+    if (parentLiveKitTokenRequests.get(callRoomId) === request) {
+      parentLiveKitTokenRequests.delete(callRoomId);
+    }
+  };
+  void request.then(clearPendingRequest, clearPendingRequest);
+  return request;
+}
+
+const guestLiveKitTokenRequests = new Map<
+  string,
+  Promise<CallRoomLiveKitToken>
+>();
+
+export function reissueGuestLiveKitToken(guestSessionToken: string) {
+  const normalizedToken = guestSessionToken.trim();
+  if (!normalizedToken) {
+    return Promise.reject(
+      new CallRoomApiError(
+        "아이 게스트 세션을 확인하지 못했습니다.",
+        401,
+        "INVALID_GUEST_SESSION",
+      ),
+    );
+  }
+
+  const pendingRequest = guestLiveKitTokenRequests.get(normalizedToken);
+  if (pendingRequest) return pendingRequest;
+
+  const request = requestData(
+    "/api/call-invites/guest-session/livekit-token",
+    {
+      method: "POST",
+      headers: { "X-Guest-Session-Token": normalizedToken },
+    },
+    { requiresAuth: false },
+  )
+    .then(parseCallRoomLiveKitToken)
+    .then((connection) => {
+      if (connection.participantRole !== "CHILD") {
+        throw new CallRoomApiError(
+          "아이 통화 연결 정보가 일치하지 않습니다.",
+          200,
+          "INVALID_GUEST_SESSION_RESPONSE",
+        );
+      }
+      return connection;
+    });
+
+  guestLiveKitTokenRequests.set(normalizedToken, request);
+  const clearPendingRequest = () => {
+    if (guestLiveKitTokenRequests.get(normalizedToken) === request) {
+      guestLiveKitTokenRequests.delete(normalizedToken);
+    }
+  };
+  void request.then(clearPendingRequest, clearPendingRequest);
+  return request;
 }
 
 export async function replaceActiveCallRoom(childId: number) {
@@ -480,6 +793,56 @@ export async function saveDrawingToDiary(
   );
 }
 
+export async function getCanvasSnapshot(
+  callRoomId: number,
+): Promise<CanvasSnapshot | null> {
+  const data = await requestApiData(
+    `/api/call-rooms/${callRoomId}/canvas-snapshot`,
+    {},
+    { requiresAuth: true },
+  );
+  if (data === null) return null;
+
+  const snapshot = parseCanvasSnapshot(data);
+  if (snapshot.callRoomId !== callRoomId) {
+    throw new CallRoomApiError(
+      "다른 통화방의 캔버스 임시 저장 정보가 반환되었습니다.",
+      200,
+      "INVALID_CANVAS_SNAPSHOT_RESPONSE",
+    );
+  }
+  return snapshot;
+}
+
+export async function saveCanvasSnapshot(
+  callRoomId: number,
+  snapshot: CanvasSnapshotRequest,
+): Promise<CanvasSnapshotSaveResult> {
+  const result = parseCanvasSnapshotSaveResult(
+    await requestData(
+      `/api/call-rooms/${callRoomId}/canvas-snapshot`,
+      {
+        method: "PUT",
+        body: JSON.stringify({
+          version: snapshot.version,
+          width: snapshot.width,
+          height: snapshot.height,
+          objects: snapshot.objects,
+        }),
+      },
+      { requiresAuth: true },
+    ),
+  );
+  if (result.callRoomId !== callRoomId || result.version !== snapshot.version) {
+    throw new CallRoomApiError(
+      "캔버스 임시 저장 결과가 요청과 일치하지 않습니다.",
+      200,
+      "INVALID_CANVAS_SNAPSHOT_RESPONSE",
+    );
+  }
+  return result;
+}
+
 export async function verifyCallInvite(inviteToken: string) {
   const data = await requestData(
     `/api/call-invites/${encodeURIComponent(inviteToken)}`,
@@ -492,28 +855,245 @@ export async function joinCallInvite(inviteToken: string) {
     `/api/call-invites/${encodeURIComponent(inviteToken)}/join`,
     { method: "POST" },
   );
-  const session = parseGuestCallSession(data);
-
-  sessionStorage.setItem(
-    GUEST_SESSION_TOKEN_STORAGE_KEY,
-    session.guestSessionToken,
-  );
-
-  return session;
+  return parseGuestCallSession(data);
 }
 
-export function saveParentCallSession(value: {
-  session: CallRoomSession;
-  childName: string;
-  childProfileImage: string | null;
+export function saveGuestCallSession(
+  inviteToken: string,
+  invite: CallInviteInfo,
+  session: GuestCallSession,
+  savedAt = new Date().toISOString(),
+) {
+  if (
+    !inviteToken.trim() ||
+    !Number.isInteger(invite.callRoomId) ||
+    (invite.callRoomId ?? 0) <= 0 ||
+    !Number.isInteger(invite.childId) ||
+    (invite.childId ?? 0) <= 0 ||
+    session.callRoomId !== invite.callRoomId ||
+    session.participantRole !== "CHILD" ||
+    !session.guestSessionToken.trim() ||
+    !Number.isFinite(Date.parse(session.expiresAt)) ||
+    !Number.isFinite(Date.parse(savedAt))
+  ) {
+    throw new CallRoomApiError(
+      "아이 통화 세션 정보가 일치하지 않습니다.",
+      200,
+      "INVALID_GUEST_CALL_SESSION",
+    );
+  }
+
+  const snapshot: GuestCallSessionSnapshot = {
+    version: GUEST_CALL_SESSION_VERSION,
+    inviteToken: inviteToken.trim(),
+    callRoomId: session.callRoomId,
+    childId: invite.childId!,
+    role: "CHILD",
+    guestSessionToken: session.guestSessionToken,
+    guestSessionExpiresAt: session.expiresAt,
+    inviteExpiresAt: invite.expiresAt ?? null,
+    savedAt,
+    childName: invite.childName ?? "아이",
+    childProfileImage: invite.childProfileImage ?? null,
+    parentName: invite.parentName ?? null,
+  };
+
+  sessionStorage.setItem(
+    GUEST_CALL_SESSION_STORAGE_KEY,
+    JSON.stringify(snapshot),
+  );
+  sessionStorage.removeItem(GUEST_SESSION_TOKEN_STORAGE_KEY);
+  return snapshot;
+}
+
+function parseGuestCallSessionSnapshot(
+  value: unknown,
+): GuestCallSessionSnapshot {
+  if (
+    !isRecord(value) ||
+    value.version !== GUEST_CALL_SESSION_VERSION ||
+    typeof value.inviteToken !== "string" ||
+    !value.inviteToken.trim() ||
+    typeof value.callRoomId !== "number" ||
+    !Number.isInteger(value.callRoomId) ||
+    value.callRoomId <= 0 ||
+    typeof value.childId !== "number" ||
+    !Number.isInteger(value.childId) ||
+    value.childId <= 0 ||
+    value.role !== "CHILD" ||
+    typeof value.guestSessionToken !== "string" ||
+    !value.guestSessionToken.trim() ||
+    typeof value.guestSessionExpiresAt !== "string" ||
+    !Number.isFinite(Date.parse(value.guestSessionExpiresAt)) ||
+    (value.inviteExpiresAt !== null &&
+      (typeof value.inviteExpiresAt !== "string" ||
+        !Number.isFinite(Date.parse(value.inviteExpiresAt)))) ||
+    typeof value.savedAt !== "string" ||
+    !Number.isFinite(Date.parse(value.savedAt)) ||
+    typeof value.childName !== "string" ||
+    (value.childProfileImage !== null &&
+      typeof value.childProfileImage !== "string") ||
+    (value.parentName !== null && typeof value.parentName !== "string")
+  ) {
+    throw new CallRoomApiError(
+      "저장된 아이 통화 세션을 확인하지 못했습니다.",
+      200,
+      "INVALID_GUEST_CALL_SESSION",
+    );
+  }
+
+  return {
+    version: 1,
+    inviteToken: value.inviteToken,
+    callRoomId: value.callRoomId,
+    childId: value.childId,
+    role: "CHILD",
+    guestSessionToken: value.guestSessionToken,
+    guestSessionExpiresAt: value.guestSessionExpiresAt,
+    inviteExpiresAt: value.inviteExpiresAt,
+    savedAt: value.savedAt,
+    childName: value.childName,
+    childProfileImage: value.childProfileImage,
+    parentName: value.parentName,
+  };
+}
+
+export function readGuestCallSession() {
+  try {
+    const stored = sessionStorage.getItem(GUEST_CALL_SESSION_STORAGE_KEY);
+    if (!stored) {
+      sessionStorage.removeItem(GUEST_SESSION_TOKEN_STORAGE_KEY);
+      return null;
+    }
+    return parseGuestCallSessionSnapshot(JSON.parse(stored) as unknown);
+  } catch {
+    clearGuestCallSessionStorage();
+    return null;
+  }
+}
+
+export function isGuestCallSessionCompatible(
+  snapshot: GuestCallSessionSnapshot,
+  access: {
+    inviteToken: string;
+    callRoomId?: number;
+    childId?: number;
+  },
+) {
+  return (
+    snapshot.role === "CHILD" &&
+    snapshot.inviteToken === access.inviteToken &&
+    (access.callRoomId === undefined ||
+      snapshot.callRoomId === access.callRoomId) &&
+    (access.childId === undefined || snapshot.childId === access.childId)
+  );
+}
+
+export function readGuestCallSessionForAccess(access: {
+  inviteToken: string;
+  callRoomId?: number;
+  childId?: number;
 }) {
-  sessionStorage.setItem(PARENT_CALL_SESSION_STORAGE_KEY, JSON.stringify(value));
+  const snapshot = readGuestCallSession();
+  if (!snapshot) return null;
+  if (isGuestCallSessionCompatible(snapshot, access)) return snapshot;
+
+  clearGuestCallSessionStorage();
+  return null;
+}
+
+export function guestCallInviteInfo(
+  snapshot: GuestCallSessionSnapshot,
+): CallInviteInfo {
+  return {
+    callRoomId: snapshot.callRoomId,
+    childId: snapshot.childId,
+    childName: snapshot.childName,
+    childProfileImage: snapshot.childProfileImage,
+    parentName: snapshot.parentName ?? undefined,
+    roomStatus: "ACTIVE",
+    expiresAt: snapshot.inviteExpiresAt ?? undefined,
+  };
+}
+
+export async function restoreGuestCallSession(
+  snapshot: GuestCallSessionSnapshot,
+): Promise<GuestCallSession> {
+  const connection = await reissueGuestLiveKitToken(
+    snapshot.guestSessionToken,
+  );
+  if (
+    connection.callRoomId !== snapshot.callRoomId ||
+    connection.participantRole !== "CHILD"
+  ) {
+    throw new CallRoomApiError(
+      "저장된 아이 통화방과 재연결 정보가 일치하지 않습니다.",
+      200,
+      "INVALID_GUEST_SESSION_RESPONSE",
+    );
+  }
+
+  return {
+    callRoomId: connection.callRoomId,
+    guestSessionToken: snapshot.guestSessionToken,
+    livekitToken: connection.livekitToken,
+    livekitUrl: connection.livekitUrl,
+    participantRole: "CHILD",
+    expiresAt: connection.expiresAt,
+  };
+}
+
+export function saveParentCallSession(value: ParentCallDataInput) {
+  if (value.session.participantRole !== "PARENT") {
+    throw new CallRoomApiError(
+      "부모 통화 세션만 저장할 수 있습니다.",
+      200,
+      "INVALID_PARENT_CALL_SESSION",
+    );
+  }
+  const snapshot: ParentCallData & { version: number } = {
+    version: PARENT_CALL_SESSION_VERSION,
+    session: {
+      callRoomId: value.session.callRoomId,
+      childId: value.session.childId,
+      roomStatus: value.session.roomStatus,
+      inviteToken: value.session.inviteToken,
+      inviteUrl: value.session.inviteUrl,
+      participantRole: "PARENT",
+    },
+    childName: value.childName,
+    childProfileImage: value.childProfileImage,
+  };
+  volatileParentCallConnection = {
+    session: { ...value.session },
+    childName: value.childName,
+    childProfileImage: value.childProfileImage,
+  };
+  volatileParentCallSession = snapshot;
+  try {
+    sessionStorage.setItem(
+      PARENT_CALL_SESSION_STORAGE_KEY,
+      JSON.stringify(snapshot),
+    );
+    console.info("[CallFlow] room data saved", {
+      storageKey: PARENT_CALL_SESSION_STORAGE_KEY,
+      callRoomId: value.session.callRoomId,
+      storage: "sessionStorage",
+    });
+  } catch {
+    // Client-side navigation can continue with the memory-only fallback.
+    console.info("[CallFlow] room data saved", {
+      storageKey: PARENT_CALL_SESSION_STORAGE_KEY,
+      callRoomId: value.session.callRoomId,
+      storage: "memory",
+    });
+  }
   try {
     localStorage.setItem(
       ACTIVE_PARENT_CALL_STORAGE_KEY,
       JSON.stringify({
-        callRoomId: value.session.callRoomId,
-        childId: value.session.childId,
+        callRoomId: snapshot.session.callRoomId,
+        childId: snapshot.session.childId,
       } satisfies ActiveParentCall),
     );
   } catch {
@@ -522,22 +1102,102 @@ export function saveParentCallSession(value: {
   }
 }
 
+export function readFreshParentCallConnection() {
+  return volatileParentCallConnection;
+}
+
+function parseParentCallSessionSnapshot(value: unknown): ParentCallSessionSnapshot {
+  if (
+    !isRecord(value) ||
+    typeof value.callRoomId !== "number" ||
+    !Number.isInteger(value.callRoomId) ||
+    value.callRoomId <= 0 ||
+    typeof value.childId !== "number" ||
+    !Number.isInteger(value.childId) ||
+    value.childId <= 0 ||
+    typeof value.roomStatus !== "string" ||
+    typeof value.inviteToken !== "string" ||
+    typeof value.inviteUrl !== "string" ||
+    value.participantRole !== "PARENT"
+  ) {
+    throw new CallRoomApiError(
+      "저장된 부모 통화 세션을 확인하지 못했습니다.",
+      200,
+      "INVALID_PARENT_CALL_SESSION",
+    );
+  }
+
+  return {
+    callRoomId: value.callRoomId,
+    childId: value.childId,
+    roomStatus: value.roomStatus,
+    inviteToken: value.inviteToken,
+    inviteUrl: value.inviteUrl,
+    participantRole: "PARENT",
+  };
+}
+
 export function readParentCallSession() {
   try {
     const stored = sessionStorage.getItem(PARENT_CALL_SESSION_STORAGE_KEY);
-    return stored
-      ? (JSON.parse(stored) as {
-          session: CallRoomSession;
-          childName: string;
-          childProfileImage: string | null;
-        })
-      : null;
+    if (!stored) return volatileParentCallSession;
+
+    const parsed = JSON.parse(stored) as unknown;
+    if (
+      !isRecord(parsed) ||
+      !isRecord(parsed.session) ||
+      typeof parsed.childName !== "string" ||
+      (parsed.childProfileImage !== null &&
+        typeof parsed.childProfileImage !== "string")
+    ) {
+      return volatileParentCallSession;
+    }
+
+    const session: ParentCallData = {
+      // Older snapshots contained LiveKit credentials. Parsing only the
+      // non-secret metadata migrates them without ever reusing the old token.
+      session: parseParentCallSessionSnapshot(parsed.session),
+      childName: parsed.childName,
+      childProfileImage: parsed.childProfileImage,
+    };
+    volatileParentCallSession = session;
+    return session;
   } catch {
-    return null;
+    return volatileParentCallSession;
+  }
+}
+
+export function discardParentCallSession(callRoomId?: number) {
+  const storedSession = readParentCallSession();
+  if (
+    callRoomId !== undefined &&
+    storedSession &&
+    storedSession.session.callRoomId !== callRoomId
+  ) {
+    return;
+  }
+
+  // Keep ACTIVE_PARENT_CALL_STORAGE_KEY so replaceActiveCallRoom() can still
+  // end the abandoned backend room before creating the next one.
+  volatileParentCallSession = null;
+  volatileParentCallConnection = null;
+  try {
+    sessionStorage.removeItem(PARENT_CALL_SESSION_STORAGE_KEY);
+  } catch {
+    // The in-memory session has still been cleared.
   }
 }
 
 export function clearCallSessionStorage() {
   clearParentCallSessionStorage();
-  sessionStorage.removeItem(GUEST_SESSION_TOKEN_STORAGE_KEY);
+  clearGuestCallSessionStorage();
+}
+
+export function clearGuestCallSessionStorage() {
+  try {
+    sessionStorage.removeItem(GUEST_CALL_SESSION_STORAGE_KEY);
+    sessionStorage.removeItem(GUEST_SESSION_TOKEN_STORAGE_KEY);
+  } catch {
+    // The guest session is already unavailable to the current page.
+  }
 }

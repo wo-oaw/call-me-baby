@@ -50,4 +50,4 @@ OAuth Client Secret이나 provider Access Token을 프론트에 저장하지 않
 6. SSE 기반 AI 질문 표시
 7. 그림일기 조회 및 AI 생성 `body` 표시
 
-그림일기 본문은 AI 생성 전까지 `null`일 수 있으므로, 생성 상태가 `PENDING` 또는 `PROCESSING`인 경우 로딩 상태를 표시합니다. 본문은 최대 500자이며, 상세 화면은 원고지 행을 동적으로 확장해 표시합니다.
+그림일기 본문은 AI 생성 전까지 `null`일 수 있으므로, 생성 상태가 `PENDING` 또는 `PROCESSING`인 경우 로딩 상태를 표시합니다. 본문은 최대 378자이며, 상세 화면은 원고지 행을 동적으로 확장해 표시합니다.

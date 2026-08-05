@@ -648,6 +648,16 @@ call:participants:{callRoomId}
 - [x] 재생성 성공·ACTIVE 방·다른 진행 중 방 테스트 추가
 - [x] OpenAPI·Postman·README 문서 갱신
 
+#### S15P11B101-407 통화 종료 webhook 누락 시 고아 ACTIVE 방 자동 정리 — 완료
+
+- [x] 오래된 `ACTIVE` 방을 주기적으로 조회하는 fallback scheduler 추가
+- [x] LiveKit Room Service API로 실제 참가자 수를 확인한 뒤 빈 방만 정리
+- [x] LiveKit 조회 실패 또는 참가자 존재 시 상태를 변경하지 않도록 보호
+- [x] 기존 재접속 유예를 재사용하여 즉시 종료하지 않고 재접속 기회 보장
+- [x] stale Redis participant Set을 정리하고 child lock·DB 상태를 기존 종료 흐름으로 정리
+- [x] webhook 누락·참가자 존재·조회 실패·유예 중복 시나리오 테스트 추가
+- [x] 운영 환경변수와 배포 확인 절차 문서화
+
 #### S15P11B101-251 보안·테스트 보완
 
 - [x] Bearer 기반 통화방 API와 LiveKit Webhook의 CSRF 예외 설정
@@ -1013,6 +1023,24 @@ OAuth 로그인
 - 재생성 카운터의 2·3번째 성공 결과를 만료 오류로 잘못 매핑하던 버그 수정
 - 재생성 가능 시간 기본값을 5분에서 10분으로 변경
 
+### S15P11B101-388 통화 종료·재접속 시 그림일기 저장 상태 보장 — 구현 완료
+
+- [x] 명시적 종료와 재접속 유예 만료 종료를 별도의 종료 원인으로 기록
+- [x] 통화방 행 잠금으로 종료·취소·최종 그림 확정 요청을 직렬화
+- [x] 통화방별 그림일기 조회를 잠금 처리해 중복 그림일기 생성을 방지
+- [x] 지연·중복 `participant_left` Webhook이 관찰된 참가자 연결을 끊지 않은 상태에서 유예 종료를 예약하지 않도록 보정
+- [x] 명시적 종료 후 재접속 유예 종료가 다시 후속 이벤트를 발행하지 않는 회귀 테스트 추가
+- [x] 재접속 유예 중에는 종료 이벤트와 그림일기 후속 처리를 실행하지 않고, 유예 만료 시에만 종료 확정
+
+### S15P11B101-389 통화방 재접속·LiveKit Webhook 회귀 테스트 및 문서 갱신 — 구현 완료
+
+- [x] `WAITING` 부모 재접속과 `ACTIVE` 아이 재접속이 유예 안에 방을 종료하지 않는지 검증
+- [x] `participant_left`와 `room_finished` 이후 재접속·유예 만료 순서를 검증
+- [x] 중복·지연 Webhook과 이미 `ENDED`인 방의 늦은 재접속이 상태를 되살리지 않는지 검증
+- [x] 부모 소유권과 아이 게스트 세션의 정상·만료·잘못된 방 바인딩 테스트를 확인
+- [x] OpenAPI에 재접속 유예 및 Webhook 인증·상태 전이 계약 반영
+- [x] Postman·운영 문서에 재접속 절차, Redis 키/TTL, 로그와 배포 후 확인 명령 추가
+
 ## 6. 5주 권장 일정
 
 | 주차 | 목표 |
@@ -1062,3 +1090,10 @@ OAuth 로그인
 최종 MVP의 기준은 다음 한 문장으로 판단한다.
 
 > 부모가 통화방을 만들고, 아이가 초대 링크로 참여하고, 두 사람이 LiveKit 영상통화 중 같은 그림을 실시간으로 그린 뒤, 통화가 끝나면 그 결과로 그림일기를 확인할 수 있어야 한다.
+#### S15P11B101-415 Abnormal call exit recovery — complete
+
+- [x] Added `POST /api/call-rooms/reconnect` for parent recovery after login or browser restart.
+- [x] Reuse the latest `WAITING` or `ACTIVE` room instead of creating a duplicate room for the same child.
+- [x] Reconcile stale Redis child-participant state with the actual LiveKit participant list before allowing the original invite to rejoin.
+- [x] Keep the existing reconnect grace period and finalize a room only after both participants are absent and the grace period expires.
+- [x] Added service regression tests for parent room recovery and stale child participant recovery.

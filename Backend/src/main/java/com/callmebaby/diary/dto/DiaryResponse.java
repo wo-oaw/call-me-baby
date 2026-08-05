@@ -5,6 +5,7 @@ import java.time.Duration;
 import java.time.Instant;
 
 import com.callmebaby.diary.entity.Diary;
+import com.callmebaby.diary.entity.DiaryFailureCode;
 import com.callmebaby.diary.entity.DiaryStatus;
 
 public record DiaryResponse(
@@ -16,18 +17,20 @@ public record DiaryResponse(
         LocalDate diaryDate,
         String body,
         DiaryStatus diaryStatus,
+        DiaryFailureCode failureCode,
         String drawingUrl,
         boolean hasMemo,
         Instant callStartedAt,
         Instant callEndedAt,
         Long callDurationSeconds,
-        String memoContent
+        String memoContent,
+        int remainingRegenerationAttempts
 ) {
-    public static DiaryResponse from(Diary diary) {
-        return from(diary, null);
-    }
-
-    public static DiaryResponse from(Diary diary, String drawingUrl) {
+    public static DiaryResponse from(
+            Diary diary,
+            String drawingUrl,
+            int remainingRegenerationAttempts
+    ) {
         return new DiaryResponse(
                 diary.getId(),
                 diary.getCallRoom().getId(),
@@ -37,12 +40,14 @@ public record DiaryResponse(
                 diary.getDiaryDate(),
                 diary.getBody(),
                 diary.getDiaryStatus(),
+                diary.getFailureCode(),
                 drawingUrl,
                 diary.hasMemo(),
                 diary.getCallRoom().getStartedAt(),
                 diary.getCallRoom().getEndedAt(),
                 callDurationSeconds(diary),
-                diary.getMemoContent()
+                diary.getMemoContent(),
+                remainingRegenerationAttempts
         );
     }
 

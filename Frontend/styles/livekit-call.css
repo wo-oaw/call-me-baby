@@ -316,6 +316,7 @@
   position: relative;
   display: grid;
   overflow: hidden;
+  isolation: isolate;
   background: #252232;
 }
 
@@ -346,6 +347,13 @@
 
 .livekit-video-fallback {
   background: #252232;
+}
+
+.livekit-video-overlay {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  pointer-events: none;
 }
 
 .livekit-video-fallback img,
@@ -661,6 +669,18 @@
   color: #ffdadd;
   font-size: 11px;
   box-shadow: 0 10px 24px rgba(0, 0, 0, 0.25);
+}
+
+.role-call-toast.is-actionable button {
+  justify-self: end;
+  padding: 7px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: #ffdadd;
+  color: #5e2535;
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
 }
 
 @keyframes livekit-orbit {

@@ -262,7 +262,13 @@ SET call:lock:child:3 15 NX EX 7200
 
 부모만 LiveKit에 연결된 상태는 `WAITING`으로 유지한다. 아이 참여 API는 통화방 행을
 `PESSIMISTIC_WRITE`로 잠근 뒤 `WAITING`인 경우에만 `ACTIVE`로 전환하고 아이용 LiveKit 토큰을
-발급한다. 이미 `ACTIVE`인 방의 추가 아이 참여 요청은 `409 CHILD_ALREADY_IN_CALL`로 거부한다.
+발급한다. `ACTIVE`인 방도 Redis 참여자 집합에 해당 아이가 없는 경우에는 새로고침 재접속으로
+간주해 기존 방에 다시 참여할 수 있다. 이미 해당 아이가 참여 중인 경우에는
+`409 CHILD_ALREADY_IN_CALL`로 거부한다.
+
+LiveKit 참가자가 일시적으로 모두 나가면 즉시 종료하지 않고 Redis에 재접속 유예 만료 시각을
+저장한다. 유예 시간 안에 참가자 입장 웹훅이 오면 대기 상태를 취소하고, 유예가 만료된 뒤에만
+스케줄러가 DB 상태를 `ENDED`로 전환한다. 부모의 명시적 종료·취소 API는 즉시 처리한다.
 
 - 성공: 통화방 생성
 - 실패: 이미 해당 아이가 통화 중
@@ -685,7 +691,7 @@ WHERE is_default = TRUE
 | 기존 후보 | 현재 결정 |
 |---|---|
 | 통화방 참여 토큰 별도 발급 | 참여 API 응답에 통합 |
-| 통화방 재접속 API | 제거, LiveKit 자동 재연결 사용 |
+| 통화방 재접속 API | `POST /api/call-rooms/reconnect` 사용; 부모가 로그인·브라우저 재시작 후 기존 WAITING/ACTIVE 방을 복구 |
 | 통화방 취소 DELETE | `POST /cancel` 사용 |
 | 이메일·비밀번호 회원가입·로그인 | OAuth 로그인으로 통합 |
 | 비밀번호 재설정·변경 | OAuth 전용 서비스이므로 제거 |

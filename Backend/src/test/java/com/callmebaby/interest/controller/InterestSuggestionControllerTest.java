@@ -53,7 +53,7 @@ class InterestSuggestionControllerTest {
     @Test
     void requiresAuthenticationForSuggestionEndpoints() throws Exception {
         Parent parent = saveParent("Suggestion Authentication Parent");
-        Child child = saveChild(parent, "Suggestion Child");
+        Child child = saveChild(parent, "Child");
 
         assertUnauthorized(mockMvc.perform(get("/api/children/{childId}/interest-suggestions", child.getId())));
         assertUnauthorized(mockMvc.perform(patch(
@@ -69,7 +69,7 @@ class InterestSuggestionControllerTest {
     @Test
     void getsOnlyAiSuggestionsForOwnedChild() throws Exception {
         Parent parent = saveParent("Suggestion Read Parent");
-        Child child = saveChild(parent, "Suggestion Read Child");
+        Child child = saveChild(parent, "Child");
         Interest pending = saveInterest("AI Pending Suggestion");
         Interest rejected = saveInterest("AI Rejected Suggestion");
         Interest userInterest = saveInterest("User Interest");
@@ -98,7 +98,7 @@ class InterestSuggestionControllerTest {
     @Test
     void approvesPendingAiSuggestion() throws Exception {
         Parent parent = saveParent("Suggestion Approve Parent");
-        Child child = saveChild(parent, "Suggestion Approve Child");
+        Child child = saveChild(parent, "Child");
         Interest interest = saveInterest("Approve Suggestion");
         saveChildInterest(child, interest, ChildInterestSource.AI, ChildInterestStatus.PENDING);
 
@@ -124,7 +124,7 @@ class InterestSuggestionControllerTest {
     @Test
     void rejectsPendingAiSuggestion() throws Exception {
         Parent parent = saveParent("Suggestion Reject Parent");
-        Child child = saveChild(parent, "Suggestion Reject Child");
+        Child child = saveChild(parent, "Child");
         Interest interest = saveInterest("Reject Suggestion");
         saveChildInterest(child, interest, ChildInterestSource.AI, ChildInterestStatus.PENDING);
 
@@ -147,7 +147,7 @@ class InterestSuggestionControllerTest {
     void cannotReadOrDecideAnotherParentsSuggestion() throws Exception {
         Parent requester = saveParent("Suggestion Requester");
         Parent owner = saveParent("Suggestion Owner");
-        Child child = saveChild(owner, "Private Suggestion Child");
+        Child child = saveChild(owner, "Child");
         Interest interest = saveInterest("Private Suggestion");
         saveChildInterest(child, interest, ChildInterestSource.AI, ChildInterestStatus.PENDING);
 
@@ -174,7 +174,7 @@ class InterestSuggestionControllerTest {
     @Test
     void rejectsInvalidSuggestionDecisionStateOrSource() throws Exception {
         Parent parent = saveParent("Suggestion State Parent");
-        Child child = saveChild(parent, "Suggestion State Child");
+        Child child = saveChild(parent, "Child");
         Interest activeAi = saveInterest("Handled AI Suggestion");
         Interest userInterest = saveInterest("Handled User Interest");
         saveChildInterest(child, activeAi, ChildInterestSource.AI, ChildInterestStatus.ACTIVE);

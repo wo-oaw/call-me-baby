@@ -9,7 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field, computed_field, model_validat
 
 GRID_COLUMNS = 20
 GRID_ROWS = 16
-MAX_BODY_CHARACTERS = 500
+MAX_BODY_CHARACTERS = 378
 # 응답 계약의 기존 필드명과 호환하기 위해 유지한다. 실제 제한은 문자 수다.
 MAX_BODY_CELLS = MAX_BODY_CHARACTERS
 MAX_SOURCE_CHARACTERS = 24_000
@@ -73,7 +73,7 @@ class DiaryEventExtraction(ApiModel):
     """그림일기 생성을 위한 사건 추출 결과."""
 
     selected_event_id: str | None = Field(default=None, alias="selectedEventId")
-    events: list[ExtractedEvent] = Field(min_length=1, max_length=5)
+    events: list[ExtractedEvent] = Field(default_factory=list, max_length=5)
 
 
 class DiaryGenerationRequest(ApiModel):

@@ -62,8 +62,9 @@ pipeline {
         string(name: 'CONTAINER_NAME_PREFIX', defaultValue: 'auto', description: 'Container name prefix used for deployment diagnostics. auto resolves by branch.')
         string(name: 'GCP_STT_HOST', defaultValue: '34.16.240.194', description: 'GCP STT GPU server host or IP')
         string(name: 'GCP_STT_DEPLOY_DIR', defaultValue: '/opt/callmebaby/repo', description: 'Repository directory on GCP STT server')
-        string(name: 'GCP_STT_ENV_FILE', defaultValue: '/opt/callmebaby/stt/.env', description: 'STT env file path on GCP STT server')
+        string(name: 'GCP_STT_ENV_FILE', defaultValue: 'auto', description: 'STT env file path on GCP STT server. auto resolves by branch.')
         string(name: 'GCP_STT_COMPOSE_FILE', defaultValue: 'AI/stt/compose.gpu.yml', description: 'STT compose file path from GCP deploy dir')
+        string(name: 'GCP_STT_MANAGER_HEALTH_URL', defaultValue: 'auto', description: 'STT agent manager health URL on GCP. auto resolves by branch.')
         string(name: 'VERCEL_ORG_ID', defaultValue: 'team_lfiAss8SFPneV5h7n2AsXBWs', description: 'Vercel team/org ID')
         string(name: 'VERCEL_PROJECT_ID', defaultValue: 'prj_1IiwaxEvdEjLxNZuzAmHsEKjH1Or', description: 'Vercel frontend project ID')
     }
@@ -114,8 +115,18 @@ pipeline {
                             isProdBranch ? 'callmebaby-prod' : 'callmebaby',
                             ['callmebaby', 'callmebaby-prod']
                     )
+                    env.EFFECTIVE_GCP_STT_ENV_FILE = resolveBranchValue(
+                            params.GCP_STT_ENV_FILE,
+                            isProdBranch ? '/opt/callmebaby/stt-prod/.env' : '/opt/callmebaby/stt/.env',
+                            ['/opt/callmebaby/stt/.env', '/opt/callmebaby/stt-prod/.env']
+                    )
+                    env.EFFECTIVE_GCP_STT_MANAGER_HEALTH_URL = resolveBranchValue(
+                            params.GCP_STT_MANAGER_HEALTH_URL,
+                            isProdBranch ? 'http://localhost:8011/health/ready' : 'http://localhost:8010/health/ready',
+                            ['http://localhost:8010/health/ready', 'http://localhost:8011/health/ready']
+                    )
 
-                    echo """
+echo """
 Resolved deployment config:
   branch=${branch}
   deployEnv=${env.DEPLOY_ENV}
@@ -124,7 +135,9 @@ Resolved deployment config:
   composeFile=${env.EFFECTIVE_COMPOSE_FILE}
   healthUrl=${env.EFFECTIVE_HEALTH_URL}
   containerNamePrefix=${env.EFFECTIVE_CONTAINER_NAME_PREFIX}
-                    """.stripIndent().trim()
+  gcpSttEnvFile=${env.EFFECTIVE_GCP_STT_ENV_FILE}
+  gcpSttManagerHealthUrl=${env.EFFECTIVE_GCP_STT_MANAGER_HEALTH_URL}
+""".stripIndent().trim()
                 }
             }
         }
@@ -307,14 +320,15 @@ Resolved deployment config:
             }
             steps {
                 script {
+                    def aliasTag = (env.EFFECTIVE_IMAGE_ALIAS_TAG ?: 'dev').trim()
                     env.STT_API_IMAGE_TAG = "${params.STT_API_IMAGE}:${env.BUILD_NUMBER}"
-                    env.STT_API_LATEST_TAG = "${params.STT_API_IMAGE}:latest"
+                    env.STT_API_ALIAS_IMAGE = "${params.STT_API_IMAGE}:${aliasTag}"
                     env.STT_AGENT_MANAGER_IMAGE_TAG = "${params.STT_AGENT_MANAGER_IMAGE}:${env.BUILD_NUMBER}"
-                    env.STT_AGENT_MANAGER_LATEST_TAG = "${params.STT_AGENT_MANAGER_IMAGE}:latest"
+                    env.STT_AGENT_MANAGER_ALIAS_IMAGE = "${params.STT_AGENT_MANAGER_IMAGE}:${aliasTag}"
                 }
                 sh '''
-                    docker build -f AI/stt/Dockerfile.gpu -t "$STT_API_IMAGE_TAG" -t "$STT_API_LATEST_TAG" .
-                    docker build -f AI/stt/Dockerfile.agent -t "$STT_AGENT_MANAGER_IMAGE_TAG" -t "$STT_AGENT_MANAGER_LATEST_TAG" .
+                    docker build -f AI/stt/Dockerfile.gpu -t "$STT_API_IMAGE_TAG" -t "$STT_API_ALIAS_IMAGE" .
+                    docker build -f AI/stt/Dockerfile.agent -t "$STT_AGENT_MANAGER_IMAGE_TAG" -t "$STT_AGENT_MANAGER_ALIAS_IMAGE" .
                 '''
             }
         }
@@ -328,9 +342,9 @@ Resolved deployment config:
                     sh '''
                         echo "$DOCKERHUB_TOKEN" | docker login -u "$DOCKERHUB_USERNAME" --password-stdin
                         docker push "$STT_API_IMAGE_TAG"
-                        docker push "$STT_API_LATEST_TAG"
+                        docker push "$STT_API_ALIAS_IMAGE"
                         docker push "$STT_AGENT_MANAGER_IMAGE_TAG"
-                        docker push "$STT_AGENT_MANAGER_LATEST_TAG"
+                        docker push "$STT_AGENT_MANAGER_ALIAS_IMAGE"
                     '''
                 }
             }
@@ -344,7 +358,7 @@ Resolved deployment config:
                 withCredentials([sshUserPrivateKey(credentialsId: env.GCP_STT_SSH_CREDENTIALS_ID, keyFileVariable: 'SSH_KEY', usernameVariable: 'SSH_USER')]) {
                     sh '''
                         scp -i "$SSH_KEY" -o StrictHostKeyChecking=no AI/stt/compose.gpu.yml "$SSH_USER@$GCP_STT_HOST:$GCP_STT_DEPLOY_DIR/AI/stt/compose.gpu.yml"
-                        ssh -i "$SSH_KEY" -o StrictHostKeyChecking=no "$SSH_USER@$GCP_STT_HOST" "cd '$GCP_STT_DEPLOY_DIR' && STT_API_IMAGE='$STT_API_LATEST_TAG' STT_AGENT_MANAGER_IMAGE='$STT_AGENT_MANAGER_LATEST_TAG' docker compose --env-file '$GCP_STT_ENV_FILE' -f '$GCP_STT_COMPOSE_FILE' pull stt-api stt-agent-manager && STT_API_IMAGE='$STT_API_LATEST_TAG' STT_AGENT_MANAGER_IMAGE='$STT_AGENT_MANAGER_LATEST_TAG' docker compose --env-file '$GCP_STT_ENV_FILE' -f '$GCP_STT_COMPOSE_FILE' up -d stt-api stt-agent-manager"
+                        ssh -i "$SSH_KEY" -o StrictHostKeyChecking=no "$SSH_USER@$GCP_STT_HOST" "cd '$GCP_STT_DEPLOY_DIR' && STT_API_IMAGE='$STT_API_ALIAS_IMAGE' STT_AGENT_MANAGER_IMAGE='$STT_AGENT_MANAGER_ALIAS_IMAGE' docker compose --env-file '$EFFECTIVE_GCP_STT_ENV_FILE' -f '$GCP_STT_COMPOSE_FILE' pull stt-api stt-agent-manager && STT_API_IMAGE='$STT_API_ALIAS_IMAGE' STT_AGENT_MANAGER_IMAGE='$STT_AGENT_MANAGER_ALIAS_IMAGE' docker compose --env-file '$EFFECTIVE_GCP_STT_ENV_FILE' -f '$GCP_STT_COMPOSE_FILE' up -d stt-api stt-agent-manager"
                     '''
                 }
             }
@@ -361,7 +375,7 @@ Resolved deployment config:
                             waitUntil {
                                 def status = sh(
                                     script: '''
-                                        ssh -i "$SSH_KEY" -o StrictHostKeyChecking=no "$SSH_USER@$GCP_STT_HOST" "curl -fsS http://localhost:8001/health/ready >/dev/null && curl -fsS http://localhost:8010/health/ready >/dev/null"
+                                        ssh -i "$SSH_KEY" -o StrictHostKeyChecking=no "$SSH_USER@$GCP_STT_HOST" "curl -fsS '$EFFECTIVE_GCP_STT_MANAGER_HEALTH_URL' >/dev/null"
                                     ''',
                                     returnStatus: true
                                 )
@@ -383,7 +397,7 @@ Resolved deployment config:
                 failure {
                     withCredentials([sshUserPrivateKey(credentialsId: env.GCP_STT_SSH_CREDENTIALS_ID, keyFileVariable: 'SSH_KEY', usernameVariable: 'SSH_USER')]) {
                         sh '''
-                            ssh -i "$SSH_KEY" -o StrictHostKeyChecking=no "$SSH_USER@$GCP_STT_HOST" "cd '$GCP_STT_DEPLOY_DIR' && docker compose --env-file '$GCP_STT_ENV_FILE' -f '$GCP_STT_COMPOSE_FILE' ps && docker compose --env-file '$GCP_STT_ENV_FILE' -f '$GCP_STT_COMPOSE_FILE' logs stt-api stt-agent-manager --tail=100"
+                            ssh -i "$SSH_KEY" -o StrictHostKeyChecking=no "$SSH_USER@$GCP_STT_HOST" "cd '$GCP_STT_DEPLOY_DIR' && docker compose --env-file '$EFFECTIVE_GCP_STT_ENV_FILE' -f '$GCP_STT_COMPOSE_FILE' ps && docker compose --env-file '$EFFECTIVE_GCP_STT_ENV_FILE' -f '$GCP_STT_COMPOSE_FILE' logs stt-api stt-agent-manager --tail=100"
                         '''
                     }
                 }

@@ -7,6 +7,8 @@ export type DiaryStatus =
   | "FAILED"
   | "CONFIRMED";
 
+export type DiaryFailureCode = "INSUFFICIENT_CHILD_SPEECH";
+
 export type DiarySummary = {
   id: number;
   callRoomId: number;
@@ -16,6 +18,7 @@ export type DiarySummary = {
   diaryDate: string;
   body: string | null;
   diaryStatus: DiaryStatus;
+  failureCode: DiaryFailureCode | null;
   drawingUrl: string | null;
   hasMemo: boolean;
   callStartedAt: string | null;
@@ -25,6 +28,7 @@ export type DiarySummary = {
 
 export type DiaryDetail = DiarySummary & {
   memoContent: string | null;
+  remainingRegenerationAttempts: number;
 };
 
 export type DiaryGenerationResult = {
@@ -84,6 +88,12 @@ function parseDiaryStatus(value: unknown): DiaryStatus {
   throw new DiaryApiError("그림일기 상태를 확인하지 못했습니다.", 200);
 }
 
+function parseDiaryFailureCode(value: unknown): DiaryFailureCode | null {
+  if (value === null || value === undefined) return null;
+  if (value === "INSUFFICIENT_CHILD_SPEECH") return value;
+  throw new DiaryApiError("그림일기 실패 사유를 확인하지 못했습니다.", 200);
+}
+
 function parseDiarySummary(value: unknown): DiarySummary {
   if (
     !isRecord(value) ||
@@ -115,6 +125,7 @@ function parseDiarySummary(value: unknown): DiarySummary {
     diaryDate: value.diaryDate,
     body: value.body,
     diaryStatus: parseDiaryStatus(value.diaryStatus),
+    failureCode: parseDiaryFailureCode(value.failureCode),
     drawingUrl: value.drawingUrl,
     hasMemo: value.hasMemo,
     callStartedAt: value.callStartedAt,
@@ -125,13 +136,23 @@ function parseDiarySummary(value: unknown): DiarySummary {
 
 function parseDiaryDetail(value: unknown): DiaryDetail {
   const summary = parseDiarySummary(value);
-  if (!isRecord(value) || !isNullableString(value.memoContent)) {
+  if (
+    !isRecord(value) ||
+    !isNullableString(value.memoContent) ||
+    typeof value.remainingRegenerationAttempts !== "number" ||
+    !Number.isInteger(value.remainingRegenerationAttempts) ||
+    value.remainingRegenerationAttempts < 0
+  ) {
     throw new DiaryApiError(
       "그림일기 상세 응답 형식을 확인해 주세요.",
       200,
     );
   }
-  return { ...summary, memoContent: value.memoContent };
+  return {
+    ...summary,
+    memoContent: value.memoContent,
+    remainingRegenerationAttempts: value.remainingRegenerationAttempts,
+  };
 }
 
 function parseDiaryGenerationResult(value: unknown): DiaryGenerationResult {

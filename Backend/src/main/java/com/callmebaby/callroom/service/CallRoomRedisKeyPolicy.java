@@ -10,11 +10,14 @@ import org.springframework.stereotype.Component;
 public class CallRoomRedisKeyPolicy {
     public static final String CHILD_LOCK_PREFIX = "call:lock:child:";
     public static final String INVITE_PREFIX = "call:invite:";
+    public static final String INVITE_ROOM_PREFIX = "call:invite:room:";
     public static final String GUEST_SESSION_PREFIX = "call:guest-session:";
     public static final String CANVAS_PREFIX = "call:canvas:";
     public static final String SUGGESTIONS_PREFIX = "call:suggestions:";
     public static final String STT_PREFIX = "call:stt:";
     public static final String PARTICIPANTS_PREFIX = "call:participants:";
+    public static final String RECONNECTION_PENDING_PREFIX = "call:reconnect:pending:";
+    public static final String RECONNECTION_PENDING_INDEX = "call:reconnect:pending:index";
     public static final String DIARY_REGENERATION_SOURCE_PREFIX = "diary:regeneration:source:";
     public static final String DIARY_REGENERATION_USED_PREFIX = "diary:regeneration:used:";
     public static final String DIARY_REGENERATION_HISTORY_PREFIX = "diary:regeneration:history:";
@@ -31,6 +34,10 @@ public class CallRoomRedisKeyPolicy {
 
     public String inviteKey(String inviteToken) {
         return INVITE_PREFIX + requireToken("inviteToken", inviteToken);
+    }
+
+    public String inviteRoomKey(Integer callRoomId) {
+        return INVITE_ROOM_PREFIX + requirePositive("callRoomId", callRoomId);
     }
 
     public String guestSessionKey(String guestSessionToken) {
@@ -51,6 +58,14 @@ public class CallRoomRedisKeyPolicy {
 
     public String participantsKey(Integer callRoomId) {
         return PARTICIPANTS_PREFIX + requirePositive("callRoomId", callRoomId);
+    }
+
+    public String reconnectionPendingKey(Integer callRoomId) {
+        return RECONNECTION_PENDING_PREFIX + requirePositive("callRoomId", callRoomId);
+    }
+
+    public String reconnectionPendingIndexKey() {
+        return RECONNECTION_PENDING_INDEX;
     }
 
     public String diaryRegenerationSourceKey(Integer diaryId) {
@@ -107,6 +122,18 @@ public class CallRoomRedisKeyPolicy {
 
     public Duration participantsTtl() {
         return properties.liveKitTokenTtl();
+    }
+
+    public Duration reconnectionGraceTtl() {
+        return properties.reconnectionGraceTtl();
+    }
+
+    /**
+     * Keeps the deadline key alive after the grace deadline so the scheduler can
+     * observe expiry and finalize the database row instead of losing the work item.
+     */
+    public Duration reconnectionPendingTtl() {
+        return reconnectionGraceTtl().plusHours(1);
     }
 
     public URI inviteUri(String inviteToken) {

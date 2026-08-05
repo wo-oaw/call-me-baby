@@ -1,5 +1,7 @@
 package com.callmebaby.child.dto;
 
+import static com.callmebaby.child.entity.Child.NAME_MAX_LENGTH;
+
 import java.time.LocalDate;
 
 import com.callmebaby.child.entity.Gender;
@@ -7,7 +9,7 @@ import jakarta.validation.constraints.PastOrPresent;
 import jakarta.validation.constraints.Size;
 
 public record ChildPatchRequest(
-        @Size(max = 100)
+        @Size(max = NAME_MAX_LENGTH)
         String name,
         @PastOrPresent
         LocalDate birthDate,

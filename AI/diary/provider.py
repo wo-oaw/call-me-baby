@@ -9,6 +9,8 @@ import urllib.request
 from dataclasses import dataclass
 from typing import Protocol
 
+from .models import MAX_BODY_CHARACTERS
+
 
 DIARY_JSON_SCHEMA = {
     "name": "picture_diary",
@@ -18,7 +20,11 @@ DIARY_JSON_SCHEMA = {
         "additionalProperties": False,
         "required": ["body"],
         "properties": {
-            "body": {"type": "string", "minLength": 1, "maxLength": 500},
+            "body": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": MAX_BODY_CHARACTERS,
+            },
         },
     },
 }
@@ -31,10 +37,15 @@ EVENT_EXTRACTION_JSON_SCHEMA = {
         "additionalProperties": False,
         "required": ["selectedEventId", "events"],
         "properties": {
-            "selectedEventId": {"type": "string", "minLength": 1, "maxLength": 64},
+            "selectedEventId": {
+                "anyOf": [
+                    {"type": "string", "minLength": 1, "maxLength": 64},
+                    {"type": "null"},
+                ],
+            },
             "events": {
                 "type": "array",
-                "minItems": 1,
+                "minItems": 0,
                 "maxItems": 5,
                 "items": {
                     "type": "object",

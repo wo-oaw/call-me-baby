@@ -64,6 +64,7 @@ app:
   livekit:
     verification-enabled: true
     url: ${LIVEKIT_URL:ws://localhost:7880}
+    api-url: ${LIVEKIT_API_URL:}
     api-key: ${LIVEKIT_API_KEY:devkey}
     api-secret: ${LIVEKIT_API_SECRET:callmebaby-livekit-local-secret-2026-07-23}
   s3:

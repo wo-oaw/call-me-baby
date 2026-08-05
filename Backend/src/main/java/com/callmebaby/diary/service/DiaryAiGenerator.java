@@ -9,6 +9,7 @@ import com.callmebaby.common.exception.ErrorCode;
 import com.callmebaby.conversation.AiTopicClient;
 import com.callmebaby.diary.config.DiaryAiProperties;
 import com.callmebaby.diary.entity.Diary;
+import com.callmebaby.diary.entity.DiaryFailureCode;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -18,25 +19,28 @@ import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
+import org.springframework.web.client.RestClientResponseException;
+import tools.jackson.databind.ObjectMapper;
 
 @Component
 @ConditionalOnProperty(prefix = "app.diary-ai", name = "enabled", havingValue = "true")
 public class DiaryAiGenerator implements DiaryGenerator {
     private static final Logger log = LoggerFactory.getLogger(DiaryAiGenerator.class);
     private static final String GENERATE_PATH = "/internal/ai/diaries/generate";
-    private static final int MAX_BODY_CHARACTERS = 500;
-
     private final RestClient restClient;
     private final DiaryRegenerationSourceStore regenerationSourceStore;
     private final AiTopicClient aiTopicClient;
+    private final ObjectMapper objectMapper;
 
     public DiaryAiGenerator(
             DiaryAiProperties properties,
             DiaryRegenerationSourceStore regenerationSourceStore,
-            AiTopicClient aiTopicClient
+            AiTopicClient aiTopicClient,
+            ObjectMapper objectMapper
     ) {
         this.regenerationSourceStore = regenerationSourceStore;
         this.aiTopicClient = aiTopicClient;
+        this.objectMapper = objectMapper;
 
         SimpleClientHttpRequestFactory requestFactory = new SimpleClientHttpRequestFactory();
         requestFactory.setConnectTimeout(properties.connectTimeout());
@@ -103,15 +107,42 @@ public class DiaryAiGenerator implements DiaryGenerator {
             regenerationSourceStore.refresh(diary.getId());
             regenerationSourceStore.saveGeneratedBody(diary.getId(), response.data().body());
             return new DiaryGenerationResult(response.data().body());
+        } catch (RestClientResponseException exception) {
+            if (hasErrorCode(exception, DiaryFailureCode.INSUFFICIENT_CHILD_SPEECH.name())) {
+                throw new DiaryGenerationException(DiaryFailureCode.INSUFFICIENT_CHILD_SPEECH);
+            }
+            logFailure(requestId, callRoomId, exception);
+            throw unavailable();
         } catch (RestClientException exception) {
-            log.warn(
-                    "event=diary_ai_generation_failed requestId={} callRoomId={} errorType={}",
-                    requestId,
-                    callRoomId,
-                    exception.getClass().getSimpleName()
-            );
+            logFailure(requestId, callRoomId, exception);
             throw unavailable();
         }
+    }
+
+    private boolean hasErrorCode(RestClientResponseException exception, String expectedCode) {
+        if (exception.getStatusCode().value() != 422) {
+            return false;
+        }
+        try {
+            AiErrorResponse response = objectMapper.readValue(
+                    exception.getResponseBodyAsString(),
+                    AiErrorResponse.class
+            );
+            return response != null
+                    && response.detail() != null
+                    && expectedCode.equals(response.detail().code());
+        } catch (RuntimeException parseException) {
+            return false;
+        }
+    }
+
+    private void logFailure(String requestId, Integer callRoomId, RestClientException exception) {
+        log.warn(
+                "event=diary_ai_generation_failed requestId={} callRoomId={} errorType={}",
+                requestId,
+                callRoomId,
+                exception.getClass().getSimpleName()
+        );
     }
 
     /** AI 응답 검증 */
@@ -125,7 +156,7 @@ public class DiaryAiGenerator implements DiaryGenerator {
             return false;
         }
         return response.data().body().codePointCount(0, response.data().body().length())
-                <= MAX_BODY_CHARACTERS;
+                <= Diary.BODY_MAX_LENGTH;
     }
 
     private List<SelectedTopic> selectedTopics(Integer callRoomId, Integer childId) {
@@ -205,6 +236,12 @@ public class DiaryAiGenerator implements DiaryGenerator {
             DiaryGenerateData data,
             Object error
     ) {
+    }
+
+    private record AiErrorResponse(AiErrorDetail detail) {
+    }
+
+    private record AiErrorDetail(String code, String message) {
     }
 
     private record DiaryGenerateData(

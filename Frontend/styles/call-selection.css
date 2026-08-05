@@ -151,6 +151,8 @@
 }
 
 .call-target-card strong {
+  width: 100%;
+  max-width: 100%;
   display: block;
   margin-top: var(--call-name-margin);
   font-family: var(--cmb-font-family);

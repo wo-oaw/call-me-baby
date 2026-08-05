@@ -91,6 +91,29 @@ body {
 }
 
 button, input, textarea, select { color: inherit; }
+
+.text-input-with-count {
+  position: relative;
+  min-width: 0;
+}
+
+.child-register-field .text-input-with-count > input,
+.child-edit-field .text-input-with-count > input {
+  padding-right: 58px;
+}
+
+.text-input-count {
+  position: absolute;
+  right: 16px;
+  bottom: 50%;
+  color: #8a8a8f;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+  pointer-events: none;
+  transform: translateY(50%);
+  font-variant-numeric: tabular-nums;
+}
 button { cursor: pointer; }
 button:disabled { cursor: not-allowed; }
 
@@ -1586,8 +1609,7 @@ html:has(.child-register-backdrop) {
   background: #ffd85b;
 }
 
-.mypage-guide-banner > span,
-.mypage-help > span {
+.mypage-guide-banner > span {
   width: 56px;
   height: 56px;
   display: grid;
@@ -1663,59 +1685,6 @@ html:has(.child-register-backdrop) {
   color: #777;
   font-size: 11px;
   line-height: 1.7;
-}
-
-.mypage-help {
-  min-height: 110px;
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  margin-top: 14px;
-  padding: 16px 18px;
-  border-radius: 14px;
-  background: #f4f5f7;
-}
-
-.mypage-help > span {
-  width: 36px;
-  height: 36px;
-  background: #ffd84d;
-  color: #6f5b16;
-  font-size: 17px;
-}
-
-.mypage-help h3 {
-  font-size: 15px;
-}
-
-.mypage-help p,
-.mypage-help small {
-  display: block;
-  margin-top: 6px;
-  color: #777;
-  font-size: 10px;
-}
-
-.mypage-help-actions {
-  display: flex;
-  gap: 10px;
-  margin-left: auto;
-}
-
-.mypage-help-actions button {
-  min-height: 36px;
-  padding: 0 14px;
-  border: 1px solid #ddd;
-  border-radius: 999px;
-  background: #fff;
-  font-size: 11px;
-  font-weight: 800;
-  white-space: nowrap;
-}
-
-.mypage-help-actions button:last-child {
-  border-color: #ffd84d;
-  background: #ffd84d;
 }
 
 .mypage-terms {
@@ -3271,23 +3240,13 @@ html:has(.child-register-backdrop) {
     grid-template-columns: 1fr;
   }
 
-  .mypage-guide-banner,
-  .mypage-help {
+  .mypage-guide-banner {
     align-items: flex-start;
     flex-wrap: wrap;
   }
 
   .mypage-guide-banner h2 {
     font-size: 19px;
-  }
-
-  .mypage-help-actions {
-    width: 100%;
-    margin-left: 0;
-  }
-
-  .mypage-help-actions button {
-    flex: 1;
   }
 
   .mypage-terms {
@@ -3893,12 +3852,6 @@ body,
 .mypage-guide-grid p {
   margin-top: 5px;
   font-size: 10px;
-}
-
-.mypage-help {
-  min-height: 88px;
-  margin-top: 10px;
-  padding: 12px 14px;
 }
 
 .mypage-terms {

@@ -5,6 +5,7 @@ import java.time.Duration;
 import java.time.Instant;
 
 import com.callmebaby.diary.entity.Diary;
+import com.callmebaby.diary.entity.DiaryFailureCode;
 import com.callmebaby.diary.entity.DiaryStatus;
 
 public record DiarySummaryResponse(
@@ -16,6 +17,7 @@ public record DiarySummaryResponse(
         LocalDate diaryDate,
         String body,
         DiaryStatus diaryStatus,
+        DiaryFailureCode failureCode,
         String drawingUrl,
         boolean hasMemo,
         Instant callStartedAt,
@@ -36,6 +38,7 @@ public record DiarySummaryResponse(
                 diary.getDiaryDate(),
                 diary.getBody(),
                 diary.getDiaryStatus(),
+                diary.getFailureCode(),
                 drawingUrl,
                 diary.hasMemo(),
                 diary.getCallRoom().getStartedAt(),
