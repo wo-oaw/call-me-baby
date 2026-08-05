@@ -12,6 +12,17 @@
 
 실제 배포 서버를 테스트할 때는 Environment의 `baseUrl`을 `https://dev.callmebaby.kro.kr`로 변경합니다. 통화방 테스트 순서는 [`CALL_ROOM_TEST.md`](./CALL_ROOM_TEST.md)를 참고합니다.
 
+통화방 재접속을 Postman에서 바로 검증하려면 다음 컬렉션도 Import합니다.
+
+1. `docs/postman/CallMeBaby-Call-Room-Reconnect.postman_collection.json`을 Import합니다.
+2. 같은 `CallMeBaby Local` Environment를 선택합니다.
+3. `accessToken`을 입력하고 `1. 준비`부터 순서대로 실행합니다.
+4. `통화방 생성`은 `callRoomId`, `inviteToken`, 부모 LiveKit 토큰을 자동 저장합니다.
+5. 부모가 비정상 종료한 상황은 `부모 재접속 - 기존 방 복구`로 기존 방이 재사용되는지 확인합니다.
+6. 아이는 `아이 초대 링크 참여` 후 발급된 `guestSessionToken`으로 `아이 게스트 LiveKit 토큰 재발급`을 실행합니다.
+
+재접속 유예·Redis·LiveKit Webhook의 운영 점검 명령은 [`CALL_ROOM_RECONNECT_OPERATIONS.md`](./CALL_ROOM_RECONNECT_OPERATIONS.md)에 정리되어 있습니다.
+
 전체 API 계약에서 Collection을 생성하려면 `docs/api/openapi.yaml`을 Import하면 됩니다. 새로 생성된 요청은 기존 `CallMeBaby` Collection으로 이동할 수 있습니다.
 
 `openapi.yaml`에는 현재 구현 API와 앞으로 구현할 API의 계약이 모두 들어 있으며, 현재 기본 서버 주소는 `http://localhost:8080`으로 설정되어 있습니다. 새 API가 추가되면 OpenAPI를 다시 Import해 Collection을 갱신합니다.
