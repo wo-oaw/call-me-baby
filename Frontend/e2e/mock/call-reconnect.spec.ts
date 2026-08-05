@@ -177,6 +177,14 @@ test("LiveKit reconnecting/reconnected UI는 종료 요청 없이 기존 화면�
   await page.evaluate(() => window.__CALL_E2E_LIVEKIT__!.emit("reconnecting"));
   await expect(page.locator(".call-connection-overlay")).toHaveCount(0);
   await expect(page.locator(".parent-video-call-page")).toBeVisible();
+  const connectionIndicator = page.locator(
+    '[data-connection-status="reconnecting"]',
+  );
+  await expect(connectionIndicator).toBeVisible();
+  await expect(
+    connectionIndicator.locator(".parent-call-connection-icon svg"),
+  ).toBeVisible();
+  await expect(connectionIndicator.locator("img")).toHaveCount(0);
   expect(state.ended).toBe(0);
   await page.evaluate(() => window.__CALL_E2E_LIVEKIT__!.emit("reconnected"));
   await expect.poll(() => state.timingReads).toBeGreaterThanOrEqual(2);
