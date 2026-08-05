@@ -12,11 +12,17 @@ import {
   installApi,
   seedGuest,
   seedParent,
+  timingResponse,
 } from "../support/callFixtures";
 
 test.beforeEach(({ page }) => {
   page.on("pageerror", (error) => console.error(`[browser] ${error.stack ?? error.message}`));
 });
+
+function durationSeconds(value: string | null) {
+  const [hours, minutes, seconds] = (value ?? "").split(":").map(Number);
+  return hours * 3600 + minutes * 60 + seconds;
+}
 
 test("부모 새로고침은 저장 세션을 복원하고 새 토큰으로 같은 방에 한 번만 연결한다", async ({ page }) => {
   const state = createApiState();
@@ -107,6 +113,60 @@ test("부모와 아이의 연속 새로고침은 동일 방과 단일 활성 Roo
   await childContext.close();
 });
 
+test("부모와 아이는 같은 서버 시작시간을 표시하고 새로고침 후에도 0초로 초기화하지 않는다", async ({ browser }) => {
+  const parentContext = await browser.newContext();
+  const childContext = await browser.newContext();
+  const parent = await parentContext.newPage();
+  const child = await childContext.newPage();
+  const parentState = createApiState();
+  const childState = createApiState();
+  childState.startedAt = parentState.startedAt;
+  await seedParent(parent);
+  await seedGuest(child);
+  await installApi(parent, parentState);
+  await installApi(child, childState);
+
+  await Promise.all([
+    parent.goto("/call/connecting"),
+    child.goto(`/call/invites/${INVITE_TOKEN}`),
+  ]);
+  await expectSingleActiveConnection(parent, "parent");
+  await expectSingleActiveConnection(child, "child");
+
+  const parentTimer = parent.locator(".parent-call-duration");
+  const childTimer = child.locator(".parent-call-duration");
+  await expect(parentTimer).toBeVisible();
+  await expect(childTimer).toBeVisible();
+  await expect.poll(async () => {
+    const parentSeconds = durationSeconds(await parentTimer.textContent());
+    const childSeconds = durationSeconds(await childTimer.textContent());
+    return Math.abs(parentSeconds - childSeconds);
+  }).toBeLessThanOrEqual(1);
+
+  const beforeRefresh = durationSeconds(await parentTimer.textContent());
+  expect(beforeRefresh).toBeGreaterThan(60);
+  await parent.reload();
+  await expectSingleActiveConnection(parent, "parent");
+  await expect.poll(async () =>
+    durationSeconds(await parent.locator(".parent-call-duration").textContent()),
+  ).toBeGreaterThanOrEqual(beforeRefresh);
+
+  const timingReadsBeforeVisibilityRestore = parentState.timingReads;
+  await parent.evaluate(() => {
+    Object.defineProperty(document, "visibilityState", {
+      configurable: true,
+      value: "visible",
+    });
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await expect.poll(() => parentState.timingReads).toBeGreaterThan(
+    timingReadsBeforeVisibilityRestore,
+  );
+
+  await parentContext.close();
+  await childContext.close();
+});
+
 test("LiveKit reconnecting/reconnected UI는 종료 요청 없이 기존 화면을 유지한다", async ({ page }) => {
   const state = createApiState();
   await seedParent(page);
@@ -119,6 +179,7 @@ test("LiveKit reconnecting/reconnected UI는 종료 요청 없이 기존 화면�
   await expect(page.locator(".parent-video-call-page")).toBeVisible();
   expect(state.ended).toBe(0);
   await page.evaluate(() => window.__CALL_E2E_LIVEKIT__!.emit("reconnected"));
+  await expect.poll(() => state.timingReads).toBeGreaterThanOrEqual(2);
   await expect(page.locator(".call-connection-overlay")).toHaveCount(0);
   await expect(page.locator(".parent-video-call-page")).toBeVisible();
   expect(state.ended).toBe(0);
@@ -131,6 +192,7 @@ test("동시 disconnect 이벤트는 LiveKit 토큰 재발급을 단일 요청�
     parentToken: async (route, current) => {
       await new Promise((resolve) => setTimeout(resolve, current.parentTokens === 1 ? 0 : 150));
       await route.fulfill({ json: { success: true, data: {
+        ...timingResponse(current),
         callRoomId: CALL_ROOM_ID,
         livekitToken: `fresh-parent-room-${CALL_ROOM_ID}-${current.parentTokens}`,
         livekitUrl: "wss://e2e-livekit.local",

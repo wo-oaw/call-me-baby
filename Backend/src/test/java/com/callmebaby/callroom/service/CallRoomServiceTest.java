@@ -176,6 +176,10 @@ class CallRoomServiceTest {
         assertThat(response.livekitUrl()).isEqualTo("wss://livekit.example.com");
         assertThat(response.participantRole()).isEqualTo(ParticipantRole.PARENT);
         assertThat(response.expiresAt()).isEqualTo(NOW.plusSeconds(3600));
+        assertThat(response.startedAt()).isNull();
+        assertThat(response.endedAt()).isNull();
+        assertThat(response.elapsedSeconds()).isZero();
+        assertThat(response.serverNow()).isEqualTo(NOW);
     }
 
     @Test
@@ -205,6 +209,10 @@ class CallRoomServiceTest {
         assertThat(response.callRoomId()).isEqualTo(15);
         assertThat(response.roomStatus()).isEqualTo(RoomStatus.ACTIVE);
         assertThat(response.livekitToken()).isEqualTo("reconnected-parent-token");
+        assertThat(response.startedAt()).isEqualTo(NOW);
+        assertThat(response.endedAt()).isNull();
+        assertThat(response.elapsedSeconds()).isZero();
+        assertThat(response.serverNow()).isEqualTo(NOW);
         verify(callRoomRepository, org.mockito.Mockito.never()).saveAndFlush(any());
         verify(redisService).saveInviteTokenForCallRoom(eq(15), eq(response.inviteToken()));
     }
@@ -234,6 +242,9 @@ class CallRoomServiceTest {
 
         assertThat(response.callRoomId()).isEqualTo(15);
         assertThat(response.livekitToken()).isEqualTo("reconnected-child-token");
+        assertThat(response.startedAt()).isEqualTo(NOW);
+        assertThat(response.elapsedSeconds()).isZero();
+        assertThat(response.serverNow()).isEqualTo(NOW);
         verify(redisService).markParticipantLeft(15, "child-3-room-15");
         verify(redisService).markParticipantJoined(15, "child-3-room-15");
     }
@@ -342,7 +353,10 @@ class CallRoomServiceTest {
         CallRoomStatusResponse response = service.endCallRoom(1, 15);
 
         assertThat(response.roomStatus()).isEqualTo(RoomStatus.ENDED);
+        assertThat(response.startedAt()).isEqualTo(NOW);
         assertThat(response.endedAt()).isEqualTo(NOW);
+        assertThat(response.elapsedSeconds()).isZero();
+        assertThat(response.serverNow()).isEqualTo(NOW);
         verify(redisService).releaseChildLock(3, 15);
         verify(eventPublisher).publishEvent(new CallRoomEndedEvent(
                 15,

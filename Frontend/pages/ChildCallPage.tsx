@@ -1,7 +1,10 @@
 import { useRoomContext } from "@livekit/components-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { RoomEvent, type DisconnectReason } from "livekit-client";
-import type { GuestCallSession } from "../api/callRooms";
+import {
+  reissueGuestLiveKitToken,
+  type GuestCallSession,
+} from "../api/callRooms";
 import { CallConnectionOverlay } from "../components/video-call/CallConnectionOverlay";
 import type { CallConnectionState } from "../components/video-call/callConnectionState";
 import { LiveKitRoomProvider } from "../components/video-call/LiveKitRoomProvider";
@@ -91,6 +94,7 @@ export function ChildCallPage({
           onEnd={onEnd}
           onError={(livekitError) => setError(livekitError.message)}
           parentName={parentName}
+          session={session}
         />
       </LiveKitRoomProvider>
       {error && (
@@ -118,9 +122,9 @@ function ChildCallExperience({
   onBeforeEnd,
   onEnd,
   onError,
+  session,
 }: Omit<
   ChildCallPageProps,
-  | "session"
   | "connect"
   | "connectionState"
   | "onConnected"
@@ -175,7 +179,11 @@ function ChildCallExperience({
       onBeforeEnd={onBeforeEnd}
       onEnd={finishCall}
       onError={onError}
+      onResyncTiming={async () =>
+        reissueGuestLiveKitToken(session.guestSessionToken)
+      }
       parentName={parentName}
+      timing={session}
       viewerRole="CHILD"
     />
   );

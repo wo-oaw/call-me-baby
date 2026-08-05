@@ -26,6 +26,18 @@ class CallRoomStateTransitionTest {
     }
 
     @Test
+    void keepsOriginalStartedAtWhenActivationIsRepeated() {
+        CallRoom callRoom = newCallRoom();
+        Instant firstStartedAt = Instant.parse("2026-07-28T10:00:00Z");
+        callRoom.activate(firstStartedAt);
+
+        callRoom.activate(Instant.parse("2026-07-28T10:05:00Z"));
+
+        assertThat(callRoom.getRoomStatus()).isEqualTo(RoomStatus.ACTIVE);
+        assertThat(callRoom.getStartedAt()).isEqualTo(firstStartedAt);
+    }
+
+    @Test
     void endsActiveRoom() {
         CallRoom callRoom = newCallRoom();
         Instant startedAt = Instant.parse("2026-07-28T10:00:00Z");

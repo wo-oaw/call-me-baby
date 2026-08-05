@@ -1,11 +1,13 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useRemoteParticipants } from "@livekit/components-react";
+import type { CallTiming } from "../../api/callRooms";
 import parentCameraOffProfile from "../../assets/parent-video-call/parent-camera-off-profile.png";
 import type { CallMode } from "./CallControls";
 import { CallControls } from "./CallControls";
 import { CallTools } from "./CallTools";
 import { LocalVideo } from "./LocalVideo";
 import { RemoteVideo } from "./RemoteVideo";
+import { formatCallDuration, useCallDuration } from "./useCallDuration";
 
 type ParentCallLayoutProps = {
   childName: string;
@@ -15,13 +17,9 @@ type ParentCallLayoutProps = {
   onCopyInvite: () => void;
   onBeforeEnd?: () => Promise<void>;
   onEnd: () => void;
+  timing: CallTiming;
+  onResyncTiming: () => Promise<CallTiming>;
 };
-
-function formatDuration(totalSeconds: number) {
-  const minutes = Math.floor(totalSeconds / 60).toString().padStart(2, "0");
-  const seconds = (totalSeconds % 60).toString().padStart(2, "0");
-  return `00:${minutes}:${seconds}`;
-}
 
 export function ParentCallLayout({
   childName,
@@ -31,16 +29,17 @@ export function ParentCallLayout({
   onCopyInvite,
   onBeforeEnd,
   onEnd,
+  timing,
+  onResyncTiming,
 }: ParentCallLayoutProps) {
   const [mode, setMode] = useState<CallMode>("call");
-  const [duration, setDuration] = useState(0);
+  const { duration } = useCallDuration({
+    timing,
+    resync: onResyncTiming,
+    resyncOnMount: true,
+  });
   const remoteParticipants = useRemoteParticipants();
   const childJoined = remoteParticipants.length > 0;
-
-  useEffect(() => {
-    const timer = window.setInterval(() => setDuration((value) => value + 1), 1000);
-    return () => window.clearInterval(timer);
-  }, []);
 
   return (
     <main className="role-call-page role-call-parent">
@@ -57,7 +56,7 @@ export function ParentCallLayout({
             <i aria-hidden="true" />
             {childJoined ? "아이와 연결됨" : "아이 입장 대기 중"}
           </span>
-          <time dateTime={`PT${duration}S`}>{formatDuration(duration)}</time>
+          <time dateTime={`PT${duration}S`}>{formatCallDuration(duration)}</time>
         </div>
       </header>
 
