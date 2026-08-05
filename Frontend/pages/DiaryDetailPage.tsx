@@ -468,10 +468,20 @@ export function DiaryDetailPage() {
     setDownloadMessage(null);
 
     try {
+      const refreshedDiary = await getDiaryDetail(numericDiaryId);
+      if (!refreshedDiary.drawingUrl) {
+        throw new Error("저장할 그림을 찾지 못했어요.");
+      }
+
+      setDiary((current) =>
+        current
+          ? { ...current, drawingUrl: refreshedDiary.drawingUrl }
+          : current,
+      );
       await downloadDiaryDrawingAsPng({
-        childName: diary.childName,
-        diaryDate: diary.diaryDate,
-        drawingUrl: diary.drawingUrl,
+        childName: refreshedDiary.childName,
+        diaryDate: refreshedDiary.diaryDate,
+        drawingUrl: refreshedDiary.drawingUrl,
       });
       setDownloadMessage("함께 그린 그림을 PNG로 저장했어요.");
     } catch (downloadRequestError) {
@@ -480,6 +490,12 @@ export function DiaryDetailPage() {
           ? downloadRequestError.message
           : "그림을 저장하지 못했어요. 다시 시도해 주세요.",
       );
+      if (
+        downloadRequestError instanceof DiaryApiError &&
+        downloadRequestError.status === 401
+      ) {
+        void reloadUser();
+      }
     } finally {
       setIsDownloading(false);
     }
