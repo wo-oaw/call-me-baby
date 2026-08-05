@@ -5747,6 +5747,403 @@
   }
 }
 
+/* Parent call responsive layout
+   Keep the desktop composition intact, then progressively move status and
+   tools into the document flow before their fixed-size tracks can collide. */
+@media (min-width: 821px) and (max-width: 1160px) {
+  .parent-video-call-page {
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    gap: clamp(8px, 1vw, 12px);
+  }
+
+  .parent-call-session-bar {
+    position: static;
+    justify-self: center;
+    transform: none;
+  }
+
+  .parent-call-main-layout,
+  .call-drawing-layout,
+  .call-sticker-layout,
+  .parent-call-toolbar,
+  .parent-call-toolbar-group,
+  .parent-call-toolbar-palette {
+    min-width: 0;
+  }
+
+  .parent-call-main-layout.is-pet-closed .parent-call-side-column {
+    width: clamp(200px, 26vw, 280px);
+  }
+
+  .parent-call-toolbar {
+    gap: clamp(8px, 1.4vw, 16px);
+  }
+
+  .parent-call-toolbar-group {
+    flex: 0 1 auto;
+    gap: clamp(3px, 0.5vw, 5px);
+  }
+
+  .parent-call-toolbar-group.is-device-group .parent-call-control,
+  .parent-call-control.is-feature {
+    width: clamp(64px, 7vw, 72px);
+    min-width: clamp(64px, 7vw, 72px);
+  }
+
+  .parent-call-toolbar-group.is-device-group .parent-call-control,
+  .parent-call-toolbar-group.is-device-group .parent-call-control-icon,
+  .parent-call-control.is-feature .parent-call-control-icon {
+    height: clamp(64px, 7vw, 72px);
+  }
+
+  .parent-call-toolbar-group.is-device-group .parent-call-control-icon,
+  .parent-call-control.is-feature .parent-call-control-icon {
+    width: clamp(64px, 7vw, 72px);
+    flex-basis: clamp(64px, 7vw, 72px);
+  }
+
+  .parent-call-control.is-feature {
+    height: clamp(88px, 9vw, 98px);
+    min-height: clamp(88px, 9vw, 98px);
+  }
+}
+
+@media (max-width: 820px) {
+  .parent-video-call-page {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    grid-template-rows: auto;
+    padding: clamp(8px, 2.2vw, 12px);
+  }
+
+  .parent-video-call-page > .parent-call-main-layout,
+  .parent-video-call-page > .call-drawing-layout,
+  .parent-video-call-page > .call-sticker-layout,
+  .parent-video-call-page > .parent-call-toolbar {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+  }
+
+  .parent-call-session-bar {
+    width: fit-content;
+    max-width: 100%;
+    position: static;
+    justify-self: center;
+    transform: none;
+  }
+
+  .parent-call-session-meta {
+    max-width: 100%;
+  }
+
+  .parent-call-main-layout {
+    min-width: 0;
+  }
+
+  .parent-call-video-tile.is-remote {
+    min-height: 0;
+    aspect-ratio: 16 / 9;
+  }
+
+  .parent-call-main-layout.is-pet-closed .parent-call-side-column {
+    width: clamp(132px, 32vw, 260px);
+    max-width: calc(100% - 24px);
+    aspect-ratio: 16 / 9;
+    display: block;
+  }
+
+  .parent-call-side-column > .parent-call-video-tile.is-local {
+    aspect-ratio: 16 / 9;
+  }
+
+  .parent-call-toolbar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      "devices"
+      "features"
+      "palette";
+    justify-content: stretch;
+    gap: clamp(5px, 1.6vw, 10px);
+    padding: clamp(6px, 1.5vw, 9px);
+    overflow: visible;
+  }
+
+  .parent-call-toolbar-group {
+    width: 100%;
+    min-width: 0;
+    flex: 1 1 auto;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: clamp(3px, 1vw, 7px);
+  }
+
+  .parent-call-toolbar-group.is-device-group {
+    grid-area: devices;
+    justify-content: center;
+  }
+
+  .parent-call-toolbar-group.is-feature-group {
+    grid-area: features;
+    justify-content: center;
+  }
+
+  .parent-call-toolbar-palette {
+    width: 100%;
+    max-width: 100%;
+    grid-area: palette;
+  }
+
+  .parent-call-toolbar-palette:empty {
+    display: none;
+  }
+
+  .parent-call-toolbar-palette > .call-drawing-toolbar {
+    width: 100%;
+    max-width: 100%;
+  }
+
+  .parent-call-toolbar-group.is-device-group .parent-call-control,
+  .parent-call-toolbar-group.is-device-group .parent-call-control-icon {
+    width: clamp(52px, 10vw, 64px);
+    min-width: clamp(52px, 10vw, 64px);
+    height: clamp(52px, 10vw, 64px);
+    min-height: clamp(52px, 10vw, 64px);
+    border-radius: clamp(18px, 3.4vw, 23px);
+  }
+
+  .parent-call-control.is-feature {
+    width: clamp(60px, 12vw, 68px);
+    min-width: clamp(60px, 12vw, 68px);
+    height: clamp(80px, 14vw, 90px);
+    min-height: clamp(80px, 14vw, 90px);
+    gap: 4px;
+    border-radius: clamp(18px, 3.4vw, 23px);
+  }
+
+  .parent-call-control.is-feature .parent-call-control-icon {
+    width: clamp(56px, 11vw, 64px);
+    min-width: clamp(56px, 11vw, 64px);
+    height: clamp(56px, 11vw, 64px);
+    min-height: clamp(56px, 11vw, 64px);
+    flex-basis: clamp(56px, 11vw, 64px);
+    border-radius: clamp(18px, 3.4vw, 23px);
+  }
+
+  .parent-call-control.is-feature .parent-call-control-icon > img {
+    width: clamp(48px, 9vw, 56px);
+    height: clamp(48px, 9vw, 56px);
+  }
+
+  .parent-call-control.is-feature .parent-call-control-label {
+    font-size: clamp(13px, 2.4vw, 16px);
+    line-height: 1.2;
+  }
+
+  .parent-call-control-tooltip {
+    display: none;
+  }
+
+  .call-drawing-layout,
+  .call-drawing-layout.is-pet-open,
+  .call-drawing-layout.is-pet-closed {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto auto;
+  }
+
+  .call-drawing-sidebar {
+    min-width: 0;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .call-drawing-participants {
+    min-width: 0;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: clamp(108px, 22vw, 150px);
+  }
+
+  .call-drawing-mini-video {
+    min-width: 0;
+    aspect-ratio: 16 / 9;
+  }
+
+  .call-drawing-board,
+  .call-drawing-canvas-stage {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    min-height: clamp(400px, 70svh, 560px);
+  }
+
+  .call-drawing-pet-rail,
+  .call-drawing-board > .call-mode-pet-overlay {
+    width: 100%;
+    max-width: 100%;
+    height: auto;
+    max-height: none;
+    position: static;
+    inset: auto;
+    grid-column: 1;
+    grid-row: auto;
+    pointer-events: auto;
+  }
+
+  .call-drawing-pet-rail > .call-mode-pet-overlay,
+  .call-drawing-pet-rail > .call-mode-pet-overlay > .conversation-pet-panel,
+  .call-drawing-board > .call-mode-pet-overlay > .conversation-pet-panel {
+    width: 100%;
+    max-width: 100%;
+    height: auto;
+    min-height: 220px;
+    max-height: none;
+    position: static;
+    pointer-events: auto;
+  }
+
+  .call-drawing-layout.is-pet-closed .call-drawing-pet-rail {
+    display: none;
+  }
+
+  .call-drawing-toolbar > .call-floating-panel-content {
+    max-width: 100%;
+    overscroll-behavior-inline: contain;
+  }
+
+  .call-sticker-layout,
+  .call-sticker-layout.is-pet-open,
+  .call-sticker-layout.is-pet-closed {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    container-type: inline-size;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .call-sticker-video-grid,
+  .call-sticker-layout.is-pet-open .call-sticker-video-grid,
+  .call-sticker-layout.is-pet-closed .call-sticker-video-grid {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    height: auto;
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .call-sticker-video {
+    width: 100%;
+    max-width: 100%;
+    height: auto;
+    aspect-ratio: 16 / 9;
+  }
+
+  .call-sticker-palette-panel {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    grid-column: 1;
+    grid-row: 2;
+  }
+
+  .call-sticker-palette {
+    max-width: 100%;
+    overscroll-behavior-inline: contain;
+  }
+
+  .call-sticker-layout > .call-mode-pet-overlay,
+  .call-sticker-layout.is-pet-open > .call-mode-pet-overlay {
+    width: 100%;
+    max-width: 100%;
+    height: auto;
+    max-height: none;
+    position: static;
+    inset: auto;
+    grid-column: 1;
+    grid-row: 3;
+    overflow: visible;
+    pointer-events: auto;
+  }
+
+  .call-sticker-layout > .call-mode-pet-overlay > .conversation-pet-panel {
+    width: 100%;
+    max-width: 100%;
+    height: auto;
+    min-height: 220px;
+    max-height: none;
+  }
+
+  .call-sticker-layout.is-pet-closed > .call-mode-pet-overlay {
+    display: none;
+  }
+}
+
+@media (max-width: 600px) {
+  .call-sticker-video-grid,
+  .call-sticker-layout.is-pet-open .call-sticker-video-grid,
+  .call-sticker-layout.is-pet-closed .call-sticker-video-grid {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    height: calc(112.5cqw + 12px);
+    min-height: calc(112.5cqw + 12px);
+  }
+
+  .call-sticker-video {
+    flex: 0 0 auto;
+  }
+}
+
+@media (max-width: 480px) {
+  .parent-video-call-page {
+    gap: 8px;
+    padding: 8px;
+  }
+
+  .parent-call-toolbar {
+    bottom: 4px;
+    gap: 4px;
+    padding: 5px;
+  }
+
+  .parent-call-control.is-feature {
+    width: clamp(52px, 16vw, 62px);
+    min-width: clamp(52px, 16vw, 62px);
+    height: clamp(52px, 16vw, 62px);
+    min-height: clamp(52px, 16vw, 62px);
+  }
+
+  .parent-call-control.is-feature .parent-call-control-icon {
+    width: clamp(48px, 14vw, 58px);
+    min-width: clamp(48px, 14vw, 58px);
+    height: clamp(48px, 14vw, 58px);
+    min-height: clamp(48px, 14vw, 58px);
+    flex-basis: clamp(48px, 14vw, 58px);
+  }
+
+  .parent-call-control.is-feature .parent-call-control-label {
+    display: none;
+  }
+
+  .call-drawing-board,
+  .call-drawing-canvas-stage {
+    min-height: clamp(360px, 66svh, 480px);
+  }
+
+  .call-drawing-participants {
+    grid-template-rows: clamp(96px, 28vw, 124px);
+  }
+
+  .call-drawing-toolbar-content {
+    min-width: max-content;
+  }
+}
+
 .call-perf-panel {
   width: min(390px, calc(100vw - 24px));
   max-height: calc(100svh - 24px);

@@ -175,6 +175,7 @@ function CallControlButton({
       aria-pressed={isToggle ? active : undefined}
       className={`parent-call-control${controlClassName ? ` ${controlClassName}` : ""}${feature ? " is-feature" : ""}${active && !danger ? " is-active" : ""}${isToggle && !active ? " is-off" : ""}${danger ? " is-danger" : ""}${!toggle && !danger && !feature ? " is-action" : ""}`}
       onClick={onClick}
+      title={tooltip}
       type="button"
     >
       <span className="parent-call-control-icon">
