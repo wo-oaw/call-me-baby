@@ -60,7 +60,9 @@ import {
 } from "../components/video-call/connectionStatus";
 import {
   CALL_LIFECYCLE_DATA_TOPIC,
+  createCallEndRequestPayload,
   createCallEndedPayload,
+  isCallEndRequestPayload,
   isCallEndedPayload,
 } from "../components/video-call/callLifecycleChannel";
 import {
@@ -803,8 +805,12 @@ export function ParentVideoCallExperience({
     ) => {
       if (
         topic === CALL_LIFECYCLE_DATA_TOPIC &&
-        isCallEndedPayload(payload)
+        (isCallEndRequestPayload(payload) || isCallEndedPayload(payload))
       ) {
+        // A child sends a call-end-request because only the parent has the
+        // authenticated endpoint that changes the call-room status. The
+        // call-ended fallback keeps the existing protocol backwards-compatible
+        // while older clients are still connected.
         finishParentAfterRemoteEnd();
       }
     };
@@ -1178,7 +1184,9 @@ export function ParentVideoCallExperience({
               }
               await onBeforeEnd?.();
               await room.localParticipant.publishData(
-                createCallEndedPayload(),
+                isParentViewer
+                  ? createCallEndedPayload()
+                  : createCallEndRequestPayload(),
                 {
                   reliable: true,
                   topic: CALL_LIFECYCLE_DATA_TOPIC,
