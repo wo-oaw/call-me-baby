@@ -5,6 +5,7 @@ import {
   clearCallSessionStorage,
   getCanvasSnapshot,
   PARENT_CALL_SESSION_STORAGE_KEY,
+  readFreshParentCallConnection,
   readParentCallSession,
   reissueParentLiveKitToken,
   saveCanvasSnapshot,
@@ -13,6 +14,7 @@ import {
 import {
   classifyParentCallRecoveryFailure,
   shouldClearParentCallSession,
+  shouldShowParentConnectionOverlay,
 } from "../node_modules/.tmp/components/video-call/parentCallRecovery.js";
 
 class MemoryStorage {
@@ -94,6 +96,10 @@ test("stored parent session excludes the previous LiveKit credentials", () => {
   assert.ok(serialized);
   assert.equal(serialized.includes("old-livekit-token"), false);
   assert.equal(serialized.includes("old-livekit.example.test"), false);
+  assert.equal(
+    readFreshParentCallConnection()?.session.livekitToken,
+    "old-livekit-token",
+  );
   assert.deepEqual(readParentCallSession()?.session, {
     callRoomId: 390,
     childId: 15,
@@ -118,6 +124,19 @@ test("page lifecycle cleanup preserves the parent session, explicit end clears i
   assert.equal(shouldClearParentCallSession("EXPLICIT_END"), true);
   clearCallSessionStorage();
   assert.equal(sessionStorage.getItem(PARENT_CALL_SESSION_STORAGE_KEY), null);
+  assert.equal(readFreshParentCallConnection(), null);
+});
+
+test("initial connection skips the loading overlay while recovery states keep it", () => {
+  assert.equal(shouldShowParentConnectionOverlay("connecting"), false);
+  assert.equal(shouldShowParentConnectionOverlay("connected"), false);
+  assert.equal(shouldShowParentConnectionOverlay("reconnected"), false);
+  assert.equal(shouldShowParentConnectionOverlay("reconnecting"), true);
+  assert.equal(
+    shouldShowParentConnectionOverlay("livekit-token-refreshing"),
+    true,
+  );
+  assert.equal(shouldShowParentConnectionOverlay("network-error"), true);
 });
 
 test("concurrent token recovery calls share one request and return a fresh token", async () => {

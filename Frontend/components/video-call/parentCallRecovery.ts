@@ -1,3 +1,5 @@
+import type { CallConnectionState } from "./callConnectionState";
+
 export const PARENT_RECONNECT_MAX_ATTEMPTS = 3;
 export const PARENT_RECONNECT_DELAYS_MS = [0, 1_000, 3_000] as const;
 
@@ -27,6 +29,16 @@ export function shouldClearParentCallSession(
     trigger === "EXPLICIT_LEAVE" ||
     trigger === "EXPLICIT_END" ||
     trigger === "ROOM_ENDED"
+  );
+}
+
+export function shouldShowParentConnectionOverlay(
+  state: CallConnectionState,
+) {
+  return (
+    state !== "connecting" &&
+    state !== "connected" &&
+    state !== "reconnected"
   );
 }
 
