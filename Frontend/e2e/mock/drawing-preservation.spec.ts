@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import {
   CALL_ROOM_ID,
+  CHILD_ID,
   INVITE_TOKEN,
   createApiState,
   expectSingleActiveConnection,
@@ -33,6 +34,27 @@ async function drawStroke(page: Page) {
 async function canvasData(page: Page) {
   return page.locator("canvas.call-drawing-canvas").evaluate(
     (canvas) => (canvas as HTMLCanvasElement).toDataURL("image/png"),
+  );
+}
+
+async function localChildSnapshotVersion(page: Page) {
+  return page.evaluate(
+    ({ key }) =>
+      new Promise<number>((resolve, reject) => {
+        const openRequest = indexedDB.open("callmebaby-call-canvas", 1);
+        openRequest.onerror = () => reject(openRequest.error);
+        openRequest.onsuccess = () => {
+          const database = openRequest.result;
+          const transaction = database.transaction("snapshots", "readonly");
+          const request = transaction.objectStore("snapshots").get(key);
+          request.onerror = () => reject(request.error);
+          request.onsuccess = () => {
+            resolve(Number(request.result?.version ?? 0));
+            database.close();
+          };
+        };
+      }),
+    { key: `${CALL_ROOM_ID}:${CHILD_ID}:CHILD` },
   );
 }
 
@@ -140,9 +162,8 @@ test("아이 그림은 guest session과 IndexedDB fallback으로 새로고침 �
   await expectSingleActiveConnection(page, "child");
   await openDrawing(page);
   await drawStroke(page);
-  await expect(page.locator(".call-drawing-save-toast")).toContainText("그림을 임시 저장했어요.", {
-    timeout: 5_000,
-  });
+  await expect.poll(() => localChildSnapshotVersion(page), { timeout: 5_000 }).toBeGreaterThan(0);
+  await expect(page.locator(".call-drawing-save-toast")).not.toBeVisible();
   const before = await canvasHash(page);
 
   await page.reload();

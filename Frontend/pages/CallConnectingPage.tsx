@@ -67,9 +67,7 @@ export function CallConnectingPage() {
   const [restoring, setRestoring] = useState(initialCallData === null);
   const [roomEnded, setRoomEnded] = useState(false);
   const [connectionState, setConnectionState] =
-    useState<CallConnectionState>(
-      initialCallData ? "connecting" : "livekit-token-refreshing",
-    );
+    useState<CallConnectionState | null>(null);
   const [storedCallData] = useState<ParentCallData | null>(() =>
     readParentCallSession(),
   );
@@ -79,7 +77,6 @@ export function CallConnectingPage() {
   const explicitEndRef = useRef(false);
   const roomEndedRef = useRef(false);
   const connectedRef = useRef(false);
-  const hasConnectedOnceRef = useRef(false);
   const automaticRecoveryBlockedRef = useRef(false);
 
   useEffect(() => {
@@ -106,7 +103,7 @@ export function CallConnectingPage() {
       setConnectEnabled(false);
       setRestoring(currentCallDataRef.current === null);
       setError(null);
-      setConnectionState("livekit-token-refreshing");
+      setConnectionState(null);
 
       while (recoveryAttemptRef.current < PARENT_RECONNECT_MAX_ATTEMPTS) {
         const attempt = recoveryAttemptRef.current;
@@ -145,7 +142,6 @@ export function CallConnectingPage() {
           currentCallDataRef.current = nextCallData;
           automaticRecoveryBlockedRef.current = false;
           setCallData(nextCallData);
-          setConnectionState("connecting");
           setConnectEnabled(true);
           setRestoring(false);
           return;
@@ -221,10 +217,7 @@ export function CallConnectingPage() {
     automaticRecoveryBlockedRef.current = false;
     recoveryAttemptRef.current = 0;
     setError(null);
-    setConnectionState(
-      hasConnectedOnceRef.current ? "reconnected" : "connected",
-    );
-    hasConnectedOnceRef.current = true;
+    setConnectionState(null);
   }, []);
 
   const handleLiveKitConnecting = useCallback(() => {
@@ -236,9 +229,6 @@ export function CallConnectingPage() {
       return;
     }
     connectedRef.current = false;
-    setConnectionState((current) =>
-      current === "livekit-token-refreshing" ? current : "connecting",
-    );
   }, []);
 
   const handleLiveKitReconnecting = useCallback(() => {
@@ -250,7 +240,6 @@ export function CallConnectingPage() {
       return;
     }
     connectedRef.current = false;
-    setConnectionState("reconnecting");
   }, []);
 
   const handleLiveKitReconnected = useCallback(() => {
@@ -263,10 +252,9 @@ export function CallConnectingPage() {
     }
     connectedRef.current = true;
     automaticRecoveryBlockedRef.current = false;
-    hasConnectedOnceRef.current = true;
     recoveryAttemptRef.current = 0;
     setError(null);
-    setConnectionState("reconnected");
+    setConnectionState(null);
   }, []);
 
   const handleLiveKitDisconnected = useCallback(
@@ -282,7 +270,6 @@ export function CallConnectingPage() {
         return;
       }
       connectedRef.current = false;
-      setConnectionState("disconnected");
       setConnectEnabled(false);
       void recoverParentConnection();
     },

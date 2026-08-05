@@ -115,7 +115,8 @@ test("LiveKit reconnecting/reconnected UI는 종료 요청 없이 기존 화면�
   await expectSingleActiveConnection(page, "parent");
 
   await page.evaluate(() => window.__CALL_E2E_LIVEKIT__!.emit("reconnecting"));
-  await expect(page.locator('[data-connection-state="reconnecting"]')).toBeVisible();
+  await expect(page.locator(".call-connection-overlay")).toHaveCount(0);
+  await expect(page.locator(".parent-video-call-page")).toBeVisible();
   expect(state.ended).toBe(0);
   await page.evaluate(() => window.__CALL_E2E_LIVEKIT__!.emit("reconnected"));
   await expect(page.locator(".call-connection-overlay")).toHaveCount(0);

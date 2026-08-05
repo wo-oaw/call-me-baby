@@ -33,7 +33,7 @@ export function shouldClearParentCallSession(
 }
 
 export function shouldShowParentConnectionOverlay(
-  state: CallConnectionState,
+  state: CallConnectionState | null,
 ) {
   return (
     state === "auth-expired" ||

@@ -402,8 +402,6 @@ export const DrawingBoard = forwardRef<DrawingBoardHandle, DrawingBoardProps>(
     snapshotVersionRef.current += 1;
     hasUnsavedChangesRef.current = true;
     setFinalSaveFailed(false);
-    setSaveStatus((current) => current === "saving" ? current : "dirty");
-    setSaveMessage("변경사항을 임시 저장할게요.");
     temporarySaveSchedulerRef.current();
   }, []);
 
@@ -673,13 +671,6 @@ export const DrawingBoard = forwardRef<DrawingBoardHandle, DrawingBoardProps>(
       lastTemporarySavedVersionRef.current,
       effectiveSnapshot.version,
     );
-    if (snapshotVersionRef.current <= effectiveSnapshot.version) {
-      setSaveStatus("saved");
-      setSaveMessage("그림을 임시 저장했어요.");
-    } else {
-      setSaveStatus("dirty");
-      setSaveMessage("새 변경사항을 임시 저장할게요.");
-    }
   }, [callRoomId, captureTemporarySnapshot, viewerRole]);
 
   const saveTemporarySnapshotNow = useCallback(() => {
@@ -691,21 +682,12 @@ export const DrawingBoard = forwardRef<DrawingBoardHandle, DrawingBoardProps>(
     const captured = captureTemporarySnapshot();
     if (!captured) return Promise.resolve();
 
-    setSaveStatus("saving");
-    setSaveMessage("그림을 임시 저장하고 있어요.");
     const task = snapshotSaverRef.current.enqueue(
       captured,
       () => persistTemporarySnapshot(captured),
     );
     temporarySavePromiseRef.current = task;
-    void task.catch((error) => {
-      setSaveStatus("save-failed");
-      setSaveMessage(
-        error instanceof Error
-          ? error.message
-          : "그림을 임시 저장하지 못했어요. 다시 시도해 주세요.",
-      );
-    }).finally(() => {
+    void task.catch(() => undefined).finally(() => {
       if (temporarySavePromiseRef.current === task) {
         temporarySavePromiseRef.current = null;
       }

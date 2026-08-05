@@ -86,6 +86,7 @@ export function CameraVideoSurface({
   return (
     <div
       className="livekit-video-surface"
+      data-participant-identity={trackRef?.participant.identity}
       data-livekit-video-slot={participantType}
     >
       {trackRef && (

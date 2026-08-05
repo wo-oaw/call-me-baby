@@ -128,6 +128,7 @@ test("page lifecycle cleanup preserves the parent session, explicit end clears i
 });
 
 test("parent preparation screen never renders a busy connection overlay", () => {
+  assert.equal(shouldShowParentConnectionOverlay(null), false);
   assert.equal(shouldShowParentConnectionOverlay("connecting"), false);
   assert.equal(shouldShowParentConnectionOverlay("connected"), false);
   assert.equal(shouldShowParentConnectionOverlay("reconnected"), false);

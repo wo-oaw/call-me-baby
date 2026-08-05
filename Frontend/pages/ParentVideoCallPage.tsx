@@ -16,6 +16,7 @@ import { useNavigate } from "react-router-dom";
 import {
   ConnectionState,
   RoomEvent,
+  type RemoteParticipant,
 } from "livekit-client";
 import {
   type CallRole,
@@ -342,14 +343,26 @@ export function ParentVideoCallExperience({
   useEffect(() => {
     const handleConnectionStateChanged = (state: ConnectionState) => {
       setRoomConnectionState(state);
+      console.info("[AnimalFilter][Room]", {
+        callRoomId: callRoomId ?? null,
+        roomName: room.name || null,
+        connectionState: state,
+        viewerRole,
+        localParticipantIdentity: room.localParticipant.identity || null,
+        remoteParticipantIdentities: [...room.remoteParticipants.keys()],
+        canPublishData:
+          room.localParticipant.permissions?.canPublishData ?? null,
+        timestamp: Date.now(),
+      });
     };
 
     setRoomConnectionState(room.state);
+    handleConnectionStateChanged(room.state);
     room.on(RoomEvent.ConnectionStateChanged, handleConnectionStateChanged);
     return () => {
       room.off(RoomEvent.ConnectionStateChanged, handleConnectionStateChanged);
     };
-  }, [room]);
+  }, [callRoomId, room, viewerRole]);
 
   useEffect(() => {
     if (!connectionAvailable) {
@@ -582,16 +595,66 @@ export function ParentVideoCallExperience({
   const sendStickerMessage = useCallback(
     (message: StickerSyncMessage, reliable = true) => {
       const payload = new TextEncoder().encode(JSON.stringify(message));
+      const sticker = message.type === "sticker" ? message.sticker : null;
+      const eventId = sticker?.id ??
+        (message.type === "sticker-delete" ? message.stickerId : null);
+      const action = message.type === "sticker"
+        ? "apply-or-update"
+        : message.type === "sticker-delete"
+          ? "remove"
+          : message.type;
+
+      console.info("[AnimalFilter][Send]", {
+        action,
+        callRoomId: callRoomId ?? null,
+        canPublishData:
+          room.localParticipant.permissions?.canPublishData ?? null,
+        connectionState: room.state,
+        eventId,
+        messageType: message.type,
+        reliable,
+        roomName: room.name || null,
+        senderParticipantIdentity: room.localParticipant.identity || null,
+        stickerId: sticker?.id ??
+          (message.type === "sticker-delete" ? message.stickerId : null),
+        stickerOptionId: sticker?.optionId ?? null,
+        targetRole: sticker?.target ??
+          ("participant" in message ? message.participant : null),
+        timestamp: Date.now(),
+        topic: STICKER_DATA_TOPIC,
+      });
+
       void room.localParticipant
         .publishData(payload, {
           reliable,
           topic: STICKER_DATA_TOPIC,
         })
-        .catch(() => {
-          // 재연결되면 전체 스티커 상태를 다시 교환합니다.
+        .then(() => {
+          console.info("[AnimalFilter][Send]", {
+            callRoomId: callRoomId ?? null,
+            eventId,
+            messageType: message.type,
+            publishDataResolved: true,
+            roomName: room.name || null,
+            timestamp: Date.now(),
+          });
+        })
+        .catch((error: unknown) => {
+          console.error("[AnimalFilter][Send]", {
+            callRoomId: callRoomId ?? null,
+            canPublishData:
+              room.localParticipant.permissions?.canPublishData ?? null,
+            connectionState: room.state,
+            error,
+            eventId,
+            messageType: message.type,
+            publishDataResolved: false,
+            roomName: room.name || null,
+            timestamp: Date.now(),
+          });
         });
     },
-    [room],
+    [callRoomId, room],
   );
 
   const sendCurrentStickerState = useCallback(() => {
@@ -626,6 +689,20 @@ export function ParentVideoCallExperience({
         .map((sticker) => sticker.id);
       if (removedStickerIds.length === 0) return;
 
+      console.info("[AnimalFilter][Remove]", {
+        action: "remove",
+        callRoomId: callRoomId ?? null,
+        reason: "camera-disabled",
+        roomName: room.name || null,
+        stickerIds: removedStickerIds,
+        targetParticipantIdentity:
+          target === localTarget
+            ? room.localParticipant.identity || null
+            : remoteParticipants[0]?.identity ?? null,
+        targetRole: target,
+        timestamp: Date.now(),
+      });
+
       replaceStickers(
         stickersRef.current.filter(
           (sticker) =>
@@ -636,13 +713,20 @@ export function ParentVideoCallExperience({
         sendStickerMessage({ type: "sticker-delete", stickerId });
       });
     },
-    [replaceStickers, sendStickerMessage],
+    [
+      callRoomId,
+      localTarget,
+      remoteParticipants,
+      replaceStickers,
+      room,
+      sendStickerMessage,
+    ],
   );
 
   useEffect(() => {
     const handleStickerData = (
       payload: Uint8Array,
-      _participant?: unknown,
+      participant?: RemoteParticipant,
       _kind?: unknown,
       topic?: string,
     ) => {
@@ -652,6 +736,34 @@ export function ParentVideoCallExperience({
         const message = JSON.parse(
           new TextDecoder().decode(payload),
         ) as StickerSyncMessage;
+        const sticker = message.type === "sticker" ? message.sticker : null;
+        const receivedStickerForDelete = message.type === "sticker-delete"
+          ? stickersRef.current.find(
+              (current) => current.id === message.stickerId,
+            ) ?? null
+          : null;
+
+        console.info("[AnimalFilter][Receive]", {
+          action: message.type === "sticker"
+            ? "apply-or-update"
+            : message.type === "sticker-delete"
+              ? "remove"
+              : message.type,
+          callRoomId: callRoomId ?? null,
+          connectionState: room.state,
+          eventId: sticker?.id ??
+            (message.type === "sticker-delete" ? message.stickerId : null),
+          messageType: message.type,
+          roomName: room.name || null,
+          senderParticipantIdentity: participant?.identity ?? null,
+          stickerOptionId:
+            sticker?.optionId ?? receivedStickerForDelete?.optionId ?? null,
+          targetRole:
+            sticker?.target ?? receivedStickerForDelete?.target ??
+            ("participant" in message ? message.participant : null),
+          timestamp: Date.now(),
+          topic,
+        });
 
         if (message.type === "sticker-state-request") {
           if (isParentViewer) sendCurrentStickerState();
@@ -671,6 +783,20 @@ export function ParentVideoCallExperience({
         }
 
         if (message.type === "sticker-delete") {
+          console.info("[AnimalFilter][Remove]", {
+            action: "remove",
+            callRoomId: callRoomId ?? null,
+            roomName: room.name || null,
+            senderParticipantIdentity: participant?.identity ?? null,
+            stickerId: message.stickerId,
+            stickerOptionId: receivedStickerForDelete?.optionId ?? null,
+            targetParticipantIdentity:
+              receivedStickerForDelete?.target === localTarget
+                ? room.localParticipant.identity || null
+                : remoteParticipants[0]?.identity ?? null,
+            targetRole: receivedStickerForDelete?.target ?? null,
+            timestamp: Date.now(),
+          });
           replaceStickers(
             stickersRef.current.filter(
               (sticker) => sticker.id !== message.stickerId,
@@ -689,6 +815,19 @@ export function ParentVideoCallExperience({
             remoteTarget,
           );
           if (!sticker) return;
+          console.info("[AnimalFilter][Target]", {
+            callRoomId: callRoomId ?? null,
+            roomName: room.name || null,
+            senderParticipantIdentity: participant?.identity ?? null,
+            stickerId: sticker.id,
+            stickerOptionId: sticker.optionId,
+            targetParticipantIdentity:
+              sticker.target === localTarget
+                ? room.localParticipant.identity || null
+                : remoteParticipants[0]?.identity ?? null,
+            targetRole: sticker.target,
+            timestamp: Date.now(),
+          });
           const exists = stickersRef.current.some(
             (current) => current.id === sticker.id,
           );
@@ -740,7 +879,9 @@ export function ParentVideoCallExperience({
     };
   }, [
     isParentViewer,
+    callRoomId,
     localTarget,
+    remoteParticipants,
     remoteTarget,
     replaceStickers,
     room,

@@ -17,7 +17,7 @@ type ChildCallPageProps = {
   childName: string;
   childProfileImage?: string | null;
   connect?: boolean;
-  connectionState: CallConnectionState;
+  connectionState: CallConnectionState | null;
   parentName?: string;
   onBeforeEnd?: () => Promise<void>;
   onConnected?: () => void;

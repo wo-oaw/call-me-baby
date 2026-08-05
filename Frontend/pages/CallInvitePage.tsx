@@ -100,7 +100,7 @@ export function CallInvitePage() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [pageEnded, setPageEnded] = useState(false);
   const [connectionState, setConnectionState] =
-    useState<CallConnectionState>("connecting");
+    useState<CallConnectionState | null>(null);
   const guestSnapshotRef = useRef<GuestCallSessionSnapshot | null>(null);
   const currentSessionRef = useRef<GuestCallSession | null>(null);
   const recoveryPromiseRef = useRef<Promise<void> | null>(null);
@@ -108,7 +108,6 @@ export function CallInvitePage() {
   const explicitEndRef = useRef(false);
   const roomEndedRef = useRef(false);
   const connectedRef = useRef(false);
-  const hasConnectedOnceRef = useRef(false);
   const automaticRecoveryBlockedRef = useRef(false);
   const initializationRef = useRef<{
     inviteToken: string;
@@ -143,7 +142,7 @@ export function CallInvitePage() {
         if (!currentSessionRef.current) setStatus("restoring");
         setErrorKind(null);
         setErrorMessage(null);
-        setConnectionState("livekit-token-refreshing");
+        setConnectionState(null);
 
         while (recoveryAttemptRef.current < GUEST_RECONNECT_MAX_ATTEMPTS) {
           const attempt = recoveryAttemptRef.current;
@@ -160,7 +159,6 @@ export function CallInvitePage() {
             automaticRecoveryBlockedRef.current = false;
             setInvite(guestCallInviteInfo(snapshot));
             setSession(restoredSession);
-            setConnectionState("connecting");
             setConnectEnabled(true);
             setStatus("ready");
             setErrorKind(null);
@@ -298,10 +296,7 @@ export function CallInvitePage() {
           recoveryAttemptRef.current = 0;
           setErrorKind(null);
           setErrorMessage(null);
-          setConnectionState(
-            hasConnectedOnceRef.current ? "reconnected" : "connected",
-          );
-          hasConnectedOnceRef.current = true;
+          setConnectionState(null);
         }}
         onConnecting={() => {
           if (
@@ -312,9 +307,6 @@ export function CallInvitePage() {
             return;
           }
           connectedRef.current = false;
-          setConnectionState((current) =>
-            current === "livekit-token-refreshing" ? current : "connecting",
-          );
         }}
         onConnectionError={(connectionError) => {
           connectedRef.current = false;
@@ -343,7 +335,6 @@ export function CallInvitePage() {
           const snapshot = guestSnapshotRef.current;
           if (!snapshot) return;
           connectedRef.current = false;
-          setConnectionState("disconnected");
           setConnectEnabled(false);
           void recoverGuestConnection(snapshot);
         }}
@@ -368,11 +359,10 @@ export function CallInvitePage() {
           }
           connectedRef.current = true;
           automaticRecoveryBlockedRef.current = false;
-          hasConnectedOnceRef.current = true;
           recoveryAttemptRef.current = 0;
           setErrorKind(null);
           setErrorMessage(null);
-          setConnectionState("reconnected");
+          setConnectionState(null);
         }}
         onReconnecting={() => {
           if (
@@ -383,7 +373,6 @@ export function CallInvitePage() {
             return;
           }
           connectedRef.current = false;
-          setConnectionState("reconnecting");
         }}
         onRetry={() => {
           const snapshot = guestSnapshotRef.current;
@@ -416,7 +405,7 @@ export function CallInvitePage() {
       recoveryAttemptRef.current = 0;
       connectedRef.current = false;
       automaticRecoveryBlockedRef.current = false;
-      setConnectionState("connecting");
+      setConnectionState(null);
       setSession(result);
       setConnectEnabled(true);
     } catch (error: unknown) {
