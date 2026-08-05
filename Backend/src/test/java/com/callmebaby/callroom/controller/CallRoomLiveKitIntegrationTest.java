@@ -28,6 +28,7 @@ import com.callmebaby.common.exception.BusinessException;
 import com.callmebaby.common.exception.ErrorCode;
 import com.callmebaby.diary.repository.DiaryRepository;
 import com.callmebaby.integration.livekit.config.LiveKitProperties;
+import com.callmebaby.interest.service.PostCallInterestAnalysisProcessor;
 import com.callmebaby.parent.entity.Parent;
 import com.callmebaby.parent.repository.ParentRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -91,6 +92,9 @@ class CallRoomLiveKitIntegrationTest {
 
     @MockitoBean
     private DrawingStorageService drawingStorageService;
+
+    @MockitoBean
+    private PostCallInterestAnalysisProcessor postCallInterestAnalysisProcessor;
 
     @BeforeEach
     void setUp() {
