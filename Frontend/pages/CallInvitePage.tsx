@@ -1,4 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  type CSSProperties,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import { useParams } from "react-router-dom";
 import { DisconnectReason } from "livekit-client";
 import {
@@ -26,6 +32,7 @@ import {
   GUEST_RECONNECT_MAX_ATTEMPTS,
   guestCallRecoveryMessage,
 } from "../components/video-call/guestCallRecovery";
+import { resolveChildProfileImage } from "../utils/profileImage";
 import { ChildCallPage } from "./ChildCallPage";
 
 const CHILD_ROOM_ASSETS = {
@@ -33,6 +40,28 @@ const CHILD_ROOM_ASSETS = {
   character: "/images/child-room-dog.png",
   safe: "/images/child-room-safe.svg",
 } as const;
+
+const ENTRY_DIALOG_WIDTH = 1420;
+const ENTRY_DIALOG_HEIGHT = 720;
+const ENTRY_DIALOG_HORIZONTAL_GUTTER = 64;
+const ENTRY_DIALOG_VERTICAL_GUTTER = 32;
+const ENTRY_DIALOG_MOBILE_BREAKPOINT = 820;
+
+function getEntryDialogScale() {
+  if (
+    typeof window === "undefined" ||
+    window.innerWidth <= ENTRY_DIALOG_MOBILE_BREAKPOINT
+  ) {
+    return 1;
+  }
+
+  const widthScale =
+    (window.innerWidth - ENTRY_DIALOG_HORIZONTAL_GUTTER) / ENTRY_DIALOG_WIDTH;
+  const heightScale =
+    (window.innerHeight - ENTRY_DIALOG_VERTICAL_GUTTER) / ENTRY_DIALOG_HEIGHT;
+
+  return Math.min(1, widthScale, heightScale);
+}
 
 function hasFinalConsonant(value: string) {
   const lastCharacter = value.trim().slice(-1);
@@ -101,6 +130,9 @@ export function CallInvitePage() {
   const [pageEnded, setPageEnded] = useState(false);
   const [connectionState, setConnectionState] =
     useState<CallConnectionState | null>(null);
+  const [entryDialogScale, setEntryDialogScale] = useState(
+    getEntryDialogScale,
+  );
   const guestSnapshotRef = useRef<GuestCallSessionSnapshot | null>(null);
   const currentSessionRef = useRef<GuestCallSession | null>(null);
   const recoveryPromiseRef = useRef<Promise<void> | null>(null);
@@ -113,6 +145,19 @@ export function CallInvitePage() {
     inviteToken: string;
     promise: Promise<void>;
   } | null>(null);
+
+  useEffect(() => {
+    const updateEntryDialogScale = () => {
+      setEntryDialogScale(getEntryDialogScale());
+    };
+
+    window.addEventListener("resize", updateEntryDialogScale);
+    return () => window.removeEventListener("resize", updateEntryDialogScale);
+  }, []);
+
+  const childProfileImage = resolveChildProfileImage(
+    invite?.childProfileImage,
+  );
 
   const finishInvitePage = () => {
     explicitEndRef.current = true;
@@ -284,7 +329,7 @@ export function CallInvitePage() {
       <ChildCallPage
         childId={invite.childId}
         childName={invite.childName ?? "아이"}
-        childProfileImage={invite.childProfileImage ?? null}
+        childProfileImage={childProfileImage}
         connect={connectEnabled}
         connectionState={connectionState}
         onBeforeEnd={async () => {
@@ -455,7 +500,10 @@ export function CallInvitePage() {
           aria-labelledby="child-room-ended-title"
           className="child-room-ended-card"
         >
-          <img src={CHILD_ROOM_ASSETS.character} alt="" />
+          <img
+            src={childProfileImage ?? CHILD_ROOM_ASSETS.character}
+            alt=""
+          />
           <span aria-hidden="true">✓</span>
           <h1 id="child-room-ended-title">통화가 종료되었어요</h1>
           <p>브라우저가 자동으로 닫히지 않았다면 이 탭을 닫아 주세요.</p>
@@ -492,9 +540,17 @@ export function CallInvitePage() {
         aria-modal="true"
         aria-labelledby="child-room-title"
         aria-describedby="child-room-description"
+        style={
+          {
+            "--child-room-entry-scale": entryDialogScale,
+          } as CSSProperties
+        }
       >
         <div className="child-room-character">
-          <img src={CHILD_ROOM_ASSETS.character} alt="" />
+          <img
+            src={childProfileImage ?? CHILD_ROOM_ASSETS.character}
+            alt=""
+          />
           <p>{getWelcomeMessage(invite?.childName)}</p>
         </div>
 
