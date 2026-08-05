@@ -44,11 +44,14 @@ pipeline {
         string(name: 'DOCKER_IMAGE', defaultValue: 'wooaw/callmebaby-backend', description: 'Docker Hub image name without tag')
         string(name: 'INTEREST_AI_IMAGE', defaultValue: 'wooaw/callmebaby-interest-ai', description: 'Docker Hub interest AI image name without tag')
         string(name: 'DIARY_AI_IMAGE', defaultValue: 'wooaw/callmebaby-diary-ai', description: 'Docker Hub diary AI image name without tag')
+        string(name: 'IMAGE_ALIAS_TAG', defaultValue: 'dev', description: 'Stable image tag for this environment, e.g. dev or prod')
         string(name: 'STT_API_IMAGE', defaultValue: 'wooaw/callmebaby-stt-api', description: 'Docker Hub STT API image name without tag')
         string(name: 'STT_AGENT_MANAGER_IMAGE', defaultValue: 'wooaw/callmebaby-stt-agent-manager', description: 'Docker Hub STT Agent Manager image name without tag')
         string(name: 'EC2_HOST', defaultValue: 'i15B101.p.ssafy.io', description: 'EC2 host or domain')
         string(name: 'DEPLOY_DIR', defaultValue: '/opt/callmebaby/backend', description: 'Deployment directory on EC2')
+        string(name: 'COMPOSE_FILE', defaultValue: 'infra/backend/compose.yml', description: 'Compose file to copy to the EC2 deployment directory')
         string(name: 'HEALTH_URL', defaultValue: 'http://localhost:8080/actuator/health', description: 'Health check URL from EC2')
+        string(name: 'CONTAINER_NAME_PREFIX', defaultValue: 'callmebaby', description: 'Container name prefix used for deployment diagnostics')
         string(name: 'GCP_STT_HOST', defaultValue: '34.16.240.194', description: 'GCP STT GPU server host or IP')
         string(name: 'GCP_STT_DEPLOY_DIR', defaultValue: '/opt/callmebaby/repo', description: 'Repository directory on GCP STT server')
         string(name: 'GCP_STT_ENV_FILE', defaultValue: '/opt/callmebaby/stt/.env', description: 'STT env file path on GCP STT server')
@@ -208,17 +211,18 @@ pipeline {
             }
             steps {
                 script {
+                    def aliasTag = (params.IMAGE_ALIAS_TAG ?: 'dev').trim()
                     env.IMAGE_TAG = "${params.DOCKER_IMAGE}:${env.BUILD_NUMBER}"
-                    env.LATEST_TAG = "${params.DOCKER_IMAGE}:latest"
+                    env.BACKEND_ALIAS_IMAGE = "${params.DOCKER_IMAGE}:${aliasTag}"
                     env.INTEREST_AI_IMAGE_TAG = "${params.INTEREST_AI_IMAGE}:${env.BUILD_NUMBER}"
-                    env.INTEREST_AI_LATEST_TAG = "${params.INTEREST_AI_IMAGE}:latest"
+                    env.INTEREST_AI_ALIAS_IMAGE = "${params.INTEREST_AI_IMAGE}:${aliasTag}"
                     env.DIARY_AI_IMAGE_TAG = "${params.DIARY_AI_IMAGE}:${env.BUILD_NUMBER}"
-                    env.DIARY_AI_LATEST_TAG = "${params.DIARY_AI_IMAGE}:latest"
+                    env.DIARY_AI_ALIAS_IMAGE = "${params.DIARY_AI_IMAGE}:${aliasTag}"
                 }
                 sh '''
-                    docker build -t "$IMAGE_TAG" -t "$LATEST_TAG" Backend
-                    docker build -f AI/interest/Dockerfile -t "$INTEREST_AI_IMAGE_TAG" -t "$INTEREST_AI_LATEST_TAG" .
-                    docker build -f AI/diary/Dockerfile -t "$DIARY_AI_IMAGE_TAG" -t "$DIARY_AI_LATEST_TAG" .
+                    docker build -t "$IMAGE_TAG" -t "$BACKEND_ALIAS_IMAGE" Backend
+                    docker build -f AI/interest/Dockerfile -t "$INTEREST_AI_IMAGE_TAG" -t "$INTEREST_AI_ALIAS_IMAGE" .
+                    docker build -f AI/diary/Dockerfile -t "$DIARY_AI_IMAGE_TAG" -t "$DIARY_AI_ALIAS_IMAGE" .
                 '''
             }
         }
@@ -232,11 +236,11 @@ pipeline {
                     sh '''
                         echo "$DOCKERHUB_TOKEN" | docker login -u "$DOCKERHUB_USERNAME" --password-stdin
                         docker push "$IMAGE_TAG"
-                        docker push "$LATEST_TAG"
+                        docker push "$BACKEND_ALIAS_IMAGE"
                         docker push "$INTEREST_AI_IMAGE_TAG"
-                        docker push "$INTEREST_AI_LATEST_TAG"
+                        docker push "$INTEREST_AI_ALIAS_IMAGE"
                         docker push "$DIARY_AI_IMAGE_TAG"
-                        docker push "$DIARY_AI_LATEST_TAG"
+                        docker push "$DIARY_AI_ALIAS_IMAGE"
                     '''
                 }
             }
@@ -338,8 +342,8 @@ pipeline {
             steps {
                 withCredentials([sshUserPrivateKey(credentialsId: env.EC2_SSH_CREDENTIALS_ID, keyFileVariable: 'SSH_KEY', usernameVariable: 'SSH_USER')]) {
                     sh '''
-                        scp -i "$SSH_KEY" -o StrictHostKeyChecking=no infra/backend/compose.yml "$SSH_USER@$EC2_HOST:$DEPLOY_DIR/compose.yml"
-                        ssh -i "$SSH_KEY" -o StrictHostKeyChecking=no "$SSH_USER@$EC2_HOST" "cd '$DEPLOY_DIR' && INTEREST_AI_IMAGE='$INTEREST_AI_LATEST_TAG' DIARY_AI_IMAGE='$DIARY_AI_LATEST_TAG' docker compose pull && INTEREST_AI_IMAGE='$INTEREST_AI_LATEST_TAG' DIARY_AI_IMAGE='$DIARY_AI_LATEST_TAG' docker compose up -d"
+                        scp -i "$SSH_KEY" -o StrictHostKeyChecking=no "$COMPOSE_FILE" "$SSH_USER@$EC2_HOST:$DEPLOY_DIR/compose.yml"
+                        ssh -i "$SSH_KEY" -o StrictHostKeyChecking=no "$SSH_USER@$EC2_HOST" "cd '$DEPLOY_DIR' && BACKEND_IMAGE='$BACKEND_ALIAS_IMAGE' INTEREST_AI_IMAGE='$INTEREST_AI_ALIAS_IMAGE' DIARY_AI_IMAGE='$DIARY_AI_ALIAS_IMAGE' docker compose pull && BACKEND_IMAGE='$BACKEND_ALIAS_IMAGE' INTEREST_AI_IMAGE='$INTEREST_AI_ALIAS_IMAGE' DIARY_AI_IMAGE='$DIARY_AI_ALIAS_IMAGE' docker compose up -d"
                     '''
                 }
             }
@@ -389,19 +393,19 @@ pipeline {
 
                                     echo '=== container exit state ==='
                                     docker inspect \
-                                        callmebaby-backend \
-                                        callmebaby-redis \
-                                        callmebaby-interest-ai \
-                                        callmebaby-diary-ai \
+                                        $CONTAINER_NAME_PREFIX-backend \
+                                        $CONTAINER_NAME_PREFIX-redis \
+                                        $CONTAINER_NAME_PREFIX-interest-ai \
+                                        $CONTAINER_NAME_PREFIX-diary-ai \
                                         --format 'name={{.Name}} status={{.State.Status}} exitCode={{.State.ExitCode}} oomKilled={{.State.OOMKilled}} restartCount={{.RestartCount}} error={{.State.Error}}' \
                                         || true
 
                                     echo '=== container resource usage ==='
                                     docker stats --no-stream \
-                                        callmebaby-backend \
-                                        callmebaby-redis \
-                                        callmebaby-interest-ai \
-                                        callmebaby-diary-ai \
+                                        $CONTAINER_NAME_PREFIX-backend \
+                                        $CONTAINER_NAME_PREFIX-redis \
+                                        $CONTAINER_NAME_PREFIX-interest-ai \
+                                        $CONTAINER_NAME_PREFIX-diary-ai \
                                         || true
 
                                     echo '=== recent container logs ==='
