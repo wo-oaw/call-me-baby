@@ -25,8 +25,7 @@ import { LoadingDots } from "../components/common/LoadingDots";
 import { CallConnectionOverlay } from "../components/video-call/CallConnectionOverlay";
 import {
   connectionStateFromParentRecoveryFailure,
-  describeMediaDeviceError,
-  isMediaDeviceError,
+  isMediaPermissionError,
   isRecoverableLiveKitConnectionError,
   shouldFinalizeCall,
   shouldStartCallRecovery,
@@ -192,11 +191,14 @@ export function CallConnectingPage() {
 
   const handleLiveKitError = useCallback(
     (livekitError: Error) => {
-      if (isMediaDeviceError(livekitError)) {
-        // 마이크·카메라 권한/장치 실패는 연결 장애가 아니다. 방 연결은
-        // 유지한 채 권한 안내 문구만 보여준다.
-        console.warn("[LiveKit] 미디어 장치를 사용하지 못했습니다.", livekitError);
-        setError(describeMediaDeviceError(livekitError));
+      if (isMediaPermissionError(livekitError)) {
+        // 마이크 권한 거부는 재연결 실패가 아니므로, 같은 팝업에
+        // 권한 안내 문구를 보여준다.
+        console.warn("[LiveKit] 마이크 권한이 거부되었습니다.", livekitError);
+        connectedRef.current = false;
+        automaticRecoveryBlockedRef.current = true;
+        setConnectEnabled(false);
+        setConnectionState("media-permission-denied");
         return;
       }
       console.error("[LiveKit] 통화방 연결에 실패했습니다.", livekitError);
@@ -545,23 +547,21 @@ function CallConnectingExperience({
     }
   };
 
-  const toDeviceToggleError = (error: unknown, fallbackMessage: string) => {
-    if (!(error instanceof Error)) return new Error(fallbackMessage);
-    return isMediaDeviceError(error)
-      ? new Error(describeMediaDeviceError(error))
-      : error;
-  };
   const toggleMicrophone = () => {
     void microphone.toggle().catch((microphoneError) => {
       onError(
-        toDeviceToggleError(microphoneError, "마이크 상태를 바꾸지 못했어요."),
+        microphoneError instanceof Error
+          ? microphoneError
+          : new Error("마이크 상태를 바꾸지 못했어요."),
       );
     });
   };
   const toggleCamera = () => {
     void camera.toggle().catch((cameraError) => {
       onError(
-        toDeviceToggleError(cameraError, "카메라 상태를 바꾸지 못했어요."),
+        cameraError instanceof Error
+          ? cameraError
+          : new Error("카메라 상태를 바꾸지 못했어요."),
       );
     });
   };

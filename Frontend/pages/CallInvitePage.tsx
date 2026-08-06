@@ -21,6 +21,7 @@ import {
 } from "../api/callRooms";
 import {
   connectionStateFromGuestRecoveryFailure,
+  isMediaPermissionError,
   isRecoverableLiveKitConnectionError,
   shouldFinalizeCall,
   shouldStartCallRecovery,
@@ -357,6 +358,14 @@ export function CallInvitePage() {
           connectedRef.current = false;
           const snapshot = guestSnapshotRef.current;
           if (!snapshot || automaticRecoveryBlockedRef.current) return;
+          if (isMediaPermissionError(connectionError)) {
+            // 마이크 권한 거부는 재연결 실패가 아니므로, 같은 팝업에
+            // 권한 안내 문구를 보여준다.
+            automaticRecoveryBlockedRef.current = true;
+            setConnectEnabled(false);
+            setConnectionState("media-permission-denied");
+            return;
+          }
           if (!isRecoverableLiveKitConnectionError(connectionError)) {
             automaticRecoveryBlockedRef.current = true;
             setConnectEnabled(false);
