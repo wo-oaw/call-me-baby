@@ -7,7 +7,7 @@ import {
   seedGuest,
 } from "../support/callFixtures";
 
-const VIEWPORT_WIDTHS = [1440, 768, 390] as const;
+const VIEWPORT_WIDTHS = [1440, 1024, 768, 390] as const;
 
 test("아이 그림판 팔레트는 부모와 같은 그룹과 터치 크기를 유지한다", async ({
   page,
@@ -41,6 +41,12 @@ test("아이 그림판 팔레트는 부모와 같은 그룹과 터치 크기를 
 
       const metrics = await palette.evaluate((element) => {
         const paletteRect = element.getBoundingClientRect();
+        const deviceRect = document
+          .querySelector(".parent-call-toolbar-group.is-device-group")!
+          .getBoundingClientRect();
+        const featureRect = document
+          .querySelector(".parent-call-toolbar-group.is-feature-group")!
+          .getBoundingClientRect();
         const controls = [
           ...element.querySelectorAll(
             ".call-drawing-tool, .call-drawing-widths button",
@@ -51,6 +57,8 @@ test("아이 그림판 팔레트는 부모와 같은 그룹과 터치 크기를 
         });
         return {
           controls,
+          deviceRight: deviceRect.right,
+          featureLeft: featureRect.left,
           paletteLeft: paletteRect.left,
           paletteRight: paletteRect.right,
           scrollWidth: document.scrollingElement?.scrollWidth ?? 0,
@@ -60,9 +68,14 @@ test("아이 그림판 팔레트는 부모와 같은 그룹과 터치 크기를 
       expect(metrics.scrollWidth).toBeLessThanOrEqual(width);
       expect(metrics.paletteLeft).toBeGreaterThanOrEqual(-0.5);
       expect(metrics.paletteRight).toBeLessThanOrEqual(width + 0.5);
+      if (width > 820) {
+        expect(metrics.deviceRight).toBeLessThanOrEqual(metrics.paletteLeft + 0.5);
+        expect(metrics.paletteRight).toBeLessThanOrEqual(metrics.featureLeft + 0.5);
+      }
+      const minimumControlSize = width > 820 && width <= 1160 ? 44 : 52;
       for (const control of metrics.controls) {
-        expect(control.width).toBeGreaterThanOrEqual(52);
-        expect(control.height).toBeGreaterThanOrEqual(52);
+        expect(control.width).toBeGreaterThanOrEqual(minimumControlSize);
+        expect(control.height).toBeGreaterThanOrEqual(minimumControlSize);
       }
 
       const gradientButton = palette.getByRole("button", {
