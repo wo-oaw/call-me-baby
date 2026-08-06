@@ -448,7 +448,60 @@ public class AiTopicClient {
             String topicName,
             boolean realtimePromptEligible,
             String realtimeEligibilityReason,
-            String promptText
+            String promptText,
+            List<String> matchTypes,
+            String preference,
+            String relationToActive,
+            TopicEvidence evidence
+    ) {
+        public TopicCandidate(
+                String topicKey,
+                String topicName,
+                boolean realtimePromptEligible,
+                String realtimeEligibilityReason,
+                String promptText
+        ) {
+            this(
+                    topicKey,
+                    topicName,
+                    realtimePromptEligible,
+                    realtimeEligibilityReason,
+                    promptText,
+                    List.of(),
+                    "UNKNOWN",
+                    "UNRESOLVED",
+                    null
+            );
+        }
+
+        public TopicCandidate(
+                String topicKey,
+                String topicName,
+                boolean realtimePromptEligible,
+                String realtimeEligibilityReason,
+                String promptText,
+                TopicEvidence evidence
+        ) {
+            this(
+                    topicKey,
+                    topicName,
+                    realtimePromptEligible,
+                    realtimeEligibilityReason,
+                    promptText,
+                    List.of(),
+                    "UNKNOWN",
+                    "UNRESOLVED",
+                    evidence
+            );
+        }
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record TopicEvidence(
+            String text,
+            BigDecimal semanticSimilarity,
+            List<String> matchedAliases,
+            Integer accumulatedUtteranceCount
     ) {
     }
 
