@@ -7,6 +7,7 @@ from typing import Any
 
 from hybrid_interest_extractor import HybridInterestExtractor
 from interest_extractor import Interest, normalize_surface
+from speech_quality import assess_topic_speech
 
 
 SAME_AS_ACTIVE = "SAME_AS_ACTIVE"
@@ -357,7 +358,12 @@ class TopicPipeline:
         self.validate_event(event)
         normalized_active = self._normalize_active_interests(active_interests)
         text = event["text"].strip()
-        extraction = self.extractor.extract(text)
+        speech_quality = assess_topic_speech(text)
+        extraction = (
+            self.extractor.extract(text)
+            if speech_quality.accepted
+            else {"text": text, "candidates": [], "hybridPolicy": {}}
+        )
         hybrid_policy = extraction.get("hybridPolicy", {})
         if not isinstance(hybrid_policy, Mapping):
             hybrid_policy = {}
@@ -396,6 +402,7 @@ class TopicPipeline:
             "callRoomId": event["callRoomId"],
             "childId": event["childId"],
             "utteranceIndex": event["utteranceIndex"],
+            "speechQuality": speech_quality.as_dict(),
             "analysisPolicy": {
                 "purpose": "REALTIME_TOPIC_CANDIDATE",
                 "semanticCandidatePolicy": hybrid_policy.get(
