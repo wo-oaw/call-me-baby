@@ -1849,6 +1849,13 @@
   box-shadow: 0 0 0 4px color-mix(in srgb, var(--pointer-color) 20%, transparent);
 }
 
+/* 첫 좌표가 정해지기 전에는 --pointer-x/y 가 0px 이라 포인터가 그림판
+   좌측 상단 모서리에서 overflow:hidden 에 잘립니다. 좌표가 확정될 때까지 숨깁니다. */
+.call-collab-pointer:not(.is-placed) {
+  opacity: 0;
+  transition: none;
+}
+
 .call-drawing-save-toast {
   position: absolute;
   z-index: 8;
@@ -2441,18 +2448,21 @@
   color: #a4a39f;
 }
 
-.call-sticker-history-toolbar svg {
+.call-sticker-history-toolbar img {
   width: 24px;
   height: 24px;
   flex: 0 0 24px;
-  stroke: currentColor;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  stroke-width: 2;
+  object-fit: contain;
 }
 
-.call-sticker-history-toolbar svg.is-flipped {
-  transform: scaleX(-1);
+.call-sticker-history-toolbar img.is-clear-icon {
+  width: 40px;
+  height: 40px;
+  flex-basis: 40px;
+}
+
+.call-sticker-history-toolbar button:disabled img {
+  opacity: 0.38;
 }
 
 @media (max-width: 1120px) and (min-width: 821px) {
@@ -2468,10 +2478,16 @@
     min-width: 56px;
   }
 
-  .call-sticker-history-toolbar svg {
+  .call-sticker-history-toolbar img {
     width: 20px;
     height: 20px;
     flex-basis: 20px;
+  }
+
+  .call-sticker-history-toolbar img.is-clear-icon {
+    width: 34px;
+    height: 34px;
+    flex-basis: 34px;
   }
 }
 
@@ -2492,10 +2508,16 @@
     flex: 0 0 56px;
   }
 
-  .call-sticker-history-toolbar svg {
+  .call-sticker-history-toolbar img {
     width: 20px;
     height: 20px;
     flex-basis: 20px;
+  }
+
+  .call-sticker-history-toolbar img.is-clear-icon {
+    width: 34px;
+    height: 34px;
+    flex-basis: 34px;
   }
 }
 

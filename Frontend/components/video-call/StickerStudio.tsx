@@ -15,6 +15,9 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import type { CallRole } from "../../api/callRooms";
+import redoIcon from "../../assets/video-call/drawing/redo.svg";
+import clearIcon from "../../assets/video-call/drawing/trash-kids.png";
+import undoIcon from "../../assets/video-call/drawing/undo.svg";
 import {
   MediaStatusBadge,
 } from "./ParentMediaStatus";
@@ -284,28 +287,11 @@ function endStickerInteraction(stickerId: string) {
 }
 
 function UndoIcon({ direction }: { direction: "left" | "right" }) {
-  return (
-    <svg
-      aria-hidden="true"
-      className={direction === "right" ? "is-flipped" : undefined}
-      fill="none"
-      viewBox="0 0 24 24"
-    >
-      <path d="M9 7 4.5 11.5 9 16" />
-      <path d="M5 11.5h8.2a5.8 5.8 0 0 1 0 11.6H11" />
-    </svg>
-  );
+  return <img alt="" src={direction === "right" ? redoIcon : undoIcon} />;
 }
 
 function TrashIcon() {
-  return (
-    <svg aria-hidden="true" fill="none" viewBox="0 0 24 24">
-      <path d="M4 7h16" />
-      <path d="M9 7V4h6v3" />
-      <path d="m6.5 7 .8 13h9.4l.8-13" />
-      <path d="M10 11v5M14 11v5" />
-    </svg>
-  );
+  return <img alt="" className="is-clear-icon" src={clearIcon} />;
 }
 
 function StickerHistoryToolbar({
