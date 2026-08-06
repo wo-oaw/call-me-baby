@@ -135,6 +135,9 @@ class SttAgentSettingsValidationTest(unittest.TestCase):
         self.assertEqual(21, settings.call_room_id)
         self.assertEqual(8, settings.child_id)
         self.assertEqual(16_000, settings.audio_sample_rate)
+        self.assertEqual(2, settings.vad_aggressiveness)
+        self.assertEqual(120, settings.vad_speech_start_ms)
+        self.assertEqual(350, settings.vad_min_speech_ms)
         self.assertEqual(600, settings.vad_silence_end_ms)
 
     def test_rejects_vad_window_not_aligned_to_audio_frame(self) -> None:

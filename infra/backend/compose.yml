@@ -127,6 +127,7 @@ services:
       AI_MODEL_DEVICE: ${AI_MODEL_DEVICE:-cpu}
       AI_ENABLE_DOCS: ${AI_ENABLE_DOCS:-false}
       AI_LOG_LEVEL: ${AI_LOG_LEVEL:-INFO}
+      AI_DIAGNOSTIC_RAW_TEXT_ENABLED: ${AI_DIAGNOSTIC_RAW_TEXT_ENABLED:-false}
     healthcheck:
       test: ["CMD", "curl", "--fail", "http://127.0.0.1:8001/health/ready"]
       interval: 30s

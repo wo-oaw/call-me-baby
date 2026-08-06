@@ -88,7 +88,26 @@ def _topic_log_fields(topic: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def _candidate_log_fields(candidate: dict[str, Any]) -> dict[str, Any]:
+def _diagnostic_evidence(
+    evidence: Any,
+    *,
+    include_raw_text: bool,
+) -> Any:
+    if include_raw_text or not isinstance(evidence, list):
+        return evidence
+    return [
+        {key: value for key, value in item.items() if key != "text"}
+        if isinstance(item, dict)
+        else item
+        for item in evidence
+    ]
+
+
+def _candidate_log_fields(
+    candidate: dict[str, Any],
+    *,
+    include_raw_text: bool,
+) -> dict[str, Any]:
     """통화 후 관심사 진단 필드 구성"""
     return {
         "topicKey": candidate.get("topicKey"),
@@ -103,7 +122,24 @@ def _candidate_log_fields(candidate: dict[str, Any]) -> dict[str, Any]:
         "eligibleReasons": candidate.get("eligibleReasons"),
         "scoreBreakdown": candidate.get("scoreBreakdown"),
         "score": candidate.get("score"),
-        "evidence": candidate.get("evidence"),
+        "evidence": _diagnostic_evidence(
+            candidate.get("evidence"),
+            include_raw_text=include_raw_text,
+        ),
+    }
+
+
+def _excluded_topic_log_fields(
+    topic: dict[str, Any],
+    *,
+    include_raw_text: bool,
+) -> dict[str, Any]:
+    return {
+        **topic,
+        "evidence": _diagnostic_evidence(
+            topic.get("evidence"),
+            include_raw_text=include_raw_text,
+        ),
     }
 
 
@@ -242,6 +278,7 @@ def create_app(
     *,
     internal_api_key: str,
     enable_docs: bool = False,
+    diagnostic_raw_text_enabled: bool = False,
 ) -> FastAPI:
     """주입된 세션 서비스로 테스트 가능한 FastAPI 앱을 생성"""
     if not isinstance(internal_api_key, str) or len(internal_api_key) < 32:
@@ -426,6 +463,9 @@ def create_app(
         result = service.process_event(event, active_interests)
         analysis_ms = round((perf_counter() - started_at) * 1000, 2)
         topics = result.get("analysis", {}).get("topics", [])
+        diagnostic_fields: dict[str, Any] = {}
+        if diagnostic_raw_text_enabled:
+            diagnostic_fields["text"] = request.event.text
         _log(
             logging.INFO,
             "topic_event_processed",
@@ -433,7 +473,6 @@ def create_app(
             childId=request.event.child_id,
             eventId=request.event.event_id,
             utteranceIndex=request.event.utterance_index,
-            text=request.event.text,
             duplicateEvent=bool(result.get("duplicateEvent")),
             analysisMs=analysis_ms,
             topicCount=len(topics),
@@ -447,6 +486,7 @@ def create_app(
                 for topic in topics
                 if isinstance(topic, dict)
             ],
+            **diagnostic_fields,
         )
         return _success(result)
 
@@ -537,11 +577,21 @@ def create_app(
             excludedTopicCount=result.get("excludedTopicCount"),
             exclusionReasonCounts=result.get("exclusionReasonCounts"),
             candidates=[
-                _candidate_log_fields(candidate)
+                _candidate_log_fields(
+                    candidate,
+                    include_raw_text=diagnostic_raw_text_enabled,
+                )
                 for candidate in result.get("candidates", [])
                 if isinstance(candidate, dict)
             ],
-            excludedTopics=result.get("excludedTopics"),
+            excludedTopics=[
+                _excluded_topic_log_fields(
+                    topic,
+                    include_raw_text=diagnostic_raw_text_enabled,
+                )
+                for topic in result.get("excludedTopics", [])
+                if isinstance(topic, dict)
+            ],
         )
         return _success(result)
 
@@ -573,6 +623,10 @@ def create_default_app() -> FastAPI:
     cooldown_seconds = float(os.getenv("AI_TOPIC_COOLDOWN_SECONDS", "60"))
     model_device = os.getenv("AI_MODEL_DEVICE", "cpu")
     enable_docs = os.getenv("AI_ENABLE_DOCS", "false").lower() == "true"
+    diagnostic_raw_text_enabled = (
+        os.getenv("AI_DIAGNOSTIC_RAW_TEXT_ENABLED", "false").lower()
+        == "true"
+    )
     log_level = os.getenv("AI_LOG_LEVEL", "INFO").upper()
     logger.setLevel(getattr(logging, log_level, logging.INFO))
 
@@ -596,4 +650,5 @@ def create_default_app() -> FastAPI:
         service,
         internal_api_key=internal_api_key,
         enable_docs=enable_docs,
+        diagnostic_raw_text_enabled=diagnostic_raw_text_enabled,
     )

@@ -62,6 +62,27 @@ class WebRtcVadSegmenterTest(unittest.TestCase):
 
         self.assertIsNone(result)
 
+    def test_350ms_minimum_is_satisfied_on_the_next_20ms_frame(self) -> None:
+        below = WebRtcVadSegmenter(
+            settings(vad_min_speech_ms=350),
+            SequenceDetector([True] * 17 + [False] * 3),
+        )
+        below_result = None
+        for index in range(20):
+            below_result = below.accept(frame(index))
+        self.assertIsNone(below_result)
+
+        accepted = WebRtcVadSegmenter(
+            settings(vad_min_speech_ms=350),
+            SequenceDetector([True] * 18 + [False] * 3),
+        )
+        accepted_result = None
+        for index in range(21):
+            accepted_result = accepted.accept(frame(index))
+        self.assertIsNotNone(accepted_result)
+        assert accepted_result is not None
+        self.assertEqual(360, accepted_result.speech_ms)
+
     def test_flushes_active_utterance_when_track_ends(self) -> None:
         detector = SequenceDetector([True, True, True])
         segmenter = WebRtcVadSegmenter(settings(), detector)

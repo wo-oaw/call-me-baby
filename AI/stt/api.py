@@ -236,7 +236,8 @@ def create_app(
             (
                 "STT transcription completed request_id=%s bytes=%d "
                 "audio_ms=%d queue_wait_ms=%d inference_ms=%d total_ms=%d "
-                "model=%s device=%s empty=%s"
+                "model=%s device=%s empty=%s no_speech_probability=%s "
+                "average_log_probability=%s compression_ratio=%s"
             ),
             _request_id(request),
             len(payload),
@@ -247,6 +248,9 @@ def create_app(
             result.model,
             result.device,
             not bool(result.text.strip()),
+            result.no_speech_probability,
+            result.average_log_probability,
+            result.compression_ratio,
         )
         return _success(
             {
@@ -255,6 +259,9 @@ def create_app(
                 "inferenceSeconds": round(result.inference_seconds, 3),
                 "model": result.model,
                 "device": result.device,
+                "noSpeechProbability": result.no_speech_probability,
+                "averageLogProbability": result.average_log_probability,
+                "compressionRatio": result.compression_ratio,
             }
         )
 

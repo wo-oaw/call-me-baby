@@ -26,7 +26,7 @@ class FakeExtractor:
             "version": "1.1.0",
             "semanticCandidatePolicy": "TOP1_THRESHOLD",
             "minSimilarity": 0.60,
-            "singleMentionSemanticMinSimilarity": 0.70,
+            "singleMentionSemanticMinSimilarity": 0.80,
             "relatedSimilarityThreshold": 0.84,
             "minTop1Top2Margin": 0.01,
             "status": "LOG_CALIBRATION",
@@ -246,7 +246,7 @@ class TopicPipelineTest(unittest.TestCase):
 
         self.assertEqual(0.60, result["analysisPolicy"]["semanticMinSimilarity"])
         self.assertEqual(
-            0.70,
+            0.80,
             result["analysisPolicy"]["singleMentionSemanticMinSimilarity"],
         )
         self.assertEqual(
@@ -267,14 +267,14 @@ class TopicPipelineTest(unittest.TestCase):
 
         self.assertFalse(topic["realtimePromptEligible"])
         self.assertEqual(
-            "SEMANTIC_REPETITION_REQUIRED",
+            "SEMANTIC_DIAGNOSTIC_ONLY",
             topic["realtimeEligibilityReason"],
         )
 
     def test_high_semantic_similarity_is_immediately_eligible(self) -> None:
         """높은 유사도 단일 발화 허용 확인"""
         topic = self.pipeline(
-            [candidate("DINOSAURS", semantic_similarity=0.70)]
+            [candidate("DINOSAURS", semantic_similarity=0.80)]
         ).analyze_event(event(), [])["topics"][0]
 
         self.assertTrue(topic["realtimePromptEligible"])

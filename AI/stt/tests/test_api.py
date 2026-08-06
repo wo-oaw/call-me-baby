@@ -34,6 +34,9 @@ class FakeTranscriber:
             inference_seconds=0.05,
             model=self.model_name,
             device=self.device_name,
+            no_speech_probability=0.12,
+            average_log_probability=-0.34,
+            compression_ratio=1.08,
         )
 
 
@@ -97,9 +100,13 @@ class SttApiTest(unittest.TestCase):
             "whisper-small-child-ko-v2-merged",
             response.json()["data"]["model"],
         )
+        self.assertEqual(0.12, response.json()["data"]["noSpeechProbability"])
+        self.assertEqual(-0.34, response.json()["data"]["averageLogProbability"])
+        self.assertEqual(1.08, response.json()["data"]["compressionRatio"])
         logs = "\n".join(captured.output)
         self.assertIn("request_id=integration-test-1", logs)
         self.assertIn("inference_ms=", logs)
+        self.assertIn("no_speech_probability=0.12", logs)
         self.assertNotIn(transcript, logs)
 
     def test_empty_audio_is_rejected(self) -> None:
