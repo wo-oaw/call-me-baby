@@ -677,6 +677,8 @@
 
 /* 대화 추천 선택 영역 */
 .conversation-pet-actions {
+  width: 100%;
+  flex: 0 0 auto;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -700,6 +702,18 @@
 .conversation-pet-panel .conversation-pet-error {
   color: #a24a32;
   font-size: 12px;
+}
+
+.conversation-pet-evidence {
+  width: 100%;
+  min-height: 0;
+  display: -webkit-box;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
 }
 
 .conversation-pet-evidence q {
