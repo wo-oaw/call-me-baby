@@ -26,7 +26,12 @@ def test_repeated_noise_is_rejected(text: str) -> None:
 
 @pytest.mark.parametrize(
     "text",
-    ["아아 공룡 그렸어", "진짜 진짜 재미있어", "공룡 공룡 공룡", "아아"],
+    ["아아 공룡 그렸어", "진짜 진짜 재미있어", "공룡 공룡 공룡", "공룡"],
 )
 def test_meaningful_or_short_speech_is_preserved(text: str) -> None:
     assert assess_topic_speech(text).accepted is True
+
+
+@pytest.mark.parametrize("text", ["아", "아아", "끝끝", "떡떡떡"])
+def test_too_short_or_repeated_noise_is_rejected(text: str) -> None:
+    assert assess_topic_speech(text).accepted is False

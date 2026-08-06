@@ -44,8 +44,10 @@ class SpeechQuality:
 
 def assess_topic_speech(text: str) -> SpeechQuality:
     compact = _compact(text)
-    if len(compact) < 6:
-        return SpeechQuality(True, len(text), len(compact), 0.0, "ACCEPTED")
+    if not compact:
+        return SpeechQuality(False, len(text), 0, 0.0, "NO_TOPIC_TEXT")
+    if len(compact) == 1:
+        return SpeechQuality(False, len(text), 1, 0.0, "TOO_SHORT_FOR_TOPIC")
 
     frequencies = Counter(compact)
     dominant_ratio = frequencies.most_common(1)[0][1] / len(compact)
@@ -57,6 +59,9 @@ def assess_topic_speech(text: str) -> SpeechQuality:
             dominant_ratio,
             "REPEATED_SINGLE_CHARACTER",
         )
+
+    if len(compact) < 6:
+        return SpeechQuality(True, len(text), len(compact), 0.0, "ACCEPTED")
 
     noise_only = set(compact) <= _NOISE_CHARACTERS
     if noise_only and dominant_ratio >= 0.80:
