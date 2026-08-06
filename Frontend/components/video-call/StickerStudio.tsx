@@ -1131,8 +1131,11 @@ type StickerLayerProps = {
 };
 
 const FACE_INFERENCE_INTERVAL_MS = { coarse: 48, fine: 32 } as const;
-const TRACKING_HOLD_MS = 180;
-const TRACKING_CLEAR_MS = 320;
+// 추론이 두 타일에 나뉘어 타일당 실효 fps가 낮고(최대 ~14fps), 저사양/CPU delegate
+// 환경에서는 프레임당 40~80ms가 걸린다. 유예가 너무 짧으면 필터가 적용된 채로
+// opacity 0에 갇혀 "적용했는데 안 보이는" 증상이 되므로 넉넉히 둔다.
+const TRACKING_HOLD_MS = 800;
+const TRACKING_CLEAR_MS = 1200;
 // 필터 상태는 있는데 얼굴 추적이 이 시간 안에 시작되지 못하면 렌더 단계 실패로 보고합니다.
 const TRACKING_STALL_WARN_MS = 3000;
 const TRACKING_SNAP_DISTANCE = 8;

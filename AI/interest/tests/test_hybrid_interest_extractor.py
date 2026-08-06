@@ -80,13 +80,13 @@ class HybridInterestExtractorTest(unittest.TestCase):
 
         self.assertNotIn("DINOSAURS", self._by_key(result))
 
-    def test_low_margin_e5_only_candidate_is_preserved(self) -> None:
+    def test_low_margin_e5_only_candidate_is_removed(self) -> None:
         extractor = HybridInterestExtractor(
             FakeSemanticRetriever(similarity=0.65, margin=0.001)
         )
         result = extractor.extract("아주 옛날에 살던 거대한 생물을 봤어.")
 
-        self.assertIn("DINOSAURS", self._by_key(result))
+        self.assertNotIn("DINOSAURS", self._by_key(result))
 
 
 if __name__ == "__main__":

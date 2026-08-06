@@ -2,6 +2,8 @@ import { useLocalParticipant, useTracks } from "@livekit/components-react";
 import { useCallback, useRef, useState } from "react";
 import { Track } from "livekit-client";
 
+import { withMediaToggleTimeout } from "./mediaToggleTimeout";
+
 function readMicrophoneState(
   localParticipant: ReturnType<typeof useLocalParticipant>["localParticipant"],
 ) {
@@ -68,7 +70,10 @@ export function useMicrophoneToggle() {
           timestamp: startedAt,
         });
 
-        await localParticipant.setMicrophoneEnabled(true);
+        await withMediaToggleTimeout(
+          localParticipant.setMicrophoneEnabled(true),
+          "setMicrophoneEnabled",
+        );
 
         const after = readMicrophoneState(localParticipant);
         const elapsedMs = performance.now() - startedAt;
@@ -76,10 +81,17 @@ export function useMicrophoneToggle() {
           lastStoppedMediaTrackIdRef.current === null ||
           after.mediaTrackId !== lastStoppedMediaTrackIdRef.current;
 
-        if (!after.enabled || after.readyState !== "live" || !isNewTrack) {
+        if (!after.enabled || after.readyState !== "live") {
           throw new Error(
             "LiveKit microphone track was not newly created and published.",
           );
+        }
+        if (!isNewTrack) {
+          // 일부 환경(특히 윈도우)은 직전에 중지한 트랙과 같은 id를 재사용할 수 있다.
+          // 마이크가 실제로 켜졌다면 실패로 취급하지 않는다.
+          console.warn("[microphone] toggle reused the previous media track id", {
+            mediaTrackId: after.mediaTrackId,
+          });
         }
 
         console.log("[microphone] setMicrophoneEnabled completed", {
@@ -111,7 +123,10 @@ export function useMicrophoneToggle() {
       });
 
       if (trackToStop) {
-        await localParticipant.unpublishTrack(trackToStop, true);
+        await withMediaToggleTimeout(
+          localParticipant.unpublishTrack(trackToStop, true),
+          "unpublishTrack",
+        );
       }
 
       const after = readMicrophoneState(localParticipant);

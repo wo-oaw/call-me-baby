@@ -1813,8 +1813,12 @@
   font-weight: 800;
   pointer-events: none;
   opacity: 0.42;
-  transform: translate3d(calc(var(--pointer-x) - 4px), calc(var(--pointer-y) - 2px), 0) scale(0.92);
-  transition-property: opacity, transform, box-shadow;
+  transform: translate3d(var(--pointer-x), var(--pointer-y), 0) scale(0.92);
+  /* transform은 transition 대상에서 제외: 16~32ms 간격의 위치 갱신마다 90ms 트랜지션이
+     재시작되어 빠른 이동 시 커서가 뒤처지고, 레이어 승격/강등 반복으로 윈도우 고배율
+     환경에서 잔상이 남던 문제. will-change로 상시 컴포지터 레이어 유지 */
+  will-change: transform;
+  transition-property: opacity;
   transition-duration: 90ms;
   transition-timing-function: cubic-bezier(0.2, 0, 0, 1);
 }
@@ -5994,10 +5998,8 @@
     transition-duration: 0ms;
   }
 
-  .call-placed-sticker.has-effect *,
-  .call-placed-sticker.is-pig-nose .call-placed-sticker-emoji {
-    animation: none !important;
-  }
+  /* 스티커 효과 애니메이션은 사용자가 명시적으로 켠 기능이므로 감속 모드에서도 유지
+     (윈도우 배터리 절약/접근성 설정이 reduce를 켜면 풍선·거품이 정지 아이콘이 되던 버그) */
 
   .parent-call-control-icon,
   .parent-call-control-icon > img,
@@ -7311,4 +7313,21 @@
   .call-perf-results dl {
     grid-template-columns: 1fr;
   }
+}
+
+/* 터치 기기: hover 에뮬레이션으로 버튼이 이동해 탭이 무효화되는 것 방지 */
+@media (hover: none), (pointer: coarse) {
+  .conversation-pet-panel button:hover,
+  .call-drawing-side-button:hover,
+  .call-sticker-palette button:hover,
+  .post-call-actions button:hover:not(:disabled),
+  .post-call-saved-content button:hover {
+    transform: none;
+  }
+}
+
+/* 마이크/카메라 토글 처리 중(pending) 시각 피드백: 버튼이 입력을 삼키는 동안 사용자에게 표시 */
+.parent-call-control.is-pending {
+  opacity: 0.55;
+  cursor: progress;
 }

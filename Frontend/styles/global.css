@@ -263,7 +263,10 @@ button:disabled { cursor: not-allowed; }
 .text-link:hover, .text-button:hover, .inline-link:hover { text-decoration: underline; }
 
 .button { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 0 20px; border-radius: var(--radius-md); font-size: 13px; font-weight: 800; transition: transform .2s ease, box-shadow .2s ease, background .2s ease; }
-.button:hover:not(:disabled) { transform: translateY(-2px); }
+/* hover 시 위치가 변하는 효과는 마우스 환경에서만: 터치는 탭 순간 hover가 적용되어 버튼이 손가락 밑에서 움직이면 click이 무효화됨 */
+@media (hover: hover) and (pointer: fine) {
+  .button:hover:not(:disabled) { transform: translateY(-2px); }
+}
 .button-primary { background: var(--color-primary); color: var(--color-text-primary); box-shadow: 0 8px 16px rgba(255, 216, 77, .2); }
 .button-secondary { background: var(--color-surface); border: 1px solid var(--color-border); color: var(--color-text-primary); }
 .button-soft { background: var(--color-secondary-purple); color: #61509f; }
@@ -1140,7 +1143,9 @@ html:has(.child-register-backdrop) {
   }
 }
 
-@media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; } }
+/* 통화 스티커 효과(.call-placed-sticker)는 사용자가 직접 켠 기능이라 감속 모드에서도 유지.
+   윈도우 배터리 절약 모드가 자동으로 reduce를 켜서 풍선/거품 애니메이션이 죽는 문제 방지 */
+@media (prefers-reduced-motion: reduce) { *:not(.call-placed-sticker, .call-placed-sticker *), *:not(.call-placed-sticker, .call-placed-sticker *)::before, *:not(.call-placed-sticker, .call-placed-sticker *)::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; } }
 
 @media (max-width: 820px) {
   .interest-picker-backdrop { padding: 12px; }
@@ -4621,5 +4626,16 @@ html:has(.child-edit-backdrop) {
   .child-edit-modal {
     width: min(278px, calc(100vw - 24px));
     max-height: calc(100dvh - 24px);
+  }
+}
+
+/* 터치 기기: 탭 순간 hover가 에뮬레이션되어 클릭 대상이 이동하면 탭이 무효화되므로 위치 이동 효과를 끔 */
+@media (hover: none), (pointer: coarse) {
+  .figma-nav-item:hover,
+  .member-action-card:hover,
+  .feature-card:hover,
+  .diary-preview-list a:hover,
+  .diary-card:hover {
+    transform: none;
   }
 }

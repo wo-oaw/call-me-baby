@@ -48,6 +48,7 @@ class SttBridgeSettingsTest(unittest.TestCase):
             "STT_BRIDGE_MAX_RETRIES": "3",
             "STT_BRIDGE_RETRY_BACKOFF_SECONDS": "0.1",
             "STT_BRIDGE_QUEUE_MAXSIZE": "4",
+            "STT_DIAGNOSTIC_RAW_TEXT_ENABLED": "true",
         }
         with patch.dict(os.environ, environment, clear=True):
             settings = SttBridgeSettings.from_env()
@@ -63,6 +64,31 @@ class SttBridgeSettingsTest(unittest.TestCase):
         self.assertEqual(12.5, settings.stt_timeout_seconds)
         self.assertEqual(3, settings.max_retries)
         self.assertEqual(4, settings.queue_maxsize)
+        self.assertTrue(settings.diagnostic_raw_text_enabled)
+
+    def test_raw_text_diagnostic_logging_is_disabled_by_default(self) -> None:
+        environment = {
+            "STT_API_BASE_URL": "https://stt.example.com/",
+            "STT_INTERNAL_API_KEY": "stt-key",
+            "BACKEND_API_BASE_URL": "https://api.example.com/",
+            "BACKEND_INTERNAL_API_KEY": "backend-key",
+        }
+        with patch.dict(os.environ, environment, clear=True):
+            settings = SttBridgeSettings.from_env()
+
+        self.assertFalse(settings.diagnostic_raw_text_enabled)
+
+    def test_rejects_invalid_raw_text_diagnostic_flag(self) -> None:
+        environment = {
+            "STT_API_BASE_URL": "https://stt.example.com/",
+            "STT_INTERNAL_API_KEY": "stt-key",
+            "BACKEND_API_BASE_URL": "https://api.example.com/",
+            "BACKEND_INTERNAL_API_KEY": "backend-key",
+            "STT_DIAGNOSTIC_RAW_TEXT_ENABLED": "yes",
+        }
+        with patch.dict(os.environ, environment, clear=True):
+            with self.assertRaisesRegex(ValueError, "must be true or false"):
+                SttBridgeSettings.from_env()
 
     def test_rejects_non_http_service_url(self) -> None:
         with self.assertRaisesRegex(ValueError, "STT_API_BASE_URL"):

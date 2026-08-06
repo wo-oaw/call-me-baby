@@ -4,8 +4,12 @@ from collections import deque
 from dataclasses import dataclass
 from typing import Protocol
 
-import webrtcvad
 from livekit import rtc
+
+try:
+    import webrtcvad
+except ImportError:  # pragma: no cover - production image installs the wheel.
+    webrtcvad = None  # type: ignore[assignment]
 
 from .config import SttAgentSettings
 
@@ -36,7 +40,13 @@ class WebRtcVadSegmenter:
         detector: SpeechDetector | None = None,
     ) -> None:
         self._settings = settings
-        self._detector = detector or webrtcvad.Vad(settings.vad_aggressiveness)
+        if detector is None:
+            if webrtcvad is None:
+                raise RuntimeError(
+                    "webrtcvad-wheels is required when no speech detector is provided"
+                )
+            detector = webrtcvad.Vad(settings.vad_aggressiveness)
+        self._detector = detector
         self._pre_roll: deque[tuple[bytes, bool]] = deque(
             maxlen=settings.vad_pre_roll_ms // settings.audio_frame_size_ms
         )

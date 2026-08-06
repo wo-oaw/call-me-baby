@@ -161,6 +161,10 @@ const DRAWING_POINTER_BROADCAST_INTERVAL = 32;
 const DRAWING_HISTORY_SETTLE_DELAY = 180;
 const DRAWING_CANVAS_WIDTH = 1600;
 const DRAWING_CANVAS_HEIGHT = 1200;
+// pointermove/publish 핫패스에서 매번 URLSearchParams를 만들지 않도록 1회만 판정
+const PERF_MEASUREMENT_ENABLED =
+  typeof window !== "undefined" &&
+  new URLSearchParams(window.location.search).get("perf") === "1";
 type SaveStatus =
   | "idle"
   | "dirty"
@@ -344,10 +348,7 @@ export const DrawingBoard = forwardRef<DrawingBoardHandle, DrawingBoardProps>(
     (message: DrawingMessage, reliable = true) => {
       const payload = new TextEncoder().encode(JSON.stringify(message));
       const canvas = canvasRef.current;
-      if (
-        canvas &&
-        new URLSearchParams(window.location.search).get("perf") === "1"
-      ) {
+      if (canvas && PERF_MEASUREMENT_ENABLED) {
         canvas.dataset.perfMessages = String(
           Number(canvas.dataset.perfMessages ?? 0) + 1,
         );
@@ -796,6 +797,11 @@ export const DrawingBoard = forwardRef<DrawingBoardHandle, DrawingBoardProps>(
         }
 
         if (message.type === "pointer") {
+          // 그리기 중에는 신뢰 채널(stroke)이 커서 위치의 단일 소스.
+          // 손실 채널의 pointer가 늦게 도착하면 커서가 뒤로 튀므로 무시한다.
+          if (pointerStatesRef.current[remoteDrawingParticipant]?.active) {
+            return;
+          }
           applyPointerState(remoteDrawingParticipant, {
             x: clampPointerPercent(message.point.x),
             y: clampPointerPercent(message.point.y),
@@ -1281,17 +1287,14 @@ export const DrawingBoard = forwardRef<DrawingBoardHandle, DrawingBoardProps>(
 
   useLayoutEffect(() => {
     const canvas = canvasRef.current;
-    if (
-      canvas &&
-      new URLSearchParams(window.location.search).get("perf") === "1"
-    ) {
+    if (canvas && PERF_MEASUREMENT_ENABLED) {
       canvas.dataset.perfRenders = String(renderCountRef.current);
     }
   });
 
   useEffect(() => {
     const canvas = canvasRef.current;
-    if (!canvas || new URLSearchParams(window.location.search).get("perf") !== "1") {
+    if (!canvas || !PERF_MEASUREMENT_ENABLED) {
       return;
     }
 
@@ -1334,10 +1337,7 @@ export const DrawingBoard = forwardRef<DrawingBoardHandle, DrawingBoardProps>(
 
   const measureInputToPaint = () => {
     const canvas = canvasRef.current;
-    if (
-      !canvas ||
-      new URLSearchParams(window.location.search).get("perf") !== "1"
-    ) {
+    if (!canvas || !PERF_MEASUREMENT_ENABLED) {
       return;
     }
     inputPaintStartedAtRef.current ??= performance.now();

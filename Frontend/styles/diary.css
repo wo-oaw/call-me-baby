@@ -1931,3 +1931,17 @@
     left: 8%;
   }
 }
+
+/* 터치 기기: hover 에뮬레이션으로 버튼/카드가 이동해 탭이 무효화되는 것 방지 */
+@media (hover: none), (pointer: coarse) {
+  .diary-selection-actions > button:hover:not(:disabled),
+  .diary-polaroid:hover,
+  .diary-detail-edit:hover:not(:disabled),
+  .diary-detail-regenerate:hover:not(:disabled),
+  .diary-detail-delete:hover:not(:disabled),
+  .diary-drawing-download:hover:not(:disabled),
+  .diary-story-pagination button:hover:not(:disabled),
+  .diary-story-editor-footer button:hover:not(:disabled) {
+    transform: none;
+  }
+}

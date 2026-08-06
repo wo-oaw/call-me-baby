@@ -123,6 +123,66 @@ docker logs --since 10m callmebaby-ai 2>&1 \
   | grep -E 'post_call_interest_candidates_summarized|ai_dependency_failed|ai_request_rejected'
 ```
 
+### QA STT·토픽 상관관계 진단
+
+개발 QA에서만 아래 두 플래그를 일시적으로 활성화한다. 운영 기본값은 모두
+`false`이며, QA가 끝나면 즉시 비활성화하고 컨테이너를 다시 생성한다.
+
+```dotenv
+STT_DIAGNOSTIC_RAW_TEXT_ENABLED=true
+AI_DIAGNOSTIC_RAW_TEXT_ENABLED=true
+```
+
+STT GPU 서버에서는 `event_id`를 포함한 전사 원문과 VAD·Whisper 품질 수치를
+확인한다. `STT_DIAGNOSTIC_RAW_TEXT_ENABLED`는 `stt-agent-manager`가 새로 만드는
+통화별 Agent 프로세스에 전달되므로 설정 변경 후 manager를 재생성하고 새 통화로
+검증해야 한다.
+
+```bash
+cd /opt/callmebaby/repo/AI/stt
+
+docker compose \
+  -p callmebaby-stt-dev \
+  --env-file /opt/callmebaby/stt/.env \
+  -f compose.gpu.yml \
+  up -d --force-recreate stt-agent-manager
+
+docker compose \
+  -p callmebaby-stt-dev \
+  --env-file /opt/callmebaby/stt/.env \
+  -f compose.gpu.yml \
+  logs -f --since 1m stt-agent-manager stt-api 2>&1 \
+  | grep --line-buffered -E \
+    'stt_transcription_diagnostic|STT utterance|STT transcription completed'
+```
+
+Backend·Interest AI 서버에서는 Backend 필터와 토픽 분석을 함께 확인한다.
+
+```bash
+cd ~/S15P11B101/infra/backend
+
+docker compose --env-file .env -f compose.yml \
+  up -d --force-recreate interest-ai
+
+docker compose --env-file .env -f compose.yml \
+  logs -f --since 1m backend interest-ai 2>&1 \
+  | grep --line-buffered -E \
+    'stt_topic_input_filtered|topic_event_processed|post_call_interest_candidates_summarized'
+```
+
+동일한 `event_id`/`eventId`로 다음 순서가 연결되는지 확인한다.
+
+```text
+stt_transcription_diagnostic
+→ STT utterance delivered
+→ stt_topic_input_filtered 또는 topic_event_processed
+→ post_call_interest_candidates_summarized
+```
+
+진단 로그에는 원문이 포함되므로 QA 참여자가 읽은 비식별 문장만 사용하고 로그를
+복사·반출하지 않는다. QA 종료 후 두 플래그를 `false`로 되돌리고 위와 같은 방식으로
+`stt-agent-manager`와 `interest-ai`를 다시 생성한다.
+
 운영 수집기가 준비되면 stdout JSON을 Loki 또는 CloudWatch로 전달하고 `requestId`,
 `event`, `statusCode`, `errorCode`를 검색 필드로 파싱한다. 원문이 없는지 배포 전
 로그 마스킹 테스트로 확인한다.
