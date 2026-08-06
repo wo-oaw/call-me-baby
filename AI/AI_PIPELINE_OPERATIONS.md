@@ -102,6 +102,7 @@ LLM을 사용하는 파이프라인의 추가 규칙:
 | --- | --- | --- |
 | `ai_http_request_completed` | 모든 HTTP 요청 종료 | `requestId`, method, path, statusCode, durationMs |
 | `topic_event_processed` | 확정 STT 토픽 분석 완료 | callRoomId, childId, eventId, duplicateEvent, topicCount, eligibleTopicCount |
+| `stt_topic_input_filtered` | 반복·환각성 아이 STT를 저장·토픽 분석 전에 제외 | eventId, textLength, compactLength, repetitionRatio, reason |
 | `topic_prompt_exposed` | 부모 화면 토픽 문구 노출 | callRoomId, childId, topicKey, duplicatePrompt |
 | `topic_parent_decision_recorded` | CONTINUE/SKIP 저장 | callRoomId, childId, decision, duplicateDecision |
 | `topic_questions_generated` | 후속 질문 생성 | callRoomId, childId, questionCount, generationMode, duplicateQuestionSet |

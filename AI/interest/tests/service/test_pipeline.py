@@ -136,6 +136,26 @@ class TopicPipelineTest(unittest.TestCase):
             related_similarity_threshold=0.84,
         )
 
+    def test_repeated_noise_is_filtered_before_extraction(self) -> None:
+        pipeline = self.pipeline([candidate("DINOSAURS", alias="공룡")])
+
+        result = pipeline.analyze_event(event("아" * 200), [])
+
+        self.assertEqual([], result["topics"])
+        self.assertFalse(result["speechQuality"]["accepted"])
+        self.assertEqual(
+            "REPEATED_SINGLE_CHARACTER",
+            result["speechQuality"]["reason"],
+        )
+
+    def test_meaningful_speech_with_repetition_is_preserved(self) -> None:
+        pipeline = self.pipeline([candidate("DINOSAURS", alias="공룡")])
+
+        result = pipeline.analyze_event(event("아아 공룡 그렸어"), [])
+
+        self.assertTrue(result["speechQuality"]["accepted"])
+        self.assertEqual(1, len(result["topics"]))
+
     def test_same_catalog_interest_is_not_a_new_relation(self) -> None:
         pipeline = self.pipeline([candidate("DINOSAURS", alias="공룡")])
 
