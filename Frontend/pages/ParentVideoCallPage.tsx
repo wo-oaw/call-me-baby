@@ -83,6 +83,17 @@ import {
   type StickerSyncMessage,
   type StickerTarget,
 } from "../components/video-call/StickerStudio";
+import {
+  createCommandId,
+  createStickerHistoryAction,
+  EMPTY_STICKER_HISTORY,
+  recordStickerAction,
+  redoStickerAction,
+  undoStickerAction,
+  type StickerActionKind,
+  type StickerHistoryAction,
+  type StickerHistoryState,
+} from "../components/video-call/stickerHistory";
 import { ROUTES } from "../constants/routes";
 import { useConversationSuggestions } from "../hooks/useConversationSuggestions";
 import "../styles/parent-video-call.css";
@@ -109,6 +120,15 @@ type CallModeMessage =
 
 const CALL_MODE_DATA_TOPIC = "callmebaby-call-mode";
 const CALL_PROFILE_DATA_TOPIC = "callmebaby-call-profile";
+const STICKER_ACTION_KINDS = new Set<StickerActionKind>([
+  "add",
+  "delete",
+  "move",
+  "resize",
+  "replace-filter",
+  "replace-background",
+  "clear-all",
+]);
 
 // 스티커 토픽으로 들어온 해석 불가/미지원 패킷을 조용히 버리지 않되,
 // 반복 유입(구버전 클라이언트·다른 기능의 레거시 패킷)으로 콘솔이 잠기지 않게 제한합니다.
@@ -317,6 +337,9 @@ export function ParentVideoCallExperience({
   const [mode, setMode] = useState<CallMode>("call");
   const [petOpen, setPetOpen] = useState(false);
   const [stickers, setStickers] = useState<PlacedSticker[]>([]);
+  const [stickerHistory, setStickerHistory] = useState<StickerHistoryState>(
+    EMPTY_STICKER_HISTORY,
+  );
   const stickerCounts = countStickersByTarget(stickers);
   const appliedStickerCount =
     stickerCounts.parent.total + stickerCounts.child.total;
@@ -339,6 +362,9 @@ export function ParentVideoCallExperience({
   const hadStableConnectionRef = useRef(false);
   const interruptionObservedRef = useRef(false);
   const stickersRef = useRef<PlacedSticker[]>([]);
+  const stickerHistoryRef = useRef<StickerHistoryState>(EMPTY_STICKER_HISTORY);
+  const processedStickerCommandIdsRef = useRef(new Set<string>());
+  const processedStickerCommandOrderRef = useRef<string[]>([]);
   const drawingBoardRef = useRef<DrawingBoardHandle>(null);
   const callLayoutRef = useRef<HTMLElement | null>(null);
   const remoteTileRef = useRef<HTMLDivElement | null>(null);
@@ -522,6 +548,22 @@ export function ParentVideoCallExperience({
     setStickers(next);
   }, []);
 
+  const replaceStickerHistory = useCallback((next: StickerHistoryState) => {
+    stickerHistoryRef.current = next;
+    setStickerHistory(next);
+  }, []);
+
+  const rememberStickerCommand = useCallback((commandId: string) => {
+    if (processedStickerCommandIdsRef.current.has(commandId)) return false;
+    processedStickerCommandIdsRef.current.add(commandId);
+    processedStickerCommandOrderRef.current.push(commandId);
+    if (processedStickerCommandOrderRef.current.length > 128) {
+      const expired = processedStickerCommandOrderRef.current.shift();
+      if (expired) processedStickerCommandIdsRef.current.delete(expired);
+    }
+    return true;
+  }, []);
+
   const applyMode = useCallback((nextMode: CallMode) => {
     modeRef.current = nextMode;
     setMode(nextMode);
@@ -651,6 +693,10 @@ export function ParentVideoCallExperience({
           ? message.stickerId
           : message.type === "sticker-receipt"
             ? message.eventId
+            : message.type === "sticker-action"
+              ? message.action.actionId
+              : message.type === "sticker-history-command"
+                ? message.commandId
             : null);
       const action = message.type === "sticker"
         ? "apply-or-update"
@@ -658,6 +704,10 @@ export function ParentVideoCallExperience({
           ? "remove"
           : message.type === "sticker-receipt"
             ? "receipt"
+            : message.type === "sticker-action"
+              ? message.action.kind
+              : message.type === "sticker-history-command"
+                ? message.direction
             : message.type;
 
       console.info("[AnimalFilter][Send]", {
@@ -747,6 +797,85 @@ export function ParentVideoCallExperience({
       );
     },
     [localTarget, sendStickerMessage],
+  );
+
+  const applyStickerHistoryAction = useCallback(
+    (action: StickerHistoryAction) => {
+      if (!rememberStickerCommand(action.actionId)) return false;
+      replaceStickerHistory(
+        recordStickerAction(stickerHistoryRef.current, action),
+      );
+      replaceStickers(reconcileStickerState(action.after));
+      return true;
+    },
+    [rememberStickerCommand, replaceStickerHistory, replaceStickers],
+  );
+
+  const commitStickerAction = useCallback(
+    (
+      kind: StickerActionKind,
+      before: PlacedSticker[],
+      after: PlacedSticker[],
+    ) => {
+      const action = createStickerHistoryAction(
+        kind,
+        reconcileStickerState(before),
+        reconcileStickerState(after),
+        createCommandId("sticker-action"),
+      );
+      applyStickerHistoryAction(action);
+      sendStickerMessage({ type: "sticker-action", action }, true);
+      if (isParentViewer) {
+        window.setTimeout(
+          () => sendCurrentStickerState("after-local-history-action"),
+          0,
+        );
+      }
+    },
+    [
+      applyStickerHistoryAction,
+      isParentViewer,
+      sendCurrentStickerState,
+      sendStickerMessage,
+    ],
+  );
+
+  const applyStickerHistoryCommand = useCallback(
+    (direction: "undo" | "redo", commandId: string) => {
+      if (!rememberStickerCommand(commandId)) return false;
+      const result = direction === "undo"
+        ? undoStickerAction(stickerHistoryRef.current)
+        : redoStickerAction(stickerHistoryRef.current);
+      if (!result.stickers) return false;
+      replaceStickerHistory(result.history);
+      replaceStickers(reconcileStickerState(result.stickers));
+      return true;
+    },
+    [rememberStickerCommand, replaceStickerHistory, replaceStickers],
+  );
+
+  const runStickerHistoryCommand = useCallback(
+    (direction: "undo" | "redo") => {
+      const commandId = createCommandId(`sticker-${direction}`);
+      if (!applyStickerHistoryCommand(direction, commandId)) return;
+      sendStickerMessage({
+        type: "sticker-history-command",
+        commandId,
+        direction,
+      });
+      if (isParentViewer) {
+        window.setTimeout(
+          () => sendCurrentStickerState(`after-local-${direction}`),
+          0,
+        );
+      }
+    },
+    [
+      applyStickerHistoryCommand,
+      isParentViewer,
+      sendCurrentStickerState,
+      sendStickerMessage,
+    ],
   );
 
   const broadcastStickerMessage = useCallback(
@@ -909,6 +1038,63 @@ export function ParentVideoCallExperience({
               status: message.status,
               timestamp: Date.now(),
             });
+          }
+          return;
+        }
+
+        if (message.type === "sticker-action") {
+          const rawAction = message.action;
+          if (
+            !rawAction ||
+            typeof rawAction.actionId !== "string" ||
+            !STICKER_ACTION_KINDS.has(rawAction.kind) ||
+            !Array.isArray(rawAction.before) ||
+            !Array.isArray(rawAction.after)
+          ) {
+            return;
+          }
+          const normalizeSnapshot = (snapshot: PlacedSticker[]) =>
+            reconcileStickerState(
+              snapshot
+                .map((current) => normalizePlacedSticker(current, remoteTarget))
+                .filter(
+                  (current): current is PlacedSticker => current !== null,
+                ),
+            );
+          const action = createStickerHistoryAction(
+            rawAction.kind,
+            normalizeSnapshot(rawAction.before),
+            normalizeSnapshot(rawAction.after),
+            rawAction.actionId,
+          );
+          const applied = applyStickerHistoryAction(action);
+          if (applied && isParentViewer) {
+            sendStickerMessage({ type: "sticker-action", action });
+            window.setTimeout(
+              () => sendCurrentStickerState("after-remote-history-action"),
+              0,
+            );
+          }
+          return;
+        }
+
+        if (message.type === "sticker-history-command") {
+          if (
+            typeof message.commandId !== "string" ||
+            (message.direction !== "undo" && message.direction !== "redo")
+          ) {
+            return;
+          }
+          const applied = applyStickerHistoryCommand(
+            message.direction,
+            message.commandId,
+          );
+          if (applied && isParentViewer) {
+            sendStickerMessage(message);
+            window.setTimeout(
+              () => sendCurrentStickerState("after-remote-history-command"),
+              0,
+            );
           }
           return;
         }
@@ -1129,6 +1315,8 @@ export function ParentVideoCallExperience({
       room.off(RoomEvent.Reconnected, synchronizeStickers);
     };
   }, [
+    applyStickerHistoryAction,
+    applyStickerHistoryCommand,
     isParentViewer,
     callRoomId,
     localTarget,
@@ -1196,6 +1384,70 @@ export function ParentVideoCallExperience({
     })();
   }, [isParentViewer, navigate, onBeforeEnd, onEnd, onError, room]);
 
+  const performCallFinish = useCallback(
+    async (skipDiary: boolean) => {
+      if (callFinishStartedRef.current) return;
+      callFinishStartedRef.current = true;
+      setFinalSaveRetryNeeded(false);
+      setEndingCall(true);
+      setAnnouncement(
+        isParentViewer
+          ? skipDiary
+            ? "그림 저장 없이 통화를 종료하고 있어요."
+            : "그림 저장이 끝나면 통화를 종료할게요."
+          : "통화를 종료하고 있어요.",
+      );
+      try {
+        if (isParentViewer) {
+          if (skipDiary) {
+            // 최종 저장을 건너뛰더라도 임시 스냅샷은 최대한 남겨,
+            // 나중에 복구할 여지를 유지한다.
+            await drawingBoardRef.current
+              ?.flushTemporarySnapshot()
+              .catch(() => undefined);
+          } else {
+            await drawingBoardRef.current?.saveIfNeeded();
+          }
+        }
+        await onBeforeEnd?.();
+        await room.localParticipant.publishData(
+          isParentViewer
+            ? createCallEndedPayload({ skipDiary })
+            : createCallEndRequestPayload({ skipDiary }),
+          {
+            reliable: true,
+            topic: CALL_LIFECYCLE_DATA_TOPIC,
+          },
+        ).catch(() => {
+          // 연결이 이미 닫힌 경우 disconnect 이벤트가 상대 화면을 정리합니다.
+        });
+        await room.disconnect();
+        if (isParentViewer) {
+          if (skipDiary) {
+            if (onEnd) onEnd();
+            else navigate(ROUTES.home);
+          } else {
+            setPostCallOpen(true);
+          }
+        } else if (onEnd) {
+          onEnd();
+        } else {
+          navigate(ROUTES.home);
+        }
+      } catch (error) {
+        const endError =
+          error instanceof Error
+            ? error
+            : new Error("통화를 종료하지 못했어요.");
+        onError?.(endError);
+        setAnnouncement(endError.message);
+        if (isParentViewer && !skipDiary) setFinalSaveRetryNeeded(true);
+        callFinishStartedRef.current = false;
+        setEndingCall(false);
+      }
+    },
+    [isParentViewer, navigate, onBeforeEnd, onEnd, onError, room],
+  );
   useEffect(() => {
     if (!isParentViewer) return;
 
@@ -1426,6 +1678,8 @@ export function ParentVideoCallExperience({
 
       {mode === "stickers" && (
         <StickerStudio
+          canRedo={stickerHistory.future.length > 0}
+          canUndo={stickerHistory.past.length > 0}
           cameraTransition={camera.transition}
           childName={activeChildName}
           childProfileImage={sharedChildProfileImage}
@@ -1436,9 +1690,12 @@ export function ParentVideoCallExperience({
           parentProfileImage={parentProfileImage}
           remoteMicrophoneOn={remoteMicrophoneOn}
           stickers={stickers}
+          toolbarHost={drawingToolbarHost}
           viewerRole={viewerRole}
           onBroadcast={broadcastStickerMessage}
           onChange={replaceStickers}
+          onCommitAction={commitStickerAction}
+          onHistoryCommand={runStickerHistoryCommand}
         />
       )}
 
@@ -1528,7 +1785,11 @@ export function ParentVideoCallExperience({
           />
         </div>
 
-        <div className="parent-call-toolbar-palette" ref={setDrawingToolbarHost} />
+        <div
+          className="parent-call-toolbar-palette call-toolbar-palette"
+          data-palette-viewer={viewerRole}
+          ref={setDrawingToolbarHost}
+        />
 
         <div className="parent-call-toolbar-group is-feature-group">
           <CallControlButton
@@ -1585,60 +1846,7 @@ export function ParentVideoCallExperience({
         }}
         onConfirm={() => {
           setEndCallPending(false);
-          void (async () => {
-            callFinishStartedRef.current = true;
-            setFinalSaveRetryNeeded(false);
-            setEndingCall(true);
-            setAnnouncement(
-              isParentViewer
-                ? endCallSkipsDiary
-                  ? "통화를 종료하고 있어요."
-                  : "그림 저장이 끝나면 통화를 종료할게요."
-                : "통화를 종료하고 있어요.",
-            );
-            try {
-              if (isParentViewer && !endCallSkipsDiary) {
-                await drawingBoardRef.current?.saveIfNeeded();
-              }
-              await onBeforeEnd?.();
-              await room.localParticipant.publishData(
-                isParentViewer
-                  ? createCallEndedPayload({ skipDiary: endCallSkipsDiary })
-                  : createCallEndRequestPayload({ skipDiary: endCallSkipsDiary }),
-                {
-                  reliable: true,
-                  topic: CALL_LIFECYCLE_DATA_TOPIC,
-                },
-              ).catch(() => {
-                // 연결이 이미 닫힌 경우 disconnect 이벤트가 상대 화면을 정리합니다.
-              });
-              await room.disconnect();
-              if (isParentViewer) {
-                if (endCallSkipsDiary) {
-                  if (onEnd) onEnd();
-                  else navigate(ROUTES.home);
-                } else {
-                  setPostCallOpen(true);
-                }
-              } else if (onEnd) {
-                onEnd();
-              } else {
-                navigate(ROUTES.home);
-              }
-            } catch (error) {
-              const endError =
-                error instanceof Error
-                  ? error
-                  : new Error("통화를 종료하지 못했어요.");
-              onError?.(endError);
-              setAnnouncement(endError.message);
-              if (isParentViewer && !endCallSkipsDiary) {
-                setFinalSaveRetryNeeded(true);
-              }
-              callFinishStartedRef.current = false;
-              setEndingCall(false);
-            }
-          })();
+          void performCallFinish(endCallSkipsDiary);
         }}
       />
     </main>

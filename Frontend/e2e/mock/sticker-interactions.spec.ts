@@ -50,11 +50,12 @@ test("부모와 아이 화면의 필터·스티커를 독립적으로 배치하�
         .map(({ bytes }) =>
           JSON.parse(new TextDecoder().decode(new Uint8Array(bytes))),
         )
-        .filter(({ type }) => type === "sticker"),
+        .filter(({ type }) => type === "sticker-action"),
     );
-    return messages
-      .filter(({ sticker }) => sticker.optionId.startsWith("animal-"))
-      .map(({ sticker }) => sticker.target)
+    const latest = messages.at(-1);
+    return (latest?.action.after ?? [])
+      .filter(({ optionId }) => optionId.startsWith("animal-"))
+      .map(({ target }) => target)
       .sort();
   }).toEqual(["child", "parent"]);
 
@@ -91,6 +92,85 @@ test("부모와 아이 화면의 필터·스티커를 독립적으로 배치하�
   await expect(
     parent.getByRole("button", { name: /스티커.*1개 적용/ }),
   ).toBeVisible();
+
+  await callContext.close();
+});
+
+test("스티커 행동 기록과 모두 지우기가 부모·아이 화면에서 동일하게 동작한다", async ({ browser }) => {
+  test.setTimeout(60_000);
+  const callContext = await browser.newContext();
+  const parent = await callContext.newPage();
+  const child = await callContext.newPage();
+
+  await seedParent(parent);
+  await seedGuest(child);
+  await installApi(parent, createApiState());
+  await installApi(child, createApiState());
+
+  await Promise.all([
+    parent.goto("/call/connecting"),
+    child.goto(`/call/invites/${INVITE_TOKEN}`),
+  ]);
+  await expectSingleActiveConnection(parent, "parent");
+  await expectSingleActiveConnection(child, "child");
+  await parent.getByRole("button", { name: /스티커/ }).click();
+  await expect(parent.locator(".call-sticker-layout")).toBeVisible();
+  await expect(child.locator(".call-sticker-layout")).toBeVisible();
+
+  const parentUndo = parent.locator('[data-sticker-history="undo"]');
+  const parentRedo = parent.locator('[data-sticker-history="redo"]');
+  const childRedo = child.locator('[data-sticker-history="redo"]');
+  await expect(parentUndo).toBeDisabled();
+  await expect(parentRedo).toBeDisabled();
+
+  for (const button of [parentUndo, parentRedo, parent.locator('[data-sticker-history="clear"]')]) {
+    const box = await button.boundingBox();
+    expect(box?.height ?? 0).toBeGreaterThanOrEqual(56);
+    expect(box?.width ?? 0).toBeGreaterThanOrEqual(56);
+  }
+
+  const videoSizeBefore = await parent.locator(".call-sticker-video").first().boundingBox();
+  await parent.locator('[data-sticker-option="background-crown"]').click();
+  await parent.locator(".call-sticker-video").first().click({ position: { x: 160, y: 150 } });
+  await expect(parent.locator('[data-sticker-effect="background-crown"]')).toBeVisible();
+  await expect(child.locator('[data-sticker-effect="background-crown"]')).toBeVisible();
+  await expect(parentUndo).toBeEnabled();
+
+  await parentUndo.click();
+  await expect(parent.locator('[data-sticker-effect="background-crown"]')).toHaveCount(0);
+  await expect(child.locator('[data-sticker-effect="background-crown"]')).toHaveCount(0);
+  await expect(parentRedo).toBeEnabled();
+
+  await childRedo.click();
+  await expect(parent.locator('[data-sticker-effect="background-crown"]')).toBeVisible();
+  await expect(child.locator('[data-sticker-effect="background-crown"]')).toBeVisible();
+
+  await child.locator('[data-sticker-history="clear"]').click();
+  await expect(parent.locator('[data-sticker-effect="background-crown"]')).toHaveCount(0);
+  await expect(child.locator('[data-sticker-effect="background-crown"]')).toHaveCount(0);
+  await expect(child.locator(".call-sticker-clear-notice")).toContainText("스티커를 모두 지웠어요");
+
+  await child.locator(".call-sticker-clear-notice button").click();
+  await expect(parent.locator('[data-sticker-effect="background-crown"]')).toBeVisible();
+  await expect(child.locator('[data-sticker-effect="background-crown"]')).toBeVisible();
+
+  const duplicateUndo = await child.evaluate(() => {
+    const messages = window.__CALL_E2E_LIVEKIT__?.messages ?? [];
+    return [...messages].reverse().find(({ bytes, topic }) => {
+      if (topic !== "callmebaby-tools") return false;
+      const message = JSON.parse(new TextDecoder().decode(new Uint8Array(bytes)));
+      return message.type === "sticker-history-command" && message.direction === "undo";
+    }) ?? null;
+  });
+  expect(duplicateUndo).not.toBeNull();
+  await parent.evaluate((message) => {
+    if (message) window.__CALL_E2E_LIVEKIT__?.receive(message);
+  }, duplicateUndo);
+  await expect(parent.locator('[data-sticker-effect="background-crown"]')).toBeVisible();
+
+  const videoSizeAfter = await parent.locator(".call-sticker-video").first().boundingBox();
+  expect(videoSizeAfter?.width).toBe(videoSizeBefore?.width);
+  expect(videoSizeAfter?.height).toBe(videoSizeBefore?.height);
 
   await callContext.close();
 });

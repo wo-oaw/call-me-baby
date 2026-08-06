@@ -13,6 +13,7 @@ import {
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from "react";
+import { createPortal } from "react-dom";
 import type { CallRole } from "../../api/callRooms";
 import {
   MediaStatusBadge,
@@ -58,6 +59,10 @@ import {
   SHARED_FACE_INFERENCE_INTERVAL_MS,
   type FaceInferenceReadiness,
 } from "./faceInferenceScheduler";
+import type {
+  StickerActionKind,
+  StickerHistoryAction,
+} from "./stickerHistory";
 
 export type StickerTarget = "child" | "parent";
 export type FaceAnchor =
@@ -107,7 +112,7 @@ export const STICKER_DATA_TOPIC = "callmebaby-tools";
 
 // 전송 경로 진단용 와이어 버전. 수신 로그의 protocolVersion이 null이면
 // 이 필드를 모르는(다른 배포 버전의) 클라이언트가 보낸 패킷입니다.
-export const STICKER_SYNC_PROTOCOL_VERSION = 2;
+export const STICKER_SYNC_PROTOCOL_VERSION = 3;
 
 export type StickerReceiptStatus = "applied" | "rejected" | "ignored";
 
@@ -118,6 +123,12 @@ export type StickerSyncMessage =
       committed?: boolean;
     }
   | { type: "sticker-delete"; stickerId: string }
+  | { type: "sticker-action"; action: StickerHistoryAction }
+  | {
+      type: "sticker-history-command";
+      commandId: string;
+      direction: "undo" | "redo";
+    }
   | { type: "sticker-state-request"; participant: StickerTarget }
   | {
       type: "sticker-state";
@@ -208,6 +219,8 @@ export function canAddBackgroundStickerToTarget(
 }
 
 type StickerStudioProps = {
+  canRedo?: boolean;
+  canUndo?: boolean;
   cameraTransition?: CameraTransition;
   childName: string;
   childProfileImage?: string | null;
@@ -218,9 +231,16 @@ type StickerStudioProps = {
   parentName?: string;
   remoteMicrophoneOn?: boolean;
   stickers: PlacedSticker[];
+  toolbarHost?: HTMLElement | null;
   viewerRole?: CallRole;
   onBroadcast: (message: StickerSyncMessage, reliable?: boolean) => void;
   onChange: (stickers: PlacedSticker[]) => void;
+  onCommitAction: (
+    kind: StickerActionKind,
+    before: PlacedSticker[],
+    after: PlacedSticker[],
+  ) => void;
+  onHistoryCommand: (direction: "undo" | "redo") => void;
 };
 
 const FACE_ANCHOR_POSITIONS: Record<FaceAnchor, { x: number; y: number }> = {
@@ -253,6 +273,82 @@ function endStickerInteraction() {
   activeStickerInteractionCount = Math.max(
     0,
     activeStickerInteractionCount - 1,
+  );
+}
+
+function UndoIcon({ direction }: { direction: "left" | "right" }) {
+  return (
+    <svg
+      aria-hidden="true"
+      className={direction === "right" ? "is-flipped" : undefined}
+      fill="none"
+      viewBox="0 0 24 24"
+    >
+      <path d="M9 7 4.5 11.5 9 16" />
+      <path d="M5 11.5h8.2a5.8 5.8 0 0 1 0 11.6H11" />
+    </svg>
+  );
+}
+
+function BroomIcon() {
+  return (
+    <svg aria-hidden="true" fill="none" viewBox="0 0 24 24">
+      <path d="m14.5 3.5-5.8 9.1" />
+      <path d="m12.2 14.2 3.1-4.9 2.3 1.5-3.1 4.9" />
+      <path d="M4.5 19.5c2.1-4.5 4.4-6.4 7.1-5.8l3.3 2.1c.5 2.2-.2 3.8-2 4.8H5.1a.7.7 0 0 1-.6-1.1Z" />
+      <path d="M8.2 16.8 7 20.2M11 17.5l-.2 3" />
+    </svg>
+  );
+}
+
+function StickerHistoryToolbar({
+  canClear,
+  canRedo,
+  canUndo,
+  onClear,
+  onRedo,
+  onUndo,
+}: {
+  canClear: boolean;
+  canRedo: boolean;
+  canUndo: boolean;
+  onClear: () => void;
+  onRedo: () => void;
+  onUndo: () => void;
+}) {
+  return (
+    <div aria-label="스티커 편집 기록" className="call-sticker-history-toolbar" role="toolbar">
+      <div className="call-sticker-history-group">
+        <button
+          data-sticker-history="undo"
+          disabled={!canUndo}
+          onClick={onUndo}
+          type="button"
+        >
+          <UndoIcon direction="left" />
+          <span>되돌리기</span>
+        </button>
+        <button
+          data-sticker-history="redo"
+          disabled={!canRedo}
+          onClick={onRedo}
+          type="button"
+        >
+          <UndoIcon direction="right" />
+          <span>다시하기</span>
+        </button>
+      </div>
+      <button
+        className="is-clear-all"
+        data-sticker-history="clear"
+        disabled={!canClear}
+        onClick={onClear}
+        type="button"
+      >
+        <BroomIcon />
+        <span>모두 지우기</span>
+      </button>
+    </div>
   );
 }
 
@@ -410,6 +506,8 @@ export function mergeSynchronizedSticker(
 }
 
 export function StickerStudio({
+  canRedo = false,
+  canUndo = false,
   cameraTransition = null,
   childName,
   childProfileImage = null,
@@ -420,9 +518,12 @@ export function StickerStudio({
   parentName = "부모님",
   remoteMicrophoneOn = true,
   stickers,
+  toolbarHost = null,
   viewerRole = "PARENT",
   onBroadcast,
   onChange,
+  onCommitAction,
+  onHistoryCommand,
 }: StickerStudioProps) {
   const room = useRoomContext();
   const { localParticipant } = useLocalParticipant();
@@ -438,6 +539,7 @@ export function StickerStudio({
   const stickerPlacedAtRef = useRef(new Map<string, number>());
   const [selectedSticker, setSelectedSticker] = useState<SelectedSticker>(null);
   const [hintVisible, setHintVisible] = useState(true);
+  const [clearNoticeVisible, setClearNoticeVisible] = useState(false);
   const [filterDebugEnabled, setFilterDebugEnabled] = useState(isFilterDebugEnabled);
   const [animalFaceFilterSettings, setAnimalFaceFilterSettings] = useState<AnimalFaceFilterSettingsMap>(
     createDefaultAnimalFaceFilterSettings,
@@ -484,6 +586,12 @@ export function StickerStudio({
     const timeout = window.setTimeout(() => setHintVisible(false), 3000);
     return () => window.clearTimeout(timeout);
   }, []);
+
+  useEffect(() => {
+    if (!clearNoticeVisible) return;
+    const timeout = window.setTimeout(() => setClearNoticeVisible(false), 4200);
+    return () => window.clearTimeout(timeout);
+  }, [clearNoticeVisible]);
 
   useEffect(
     () => () => {
@@ -600,16 +708,25 @@ export function StickerStudio({
       ),
       sticker,
     ];
+    const before = stickersRef.current;
     stickersRef.current = next;
     pendingOptionRef.current = null;
-    onChange(next);
     setPendingOption(null);
     setSelectedSticker(null);
     replacedStickers.forEach((current) => {
       pendingStickerBroadcastsRef.current.delete(current.id);
-      onBroadcast({ type: "sticker-delete", stickerId: current.id });
     });
-    onBroadcast({ type: "sticker", sticker, committed: true });
+    onCommitAction(
+      option.category === "animal"
+        ? previousAnimalFilters.length > 0
+          ? "replace-filter"
+          : "add"
+        : replacedBackgroundSticker
+          ? "replace-background"
+          : "add",
+      before,
+      next,
+    );
     if (option.category === "animal") {
       debugStickerInteraction("animalFilterApply", {
         selectedAnimalType: option.id,
@@ -678,23 +795,31 @@ export function StickerStudio({
       updated = { ...sticker, ...patch };
       return updated;
     });
+    const before = stickersRef.current;
     stickersRef.current = next;
-    onChange(next);
     if (!updated) return;
 
     if (committed) {
       pendingStickerBroadcastsRef.current.delete(id);
-      onBroadcast({ type: "sticker", sticker: updated, committed: true }, true);
+      onCommitAction("resize", before, next);
     } else {
+      onChange(next);
       queueStickerBroadcast(updated);
     }
   };
 
-  const commitSticker = (id: string) => {
+  const commitSticker = (
+    id: string,
+    initialSticker: PlacedSticker,
+    kind: "move" | "resize",
+  ) => {
     pendingStickerBroadcastsRef.current.delete(id);
     const sticker = stickersRef.current.find((current) => current.id === id);
     if (sticker) {
-      onBroadcast({ type: "sticker", sticker, committed: true });
+      const before = stickersRef.current.map((current) =>
+        current.id === id ? initialSticker : current,
+      );
+      onCommitAction(kind, before, stickersRef.current);
     }
   };
 
@@ -718,10 +843,10 @@ export function StickerStudio({
       targetRole: removedSticker?.target ?? null,
       timestamp: Date.now(),
     });
+    const before = stickersRef.current;
     stickersRef.current = next;
-    onChange(next);
     setSelectedSticker(null);
-    onBroadcast({ type: "sticker-delete", stickerId: id });
+    onCommitAction("delete", before, next);
     debugStickerInteraction("stickerRemove", {
       category: removedSticker && isAnimalFilter(removedSticker.optionId)
         ? "animal"
@@ -789,6 +914,29 @@ export function StickerStudio({
     }
     addSticker(target);
   };
+
+  const clearAllStickers = () => {
+    if (stickersRef.current.length === 0) return;
+    pendingStickerBroadcastsRef.current.clear();
+    const before = stickersRef.current;
+    stickersRef.current = [];
+    pendingOptionRef.current = null;
+    setPendingOption(null);
+    setSelectedSticker(null);
+    setClearNoticeVisible(true);
+    onCommitAction("clear-all", before, []);
+  };
+
+  const historyToolbar = (
+    <StickerHistoryToolbar
+      canClear={stickers.length > 0}
+      canRedo={canRedo}
+      canUndo={canUndo}
+      onClear={clearAllStickers}
+      onRedo={() => onHistoryCommand("redo")}
+      onUndo={() => onHistoryCommand("undo")}
+    />
+  );
 
   return (
     <div className={`call-sticker-layout${conversationPetOpen ? " is-pet-open" : " is-pet-closed"}`}>
@@ -883,6 +1031,23 @@ export function StickerStudio({
           ))}
         </div>
       </div>
+
+      {toolbarHost && createPortal(historyToolbar, toolbarHost)}
+      {clearNoticeVisible && (
+        <div className="call-sticker-clear-notice" role="status">
+          <span>스티커를 모두 지웠어요</span>
+          <button
+            disabled={!canUndo}
+            onClick={() => {
+              setClearNoticeVisible(false);
+              onHistoryCommand("undo");
+            }}
+            type="button"
+          >
+            되돌리기
+          </button>
+        </div>
+      )}
       <div className="call-mode-pet-overlay">{conversationPet}</div>
       {import.meta.env.DEV && (
         <AnimalFaceFilterDebugPanel
@@ -974,7 +1139,11 @@ type StickerLayerProps = {
   selectedSticker?: SelectedSticker;
   stickers: PlacedSticker[];
   target?: StickerTarget;
-  onCommit?: (id: string) => void;
+  onCommit?: (
+    id: string,
+    initialSticker: PlacedSticker,
+    kind: "move" | "resize",
+  ) => void;
   onDelete?: (id: string) => void;
   onSelectAnimal?: (target: StickerTarget) => void;
   onSelectBackground?: (id: string) => void;
@@ -1202,6 +1371,7 @@ export function StickerLayer({
   >(null);
   const dragRef = useRef<{
     id: string;
+    initialSticker: PlacedSticker;
     pointerId: number;
     startX: number;
     startY: number;
@@ -1216,6 +1386,7 @@ export function StickerLayer({
   } | null>(null);
   const resizeRef = useRef<{
     id: string;
+    initialSticker: PlacedSticker;
     pointerId: number;
     initialSize: number;
     startX: number;
@@ -1638,6 +1809,7 @@ export function StickerLayer({
       (stickerRect.height / 2 / Math.max(1, layer.height)) * 100;
     dragRef.current = {
       id: sticker.id,
+      initialSticker: { ...sticker },
       pointerId: event.pointerId,
       startX: event.clientX,
       startY: event.clientY,
@@ -1685,7 +1857,7 @@ export function StickerLayer({
       event.currentTarget.releasePointerCapture(event.pointerId);
     }
     flushInteractionUpdate();
-    onCommit?.(drag.id);
+    onCommit?.(drag.id, drag.initialSticker, "move");
   };
 
   const startResize = (
@@ -1700,6 +1872,7 @@ export function StickerLayer({
     event.currentTarget.setPointerCapture(event.pointerId);
     resizeRef.current = {
       id: sticker.id,
+      initialSticker: { ...sticker },
       pointerId: event.pointerId,
       initialSize: sticker.size,
       startX: event.clientX,
@@ -1733,7 +1906,7 @@ export function StickerLayer({
       event.currentTarget.releasePointerCapture(event.pointerId);
     }
     flushInteractionUpdate();
-    onCommit?.(resize.id);
+    onCommit?.(resize.id, resize.initialSticker, "resize");
   };
 
   const activeAnimalSticker = [...stickers]

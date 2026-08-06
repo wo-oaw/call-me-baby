@@ -176,6 +176,12 @@ async function expectDrawingLayout(page: Page, width: number) {
   const buttons = await featureButtons(page);
   await buttons.nth(0).click();
   await expect(page.locator(".call-drawing-layout")).toBeVisible();
+  await expect(page.locator(".call-drawing-tool-group")).toHaveCount(3);
+  await expect(page.locator(".call-drawing-group-label")).toHaveText([
+    "색상",
+    "도구 · 굵기",
+    "실행",
+  ]);
   await expectPageContained(page, width);
 
   const metrics = await page.evaluate(() => {
@@ -215,6 +221,17 @@ async function expectDrawingLayout(page: Page, width: number) {
       expect(tool.height).toBeGreaterThanOrEqual(44);
     }
   }
+
+  const gradientButton = page.getByRole("button", { name: "더 많은 색상 고르기" });
+  await gradientButton.click();
+  await expect(page.locator("#drawing-color-popover")).toBeVisible();
+  const popoverBox = await page.locator("#drawing-color-popover").boundingBox();
+  expect(popoverBox).not.toBeNull();
+  expect(popoverBox!.x).toBeGreaterThanOrEqual(-0.5);
+  expect(popoverBox!.x + popoverBox!.width).toBeLessThanOrEqual(width + 0.5);
+  await page.locator(".call-drawing-extra-colors button").first().click();
+  await expect(page.locator("#drawing-color-popover")).toHaveCount(0);
+  await expect(gradientButton).toHaveAttribute("aria-pressed", "true");
 
   await buttons.nth(0).click();
   await expect(page.locator(".parent-call-main-layout")).toBeVisible();
