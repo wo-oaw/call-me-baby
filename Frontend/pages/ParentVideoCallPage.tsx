@@ -1581,22 +1581,18 @@ export function ParentVideoCallExperience({
       loading={suggestionLoading}
       open={petOpen}
       suggestion={currentSuggestion}
-      onAccept={() => {
+      onViewQuestions={() => {
         if (!currentSuggestion) return;
         void decideSuggestion(currentSuggestion, "SELECTED").then((decided) => {
           if (decided) {
-            setAnnouncement(
-              currentSuggestion.suggestionType === "TOPIC_CONFIRMATION"
-                ? "선택한 주제의 후속 질문을 준비하고 있어요."
-                : "선택한 질문을 사용했어요.",
-            );
+            setAnnouncement("선택한 주제의 후속 질문을 준비하고 있어요.");
           }
         });
       }}
-      onNext={() => {
+      onOtherTopic={() => {
         if (!currentSuggestion) return;
         void decideSuggestion(currentSuggestion, "HIDDEN").then((decided) => {
-          if (decided) setAnnouncement("다른 대화 추천을 확인해요.");
+          if (decided) setAnnouncement("다른 주제를 확인해요.");
         });
       }}
     />
@@ -1926,8 +1922,8 @@ type ConversationPetPanelProps = {
   loading: boolean;
   open: boolean;
   suggestion: ConversationSuggestion | null;
-  onAccept: () => void;
-  onNext: () => void;
+  onViewQuestions: () => void;
+  onOtherTopic: () => void;
 };
 
 // 실시간 대화 추천 패널
@@ -1937,15 +1933,13 @@ function ConversationPetPanel({
   loading,
   open,
   suggestion,
-  onAccept,
-  onNext,
+  onViewQuestions,
+  onOtherTopic,
 }: ConversationPetPanelProps) {
-  const badge = suggestion?.suggestionType === "QUESTION"
+  const isQuestionSet = suggestion?.suggestionType === "QUESTION";
+  const badge = isQuestionSet
     ? "후속 질문"
     : "대화주제 추천";
-  const helper = suggestion?.suggestionType === "QUESTION"
-    ? "이 질문으로 아이의 이야기를 자연스럽게 이어가 보세요."
-    : "아이의 관심이 이어질 수 있도록 주제를 선택해 주세요.";
   const emptyTitle = loading
     ? "아이의 이야기를 듣고 있어요"
     : "새로운 대화 주제를 기다리고 있어요";
@@ -1954,48 +1948,65 @@ function ConversationPetPanel({
     <section
       aria-hidden={!open}
       aria-labelledby="conversation-pet-title"
-      className={`conversation-pet-panel${open ? "" : " is-hidden"}`}
+      className={`conversation-pet-panel${open ? "" : " is-hidden"}${isQuestionSet ? " is-question-set" : ""}`}
     >
       <div className="conversation-pet-content">
         <div className="conversation-pet-badges">
           <span>{badge}</span>
         </div>
         <h2 id="conversation-pet-title">
-          {suggestion?.question ?? emptyTitle}
+          {suggestion
+            ? isQuestionSet
+              ? `${suggestion.topicName} 이야기, 이렇게 물어보세요`
+              : `${suggestion.topicName} 이야기를 더 해볼까요?`
+            : emptyTitle}
         </h2>
-        <p>{suggestion ? helper : "추천이 도착하면 바로 알려드릴게요."}</p>
+        {suggestion && !isQuestionSet && suggestion.evidenceText && (
+          <p className="conversation-pet-evidence">
+            근거: 아이가 방금 <q>{suggestion.evidenceText}</q>라고 말했어요.
+          </p>
+        )}
+        {!suggestion && <p>추천이 도착하면 바로 알려드릴게요.</p>}
         {error && <p className="conversation-pet-error" role="status">{error}</p>}
-        {suggestion && (
+        {suggestion && isQuestionSet && (
+          <ol aria-label="추천 질문 3개" className="conversation-pet-question-list">
+            {suggestion.questions.map((question) => (
+              <li key={question.questionId}>{question.text}</li>
+            ))}
+          </ol>
+        )}
+        {suggestion && !isQuestionSet && (
           <div className="conversation-pet-actions">
             <button
               className="conversation-pet-accept"
               disabled={!open || acting}
-              onClick={onAccept}
+              onClick={onViewQuestions}
               type="button"
             >
-              {suggestion.suggestionType === "QUESTION"
-                ? "이 질문 사용"
-                : "이 주제로 이어가기"}
+              이 주제 질문 보기
             </button>
             <button
-              aria-label={
-                suggestion.suggestionType === "QUESTION"
-                  ? "다른 질문"
-                  : "다른 주제"
-              }
+              aria-label="다른 주제"
               className="conversation-pet-next"
               disabled={!open || acting}
-              onClick={onNext}
+              onClick={onOtherTopic}
               type="button"
             >
               <img aria-hidden="true" src={resetAltIcon} alt="" />
-              <span>
-                {suggestion.suggestionType === "QUESTION"
-                  ? "다른 질문"
-                  : "다른 주제"}
-              </span>
+              <span>다른 주제</span>
             </button>
           </div>
+        )}
+        {suggestion && isQuestionSet && (
+          <button
+            className="conversation-pet-other-topic-card"
+            disabled={!open || acting}
+            onClick={onOtherTopic}
+            type="button"
+          >
+            <img aria-hidden="true" src={resetAltIcon} alt="" />
+            <span>다른 주제 보기</span>
+          </button>
         )}
       </div>
       <img alt="대화 주제를 추천하는 여우 펫" className="conversation-pet-image" src={conversationPet} />

@@ -144,6 +144,9 @@ class ParentControllerTest {
     void deactivatesMyAccountAndRevokesAllRefreshTokens() throws Exception {
         Parent parent = parentRepository.save(Parent.create("탈퇴 부모"));
         Parent otherParent = parentRepository.save(Parent.create("탈퇴하지 않은 부모"));
+        SocialAccount socialAccount = socialAccountRepository.save(
+                SocialAccount.create(parent, OAuthProvider.NAVER, "withdraw-parent-naver")
+        );
         IssuedToken issuedToken = refreshTokenService.issueFor(parent);
 
         mockMvc.perform(delete("/api/parents/me")
@@ -155,11 +158,27 @@ class ParentControllerTest {
         Parent deactivatedParent = parentRepository.findById(parent.getId()).orElseThrow();
         assertThat(deactivatedParent.isAccountStatus()).isFalse();
         assertThat(parentRepository.findById(otherParent.getId()).orElseThrow().isAccountStatus()).isTrue();
+        assertThat(socialAccountRepository.findById(socialAccount.getId())).isEmpty();
         mockMvc.perform(post("/api/auth/refresh")
                         .cookie(new jakarta.servlet.http.Cookie("refresh_token", issuedToken.refreshToken()))
                         .with(csrf()))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.error.code").value("REFRESH_TOKEN_REUSED"));
+    }
+
+    @Test
+    void repeatedAccountDeactivationIsIdempotent() throws Exception {
+        Parent parent = parentRepository.save(Parent.create("중복 탈퇴 부모"));
+
+        mockMvc.perform(delete("/api/parents/me")
+                        .with(jwt().jwt(token -> token.subject(parent.getId().toString())))
+                        .with(csrf()))
+                .andExpect(status().isNoContent());
+
+        mockMvc.perform(delete("/api/parents/me")
+                        .with(jwt().jwt(token -> token.subject(parent.getId().toString())))
+                        .with(csrf()))
+                .andExpect(status().isNoContent());
     }
 
     @Test

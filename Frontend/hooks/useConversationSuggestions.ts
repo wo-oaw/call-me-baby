@@ -8,22 +8,13 @@ import {
   updateConversationSuggestion,
   type ConversationSuggestion,
 } from "../api/conversationSuggestions";
+import {
+  isConversationSuggestionExpired,
+  mergeConversationSuggestions,
+  sortConversationSuggestions,
+} from "./conversationSuggestionQueue";
 
 const RECONNECT_DELAYS = [500, 1_000, 2_000, 5_000] as const;
-
-// 추천 목록 병합
-function mergeSuggestions(
-  current: ConversationSuggestion[],
-  incoming: ConversationSuggestion[],
-) {
-  const merged = new Map(current.map((item) => [item.suggestionId, item]));
-  incoming
-    .filter((item) => item.status === "AVAILABLE")
-    .forEach((item) => merged.set(item.suggestionId, item));
-  return Array.from(merged.values()).filter(
-    (item) => item.status === "AVAILABLE",
-  );
-}
 
 // 중단 가능한 재연결 대기
 function waitForReconnect(delay: number, signal: AbortSignal) {
@@ -71,7 +62,15 @@ export function useConversationSuggestions(
     const synchronize = async () => {
       const items = await getConversationSuggestions(callRoomId);
       if (!controller.signal.aborted) {
-        setSuggestions(items.filter((item) => item.status === "AVAILABLE"));
+        setSuggestions(
+          sortConversationSuggestions(
+            items.filter(
+              (item) =>
+                item.status === "AVAILABLE" &&
+                !isConversationSuggestionExpired(item),
+            ),
+          ),
+        );
         setError(null);
         setLoading(false);
       }
@@ -88,7 +87,7 @@ export function useConversationSuggestions(
               onConnected: synchronize,
               onSuggestion: (suggestion) => {
                 setSuggestions((current) =>
-                  mergeSuggestions(current, [suggestion]),
+                  mergeConversationSuggestions(current, [suggestion]),
                 );
                 setError(null);
                 setLoading(false);
@@ -126,6 +125,23 @@ export function useConversationSuggestions(
     return () => controller.abort();
   }, [callRoomId, enabled]);
 
+  useEffect(() => {
+    const expirationTimes = suggestions
+      .filter((item) => !item.exposedAt && item.expiresAt)
+      .map((item) => Date.parse(item.expiresAt ?? ""))
+      .filter(Number.isFinite);
+    if (expirationTimes.length === 0) return;
+    const delay = Math.max(0, Math.min(...expirationTimes) - Date.now());
+    const timer = window.setTimeout(() => {
+      setSuggestions((current) =>
+        sortConversationSuggestions(
+          current.filter((item) => !isConversationSuggestionExpired(item)),
+        ),
+      );
+    }, delay + 10);
+    return () => window.clearTimeout(timer);
+  }, [suggestions]);
+
   // 추천 노출 보장
   const exposeSuggestion = useCallback(
     async (suggestion: ConversationSuggestion) => {
@@ -138,15 +154,22 @@ export function useConversationSuggestions(
       const request = markConversationSuggestionExposed(
         callRoomId,
         suggestion.suggestionId,
-      ).catch((exposureError) => {
-        exposureRequestsRef.current.delete(suggestion.suggestionId);
-        setError(
-          exposureError instanceof Error
-            ? exposureError.message
-            : "대화 추천 노출을 기록하지 못했어요.",
-        );
-        throw exposureError;
-      });
+      )
+        .then((exposed) => {
+          setSuggestions((current) =>
+            mergeConversationSuggestions(current, [exposed]),
+          );
+          return exposed;
+        })
+        .catch((exposureError) => {
+          exposureRequestsRef.current.delete(suggestion.suggestionId);
+          setError(
+            exposureError instanceof Error
+              ? exposureError.message
+              : "대화 추천 노출을 기록하지 못했어요.",
+          );
+          throw exposureError;
+        });
       exposureRequestsRef.current.set(suggestion.suggestionId, request);
       return request;
     },

@@ -59,7 +59,16 @@ class AiTopicClientTest {
                                   "catalogInterestKey": "DINOSAURS",
                                   "realtimePromptEligible": true,
                                   "realtimeEligibilityReason": "SUPPORTED_TOPIC",
-                                  "promptText": "공룡 이야기를 더 이어가 볼까요?"
+                                  "promptText": "공룡 이야기를 더 이어가 볼까요?",
+                                  "matchTypes": ["DIRECT"],
+                                  "preference": "POSITIVE",
+                                  "relationToActive": "NEW_UNRELATED",
+                                  "evidence": {
+                                    "text": "티라노사우루스가 제일 좋아",
+                                    "semanticSimilarity": 0.91,
+                                    "matchedAliases": ["티라노사우루스"],
+                                    "accumulatedUtteranceCount": 1
+                                  }
                                 }
                               ]
                             },
@@ -76,6 +85,10 @@ class AiTopicClientTest {
         assertThat(result.topics()).singleElement().satisfies(topic -> {
             assertThat(topic.topicKey()).isEqualTo("DINOSAURS");
             assertThat(topic.realtimePromptEligible()).isTrue();
+            assertThat(topic.matchTypes()).containsExactly("DIRECT");
+            assertThat(topic.preference()).isEqualTo("POSITIVE");
+            assertThat(topic.evidence().text()).isEqualTo("티라노사우루스가 제일 좋아");
+            assertThat(topic.evidence().semanticSimilarity()).isEqualByComparingTo("0.91");
         });
         server.verify();
     }

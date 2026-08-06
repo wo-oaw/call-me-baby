@@ -702,6 +702,73 @@
   font-size: 12px;
 }
 
+.conversation-pet-evidence q {
+  color: #5f4b19;
+  font-weight: 800;
+}
+
+.conversation-pet-panel.is-question-set .conversation-pet-content {
+  width: min(80%, 470px);
+}
+
+.conversation-pet-question-list {
+  width: 100%;
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+  padding: 0;
+  list-style: none;
+  counter-reset: recommended-question;
+}
+
+.conversation-pet-question-list > li {
+  min-height: 46px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 10px 13px;
+  border: 1px solid rgba(222, 184, 77, 0.48);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.82);
+  color: #4f452e;
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1.45;
+  counter-increment: recommended-question;
+}
+
+.conversation-pet-question-list > li::before {
+  width: 24px;
+  height: 24px;
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: #ffd459;
+  color: #684e00;
+  font-size: 11px;
+  font-weight: 900;
+  content: counter(recommended-question);
+}
+
+.conversation-pet-panel .conversation-pet-other-topic-card {
+  width: 100%;
+  min-height: 44px;
+  justify-content: center;
+  margin-top: 9px;
+  border-style: dashed;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.62);
+  color: #776f61;
+  font-size: 12px;
+}
+
+.conversation-pet-other-topic-card > img {
+  width: 18px;
+  height: 18px;
+}
+
 .conversation-pet-next > img {
   width: 18px;
   height: 18px;
@@ -2197,6 +2264,8 @@
   width: min(100%, 448px);
   min-width: 0;
   min-height: 68px;
+  position: relative;
+  top: -5px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -6339,9 +6408,9 @@
   }
 }
 
-/* Child-friendly drawing palette
-   The side call controls keep their own grid tracks while this center panel
-   wraps by complete semantic groups. */
+/* Shared parent/child drawing palette.
+   On call-sized screens it stays between the fixed call and feature controls:
+   colors on top, tools below, and history actions in a right-side rail. */
 .call-toolbar-palette {
   position: relative;
   z-index: 2;
@@ -6350,7 +6419,7 @@
 
 .call-toolbar-palette > .call-drawing-toolbar {
   width: 100%;
-  max-width: 1180px;
+  max-width: 620px;
   padding: 10px 12px;
   border: 1px solid rgba(91, 77, 51, 0.12);
   border-radius: 22px;
@@ -6690,52 +6759,210 @@
   transform: scale(0.96);
 }
 
-@media (min-width: 1501px) {
+@media (min-width: 821px) {
   .parent-video-call-page.is-drawing-mode > .parent-call-toolbar {
     display: grid;
     grid-template-columns: max-content minmax(0, 1fr) max-content;
     align-items: center;
-  }
-}
-
-@media (min-width: 821px) and (max-width: 1500px) {
-  .parent-video-call-page.is-drawing-mode > .parent-call-toolbar {
-    display: grid;
-    grid-template-columns: max-content max-content;
-    grid-template-areas:
-      "devices features"
-      "palette palette";
-    justify-content: space-between;
-  }
-
-  .parent-video-call-page.is-drawing-mode .parent-call-toolbar-group.is-device-group {
-    grid-area: devices;
-  }
-
-  .parent-video-call-page.is-drawing-mode .parent-call-toolbar-group.is-feature-group {
-    grid-area: features;
+    gap: clamp(8px, 1vw, 18px);
   }
 
   .parent-video-call-page.is-drawing-mode .parent-call-toolbar-palette {
     width: 100%;
-    grid-area: palette;
+    min-width: 0;
+    grid-column: 2;
+    grid-row: 1;
   }
-}
 
-@container (max-width: 980px) {
-  .call-drawing-tool-group.is-color-group {
-    flex: 1 1 100%;
-    align-items: center;
-    padding-bottom: 10px;
+  .parent-video-call-page.is-drawing-mode .call-drawing-toolbar-content {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 72px;
+    grid-template-rows: auto auto;
+    grid-template-areas:
+      "colors actions"
+      "tools actions";
+    align-items: stretch;
+    gap: 7px 10px;
+  }
+
+  .parent-video-call-page.is-drawing-mode .call-drawing-tool-group {
+    padding: 0 6px;
+    border-left: 0;
+  }
+
+  .parent-video-call-page.is-drawing-mode .call-drawing-tool-group.is-color-group {
+    grid-area: colors;
+    padding-bottom: 7px;
     border-bottom: 1px solid #e8e2d8;
   }
 
-  .call-drawing-tool-group.is-tool-group {
-    border-left: 0;
+  .parent-video-call-page.is-drawing-mode .call-drawing-tool-group.is-tool-group {
+    grid-area: tools;
+  }
+
+  .parent-video-call-page.is-drawing-mode .call-drawing-tool-group.is-action-group {
+    grid-area: actions;
+    align-items: stretch;
+    padding: 0 0 0 10px;
+    border-left: 1px solid #e8e2d8;
+  }
+
+  .parent-video-call-page.is-drawing-mode .call-drawing-group-label {
+    font-size: 10px;
+  }
+
+  .parent-video-call-page.is-drawing-mode .call-drawing-colors,
+  .parent-video-call-page.is-drawing-mode .call-drawing-tool-row {
+    justify-content: flex-start;
+    gap: 3px;
+  }
+
+  .parent-video-call-page.is-drawing-mode .call-drawing-colors > button,
+  .parent-video-call-page.is-drawing-mode
+    .call-drawing-color-picker > .call-drawing-gradient-color {
+    width: 44px;
+    min-width: 44px;
+    height: 48px;
+    min-height: 48px;
+    border-radius: 13px;
+  }
+
+  .parent-video-call-page.is-drawing-mode .call-drawing-colors > button > span,
+  .parent-video-call-page.is-drawing-mode .call-drawing-gradient-color > span {
+    width: 32px;
+    height: 32px;
+  }
+
+  .parent-video-call-page.is-drawing-mode .call-drawing-tool-row {
+    align-items: stretch;
+  }
+
+  .parent-video-call-page.is-drawing-mode .call-drawing-tool {
+    width: 58px;
+    min-width: 58px;
+    height: 52px;
+    min-height: 52px;
+    border-radius: 13px;
+  }
+
+  .parent-video-call-page.is-drawing-mode .call-drawing-tool img {
+    width: 20px;
+    height: 20px;
+  }
+
+  .parent-video-call-page.is-drawing-mode .call-drawing-tool > span {
+    font-size: 10px;
+  }
+
+  .parent-video-call-page.is-drawing-mode .call-drawing-widths {
+    gap: 3px;
+  }
+
+  .parent-video-call-page.is-drawing-mode .call-drawing-widths button {
+    width: 55px;
+    min-width: 55px;
+    height: 52px;
+    min-height: 52px;
+    gap: 6px;
+    border-radius: 13px;
+  }
+
+  .parent-video-call-page.is-drawing-mode
+    .call-drawing-widths .call-drawing-width-preview {
+    width: 32px;
+  }
+
+  .parent-video-call-page.is-drawing-mode .call-drawing-actions {
+    flex: 1 1 auto;
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: center;
+    gap: 4px;
+  }
+
+  .parent-video-call-page.is-drawing-mode
+    .call-drawing-actions .call-drawing-tool {
+    width: 100%;
+    min-width: 0;
+    height: 52px;
+    min-height: 52px;
+  }
+
+  .parent-video-call-page.is-drawing-mode
+    .call-drawing-actions .call-drawing-tool img {
+    width: 18px;
+    height: 18px;
   }
 }
 
-@container (max-width: 650px) {
+@media (min-width: 821px) {
+@container (max-width: 520px) {
+  .parent-video-call-page.is-drawing-mode
+    .call-toolbar-palette > .call-drawing-toolbar {
+    padding: 8px 6px;
+  }
+
+  .parent-video-call-page.is-drawing-mode .call-drawing-toolbar-content {
+    grid-template-columns: minmax(0, 1fr) 64px;
+    gap: 6px 7px;
+  }
+
+  .parent-video-call-page.is-drawing-mode .call-drawing-tool-group {
+    padding-inline: 3px;
+  }
+
+  .parent-video-call-page.is-drawing-mode .call-drawing-tool-group.is-action-group {
+    padding-left: 7px;
+  }
+
+  .parent-video-call-page.is-drawing-mode .call-drawing-colors,
+  .parent-video-call-page.is-drawing-mode .call-drawing-tool-row,
+  .parent-video-call-page.is-drawing-mode .call-drawing-widths {
+    gap: 2px;
+  }
+
+  .parent-video-call-page.is-drawing-mode .call-drawing-colors {
+    gap: 0;
+  }
+
+  .parent-video-call-page.is-drawing-mode .call-drawing-colors > button,
+  .parent-video-call-page.is-drawing-mode
+    .call-drawing-color-picker > .call-drawing-gradient-color {
+    width: 36px;
+    min-width: 36px;
+    height: 44px;
+    min-height: 44px;
+  }
+
+  .parent-video-call-page.is-drawing-mode .call-drawing-colors > button > span,
+  .parent-video-call-page.is-drawing-mode .call-drawing-gradient-color > span {
+    width: 27px;
+    height: 27px;
+  }
+
+  .parent-video-call-page.is-drawing-mode .call-drawing-tool {
+    width: 52px;
+    min-width: 52px;
+    height: 48px;
+    min-height: 48px;
+  }
+
+  .parent-video-call-page.is-drawing-mode .call-drawing-widths button {
+    width: 50px;
+    min-width: 50px;
+    height: 48px;
+    min-height: 48px;
+  }
+
+  .parent-video-call-page.is-drawing-mode
+    .call-drawing-actions .call-drawing-tool {
+    height: 44px;
+    min-height: 44px;
+  }
+}
+}
+
+@media (max-width: 820px) {
   .call-drawing-tool-group {
     flex: 1 1 100%;
     align-items: center;

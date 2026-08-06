@@ -203,16 +203,31 @@ async function expectDrawingLayout(page: Page, width: number) {
       return { height: rect.height, width: rect.width };
     });
     return {
+      actions: box(".call-drawing-tool-group.is-action-group"),
       board: box(".call-drawing-board"),
       canvas: box(".call-drawing-canvas-wrap"),
+      colors: box(".call-drawing-tool-group.is-color-group"),
+      deviceGroup: box(".parent-call-toolbar-group.is-device-group"),
       drawingTools,
+      featureGroup: box(".parent-call-toolbar-group.is-feature-group"),
+      palette: box(".parent-call-toolbar-palette"),
       participants: box(".call-drawing-participants"),
       pet: box(".call-drawing-pet-rail"),
+      tools: box(".call-drawing-tool-group.is-tool-group"),
     };
   });
 
   expect(metrics.canvas.width / metrics.canvas.height).toBeCloseTo(4 / 3, 1);
   expect(metrics.canvas.width).toBeLessThanOrEqual(metrics.board.width + 0.5);
+  if (width > 820) {
+    expect(metrics.deviceGroup.right).toBeLessThanOrEqual(metrics.palette.left + 0.5);
+    expect(metrics.palette.right).toBeLessThanOrEqual(metrics.featureGroup.left + 0.5);
+    expect(metrics.palette.top).toBeLessThan(metrics.deviceGroup.bottom);
+    expect(metrics.palette.bottom).toBeGreaterThan(metrics.deviceGroup.top);
+    expect(metrics.colors.bottom).toBeLessThanOrEqual(metrics.tools.top + 0.5);
+    expect(metrics.actions.top).toBeLessThanOrEqual(metrics.colors.top + 0.5);
+    expect(metrics.actions.bottom).toBeGreaterThanOrEqual(metrics.tools.bottom - 0.5);
+  }
   if (width <= 820) {
     expect(metrics.participants.bottom).toBeLessThanOrEqual(metrics.board.top + 1);
     expect(metrics.pet.top).toBeGreaterThanOrEqual(metrics.board.bottom - 1);

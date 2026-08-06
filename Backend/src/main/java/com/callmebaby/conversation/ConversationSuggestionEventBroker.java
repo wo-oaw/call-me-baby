@@ -53,7 +53,18 @@ public class ConversationSuggestionEventBroker {
                 suggestion.suggestionId(),
                 suggestion.suggestionType(),
                 suggestion.question(),
-                suggestion.topicKey()
+                suggestion.topicKey(),
+                suggestion.topicName(),
+                suggestion.matchType(),
+                suggestion.semanticSimilarity(),
+                suggestion.priority(),
+                suggestion.evidenceText(),
+                suggestion.createdAt(),
+                suggestion.exposedAt(),
+                suggestion.expiresAt(),
+                suggestion.questionSetId(),
+                suggestion.parentTopicSuggestionId(),
+                suggestion.questions()
         );
         for (SseEmitter emitter : roomEmitters) {
             try {
@@ -84,7 +95,18 @@ public class ConversationSuggestionEventBroker {
             String suggestionId,
             ConversationSuggestionService.SuggestionType suggestionType,
             String question,
-            String topicKey
+            String topicKey,
+            String topicName,
+            String matchType,
+            java.math.BigDecimal semanticSimilarity,
+            Integer priority,
+            String evidenceText,
+            java.time.Instant createdAt,
+            java.time.Instant exposedAt,
+            java.time.Instant expiresAt,
+            String questionSetId,
+            String parentTopicSuggestionId,
+            java.util.List<ConversationSuggestionService.QuestionItem> questions
     ) {
     }
 }
