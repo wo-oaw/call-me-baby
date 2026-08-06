@@ -65,6 +65,7 @@ import {
   CALL_LIFECYCLE_DATA_TOPIC,
   createCallEndRequestPayload,
   createCallEndedPayload,
+  getCallEndSkipDiary,
   isCallEndRequestPayload,
   isCallEndedPayload,
 } from "../components/video-call/callLifecycleChannel";
@@ -88,6 +89,7 @@ import "../styles/parent-video-call.css";
 import type { ConversationSuggestion } from "../api/conversationSuggestions";
 import {
   formatCallDuration,
+  isCallTooShortForDiary,
   useCallDuration,
 } from "../components/video-call/useCallDuration";
 
@@ -319,6 +321,7 @@ export function ParentVideoCallExperience({
   const appliedStickerCount =
     stickerCounts.parent.total + stickerCounts.child.total;
   const [endCallPending, setEndCallPending] = useState(false);
+  const [endCallSkipsDiary, setEndCallSkipsDiary] = useState(false);
   const [endingCall, setEndingCall] = useState(false);
   const [postCallOpen, setPostCallOpen] = useState(false);
   const [finalSaveRetryNeeded, setFinalSaveRetryNeeded] = useState(false);
@@ -1150,12 +1153,15 @@ export function ParentVideoCallExperience({
     stickers,
   ]);
 
-  const finishParentAfterRemoteEnd = useCallback(() => {
+  const finishParentAfterRemoteEnd = useCallback((skipDiary: boolean) => {
     if (!isParentViewer || callFinishStartedRef.current) return;
 
     callFinishStartedRef.current = true;
     setFinalSaveRetryNeeded(false);
-    const pendingDrawingSave = drawingBoardRef.current?.saveIfNeeded();
+    setEndCallSkipsDiary(skipDiary);
+    const pendingDrawingSave = skipDiary
+      ? undefined
+      : drawingBoardRef.current?.saveIfNeeded();
     setEndCallPending(false);
     setEndingCall(true);
 
@@ -1166,7 +1172,12 @@ export function ParentVideoCallExperience({
         await room.disconnect().catch(() => {
           // 원격 참가자가 먼저 나간 경우 이미 연결이 닫혀 있을 수 있습니다.
         });
-        setPostCallOpen(true);
+        if (skipDiary) {
+          if (onEnd) onEnd();
+          else navigate(ROUTES.home);
+        } else {
+          setPostCallOpen(true);
+        }
       } catch (error) {
         const endError =
           error instanceof Error
@@ -1174,14 +1185,16 @@ export function ParentVideoCallExperience({
             : new Error("종료된 통화 정보를 정리하지 못했어요.");
         onError?.(endError);
         setAnnouncement(
-          "최종 그림을 저장하지 못했어요. 다시 시도한 뒤 통화를 종료해 주세요.",
+          skipDiary
+            ? endError.message
+            : "최종 그림을 저장하지 못했어요. 다시 시도한 뒤 통화를 종료해 주세요.",
         );
-        setFinalSaveRetryNeeded(true);
+        setFinalSaveRetryNeeded(!skipDiary);
         callFinishStartedRef.current = false;
         setEndingCall(false);
       }
     })();
-  }, [isParentViewer, onBeforeEnd, onError, room]);
+  }, [isParentViewer, navigate, onBeforeEnd, onEnd, onError, room]);
 
   useEffect(() => {
     if (!isParentViewer) return;
@@ -1200,14 +1213,16 @@ export function ParentVideoCallExperience({
         // authenticated endpoint that changes the call-room status. The
         // call-ended fallback keeps the existing protocol backwards-compatible
         // while older clients are still connected.
-        finishParentAfterRemoteEnd();
+        finishParentAfterRemoteEnd(
+          getCallEndSkipDiary(payload) ?? isCallTooShortForDiary(duration),
+        );
       }
     };
     room.on(RoomEvent.DataReceived, handleLifecycleData);
     return () => {
       room.off(RoomEvent.DataReceived, handleLifecycleData);
     };
-  }, [finishParentAfterRemoteEnd, isParentViewer, room]);
+  }, [duration, finishParentAfterRemoteEnd, isParentViewer, room]);
 
   useEffect(() => {
     remoteParticipants.forEach((participant) => {
@@ -1365,7 +1380,13 @@ export function ParentVideoCallExperience({
       {isParentViewer && finalSaveRetryNeeded && (
         <div className="role-call-toast is-actionable" role="alert">
           <span>최종 그림 저장에 실패했어요. 임시 그림은 보관되어 있습니다.</span>
-          <button onClick={() => setEndCallPending(true)} type="button">
+          <button
+            onClick={() => {
+              setEndCallSkipsDiary(isCallTooShortForDiary(duration));
+              setEndCallPending(true);
+            }}
+            type="button"
+          >
             저장 다시 시도
           </button>
         </div>
@@ -1496,9 +1517,18 @@ export function ParentVideoCallExperience({
             iconClassName="is-end-call-icon"
             label="통화 종료"
             onClick={() => {
-              if (!endingCall) setEndCallPending(true);
+              if (!endingCall) {
+                setEndCallSkipsDiary(isCallTooShortForDiary(duration));
+                setEndCallPending(true);
+              }
             }}
-            status={endingCall ? "그림 저장 중" : undefined}
+            status={
+              endingCall
+                ? endCallSkipsDiary
+                  ? "통화 종료 중"
+                  : "그림 저장 중"
+                : undefined
+            }
           />
         </div>
 
@@ -1539,15 +1569,24 @@ export function ParentVideoCallExperience({
 
       <ConfirmModal
         open={endCallPending}
-        title="통화를 종료할까요?"
+        title={
+          endCallSkipsDiary
+            ? "1분 미만 통화를 종료할까요?"
+            : "통화를 종료할까요?"
+        }
         description={
-          isParentViewer
-            ? "통화가 끝나면 오늘의 대화를 메모하고 관심사를 저장할 수 있어요."
-            : "통화 종료 후 초대 화면을 닫을게요."
+          endCallSkipsDiary
+            ? "통화가 1분 미만이라 그림일기가 저장되지 않고 통화가 종료돼요. 그래도 종료할까요?"
+            : isParentViewer
+              ? "통화가 끝나면 오늘의 대화를 메모하고 관심사를 저장할 수 있어요."
+              : "통화 종료 후 초대 화면을 닫을게요."
         }
         cancelLabel="계속 통화하기"
         confirmLabel="통화 종료"
-        onCancel={() => setEndCallPending(false)}
+        onCancel={() => {
+          setEndCallPending(false);
+          setEndCallSkipsDiary(false);
+        }}
         onConfirm={() => {
           setEndCallPending(false);
           void (async () => {
@@ -1556,18 +1595,20 @@ export function ParentVideoCallExperience({
             setEndingCall(true);
             setAnnouncement(
               isParentViewer
-                ? "그림 저장이 끝나면 통화를 종료할게요."
+                ? endCallSkipsDiary
+                  ? "통화를 종료하고 있어요."
+                  : "그림 저장이 끝나면 통화를 종료할게요."
                 : "통화를 종료하고 있어요.",
             );
             try {
-              if (isParentViewer) {
+              if (isParentViewer && !endCallSkipsDiary) {
                 await drawingBoardRef.current?.saveIfNeeded();
               }
               await onBeforeEnd?.();
               await room.localParticipant.publishData(
                 isParentViewer
-                  ? createCallEndedPayload()
-                  : createCallEndRequestPayload(),
+                  ? createCallEndedPayload({ skipDiary: endCallSkipsDiary })
+                  : createCallEndRequestPayload({ skipDiary: endCallSkipsDiary }),
                 {
                   reliable: true,
                   topic: CALL_LIFECYCLE_DATA_TOPIC,
@@ -1577,7 +1618,12 @@ export function ParentVideoCallExperience({
               });
               await room.disconnect();
               if (isParentViewer) {
-                setPostCallOpen(true);
+                if (endCallSkipsDiary) {
+                  if (onEnd) onEnd();
+                  else navigate(ROUTES.home);
+                } else {
+                  setPostCallOpen(true);
+                }
               } else if (onEnd) {
                 onEnd();
               } else {
@@ -1590,7 +1636,9 @@ export function ParentVideoCallExperience({
                   : new Error("통화를 종료하지 못했어요.");
               onError?.(endError);
               setAnnouncement(endError.message);
-              if (isParentViewer) setFinalSaveRetryNeeded(true);
+              if (isParentViewer && !endCallSkipsDiary) {
+                setFinalSaveRetryNeeded(true);
+              }
               callFinishStartedRef.current = false;
               setEndingCall(false);
             }
