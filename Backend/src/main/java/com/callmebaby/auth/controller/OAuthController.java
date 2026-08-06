@@ -1,6 +1,7 @@
 package com.callmebaby.auth.controller;
 
-import com.callmebaby.auth.dto.IssuedToken;
+import com.callmebaby.auth.dto.OAuthExchangeResponse;
+import com.callmebaby.auth.dto.OAuthExchangeResult;
 import com.callmebaby.auth.dto.OAuthExchangeRequest;
 import com.callmebaby.auth.service.OAuthCallbackService;
 import com.callmebaby.auth.service.RefreshTokenCookieService;
@@ -52,16 +53,18 @@ public class OAuthController {
     }
 
     @PostMapping("/exchange")
-    public ResponseEntity<ApiResponse<com.callmebaby.auth.dto.TokenResponse>> exchange(
+    public ResponseEntity<ApiResponse<OAuthExchangeResponse>> exchange(
             @Valid @RequestBody OAuthExchangeRequest request,
             HttpServletResponse response
     ) {
-        IssuedToken issuedToken = oauthCallbackService.exchange(
+        OAuthExchangeResult result = oauthCallbackService.exchange(
                 request.loginCode(),
                 request.isTermsAgreed()
         );
-        response.addHeader("Set-Cookie", cookieService.create(issuedToken.refreshToken()).toString());
-        return ResponseEntity.ok(ApiResponse.success(issuedToken.tokenResponse()));
+        response.addHeader("Set-Cookie", cookieService.create(
+                result.issuedToken().refreshToken()
+        ).toString());
+        return ResponseEntity.ok(ApiResponse.success(OAuthExchangeResponse.from(result)));
     }
 
     private ResponseEntity<Void> redirect(URI uri) {

@@ -109,6 +109,7 @@ app:
     frontend-callback-uri: ${FRONTEND_OAUTH_CALLBACK_URL:http://localhost:5173/oauth/callback}
     state-expiration-seconds: ${OAUTH_STATE_EXPIRATION_SECONDS:300}
     login-code-expiration-seconds: ${OAUTH_LOGIN_CODE_EXPIRATION_SECONDS:120}
+    force-reauthentication: ${OAUTH_FORCE_REAUTHENTICATION:true}
   jwt:
     issuer: callmebaby
     access-token-expiration-seconds: 900

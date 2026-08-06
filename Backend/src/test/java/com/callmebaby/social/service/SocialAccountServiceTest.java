@@ -126,4 +126,23 @@ class SocialAccountServiceTest {
                 .getParent()
                 .getId());
     }
+
+    @Test
+    void marksExistingActiveAccountAsNotNew() {
+        String providerUserId = "active-login-" + System.nanoTime();
+        OAuthUserInfo userInfo = new OAuthUserInfo(
+                OAuthProvider.NAVER,
+                providerUserId,
+                "Active OAuth User",
+                null,
+                null
+        );
+
+        OAuthAccountUpsertResult first = socialAccountService.upsert(userInfo);
+        OAuthAccountUpsertResult second = socialAccountService.upsert(userInfo);
+
+        assertTrue(first.created());
+        assertFalse(second.created());
+        assertEquals(first.parentId(), second.parentId());
+    }
 }

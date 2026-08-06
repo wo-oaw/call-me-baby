@@ -88,6 +88,8 @@ Access Token JSON + refresh_token HttpOnly Cookie
 - callback URL query에는 자체 Access Token이나 Refresh Token을 넣지 않는다.
 - `state`, authorization code, loginCode는 검증·일회성·TTL 정책을 적용한다.
 - OAuth 최초 가입 시 provider 동의와 별도로 서비스 약관 동의를 받는다.
+- OAuth exchange 응답은 `parentId`와 `isNewAccount`를 함께 반환해 프론트가 기존 로그인과 탈퇴 후 신규 가입을 구분한다.
+- `OAUTH_FORCE_REAUTHENTICATION=true`이면 Google·Kakao authorization 요청에 `prompt=login`을 사용한다. provider 세션 자체를 백엔드가 삭제하지는 않는다.
 
 HttpOnly Cookie 방식도 유지한다. Refresh Token은 API request body나 JSON response에 포함하지 않는다.
 
