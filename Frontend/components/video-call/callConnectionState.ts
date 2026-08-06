@@ -10,6 +10,8 @@ export type CallConnectionState =
   | "room-ended"
   | "forbidden"
   | "media-permission-denied"
+  | "mic-permission-denied"
+  | "camera-permission-denied"
   | "network-error"
   | "unrecoverable-error";
 
@@ -92,11 +94,25 @@ export function getCallConnectionPresentation(
         description: "계정이나 초대 링크를 다시 확인해 주세요.",
         primaryAction: "home",
       };
-    case "media-permission-denied":
+    case "mic-permission-denied":
       return {
         visible: true,
         title: "마이크 권한이 필요해요",
         description: "브라우저 설정에서 마이크 사용을 허용해 주세요.",
+        primaryAction: "retry",
+      };
+    case "camera-permission-denied":
+      return {
+        visible: true,
+        title: "카메라 권한이 필요해요",
+        description: "브라우저 설정에서 카메라 사용을 허용해 주세요.",
+        primaryAction: "retry",
+      };
+    case "media-permission-denied":
+      return {
+        visible: true,
+        title: "마이크와 카메라 권한이 필요해요",
+        description: "브라우저 설정에서 마이크와 카메라 사용을 허용해 주세요.",
         primaryAction: "retry",
       };
     case "network-error":
@@ -169,6 +185,23 @@ const MEDIA_PERMISSION_ERROR_NAMES = new Set([
 
 export function isMediaPermissionError(error: Error) {
   return MEDIA_PERMISSION_ERROR_NAMES.has(error.name);
+}
+
+// LiveKit onMediaDeviceFailure가 알려준 거부 장치(kind) 목록으로
+// 마이크/카메라/둘 다 중 어떤 안내를 보여줄지 고른다. 장치를 특정하지
+// 못했으면 둘 다를 안내하는 쪽이 안전하다.
+export function mediaPermissionConnectionState(
+  deniedKinds: Iterable<string>,
+): Extract<
+  CallConnectionState,
+  "mic-permission-denied" | "camera-permission-denied" | "media-permission-denied"
+> {
+  const kinds = new Set(deniedKinds);
+  const micDenied = kinds.has("audioinput");
+  const cameraDenied = kinds.has("videoinput");
+  if (micDenied && !cameraDenied) return "mic-permission-denied";
+  if (cameraDenied && !micDenied) return "camera-permission-denied";
+  return "media-permission-denied";
 }
 
 export function connectionStateFromParentRecoveryFailure(error: unknown) {

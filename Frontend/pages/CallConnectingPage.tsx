@@ -1,7 +1,10 @@
 import { useRemoteParticipants } from "@livekit/components-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { DisconnectReason } from "livekit-client";
+import {
+  DisconnectReason,
+  MediaDeviceFailure,
+} from "livekit-client";
 import {
   CallRoomApiError,
   clearCallSessionStorage,
@@ -27,6 +30,7 @@ import {
   connectionStateFromParentRecoveryFailure,
   isMediaPermissionError,
   isRecoverableLiveKitConnectionError,
+  mediaPermissionConnectionState,
   shouldFinalizeCall,
   shouldStartCallRecovery,
   type CallConnectionState,
@@ -80,6 +84,7 @@ export function CallConnectingPage() {
   const roomEndedRef = useRef(false);
   const connectedRef = useRef(false);
   const automaticRecoveryBlockedRef = useRef(false);
+  const deniedMediaKindsRef = useRef<Set<string>>(new Set());
 
   useEffect(() => {
     if (!storedCallData) navigate(ROUTES.call, { replace: true });
@@ -189,16 +194,35 @@ export function CallConnectingPage() {
     if (storedCallData && !initialCallData) void recoverParentConnection();
   }, [initialCallData, recoverParentConnection, storedCallData]);
 
+  // LiveKit이 알려준 거부 장치(kind)에 따라 마이크/카메라 안내를 나눈다.
+  const blockForMediaPermission = useCallback((kind?: MediaDeviceKind) => {
+    if (kind === "audioinput" || kind === "videoinput") {
+      deniedMediaKindsRef.current.add(kind);
+    }
+    connectedRef.current = false;
+    automaticRecoveryBlockedRef.current = true;
+    setConnectEnabled(false);
+    setConnectionState(
+      mediaPermissionConnectionState(deniedMediaKindsRef.current),
+    );
+  }, []);
+
+  const handleMediaDeviceFailure = useCallback(
+    (failure?: MediaDeviceFailure, kind?: MediaDeviceKind) => {
+      if (failure !== MediaDeviceFailure.PermissionDenied) return;
+      console.warn("[LiveKit] 미디어 권한이 거부되었습니다.", { kind });
+      blockForMediaPermission(kind);
+    },
+    [blockForMediaPermission],
+  );
+
   const handleLiveKitError = useCallback(
     (livekitError: Error) => {
       if (isMediaPermissionError(livekitError)) {
-        // 마이크 권한 거부는 재연결 실패가 아니므로, 같은 팝업에
-        // 권한 안내 문구를 보여준다.
-        console.warn("[LiveKit] 마이크 권한이 거부되었습니다.", livekitError);
-        connectedRef.current = false;
-        automaticRecoveryBlockedRef.current = true;
-        setConnectEnabled(false);
-        setConnectionState("media-permission-denied");
+        // 권한 거부는 재연결 실패가 아니므로, 같은 팝업에 권한 안내
+        // 문구를 보여준다. 장치 정보는 onMediaDeviceFailure가 채운다.
+        console.warn("[LiveKit] 미디어 권한이 거부되었습니다.", livekitError);
+        blockForMediaPermission();
         return;
       }
       console.error("[LiveKit] 통화방 연결에 실패했습니다.", livekitError);
@@ -217,13 +241,14 @@ export function CallConnectingPage() {
       setConnectEnabled(false);
       setConnectionState("unrecoverable-error");
     },
-    [recoverParentConnection],
+    [blockForMediaPermission, recoverParentConnection],
   );
 
   const handleLiveKitConnected = useCallback(() => {
     connectedRef.current = true;
     automaticRecoveryBlockedRef.current = false;
     recoveryAttemptRef.current = 0;
+    deniedMediaKindsRef.current.clear();
     setError(null);
     setConnectionState(null);
   }, []);
@@ -288,6 +313,7 @@ export function CallConnectingPage() {
     if (connectedRef.current || recoveryPromiseRef.current) return;
     automaticRecoveryBlockedRef.current = false;
     recoveryAttemptRef.current = 0;
+    deniedMediaKindsRef.current.clear();
     setError(null);
     void recoverParentConnection();
   };
@@ -441,6 +467,7 @@ export function CallConnectingPage() {
         onConnecting={handleLiveKitConnecting}
         onDisconnected={handleLiveKitDisconnected}
         onError={handleLiveKitError}
+        onMediaDeviceFailure={handleMediaDeviceFailure}
         onReconnected={handleLiveKitReconnected}
         onReconnecting={handleLiveKitReconnecting}
         role="PARENT"
