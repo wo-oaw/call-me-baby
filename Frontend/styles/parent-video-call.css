@@ -6342,13 +6342,13 @@
 /* Child-friendly drawing palette
    The side call controls keep their own grid tracks while this center panel
    wraps by complete semantic groups. */
-.parent-call-toolbar-palette {
+.call-toolbar-palette {
   position: relative;
   z-index: 2;
   container-type: inline-size;
 }
 
-.parent-call-toolbar-palette > .call-drawing-toolbar {
+.call-toolbar-palette > .call-drawing-toolbar {
   width: 100%;
   max-width: 1180px;
   padding: 10px 12px;
@@ -6362,13 +6362,13 @@
   backdrop-filter: blur(14px);
 }
 
-.parent-call-toolbar-palette .call-drawing-toolbar > .call-floating-panel-content {
+.call-toolbar-palette .call-drawing-toolbar > .call-floating-panel-content {
   width: 100%;
   overflow: visible;
   border-radius: 12px;
 }
 
-.parent-call-toolbar-palette .call-drawing-toolbar-content {
+.call-toolbar-palette .call-drawing-toolbar-content {
   width: 100%;
   min-width: 0;
   display: flex;
@@ -6756,11 +6756,11 @@
 }
 
 @media (max-width: 480px) {
-  .parent-call-toolbar-palette .call-drawing-toolbar-content {
+  .call-toolbar-palette .call-drawing-toolbar-content {
     min-width: 0;
   }
 
-  .parent-call-toolbar-palette > .call-drawing-toolbar {
+  .call-toolbar-palette > .call-drawing-toolbar {
     padding: 8px;
   }
 

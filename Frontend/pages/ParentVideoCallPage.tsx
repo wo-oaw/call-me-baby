@@ -1789,7 +1789,11 @@ export function ParentVideoCallExperience({
           />
         </div>
 
-        <div className="parent-call-toolbar-palette" ref={setDrawingToolbarHost} />
+        <div
+          className="parent-call-toolbar-palette call-toolbar-palette"
+          data-palette-viewer={viewerRole}
+          ref={setDrawingToolbarHost}
+        />
 
         <div className="parent-call-toolbar-group is-feature-group">
           <CallControlButton
