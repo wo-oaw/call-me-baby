@@ -62,6 +62,10 @@ import {
   resolveConnectionStatus,
 } from "../components/video-call/connectionStatus";
 import {
+  describeMediaDeviceError,
+  isMediaDeviceError,
+} from "../components/video-call/callConnectionState";
+import {
   CALL_LIFECYCLE_DATA_TOPIC,
   createCallEndRequestPayload,
   createCallEndedPayload,
@@ -1294,7 +1298,11 @@ export function ParentVideoCallExperience({
       }
     } catch (error) {
       const mediaError =
-        error instanceof Error ? error : new Error(`${label} 상태를 바꾸지 못했어요.`);
+        error instanceof Error && isMediaDeviceError(error)
+          ? new Error(describeMediaDeviceError(error))
+          : error instanceof Error
+            ? error
+            : new Error(`${label} 상태를 바꾸지 못했어요.`);
       onError?.(mediaError);
       setAnnouncement(mediaError.message);
     }
