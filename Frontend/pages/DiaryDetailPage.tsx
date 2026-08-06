@@ -556,7 +556,7 @@ export function DiaryDetailPage() {
     );
   }
 
-  const story = diaryBody(diary.body);
+  const story = diaryBody(diary.body, diary.diaryStatus === "FAILED");
   const savedMemo = diary.memoContent ?? "";
   const isMemoOverLimit = memoDraft.length > MAX_MEMO_LENGTH;
   const canRegenerateStory =
@@ -649,9 +649,11 @@ export function DiaryDetailPage() {
               삭제하기
             </button>
           </div>
-          <p className="diary-detail-regenerate-hint" aria-live="polite">
-            {regenerationHint}
-          </p>
+          {diary.diaryStatus !== "FAILED" && (
+            <p className="diary-detail-regenerate-hint" aria-live="polite">
+              {regenerationHint}
+            </p>
+          )}
           {(deleteError || regenerateError || storySaveMessage) && (
             <p
               className={`diary-detail-action-feedback ${
