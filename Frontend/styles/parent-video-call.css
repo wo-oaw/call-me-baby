@@ -2197,6 +2197,8 @@
   width: min(100%, 448px);
   min-width: 0;
   min-height: 68px;
+  position: relative;
+  top: -5px;
   display: flex;
   align-items: center;
   justify-content: space-between;
