@@ -112,4 +112,37 @@ class OAuthCallbackServiceTest {
         assertThat(result.isNewAccount()).isTrue();
         assertThat(result.issuedToken()).isSameAs(issuedToken);
     }
+
+    @Test
+    void addsNaverReauthenticationOnlyWhenWithdrawalRequiresIt() {
+        ClientRegistration registration = ClientRegistration.withRegistrationId("naver")
+                .clientId("naver-client-id")
+                .clientSecret("naver-client-secret")
+                .clientAuthenticationMethod(ClientAuthenticationMethod.CLIENT_SECRET_POST)
+                .authorizationGrantType(AuthorizationGrantType.AUTHORIZATION_CODE)
+                .redirectUri("http://localhost:8080/api/auth/oauth/naver/callback")
+                .scope("name")
+                .authorizationUri("https://nid.naver.com/oauth2.0/authorize")
+                .tokenUri("https://nid.naver.com/oauth2.0/token")
+                .userInfoUri("https://openapi.naver.com/v1/nid/me")
+                .userNameAttributeName("response")
+                .build();
+        ClientRegistrationRepository repository = mock(ClientRegistrationRepository.class);
+        OAuthTemporaryDataService temporaryDataService = mock(OAuthTemporaryDataService.class);
+        OAuthCallbackService service = new OAuthCallbackService(
+                repository,
+                mock(OAuthUserInfoAdapterFactory.class),
+                mock(SocialAccountService.class),
+                temporaryDataService,
+                new OAuthProperties("http://localhost:5173/oauth/callback", 300, 120, false),
+                mock(RefreshTokenService.class)
+        );
+        when(repository.findByRegistrationId("naver")).thenReturn(registration);
+
+        URI normalUri = service.start("naver");
+        URI withdrawalUri = service.start("naver", true);
+
+        assertThat(normalUri.getQuery()).doesNotContain("auth_type");
+        assertThat(withdrawalUri.getQuery()).contains("auth_type=reauthenticate");
+    }
 }

@@ -62,6 +62,10 @@ public class OAuthCallbackService {
     }
 
     public URI start(String registrationId) {
+        return start(registrationId, properties.forceReauthentication());
+    }
+
+    public URI start(String registrationId, boolean forceReauthentication) {
         ClientRegistration registration = registration(registrationId);
         OAuthProvider provider = provider(registration.getRegistrationId());
         String state = randomValue();
@@ -76,7 +80,7 @@ public class OAuthCallbackService {
         if (!registration.getScopes().isEmpty()) {
             builder.queryParam("scope", String.join(" ", registration.getScopes()));
         }
-        appendReauthenticationParameter(builder, provider);
+        appendReauthenticationParameter(builder, provider, forceReauthentication);
         return builder.build().encode().toUri();
     }
 
@@ -131,16 +135,18 @@ public class OAuthCallbackService {
         );
     }
 
-    private void appendReauthenticationParameter(UriComponentsBuilder builder, OAuthProvider provider) {
-        if (!properties.forceReauthentication()) {
+    private void appendReauthenticationParameter(
+            UriComponentsBuilder builder,
+            OAuthProvider provider,
+            boolean forceReauthentication
+    ) {
+        if (!forceReauthentication) {
             return;
         }
 
-        // Google and Kakao support the standard/provider-documented prompt=login
-        // authorization parameter. Naver's web authorization endpoint does not
-        // expose an equivalent query parameter, so its provider session remains
-        // controlled by Naver or the user's browser.
-        if (provider == OAuthProvider.GOOGLE || provider == OAuthProvider.KAKAO) {
+        if (provider == OAuthProvider.NAVER) {
+            builder.queryParam("auth_type", "reauthenticate");
+        } else if (provider == OAuthProvider.GOOGLE || provider == OAuthProvider.KAKAO) {
             builder.queryParam("prompt", "login");
         }
     }
