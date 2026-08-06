@@ -2185,6 +2185,197 @@
   background-clip: padding-box;
 }
 
+.call-sticker-history-toolbar {
+  width: min(100%, 448px);
+  min-width: 0;
+  min-height: 68px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 22px;
+  padding: 6px;
+  border-radius: 20px;
+  background: rgba(255, 255, 255, 0.94);
+  box-shadow:
+    0 0 0 1px rgba(79, 66, 46, 0.08),
+    0 9px 24px rgba(69, 52, 28, 0.12);
+  backdrop-filter: blur(12px);
+}
+
+.call-sticker-history-group {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.call-sticker-history-toolbar button {
+  min-width: 104px;
+  min-height: 56px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 14px;
+  background: #fff7d6;
+  color: #4b4030;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 800;
+  white-space: nowrap;
+  box-shadow: inset 0 0 0 1px rgba(189, 153, 45, 0.15);
+  transition-property: background-color, color, box-shadow, transform;
+  transition-duration: 140ms;
+  transition-timing-function: cubic-bezier(0.2, 0, 0, 1);
+}
+
+.call-sticker-history-toolbar button:hover:not(:disabled) {
+  background: #ffefad;
+  box-shadow:
+    inset 0 0 0 1px rgba(189, 153, 45, 0.22),
+    0 4px 10px rgba(84, 64, 28, 0.1);
+}
+
+.call-sticker-history-toolbar button:active:not(:disabled) {
+  transform: scale(0.96);
+}
+
+.call-sticker-history-toolbar button:focus-visible,
+.call-sticker-clear-notice button:focus-visible {
+  outline: 3px solid rgba(140, 114, 214, 0.5);
+  outline-offset: 2px;
+}
+
+.call-sticker-history-toolbar button:disabled {
+  background: #efefed;
+  color: #a4a39f;
+  box-shadow: inset 0 0 0 1px rgba(62, 62, 59, 0.06);
+  cursor: not-allowed;
+}
+
+.call-sticker-history-toolbar button.is-clear-all {
+  min-width: 128px;
+  background: #f4f0ff;
+  color: #65528f;
+  box-shadow: inset 0 0 0 1px rgba(101, 82, 143, 0.12);
+}
+
+.call-sticker-history-toolbar button.is-clear-all:hover:not(:disabled) {
+  background: #ebe3ff;
+}
+
+.call-sticker-history-toolbar button.is-clear-all:disabled {
+  background: #efefed;
+  color: #a4a39f;
+}
+
+.call-sticker-history-toolbar svg {
+  width: 24px;
+  height: 24px;
+  flex: 0 0 24px;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2;
+}
+
+.call-sticker-history-toolbar svg.is-flipped {
+  transform: scaleX(-1);
+}
+
+.call-sticker-clear-notice {
+  min-height: 64px;
+  position: absolute;
+  z-index: 24;
+  left: 50%;
+  bottom: 108px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 4px 4px 4px 18px;
+  border-radius: 20px;
+  background: rgba(44, 40, 36, 0.92);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 800;
+  box-shadow: 0 12px 28px rgba(34, 27, 20, 0.2);
+  transform: translateX(-50%);
+  backdrop-filter: blur(12px);
+}
+
+.call-sticker-clear-notice button {
+  min-width: 92px;
+  min-height: 56px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 16px;
+  background: #ffe58d;
+  color: #4a3c16;
+  font: inherit;
+  font-weight: 900;
+}
+
+.call-sticker-clear-notice button:active:not(:disabled) {
+  transform: scale(0.96);
+}
+
+@media (max-width: 1120px) and (min-width: 821px) {
+  .call-sticker-history-toolbar {
+    width: min(100%, 294px);
+    gap: 6px;
+  }
+
+  .call-sticker-history-toolbar button {
+    min-width: 78px;
+    padding: 0 7px;
+    font-size: 12px;
+  }
+
+  .call-sticker-history-toolbar button.is-clear-all {
+    min-width: 96px;
+  }
+
+  .call-sticker-history-toolbar svg {
+    width: 20px;
+    height: 20px;
+    flex-basis: 20px;
+  }
+}
+
+@media (max-width: 820px) {
+  .call-sticker-history-toolbar {
+    width: min(100%, 448px);
+    margin-inline: auto;
+  }
+}
+
+@media (max-width: 430px) {
+  .call-sticker-history-toolbar {
+    gap: 6px;
+  }
+
+  .call-sticker-history-toolbar button,
+  .call-sticker-history-toolbar button.is-clear-all {
+    min-width: 56px;
+    flex: 1 1 0;
+    padding: 0 7px;
+    font-size: 12px;
+  }
+
+  .call-sticker-history-toolbar svg {
+    width: 20px;
+    height: 20px;
+    flex-basis: 20px;
+  }
+
+  .call-sticker-clear-notice {
+    width: calc(100% - 24px);
+    justify-content: space-between;
+  }
+}
+
 .call-palette-animal {
   width: 54px;
   height: 54px;
@@ -5695,6 +5886,7 @@
   .call-drawing-side-button,
   .call-drawing-save-toast,
   .call-sticker-palette button,
+  .call-sticker-history-toolbar button,
   .call-drawing-layout,
   .call-drawing-pet-rail,
   .call-sticker-layout,
