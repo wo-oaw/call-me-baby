@@ -3899,6 +3899,15 @@
   cursor: grabbing;
 }
 
+/* 팔레트에서 스티커를 고른(armed) 상태에서는 기존 스티커 위 클릭이
+   새 스티커 배치로 이어지므로 드래그 커서를 보여주지 않습니다. */
+.call-sticker-layer.is-animal-mode .call-placed-sticker,
+.call-sticker-layer.is-background-mode .call-placed-sticker,
+.call-sticker-layer.is-animal-mode .call-placed-sticker:active,
+.call-sticker-layer.is-background-mode .call-placed-sticker:active {
+  cursor: inherit;
+}
+
 .call-placed-sticker.is-interacting {
   cursor: grabbing;
   transition-property: filter;
