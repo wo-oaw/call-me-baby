@@ -1630,9 +1630,9 @@
   border-radius: 14px;
 }
 
-/* Keep the child's 4:3 drawing paper as the visual focus. Soft, low-contrast
-   shapes stay around the outer edge of the mat and never capture input. */
-.call-drawing-layout.is-child-viewer .call-drawing-canvas-stage {
+/* Keep the shared 4:3 drawing paper as the visual focus for both viewers.
+   Soft, low-contrast shapes stay around the outer edge and never capture input. */
+.call-drawing-canvas-stage {
   --drawing-mat-cream: #f8f3e8;
   --drawing-mat-yellow: rgba(248, 218, 137, 0.3);
   --drawing-mat-mint: rgba(177, 220, 199, 0.28);
@@ -1649,15 +1649,15 @@
     var(--drawing-mat-cream);
 }
 
-.call-drawing-layout.is-child-viewer .call-drawing-canvas-stage::before,
-.call-drawing-layout.is-child-viewer .call-drawing-canvas-stage::after {
+.call-drawing-canvas-stage::before,
+.call-drawing-canvas-stage::after {
   content: "";
   position: absolute;
   z-index: 0;
   pointer-events: none;
 }
 
-.call-drawing-layout.is-child-viewer .call-drawing-canvas-stage::before {
+.call-drawing-canvas-stage::before {
   width: clamp(140px, 27cqw, 360px);
   height: clamp(110px, 25cqh, 250px);
   top: clamp(-96px, -9cqh, -38px);
@@ -1667,7 +1667,7 @@
   transform: rotate(-8deg);
 }
 
-.call-drawing-layout.is-child-viewer .call-drawing-canvas-stage::after {
+.call-drawing-canvas-stage::after {
   width: clamp(150px, 29cqw, 390px);
   height: clamp(100px, 23cqh, 230px);
   right: clamp(2%, 9cqw, 14%);
@@ -1677,7 +1677,7 @@
   transform: rotate(7deg);
 }
 
-.call-drawing-layout.is-child-viewer .call-drawing-canvas-wrap {
+.call-drawing-canvas-wrap {
   z-index: 2;
 }
 
@@ -6586,10 +6586,18 @@
 
 .call-drawing-colors > button.is-active,
 .call-drawing-gradient-color.is-active {
-  border-color: #e7ad00;
-  background: #fff4c7;
-  box-shadow: 0 0 0 3px rgba(255, 197, 5, 0.18);
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
   transform: none;
+}
+
+.call-drawing-colors > button.is-active > .call-drawing-color-swatch,
+.call-drawing-gradient-color.is-active > .call-drawing-color-grid-icon {
+  box-shadow:
+    0 0 0 1px #d6d0c7,
+    0 0 0 4px #f2c43d,
+    0 0 0 7px rgba(242, 196, 61, 0.2);
 }
 
 .call-drawing-colors > button:focus-visible,
@@ -6930,6 +6938,12 @@
     .call-drawing-actions .call-drawing-tool img {
     width: 22px;
     height: 22px;
+  }
+
+  .parent-video-call-page.is-drawing-mode
+    .call-drawing-actions .call-drawing-tool.is-danger img {
+    width: 42px;
+    height: 42px;
   }
 }
 

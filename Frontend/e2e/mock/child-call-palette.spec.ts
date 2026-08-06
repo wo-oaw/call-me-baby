@@ -45,6 +45,15 @@ test("아이 그림판 팔레트는 부모와 같은 그룹과 터치 크기를 
   await expect(palette.getByRole("button", { name: "다시 실행" })).toBeVisible();
   await expect(palette.getByRole("button", { name: "전체 지우기" })).toBeVisible();
 
+  const orangeButton = palette.locator(".call-drawing-colors > button").nth(2);
+  const moreColorsButton = palette.locator(".call-drawing-gradient-color");
+  await orangeButton.click();
+  await expect(orangeButton).toHaveAttribute("aria-pressed", "true");
+  await moreColorsButton.click();
+  await expect(orangeButton).toHaveAttribute("aria-pressed", "false");
+  await expect(moreColorsButton).toHaveAttribute("aria-pressed", "true");
+  await palette.locator(".call-drawing-extra-colors button").first().click();
+
   for (const width of VIEWPORT_WIDTHS) {
     await test.step(`${width}px`, async () => {
       await page.setViewportSize({ width, height: 900 });
