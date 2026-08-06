@@ -271,10 +271,12 @@ Resolved deployment config:
             }
             steps {
                 dir('Backend') {
-                    sh '''
-                        chmod +x gradlew
-                        ./gradlew test bootJar --no-daemon
-                    '''
+                    retry(2) {
+                        sh '''
+                            chmod +x gradlew
+                            ./gradlew clean test bootJar --no-daemon --max-workers=1
+                        '''
+                    }
                 }
             }
         }
