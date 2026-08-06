@@ -6777,7 +6777,7 @@
 
   .parent-video-call-page.is-drawing-mode .call-drawing-colors,
   .parent-video-call-page.is-drawing-mode .call-drawing-tool-row {
-    justify-content: flex-start;
+    justify-content: center;
     gap: 3px;
   }
 
