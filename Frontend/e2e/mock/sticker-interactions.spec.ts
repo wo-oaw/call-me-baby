@@ -148,9 +148,8 @@ test("스티커 행동 기록과 모두 지우기가 부모·아이 화면에서
   await child.locator('[data-sticker-history="clear"]').click();
   await expect(parent.locator('[data-sticker-effect="background-crown"]')).toHaveCount(0);
   await expect(child.locator('[data-sticker-effect="background-crown"]')).toHaveCount(0);
-  await expect(child.locator(".call-sticker-clear-notice")).toContainText("스티커를 모두 지웠어요");
 
-  await child.locator(".call-sticker-clear-notice button").click();
+  await child.locator('[data-sticker-history="undo"]').click();
   await expect(parent.locator('[data-sticker-effect="background-crown"]')).toBeVisible();
   await expect(child.locator('[data-sticker-effect="background-crown"]')).toBeVisible();
 
