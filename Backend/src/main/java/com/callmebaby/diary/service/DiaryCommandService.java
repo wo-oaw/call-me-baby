@@ -139,15 +139,22 @@ public class DiaryCommandService {
     public void updateDiary(Integer parentId, Integer diaryId, DiaryUpdateRequest request) {
         Diary diary = diaryRepository.findByIdAndCallRoom_Child_Parent_Id(diaryId, parentId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.RESOURCE_NOT_FOUND));
-        if (diary.getDiaryStatus() != DiaryStatus.COMPLETED
-                && diary.getDiaryStatus() != DiaryStatus.CONFIRMED) {
+        DiaryStatus status = diary.getDiaryStatus();
+        if (status != DiaryStatus.COMPLETED
+                && status != DiaryStatus.CONFIRMED
+                && status != DiaryStatus.FAILED) {
             throw new BusinessException(ErrorCode.INVALID_STATUS_TRANSITION);
         }
         if (request.body() == null || request.body().isBlank()) {
             throw new BusinessException(ErrorCode.INVALID_REQUEST, "body must contain a value");
         }
 
-        diary.updateBody(normalize(request.body()));
+        if (status == DiaryStatus.FAILED) {
+            // 생성 실패(예: 음성 미입력) 일기는 부모가 직접 작성해 완성할 수 있다
+            diary.complete(normalize(request.body()));
+        } else {
+            diary.updateBody(normalize(request.body()));
+        }
     }
 
     @Transactional

@@ -24,6 +24,7 @@ import {
 } from "../constants/textLimits";
 import {
   diaryBody,
+  diaryBodyDraft,
   formatCallDuration,
   formatDiaryDate,
 } from "../utils/diaryFormat";
@@ -105,7 +106,7 @@ export function DiaryDetailPage() {
       .then((result) => {
         setDiary(result);
         setStoryDraft(
-          diaryBody(result.body).slice(0, MAX_DIARY_BODY_LENGTH),
+          diaryBodyDraft(result.body).slice(0, MAX_DIARY_BODY_LENGTH),
         );
         setIsEditingStory(false);
         setStorySaveError(null);
@@ -285,7 +286,7 @@ export function DiaryDetailPage() {
         refreshedDiary.remainingRegenerationAttempts,
       );
       setStoryDraft(
-        diaryBody(refreshedDiary.body).slice(0, MAX_DIARY_BODY_LENGTH),
+        diaryBodyDraft(refreshedDiary.body).slice(0, MAX_DIARY_BODY_LENGTH),
       );
       setIsEditingStory(false);
       setStorySaveError(null);
@@ -332,7 +333,7 @@ export function DiaryDetailPage() {
     if (!diary || isSavingStory) return;
 
     setActivePage("diary");
-    setStoryDraft(diaryBody(diary.body).slice(0, MAX_DIARY_BODY_LENGTH));
+    setStoryDraft(diaryBodyDraft(diary.body).slice(0, MAX_DIARY_BODY_LENGTH));
     setStorySaveError(null);
     setStorySaveMessage(null);
     setIsEditingStory(true);
@@ -341,7 +342,7 @@ export function DiaryDetailPage() {
   const cancelEditingStory = () => {
     if (!diary || isSavingStory) return;
 
-    setStoryDraft(diaryBody(diary.body).slice(0, MAX_DIARY_BODY_LENGTH));
+    setStoryDraft(diaryBodyDraft(diary.body).slice(0, MAX_DIARY_BODY_LENGTH));
     setStorySaveError(null);
     setIsEditingStory(false);
   };
@@ -349,11 +350,12 @@ export function DiaryDetailPage() {
   const saveStory = async () => {
     if (!isValidDiaryId || !diary || isSavingStory) return;
 
-    // 서버는 COMPLETED/CONFIRMED 상태에서만 수정을 허용한다(INVALID_STATUS_TRANSITION).
+    // 서버는 COMPLETED/CONFIRMED/FAILED 상태에서만 수정을 허용한다(INVALID_STATUS_TRANSITION).
     // 재생성 등으로 상태가 바뀐 뒤 저장하면 "허용되지 않는 상태 변경입니다."가 뜨므로 먼저 차단.
     if (
       diary.diaryStatus !== "COMPLETED" &&
-      diary.diaryStatus !== "CONFIRMED"
+      diary.diaryStatus !== "CONFIRMED" &&
+      diary.diaryStatus !== "FAILED"
     ) {
       setStorySaveError(
         "일기가 아직 만들어지는 중이라 지금은 수정할 수 없어요. 잠시 후 다시 시도해 주세요.",
@@ -362,7 +364,7 @@ export function DiaryDetailPage() {
     }
 
     const nextBody = storyDraft.trim();
-    if (!nextBody || nextBody === story) return;
+    if (!nextBody || nextBody === diaryBodyDraft(diary.body)) return;
 
     setIsSavingStory(true);
     setStorySaveError(null);
@@ -372,7 +374,7 @@ export function DiaryDetailPage() {
       const updatedDiary = await updateDiaryBody(numericDiaryId, nextBody);
       setDiary(updatedDiary);
       setStoryDraft(
-        diaryBody(updatedDiary.body).slice(0, MAX_DIARY_BODY_LENGTH),
+        diaryBodyDraft(updatedDiary.body).slice(0, MAX_DIARY_BODY_LENGTH),
       );
       setIsEditingStory(false);
       setStorySaveMessage("그림일기 내용을 수정했어요.");
@@ -562,8 +564,10 @@ export function DiaryDetailPage() {
     remainingRegenerationAttempts > 0 &&
     !isRegenerationExpired;
   const canEditStory =
-    diary.diaryStatus === "COMPLETED" || diary.diaryStatus === "CONFIRMED";
-  const isStoryDirty = storyDraft.trim() !== story;
+    diary.diaryStatus === "COMPLETED" ||
+    diary.diaryStatus === "CONFIRMED" ||
+    diary.diaryStatus === "FAILED";
+  const isStoryDirty = storyDraft.trim() !== diaryBodyDraft(diary.body);
   const manuscriptPages = createManuscriptPages(story);
   const manuscriptCells = manuscriptPages[storyPageIndex] ?? manuscriptPages[0];
   const regenerationHint = isRegenerationExpired

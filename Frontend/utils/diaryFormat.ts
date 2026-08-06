@@ -5,6 +5,11 @@ export function diaryBody(body: string | null) {
   return body?.trim() || DIARY_BODY_FALLBACK;
 }
 
+// 편집 초안용: 본문이 아직 없으면 안내 문구 대신 빈 값으로 시작한다
+export function diaryBodyDraft(body: string | null) {
+  return body?.trim() ?? "";
+}
+
 export function formatDiaryDate(
   diaryDate: string,
   callStartedAt?: string | null,
