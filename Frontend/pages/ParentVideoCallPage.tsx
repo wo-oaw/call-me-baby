@@ -62,10 +62,6 @@ import {
   resolveConnectionStatus,
 } from "../components/video-call/connectionStatus";
 import {
-  describeMediaDeviceError,
-  isMediaDeviceError,
-} from "../components/video-call/callConnectionState";
-import {
   CALL_LIFECYCLE_DATA_TOPIC,
   createCallEndRequestPayload,
   createCallEndedPayload,
@@ -1452,7 +1448,6 @@ export function ParentVideoCallExperience({
     },
     [isParentViewer, navigate, onBeforeEnd, onEnd, onError, room],
   );
-
   useEffect(() => {
     if (!isParentViewer) return;
 
@@ -1551,11 +1546,7 @@ export function ParentVideoCallExperience({
       }
     } catch (error) {
       const mediaError =
-        error instanceof Error && isMediaDeviceError(error)
-          ? new Error(describeMediaDeviceError(error))
-          : error instanceof Error
-            ? error
-            : new Error(`${label} 상태를 바꾸지 못했어요.`);
+        error instanceof Error ? error : new Error(`${label} 상태를 바꾸지 못했어요.`);
       onError?.(mediaError);
       setAnnouncement(mediaError.message);
     }
@@ -1649,12 +1640,6 @@ export function ParentVideoCallExperience({
             type="button"
           >
             저장 다시 시도
-          </button>
-          <button
-            onClick={() => void performCallFinish(true)}
-            type="button"
-          >
-            저장하지 않고 종료
           </button>
         </div>
       )}

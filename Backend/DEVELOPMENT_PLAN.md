@@ -1042,6 +1042,20 @@ OAuth 로그인
 - [x] OpenAPI에 재접속 유예 및 Webhook 인증·상태 전이 계약 반영
 - [x] Postman·운영 문서에 재접속 절차, Redis 키/TTL, 로그와 배포 후 확인 명령 추가
 
+### S15P11B101-434 시간대 저장·표시 일관화 — 구현 완료
+
+- [x] 영속 시각 필드는 `Instant`로 유지하고 Hibernate JDBC 바인딩 시간대를 UTC로 전역 고정
+- [x] 운영 MySQL 연결의 `serverTimezone=UTC`와 Jackson UTC ISO-8601 응답 계약 유지
+- [x] 프론트는 `Z`가 포함된 서버 시각을 브라우저 현지 시간대로 표시하며 특정 국가 시간대에 하드코딩하지 않음
+- [x] UTC DB 바인딩·ISO-8601 직렬화·브라우저 현지 표시 회귀 테스트 추가
+
+시간 계약:
+
+- `Instant` 계열(`startedAt`, `endedAt`, `expiresAt`, `confirmedAt` 등)은 DB와 API에서 UTC 기준으로 처리한다.
+- API의 `Instant` 응답은 `2026-08-06T03:30:00Z`처럼 UTC ISO-8601 문자열로 내려준다.
+- 프론트는 이 값을 `new Date(value)`와 현지 시간대 포맷터로 표시한다. 따라서 사용자의 운영체제/브라우저 시간대에 따라 화면 시간이 달라질 수 있다.
+- `diaryDate`, `birthDate` 같은 `LocalDate`는 시각이 없는 업무 날짜이므로 UTC 변환 대상이 아니다. 그림일기의 통화 시각은 `callStartedAt`을 사용해 현지 시간으로 표시한다.
+
 ## 6. 5주 권장 일정
 
 | 주차 | 목표 |
