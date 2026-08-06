@@ -23,6 +23,37 @@ class TranscriptionResult:
     inference_seconds: float
     model: str
     device: str
+    no_speech_probability: float | None = None
+    average_log_probability: float | None = None
+    compression_ratio: float | None = None
+
+
+def _weighted_segment_metric(
+    segments: list[object],
+    attribute: str,
+) -> float | None:
+    """faster-whisper 구간 진단값을 발화 단위 가중 평균으로 합친다."""
+    weighted_sum = 0.0
+    total_weight = 0.0
+    for segment in segments:
+        value = getattr(segment, attribute, None)
+        if not isinstance(value, (int, float)) or isinstance(value, bool):
+            continue
+        start = getattr(segment, "start", None)
+        end = getattr(segment, "end", None)
+        weight = (
+            max(float(end) - float(start), 0.0)
+            if isinstance(start, (int, float))
+            and not isinstance(start, bool)
+            and isinstance(end, (int, float))
+            and not isinstance(end, bool)
+            else 0.0
+        )
+        if weight == 0.0:
+            weight = 1.0
+        weighted_sum += float(value) * weight
+        total_weight += weight
+    return weighted_sum / total_weight if total_weight else None
 
 
 class Transcriber(Protocol):
@@ -340,7 +371,10 @@ class FasterWhisperTranscriber:
             vad_filter=False,
             without_timestamps=True,
         )
-        text = " ".join(segment.text.strip() for segment in segments).strip()
+        segment_list = list(segments)
+        text = " ".join(
+            segment.text.strip() for segment in segment_list
+        ).strip()
         inference_seconds = time.perf_counter() - started
         return TranscriptionResult(
             text=text,
@@ -348,6 +382,18 @@ class FasterWhisperTranscriber:
             inference_seconds=inference_seconds,
             model=self.model_name,
             device=self.device_name,
+            no_speech_probability=_weighted_segment_metric(
+                segment_list,
+                "no_speech_prob",
+            ),
+            average_log_probability=_weighted_segment_metric(
+                segment_list,
+                "avg_logprob",
+            ),
+            compression_ratio=_weighted_segment_metric(
+                segment_list,
+                "compression_ratio",
+            ),
         )
 
     def _validate_duration(self, duration_seconds: float) -> None:

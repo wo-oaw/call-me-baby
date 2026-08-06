@@ -4,8 +4,10 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -32,6 +34,11 @@ public class ConversationSuggestionService {
     private static final int HASH_LENGTH = 24;
     private static final int QUESTION_COUNT = 3;
     private static final int MAX_CAS_RETRIES = 100;
+    private static final Duration UNEXPOSED_TOPIC_TTL = Duration.ofSeconds(20);
+    private static final int DIRECT_PRIORITY = 300;
+    private static final int CONTEXT_PRIORITY = 200;
+    private static final int SEMANTIC_PRIORITY = 100;
+    private static final int QUESTION_SET_PRIORITY = 1_000;
 
     private final CallRoomRepository callRoomRepository;
     private final CallRoomRedisService redisService;
@@ -82,25 +89,48 @@ public class ConversationSuggestionService {
     ) {
         return updateSuggestions(callRoomId, currentSuggestions -> {
             Map<String, StoredSuggestion> suggestions = indexed(currentSuggestions);
-            List<StoredSuggestion> created = new ArrayList<>();
+            Instant now = clock.instant();
+            boolean expiredRemoved = suggestions.values().removeIf(item -> isExpired(item, now));
+            List<StoredSuggestion> changedSuggestions = new ArrayList<>();
             Optional<AiTopicClient.TopicCandidate> selectedTopic = analysis.topics().stream()
                     .filter(this::isStorable)
-                    .findFirst();
+                    .max(Comparator.comparingInt(ConversationSuggestionService::priority));
 
             if (selectedTopic.isPresent()) {
                 AiTopicClient.TopicCandidate topic = selectedTopic.get();
-                String suggestionId = suggestionId(callRoomId, analysis.eventId(), topic.topicKey());
-                if (!suggestions.containsKey(suggestionId)
-                        && !hasAvailableTopic(suggestions.values().stream().toList(), topic.topicKey())) {
+                Optional<StoredSuggestion> existing = findAvailableTopic(
+                        suggestions.values().stream().toList(),
+                        topic.topicKey()
+                );
+                if (existing.isPresent() && existing.get().exposedAt() == null) {
+                    StoredSuggestion updated = existing.get().withTopicEvidence(
+                            analysis.eventId(),
+                            topic,
+                            priority(topic),
+                            now,
+                            now.plus(UNEXPOSED_TOPIC_TTL)
+                    );
+                    suggestions.put(updated.suggestionId(), updated);
+                    changedSuggestions.add(updated);
+                } else if (existing.isEmpty()) {
+                    String suggestionId = suggestionId(callRoomId, analysis.eventId(), topic.topicKey());
                     StoredSuggestion suggestion = new StoredSuggestion(
                             suggestionId,
                             SuggestionType.TOPIC_CONFIRMATION,
                             topic.promptText().trim(),
                             topic.topicKey().trim(),
+                            topic.topicName(),
+                            primaryMatchType(topic),
+                            semanticSimilarity(topic),
+                            priority(topic),
+                            evidenceText(topic),
                             childId,
                             analysis.eventId(),
                             SuggestionStatus.AVAILABLE,
-                            clock.instant(),
+                            now,
+                            null,
+                            null,
+                            now.plus(UNEXPOSED_TOPIC_TTL),
                             null,
                             null,
                             null,
@@ -108,17 +138,17 @@ public class ConversationSuggestionService {
                             null,
                             null,
                             null,
-                            null
+                            List.of()
                     );
                     suggestions.put(suggestionId, suggestion);
-                    created.add(suggestion);
+                    changedSuggestions.add(suggestion);
                 }
             }
 
             return new SuggestionMutation<>(
                     suggestions.values().stream().toList(),
-                    created.stream().map(StoredSuggestion::toResponse).toList(),
-                    !created.isEmpty()
+                    changedSuggestions.stream().map(StoredSuggestion::toResponse).toList(),
+                    expiredRemoved || !changedSuggestions.isEmpty()
             );
         });
     }
@@ -130,7 +160,7 @@ public class ConversationSuggestionService {
             String suggestionId
     ) {
         verifyOwnership(parentId, callRoomId);
-        StoredSuggestion target = findSuggestion(load(callRoomId), suggestionId);
+        StoredSuggestion target = findAvailableSuggestion(load(callRoomId), suggestionId, clock.instant());
         if (target.exposedAt() != null) {
             return target.toResponse();
         }
@@ -150,6 +180,9 @@ public class ConversationSuggestionService {
                 if (!current.suggestionId().equals(suggestionId)) {
                     continue;
                 }
+                if (isExpired(current, clock.instant())) {
+                    throw new BusinessException(ErrorCode.RESOURCE_NOT_FOUND);
+                }
                 if (current.exposedAt() != null) {
                     return new SuggestionMutation<>(suggestions, current.toResponse(), false);
                 }
@@ -164,8 +197,11 @@ public class ConversationSuggestionService {
 
     public SuggestionListResponse getAvailable(Integer parentId, Integer callRoomId) {
         verifyOwnership(parentId, callRoomId);
+        Instant now = clock.instant();
         List<SuggestionResponse> items = load(callRoomId).stream()
                 .filter(item -> item.status() == SuggestionStatus.AVAILABLE)
+                .filter(item -> !isExpired(item, now))
+                .sorted(suggestionOrder())
                 .map(StoredSuggestion::toResponse)
                 .toList();
         return new SuggestionListResponse(items);
@@ -198,6 +234,13 @@ public class ConversationSuggestionService {
                 StoredSuggestion current = suggestions.get(index);
                 if (!current.suggestionId().equals(suggestionId)) {
                     continue;
+                }
+                if (isExpired(current, clock.instant())) {
+                    throw new BusinessException(ErrorCode.RESOURCE_NOT_FOUND);
+                }
+                if (current.suggestionType() == SuggestionType.QUESTION
+                        && requestedStatus == SuggestionStatus.SELECTED) {
+                    throw new BusinessException(ErrorCode.INVALID_STATUS_TRANSITION);
                 }
                 if (current.status() == requestedStatus) {
                     return new SuggestionMutation<>(
@@ -302,45 +345,68 @@ public class ConversationSuggestionService {
             StoredSuggestion topicConfirmation,
             AiTopicClient.QuestionGenerationResult result
     ) {
-        List<StoredSuggestion> created = updateSuggestions(callRoomId, currentSuggestions -> {
+        StoredSuggestion created = updateSuggestions(callRoomId, currentSuggestions -> {
             Map<String, StoredSuggestion> suggestions = indexed(currentSuggestions);
-            List<StoredSuggestion> newQuestions = new ArrayList<>();
             Instant createdAt = clock.instant();
-
-            for (AiTopicClient.GeneratedQuestion question : result.questions()) {
-                String suggestionId = suggestionId(callRoomId, "QUESTION", question.questionId());
-                if (suggestions.containsKey(suggestionId)) {
-                    continue;
-                }
-                StoredSuggestion suggestion = new StoredSuggestion(
-                        suggestionId,
-                        SuggestionType.QUESTION,
-                        question.text().trim(),
-                        result.topicKey(),
-                        topicConfirmation.childId(),
-                        topicConfirmation.sourceEventId(),
-                        SuggestionStatus.AVAILABLE,
-                        createdAt,
+            String suggestionId = suggestionId(callRoomId, "QUESTION_SET", result.questionSetId());
+            StoredSuggestion existing = suggestions.get(suggestionId);
+            if (existing != null) {
+                return new SuggestionMutation<>(
+                        suggestions.values().stream().toList(),
                         null,
-                        null,
-                        result.questionSetId(),
-                        question.questionId(),
-                        question.templateId(),
-                        result.mode(),
-                        result.generator(),
-                        result.version()
+                        false
                 );
-                suggestions.put(suggestionId, suggestion);
-                newQuestions.add(suggestion);
             }
+
+            List<QuestionItem> questions = result.questions().stream()
+                    .map(question -> new QuestionItem(
+                            question.questionId(),
+                            question.text().trim(),
+                            question.templateId(),
+                            question.purpose()
+                    ))
+                    .toList();
+            if (questions.size() != QUESTION_COUNT) {
+                throw new BusinessException(ErrorCode.AI_SERVICE_UNAVAILABLE);
+            }
+
+            StoredSuggestion questionSet = new StoredSuggestion(
+                    suggestionId,
+                    SuggestionType.QUESTION,
+                    questions.getFirst().text(),
+                    result.topicKey(),
+                    topicConfirmation.topicName(),
+                    null,
+                    null,
+                    QUESTION_SET_PRIORITY,
+                    topicConfirmation.evidenceText(),
+                    topicConfirmation.childId(),
+                    topicConfirmation.sourceEventId(),
+                    SuggestionStatus.AVAILABLE,
+                    createdAt,
+                    null,
+                    null,
+                    null,
+                    result.questionSetId(),
+                    null,
+                    null,
+                    result.mode(),
+                    result.generator(),
+                    result.version(),
+                    topicConfirmation.suggestionId(),
+                    questions
+            );
+            suggestions.put(suggestionId, questionSet);
 
             return new SuggestionMutation<>(
                     suggestions.values().stream().toList(),
-                    newQuestions,
-                    !newQuestions.isEmpty()
+                    questionSet,
+                    true
             );
         });
-        created.forEach(question -> eventBroker.publish(callRoomId, question.toResponse()));
+        if (created != null) {
+            eventBroker.publish(callRoomId, created.toResponse());
+        }
     }
 
     private boolean isStorable(AiTopicClient.TopicCandidate topic) {
@@ -352,14 +418,65 @@ public class ConversationSuggestionService {
     }
 
     // 동일 토픽 미처리 추천 확인
-    private boolean hasAvailableTopic(
+    private Optional<StoredSuggestion> findAvailableTopic(
             List<StoredSuggestion> suggestions,
             String topicKey
     ) {
         return suggestions.stream()
-                .anyMatch(suggestion -> suggestion.suggestionType() == SuggestionType.TOPIC_CONFIRMATION
+                .filter(suggestion -> suggestion.suggestionType() == SuggestionType.TOPIC_CONFIRMATION
                         && suggestion.status() == SuggestionStatus.AVAILABLE
-                        && suggestion.topicKey().equals(topicKey));
+                        && suggestion.topicKey().equals(topicKey))
+                .findFirst();
+    }
+
+    private static int priority(AiTopicClient.TopicCandidate topic) {
+        int priority = switch (primaryMatchType(topic)) {
+            case "DIRECT" -> DIRECT_PRIORITY;
+            case "CONTEXT_REQUIRED" -> CONTEXT_PRIORITY;
+            default -> SEMANTIC_PRIORITY;
+        };
+        if ("POSITIVE".equals(topic.preference())) {
+            priority += 30;
+        }
+        if ("RELATED_TO_ACTIVE".equals(topic.relationToActive())) {
+            priority += 10;
+        }
+        Integer utteranceCount = topic.evidence() == null
+                ? null
+                : topic.evidence().accumulatedUtteranceCount();
+        if (utteranceCount != null && utteranceCount > 1) {
+            priority += Math.min(20, (utteranceCount - 1) * 5);
+        }
+        return priority;
+    }
+
+    private static String primaryMatchType(AiTopicClient.TopicCandidate topic) {
+        List<String> matchTypes = topic.matchTypes() == null ? List.of() : topic.matchTypes();
+        if (matchTypes.contains("DIRECT")) {
+            return "DIRECT";
+        }
+        if (matchTypes.contains("CONTEXT_REQUIRED")) {
+            return "CONTEXT_REQUIRED";
+        }
+        if (matchTypes.contains("SEMANTIC")) {
+            return "SEMANTIC";
+        }
+        if ("DIRECT_MATCH".equals(topic.realtimeEligibilityReason())) {
+            return "DIRECT";
+        }
+        return "SEMANTIC";
+    }
+
+    private static java.math.BigDecimal semanticSimilarity(AiTopicClient.TopicCandidate topic) {
+        return topic.evidence() == null ? null : topic.evidence().semanticSimilarity();
+    }
+
+    private static String evidenceText(AiTopicClient.TopicCandidate topic) {
+        if (topic.evidence() == null || topic.evidence().text() == null) {
+            return null;
+        }
+        String text = topic.evidence().text().trim();
+        return text.isEmpty() ? null : text;
     }
 
     private void verifyOwnership(Integer parentId, Integer callRoomId) {
@@ -375,14 +492,53 @@ public class ConversationSuggestionService {
     }
 
     // 추천 단건 조회
-    private StoredSuggestion findSuggestion(
+    private StoredSuggestion findAvailableSuggestion(
             List<StoredSuggestion> suggestions,
-            String suggestionId
+            String suggestionId,
+            Instant now
     ) {
         return suggestions.stream()
                 .filter(item -> item.suggestionId().equals(suggestionId))
+                .filter(item -> item.status() == SuggestionStatus.AVAILABLE)
+                .filter(item -> !isExpired(item, now))
                 .findFirst()
                 .orElseThrow(() -> new BusinessException(ErrorCode.RESOURCE_NOT_FOUND));
+    }
+
+    private boolean isExpired(StoredSuggestion suggestion, Instant now) {
+        Instant expiresAt = effectiveExpiresAt(suggestion);
+        return suggestion.suggestionType() == SuggestionType.TOPIC_CONFIRMATION
+                && suggestion.status() == SuggestionStatus.AVAILABLE
+                && suggestion.exposedAt() == null
+                && expiresAt != null
+                && !now.isBefore(expiresAt);
+    }
+
+    private static Instant effectiveExpiresAt(StoredSuggestion suggestion) {
+        if (suggestion.suggestionType() != SuggestionType.TOPIC_CONFIRMATION
+                || suggestion.exposedAt() != null) {
+            return null;
+        }
+        if (suggestion.expiresAt() != null) {
+            return suggestion.expiresAt();
+        }
+        return suggestion.createdAt() == null
+                ? null
+                : suggestion.createdAt().plus(UNEXPOSED_TOPIC_TTL);
+    }
+
+    private Comparator<StoredSuggestion> suggestionOrder() {
+        return Comparator
+                .comparing((StoredSuggestion item) -> item.exposedAt() != null)
+                .reversed()
+                .thenComparing(
+                        item -> item.priority() == null ? 0 : item.priority(),
+                        Comparator.reverseOrder()
+                )
+                .thenComparing(
+                        StoredSuggestion::createdAt,
+                        Comparator.nullsLast(Comparator.reverseOrder())
+                );
     }
 
     private Map<String, StoredSuggestion> indexed(List<StoredSuggestion> suggestions) {
@@ -488,10 +644,60 @@ public class ConversationSuggestionService {
             SuggestionType suggestionType,
             String question,
             String topicKey,
+            String topicName,
+            String matchType,
+            java.math.BigDecimal semanticSimilarity,
+            Integer priority,
+            String evidenceText,
             SuggestionStatus status,
             Instant createdAt,
-            Instant selectedAt
+            Instant exposedAt,
+            Instant expiresAt,
+            Instant selectedAt,
+            String questionSetId,
+            String parentTopicSuggestionId,
+            List<QuestionItem> questions
     ) {
+        public SuggestionResponse(
+                String suggestionId,
+                SuggestionType suggestionType,
+                String question,
+                String topicKey,
+                SuggestionStatus status,
+                Instant createdAt,
+                Instant selectedAt
+        ) {
+            this(
+                    suggestionId,
+                    suggestionType,
+                    question,
+                    topicKey,
+                    topicKey,
+                    null,
+                    null,
+                    0,
+                    null,
+                    status,
+                    createdAt,
+                    null,
+                    null,
+                    selectedAt,
+                    null,
+                    null,
+                    List.of()
+            );
+        }
+    }
+
+    public record QuestionItem(
+            String questionId,
+            String text,
+            String templateId,
+            String purpose
+    ) {
+        public QuestionItem(String questionId, String text) {
+            this(questionId, text, null, null);
+        }
     }
 
     private record SuggestionStore(List<StoredSuggestion> items) {
@@ -512,18 +718,26 @@ public class ConversationSuggestionService {
             SuggestionType suggestionType,
             String question,
             String topicKey,
+            String topicName,
+            String matchType,
+            java.math.BigDecimal semanticSimilarity,
+            Integer priority,
+            String evidenceText,
             Integer childId,
             String sourceEventId,
             SuggestionStatus status,
             Instant createdAt,
             Instant exposedAt,
             Instant selectedAt,
+            Instant expiresAt,
             String questionSetId,
             String sourceQuestionId,
             String templateId,
             String generationMode,
             String generator,
-            String generatorVersion
+            String generatorVersion,
+            String parentTopicSuggestionId,
+            List<QuestionItem> questions
     ) {
         private StoredSuggestion withStatus(SuggestionStatus nextStatus, Instant changedAt) {
             return new StoredSuggestion(
@@ -531,18 +745,26 @@ public class ConversationSuggestionService {
                     suggestionType,
                     question,
                     topicKey,
+                    topicName,
+                    matchType,
+                    semanticSimilarity,
+                    priority,
+                    evidenceText,
                     childId,
                     sourceEventId,
                     nextStatus,
                     createdAt,
                     exposedAt,
                     nextStatus == SuggestionStatus.SELECTED ? changedAt : null,
+                    effectiveExpiresAt(this),
                     questionSetId,
                     sourceQuestionId,
                     templateId,
                     generationMode,
                     generator,
-                    generatorVersion
+                    generatorVersion,
+                    parentTopicSuggestionId,
+                    questions
             );
         }
 
@@ -552,30 +774,86 @@ public class ConversationSuggestionService {
                     suggestionType,
                     question,
                     topicKey,
+                    topicName,
+                    matchType,
+                    semanticSimilarity,
+                    priority,
+                    evidenceText,
                     childId,
                     sourceEventId,
                     status,
                     createdAt,
                     exposedAt,
                     selectedAt,
+                    null,
                     questionSetId,
                     sourceQuestionId,
                     templateId,
                     generationMode,
                     generator,
-                    generatorVersion
+                    generatorVersion,
+                    parentTopicSuggestionId,
+                    questions
+            );
+        }
+
+        private StoredSuggestion withTopicEvidence(
+                String nextSourceEventId,
+                AiTopicClient.TopicCandidate topic,
+                int nextPriority,
+                Instant nextCreatedAt,
+                Instant nextExpiresAt
+        ) {
+            return new StoredSuggestion(
+                    suggestionId,
+                    suggestionType,
+                    topic.promptText().trim(),
+                    topic.topicKey().trim(),
+                    topic.topicName(),
+                    ConversationSuggestionService.primaryMatchType(topic),
+                    ConversationSuggestionService.semanticSimilarity(topic),
+                    nextPriority,
+                    ConversationSuggestionService.evidenceText(topic),
+                    childId,
+                    nextSourceEventId,
+                    status,
+                    nextCreatedAt,
+                    exposedAt,
+                    selectedAt,
+                    nextExpiresAt,
+                    questionSetId,
+                    sourceQuestionId,
+                    templateId,
+                    generationMode,
+                    generator,
+                    generatorVersion,
+                    parentTopicSuggestionId,
+                    questions
             );
         }
 
         private SuggestionResponse toResponse() {
+            String responseTopicName = topicName == null || topicName.isBlank()
+                    ? topicKey
+                    : topicName;
             return new SuggestionResponse(
                     suggestionId,
                     suggestionType,
                     question,
                     topicKey,
+                    responseTopicName,
+                    matchType,
+                    semanticSimilarity,
+                    priority,
+                    evidenceText,
                     status,
                     createdAt,
-                    selectedAt
+                    exposedAt,
+                    effectiveExpiresAt(this),
+                    selectedAt,
+                    questionSetId,
+                    parentTopicSuggestionId,
+                    questions == null ? List.of() : List.copyOf(questions)
             );
         }
     }

@@ -61,6 +61,9 @@ class SttBridgeClientTest(unittest.IsolatedAsyncioTestCase):
                             "text": " 오늘 그림을 그렸어요 ",
                             "durationSeconds": 1.0,
                             "inferenceSeconds": 0.08,
+                            "noSpeechProbability": 0.14,
+                            "averageLogProbability": -0.23,
+                            "compressionRatio": 1.04,
                         },
                         "error": None,
                     },
@@ -95,6 +98,9 @@ class SttBridgeClientTest(unittest.IsolatedAsyncioTestCase):
 
         self.assertTrue(result.delivered)
         self.assertEqual(1, result.eligible_topic_count)
+        self.assertEqual(0.14, result.no_speech_probability)
+        self.assertEqual(-0.23, result.average_log_probability)
+        self.assertEqual(1.04, result.compression_ratio)
         self.assertEqual("stt-key", captured["stt_key"])
         self.assertEqual("backend-key", captured["backend_key"])
         self.assertEqual("event-3", captured["stt_request_id"])

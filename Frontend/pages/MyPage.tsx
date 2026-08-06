@@ -265,7 +265,13 @@ export function MyPage() {
       <ConfirmModal
         open={isWithdrawConfirmOpen}
         title="정말 회원탈퇴를 진행하시겠어요?"
-        description="탈퇴 후에는 저장된 정보와 기록을 복구하기 어려울 수 있어요."
+        description={
+          <>
+            탈퇴 후에는 저장된 정보와 기록을 복구하기
+            <br />
+            어려울 수 있어요.
+          </>
+        }
         cancelLabel="취소"
         confirmLabel="회원탈퇴 확인"
         onCancel={() => setIsWithdrawConfirmOpen(false)}

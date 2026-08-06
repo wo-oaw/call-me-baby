@@ -60,7 +60,7 @@ class TopicPipeline:
             )
         )
         self.single_mention_semantic_min_similarity = float(
-            hybrid_config.get("singleMentionSemanticMinSimilarity", 0.70)
+            hybrid_config.get("singleMentionSemanticMinSimilarity", 0.80)
         )
 
     def _score_catalog_relations(
@@ -292,7 +292,7 @@ class TopicPipeline:
         if similarity is None or similarity < self.semantic_min_similarity:
             return False, "LOW_SEMANTIC_SIMILARITY"
         if similarity < self.single_mention_semantic_min_similarity:
-            return False, "SEMANTIC_REPETITION_REQUIRED"
+            return False, "SEMANTIC_DIAGNOSTIC_ONLY"
         if relation == UNRESOLVED:
             return True, "HIGH_SEMANTIC_SIMILARITY_WITHOUT_PERSONALIZATION"
         return True, "HIGH_SEMANTIC_SIMILARITY"

@@ -196,7 +196,7 @@ class InMemoryTopicSessionManager:
         analysis: dict[str, Any],
         session: _SessionState,
     ) -> None:
-        """중간 유사도 반복 발화 판정"""
+        """실시간 미노출 의미 후보의 세션 누적 횟수만 기록"""
         for topic in analysis["topics"]:
             state = session.topics.get(topic["topicKey"])
             previous_count = (
@@ -208,16 +208,6 @@ class InMemoryTopicSessionManager:
             )
             accumulated_count = previous_count + (not already_accumulated)
             topic["evidence"]["accumulatedUtteranceCount"] = accumulated_count
-            if (
-                topic["realtimeEligibilityReason"]
-                == "SEMANTIC_REPETITION_REQUIRED"
-                and accumulated_count >= 2
-            ):
-                topic["realtimePromptEligible"] = True
-                topic["realtimeEligibilityReason"] = "REPEATED_SEMANTIC_TOPIC"
-                topic["promptText"] = (
-                    f"{topic['topicName']} 이야기를 더 이어가 볼까요?"
-                )
 
     @staticmethod
     def _limit_realtime_prompt(analysis: dict[str, Any]) -> None:

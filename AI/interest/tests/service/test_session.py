@@ -208,15 +208,15 @@ class TopicSessionTest(unittest.TestCase):
         after = self.process(event("evt-004", 4))
         self.assertTrue(after["analysis"]["topics"][0]["realtimePromptEligible"])
 
-    def test_medium_semantic_topic_becomes_eligible_after_two_utterances(self) -> None:
-        """중간 유사도 반복 발화 추천 확인"""
+    def test_medium_semantic_topic_is_accumulated_but_never_realtime(self) -> None:
+        """0.60~0.79 의미 후보는 반복되어도 실시간 노출하지 않음"""
         first_event = event("evt-semantic-1", 1)
         first_event.update(
             {
                 "testMatchTypes": ["SEMANTIC"],
                 "testSemanticSimilarity": 0.65,
                 "testRealtimePromptEligible": False,
-                "testEligibilityReason": "SEMANTIC_REPETITION_REQUIRED",
+                "testEligibilityReason": "SEMANTIC_DIAGNOSTIC_ONLY",
             }
         )
         second_event = event("evt-semantic-2", 2)
@@ -229,8 +229,8 @@ class TopicSessionTest(unittest.TestCase):
 
         self.assertFalse(first["realtimePromptEligible"])
         self.assertEqual(1, first["evidence"]["accumulatedUtteranceCount"])
-        self.assertTrue(second["realtimePromptEligible"])
-        self.assertEqual("REPEATED_SEMANTIC_TOPIC", second["realtimeEligibilityReason"])
+        self.assertFalse(second["realtimePromptEligible"])
+        self.assertEqual("SEMANTIC_DIAGNOSTIC_ONLY", second["realtimeEligibilityReason"])
         self.assertEqual(2, second["evidence"]["accumulatedUtteranceCount"])
 
     def test_continue_and_skip_are_stored_per_prompt(self) -> None:
@@ -416,7 +416,7 @@ class TopicSessionTest(unittest.TestCase):
 
         result = self.manager.summarize_interest_candidates(101, 7)
 
-        self.assertEqual("post-call-interest-v2", result["policyVersion"])
+        self.assertEqual("post-call-interest-v3", result["policyVersion"])
         self.assertEqual(1, result["candidateCount"])
         candidate = result["candidates"][0]
         self.assertEqual("DINOSAURS", candidate["topicKey"])
@@ -479,17 +479,15 @@ class TopicSessionTest(unittest.TestCase):
 
         result = self.manager.summarize_interest_candidates(101, 7)
 
-        self.assertEqual(1, result["candidateCount"])
+        self.assertEqual(0, result["candidateCount"])
         self.assertEqual(
             {
                 "EXPLICIT_NEGATIVE_ONLY": 1,
+                "INSUFFICIENT_INTEREST_SIGNAL": 1,
                 "SAME_AS_ACTIVE": 1,
             },
             result["exclusionReasonCounts"],
         )
-        skip_candidate = result["candidates"][0]
-        self.assertEqual("SPACE_ASTRONOMY", skip_candidate["topicKey"])
-        self.assertEqual(0.045, skip_candidate["score"])
 
     def test_post_call_repeat_can_survive_skip_with_lower_score(self) -> None:
         for event_id, utterance_index in (("evt-001", 1), ("evt-002", 2)):
@@ -537,6 +535,67 @@ class TopicSessionTest(unittest.TestCase):
             candidate["eligibleReasons"],
         )
         self.assertEqual(0.345, candidate["score"])
+
+    def test_post_call_parent_continue_is_sufficient_for_semantic_topic(self) -> None:
+        semantic_event = event("evt-semantic", 1)
+        semantic_event.update(
+            {
+                "testMatchTypes": ["SEMANTIC"],
+                "testSemanticSimilarity": 0.85,
+            }
+        )
+        self.process(semantic_event)
+        self.manager.mark_prompted(
+            call_room_id=101,
+            child_id=7,
+            prompt_id="prompt-semantic",
+            topic_key="DINOSAURS",
+            source_event_id="evt-semantic",
+        )
+        self.manager.record_decision(
+            call_room_id=101,
+            child_id=7,
+            prompt_id="prompt-semantic",
+            decision_id="decision-semantic",
+            decision=CONTINUE,
+        )
+
+        result = self.manager.summarize_interest_candidates(101, 7)
+
+        self.assertEqual(1, result["candidateCount"])
+        self.assertIn(
+            "PARENT_CONTINUE",
+            result["candidates"][0]["eligibleReasons"],
+        )
+
+    def test_post_call_candidates_are_limited_to_top_three(self) -> None:
+        for index, (topic_key, topic_name) in enumerate(
+            (
+                ("DINOSAURS", "공룡"),
+                ("SPACE_ASTRONOMY", "우주"),
+                ("MUSIC_INSTRUMENTS", "악기"),
+                ("DRAWING", "그림"),
+            ),
+            start=1,
+        ):
+            self.process(
+                event(
+                    f"evt-{index}",
+                    index,
+                    preference="POSITIVE",
+                    topic_key=topic_key,
+                    topic_name=topic_name,
+                )
+            )
+
+        result = self.manager.summarize_interest_candidates(101, 7)
+
+        self.assertEqual(3, result["candidateCount"])
+        self.assertEqual(1, result["exclusionReasonCounts"]["RANK_LIMIT"])
+        self.assertEqual(
+            [1, 2, 3],
+            [item["rank"] for item in result["candidates"]],
+        )
 
     def test_session_is_bound_to_child_and_can_be_deleted(self) -> None:
         self.process(event("evt-001", 1))

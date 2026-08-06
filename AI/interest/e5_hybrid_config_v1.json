@@ -5,7 +5,7 @@
   "passageVariant": "NAME_DESCRIPTION",
   "topK": 3,
   "minSimilarity": 0.60,
-  "singleMentionSemanticMinSimilarity": 0.70,
+  "singleMentionSemanticMinSimilarity": 0.80,
   "relatedSimilarityThreshold": 0.84,
   "semanticCandidatePolicy": "TOP1_THRESHOLD",
   "minTop1Top2Margin": 0.01,

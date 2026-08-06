@@ -135,6 +135,12 @@ class ConversationSuggestionControllerTest {
                 .andExpect(jsonPath("$.data.items.length()").value(1))
                 .andExpect(jsonPath("$.data.items[0].suggestionType").value("TOPIC_CONFIRMATION"))
                 .andExpect(jsonPath("$.data.items[0].topicKey").value("DINOSAURS"))
+                .andExpect(jsonPath("$.data.items[0].topicName").value("공룡"))
+                .andExpect(jsonPath("$.data.items[0].matchType").value("SEMANTIC"))
+                .andExpect(jsonPath("$.data.items[0].priority").value(100))
+                .andExpect(jsonPath("$.data.items[0].expiresAt").isNotEmpty())
+                .andExpect(jsonPath("$.data.items[0].evidenceText").value("티라노사우루스가 제일 좋아"))
+                .andExpect(jsonPath("$.data.items[0].questions.length()").value(0))
                 .andExpect(jsonPath("$.data.items[0].status").value("AVAILABLE"))
                 .andReturn()
                 .getResponse()
@@ -200,22 +206,28 @@ class ConversationSuggestionControllerTest {
         );
         assertThat(storedPayload.get(testCall.callRoom().getId()).get())
                 .contains("\"questionSetId\":\"qset_")
-                .contains("\"sourceQuestionId\":\"qset_")
+                .contains("\"parentTopicSuggestionId\":\"" + suggestionId + "\"")
+                .contains("\"questions\":[")
                 .contains("\"templateId\":\"nature_observe\"")
                 .contains("\"generatorVersion\":\"1.0.0\"");
         assertThat(questionEvents.getResponse().getContentAsString())
                 .contains("event:CONVERSATION_SUGGESTION_CREATED")
                 .contains("\"suggestionType\":\"QUESTION\"")
+                .contains("\"questions\":[")
                 .contains("\"topicKey\":\"DINOSAURS\"");
 
         String availableQuestions = mockMvc.perform(get(
                                 "/api/call-rooms/{callRoomId}/conversation-suggestions",
                                 testCall.callRoom().getId()
-                        )
+                )
                         .with(jwt().jwt(token -> token.subject(testCall.parent().getId().toString()))))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.items.length()").value(3))
+                .andExpect(jsonPath("$.data.items.length()").value(1))
                 .andExpect(jsonPath("$.data.items[0].suggestionType").value("QUESTION"))
+                .andExpect(jsonPath("$.data.items[0].priority").value(1000))
+                .andExpect(jsonPath("$.data.items[0].questionSetId").isNotEmpty())
+                .andExpect(jsonPath("$.data.items[0].parentTopicSuggestionId").value(suggestionId))
+                .andExpect(jsonPath("$.data.items[0].questions.length()").value(3))
                 .andReturn()
                 .getResponse()
                 .getContentAsString();
@@ -240,10 +252,10 @@ class ConversationSuggestionControllerTest {
         mockMvc.perform(get(
                                 "/api/call-rooms/{callRoomId}/conversation-suggestions",
                                 testCall.callRoom().getId()
-                        )
+                )
                         .with(jwt().jwt(token -> token.subject(testCall.parent().getId().toString()))))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.items.length()").value(3));
+                .andExpect(jsonPath("$.data.items.length()").value(1));
 
         String questionSuggestionId = tools.jackson.databind.json.JsonMapper.builder().build()
                 .readTree(availableQuestions)
@@ -269,8 +281,20 @@ class ConversationSuggestionControllerTest {
                         .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"status\":\"SELECTED\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("INVALID_STATUS_TRANSITION"));
+
+        mockMvc.perform(patch(
+                                "/api/call-rooms/{callRoomId}/conversation-suggestions/{suggestionId}",
+                                testCall.callRoom().getId(),
+                                questionSuggestionId
+                        )
+                        .with(jwt().jwt(token -> token.subject(testCall.parent().getId().toString())))
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\":\"HIDDEN\"}"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.status").value("SELECTED"));
+                .andExpect(jsonPath("$.data.status").value("HIDDEN"));
 
         verify(aiTopicClient, times(1)).markPromptExposed(anyInt(), any());
         verify(aiTopicClient, times(1)).recordDecision(anyInt(), any());
@@ -278,17 +302,16 @@ class ConversationSuggestionControllerTest {
         mockMvc.perform(get(
                                 "/api/call-rooms/{callRoomId}/used-suggestions",
                                 testCall.callRoom().getId()
-                        )
+                )
                         .with(jwt().jwt(token -> token.subject(testCall.parent().getId().toString()))))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.items.length()").value(1))
-                .andExpect(jsonPath("$.data.items[0].suggestionType").value("QUESTION"));
+                .andExpect(jsonPath("$.data.items.length()").value(0));
         questionEvents.getRequest().getAsyncContext().complete();
     }
 
     // 상위 토픽 한 건과 미처리 중복 방지 확인
     @Test
-    void storesOnlyTopTopicAndDoesNotReplaceAvailableDuplicate() {
+    void storesOnlyTopTopicAndUpdatesAvailableDuplicate() {
         AiTopicClient.AnalyzeEventResult firstAnalysis = new AiTopicClient.AnalyzeEventResult(
                 false,
                 "stt-top-001",
@@ -322,7 +345,8 @@ class ConversationSuggestionControllerTest {
 
         assertThat(first).hasSize(1);
         assertThat(first.getFirst().topicKey()).isEqualTo("DINOSAURS");
-        assertThat(next).isEmpty();
+        assertThat(next).hasSize(1);
+        assertThat(next.getFirst().suggestionId()).isEqualTo(first.getFirst().suggestionId());
         assertThat(storedPayload.get(999).get())
                 .contains("DINOSAURS")
                 .doesNotContain("SPACE_ASTRONOMY");
@@ -475,7 +499,13 @@ class ConversationSuggestionControllerTest {
                                 "공룡",
                                 true,
                                 "SUPPORTED_TOPIC",
-                                "공룡 이야기를 더 이어가 볼까요?"
+                                "공룡 이야기를 더 이어가 볼까요?",
+                                new AiTopicClient.TopicEvidence(
+                                        "티라노사우루스가 제일 좋아",
+                                        java.math.BigDecimal.valueOf(0.96),
+                                        List.of("티라노사우루스"),
+                                        1
+                                )
                         ),
                         new AiTopicClient.TopicCandidate(
                                 "SPACE",
