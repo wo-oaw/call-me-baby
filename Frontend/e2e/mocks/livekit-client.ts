@@ -32,6 +32,10 @@ export const DisconnectReason = {
   CLIENT_INITIATED: 1,
 } as const;
 
+export const MediaDeviceFailure = {
+  PermissionDenied: "PermissionDenied",
+} as const;
+
 export const Track = {
   Source: {
     Camera: "camera",
@@ -40,4 +44,6 @@ export const Track = {
 } as const;
 
 export type DisconnectReason = number;
+export type MediaDeviceFailure =
+  (typeof MediaDeviceFailure)[keyof typeof MediaDeviceFailure];
 export type Room = unknown;
