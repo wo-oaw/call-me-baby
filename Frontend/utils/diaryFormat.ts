@@ -23,7 +23,6 @@ export function formatDiaryDate(
     hour: "2-digit",
     minute: "2-digit",
     hour12: false,
-    timeZone: "Asia/Seoul",
   }).format(startedAt);
   return `${dateLabel} ${timeLabel}`;
 }
