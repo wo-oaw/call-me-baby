@@ -417,7 +417,13 @@ export function CallInvitePage() {
         }}
         onHome={finishInvitePage}
         onMediaDeviceFailure={(failure, kind) => {
-          if (failure !== MediaDeviceFailure.PermissionDenied) return;
+          // 장치가 없는 기기(NotFound)도 권한 거부와 같은 안내 팝업으로 유도한다.
+          if (
+            failure !== MediaDeviceFailure.PermissionDenied &&
+            failure !== MediaDeviceFailure.NotFound
+          ) {
+            return;
+          }
           if (explicitEndRef.current || roomEndedRef.current) return;
           blockForMediaPermission(kind);
         }}
