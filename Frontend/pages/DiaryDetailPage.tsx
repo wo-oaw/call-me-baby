@@ -349,6 +349,18 @@ export function DiaryDetailPage() {
   const saveStory = async () => {
     if (!isValidDiaryId || !diary || isSavingStory) return;
 
+    // 서버는 COMPLETED/CONFIRMED 상태에서만 수정을 허용한다(INVALID_STATUS_TRANSITION).
+    // 재생성 등으로 상태가 바뀐 뒤 저장하면 "허용되지 않는 상태 변경입니다."가 뜨므로 먼저 차단.
+    if (
+      diary.diaryStatus !== "COMPLETED" &&
+      diary.diaryStatus !== "CONFIRMED"
+    ) {
+      setStorySaveError(
+        "일기가 아직 만들어지는 중이라 지금은 수정할 수 없어요. 잠시 후 다시 시도해 주세요.",
+      );
+      return;
+    }
+
     const nextBody = storyDraft.trim();
     if (!nextBody || nextBody === story) return;
 
@@ -365,11 +377,29 @@ export function DiaryDetailPage() {
       setIsEditingStory(false);
       setStorySaveMessage("그림일기 내용을 수정했어요.");
     } catch (requestError) {
-      setStorySaveError(
-        requestError instanceof Error
-          ? requestError.message
-          : "그림일기 내용을 수정하지 못했어요. 다시 시도해 주세요.",
-      );
+      if (
+        requestError instanceof DiaryApiError &&
+        requestError.code === "INVALID_STATUS_TRANSITION"
+      ) {
+        // 화면의 일기 상태가 서버와 어긋난 경우: 최신 상태로 다시 동기화한다
+        setStorySaveError(
+          "일기 상태가 바뀌어 지금은 수정할 수 없어요. 최신 내용을 다시 불러올게요.",
+        );
+        void getDiaryDetail(numericDiaryId)
+          .then((refreshedDiary) => {
+            setDiary(refreshedDiary);
+            setRemainingRegenerationAttempts(
+              refreshedDiary.remainingRegenerationAttempts,
+            );
+          })
+          .catch(() => undefined);
+      } else {
+        setStorySaveError(
+          requestError instanceof Error
+            ? requestError.message
+            : "그림일기 내용을 수정하지 못했어요. 다시 시도해 주세요.",
+        );
+      }
       if (
         requestError instanceof DiaryApiError &&
         requestError.status === 401
@@ -811,12 +841,14 @@ export function DiaryDetailPage() {
                     }}
                   >
                     <label htmlFor="diary-story-body">그림일기 내용 수정</label>
+                    {/* maxLength 속성은 스펙상 줄바꿈을 CRLF 2글자로 세서 엔터가 많으면
+                        카운터(LF 기준)보다 먼저 입력이 막힌다. 길이 제한은 onChange의
+                        slice가 담당하므로 속성은 사용하지 않는다. */}
                     <textarea
                       aria-describedby="diary-story-count"
                       id="diary-story-body"
                       name="body"
                       value={storyDraft}
-                      maxLength={MAX_DIARY_BODY_LENGTH}
                       autoFocus
                       onChange={(event) => {
                         setStoryDraft(
@@ -841,7 +873,7 @@ export function DiaryDetailPage() {
                         <button
                           type="submit"
                           className="diary-story-save"
-                          disabled={!storyDraft.trim() || !isStoryDirty || isSavingStory}
+                          disabled={!canEditStory || !storyDraft.trim() || !isStoryDirty || isSavingStory}
                         >
                           {isSavingStory ? "저장 중..." : "저장하기"}
                         </button>
@@ -908,6 +940,7 @@ export function DiaryDetailPage() {
         title="이야기를 다시 만들까요?"
         description={`${regenerationHint} 현재 이야기는 새로 만든 이야기로 바뀌며 되돌릴 수 없어요.`}
         confirmLabel={isRegenerating ? "만드는 중..." : "다시 만들기"}
+        pending={isRegenerating}
         onCancel={() => {
           if (!isRegenerating) setIsRegenerateConfirmOpen(false);
         }}
@@ -919,6 +952,7 @@ export function DiaryDetailPage() {
         title="이 그림일기를 삭제할까요?"
         description="삭제한 그림일기는 다시 복구할 수 없어요."
         confirmLabel={isDeleting ? "삭제 중..." : "삭제"}
+        pending={isDeleting}
         onCancel={() => {
           if (!isDeleting) setIsDeleteConfirmOpen(false);
         }}

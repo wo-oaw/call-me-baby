@@ -2,6 +2,8 @@ import { useLocalParticipant, useTracks } from "@livekit/components-react";
 import { useCallback, useRef, useState } from "react";
 import { Track } from "livekit-client";
 
+import { withMediaToggleTimeout } from "./mediaToggleTimeout";
+
 export type CameraTransition = "enabling" | "disabling" | null;
 
 function readCameraState(
@@ -58,7 +60,10 @@ export function useCameraToggle() {
     });
 
     try {
-      await localParticipant.setCameraEnabled(requestedEnabled);
+      await withMediaToggleTimeout(
+        localParticipant.setCameraEnabled(requestedEnabled),
+        "setCameraEnabled",
+      );
       const after = readCameraState(localParticipant);
       const elapsedMs = performance.now() - startedAt;
 

@@ -209,7 +209,7 @@ function CallControlButton({
       aria-disabled={ariaDisabled}
       aria-label={tooltip}
       aria-pressed={isToggle ? active : undefined}
-      className={`parent-call-control${controlClassName ? ` ${controlClassName}` : ""}${feature ? " is-feature" : ""}${active && !danger ? " is-active" : ""}${isToggle && !active ? " is-off" : ""}${danger ? " is-danger" : ""}${!toggle && !danger && !feature ? " is-action" : ""}`}
+      className={`parent-call-control${controlClassName ? ` ${controlClassName}` : ""}${feature ? " is-feature" : ""}${active && !danger ? " is-active" : ""}${isToggle && !active ? " is-off" : ""}${danger ? " is-danger" : ""}${!toggle && !danger && !feature ? " is-action" : ""}${ariaDisabled ? " is-pending" : ""}`}
       onClick={onClick}
       title={tooltip}
       type="button"

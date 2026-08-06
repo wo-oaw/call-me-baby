@@ -539,3 +539,10 @@
     display: none;
   }
 }
+
+/* 터치 기기: hover 에뮬레이션으로 카드가 이동해 탭이 무효화되는 것 방지 */
+@media (hover: none), (pointer: coarse) {
+  .home-dashboard-card:hover {
+    transform: none;
+  }
+}

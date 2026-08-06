@@ -79,15 +79,22 @@ const FACE_LANDMARKER_MODEL =
 type FaceInferenceInputMode = "downscaled" | "original";
 
 const FACE_INFERENCE_INPUT_MODE = "downscaled" as FaceInferenceInputMode;
-const FACE_INFERENCE_MAX_WIDTH = 480;
-const FACE_INFERENCE_MAX_HEIGHT = 270;
+// 긴 변 기준으로 축소한다. 가로/세로 별도 상한(480x270)을 쓰면 세로 영상(예: 갤럭시 탭
+// 포트레이트 720x1280)이 151x270까지 줄어 얼굴이 너무 작아져 감지에 실패한다.
+const FACE_INFERENCE_MAX_LONG_EDGE = 480;
+// detectForVideo가 연속 실패하면(WebGL 컨텍스트 손실 등) 인스턴스를 재생성한다.
+const FACE_LANDMARKER_MAX_CONSECUTIVE_FAILURES = 3;
+// 생성 실패(모델/WASM 다운로드 실패 등) 후 재시도 간격: 초당 수십 회 재다운로드 방지.
+const FACE_LANDMARKER_CREATE_RETRY_BACKOFF_MS = 5_000;
 
 // MediaPipe FaceLandmarker는 VIDEO 모드에서 단일 영상의 시간축 추적을 전제하므로,
 // 로컬/원격처럼 서로 다른 영상을 하나의 인스턴스로 번갈아 추론하면 추적이 손상됩니다.
 // 영상 소스(poolKey)별로 인스턴스를 분리해 유지합니다.
 type FaceLandmarkerPoolEntry = {
   consumers: number;
+  consecutiveFailures: number;
   lastDetectionTimestamp: number;
+  nextCreateRetryAt: number;
   promise: Promise<FaceLandmarker> | null;
 };
 
@@ -103,7 +110,9 @@ function getFaceLandmarkerPoolEntry(poolKey: string) {
 
   const created: FaceLandmarkerPoolEntry = {
     consumers: 0,
+    consecutiveFailures: 0,
     lastDetectionTimestamp: 0,
+    nextCreateRetryAt: 0,
     promise: null,
   };
   faceLandmarkerPool.set(poolKey, created);
@@ -116,6 +125,9 @@ function hasActiveFaceLandmarker() {
 
 export type FaceLandmarkerDelegate = "GPU" | "CPU" | "unknown";
 let faceLandmarkerDelegate: FaceLandmarkerDelegate = "unknown";
+// GPU delegate가 생성 후 런타임에 죽은 적이 있으면(윈도우 D3D 드라이버 리셋 등)
+// 재생성 시 CPU delegate로 바로 생성한다.
+let preferCpuDelegate = false;
 
 export const FACE_TRACKING_CONFIDENCE = {
   detection: 0.55,
@@ -130,6 +142,9 @@ async function createFaceLandmarker() {
   const vision = await FilesetResolver.forVisionTasks(WASM_ROOT);
 
   try {
+    if (preferCpuDelegate) {
+      throw new Error("GPU delegate is disabled after runtime failures.");
+    }
     const landmarker = await FaceLandmarker.createFromOptions(vision, {
       baseOptions: {
         delegate: "GPU",
@@ -173,13 +188,33 @@ export function getFaceLandmarker(
 ) {
   const entry = getFaceLandmarkerPoolEntry(poolKey);
   if (!entry.promise) {
+    if (performance.now() < entry.nextCreateRetryAt) {
+      return Promise.reject(
+        new Error("Face landmarker creation is backing off after a failure."),
+      );
+    }
     entry.promise = createFaceLandmarker().catch((error) => {
       entry.promise = null;
+      entry.nextCreateRetryAt =
+        performance.now() + FACE_LANDMARKER_CREATE_RETRY_BACKOFF_MS;
+      console.warn("[face-filter] FaceLandmarker 생성 실패", { poolKey, error });
       if (!hasActiveFaceLandmarker()) faceLandmarkerDelegate = "unknown";
       throw error;
     });
   }
   return entry.promise;
+}
+
+// detectForVideo가 연속 실패한 인스턴스를 폐기해 다음 호출에서 재생성되게 한다.
+function recycleFaceLandmarker(entry: FaceLandmarkerPoolEntry) {
+  const current = entry.promise;
+  if (!current) return;
+  entry.promise = null;
+  entry.lastDetectionTimestamp = 0;
+  void current
+    .then((landmarker) => landmarker.close())
+    .catch(() => undefined);
+  if (!hasActiveFaceLandmarker()) faceLandmarkerDelegate = "unknown";
 }
 
 export function retainFaceLandmarker(
@@ -321,8 +356,7 @@ function resolveFaceInferenceSource(
 
   const scale = Math.min(
     1,
-    FACE_INFERENCE_MAX_WIDTH / sourceWidth,
-    FACE_INFERENCE_MAX_HEIGHT / sourceHeight,
+    FACE_INFERENCE_MAX_LONG_EDGE / Math.max(sourceWidth, sourceHeight),
   );
   if (scale >= 1) return video;
 
@@ -395,6 +429,19 @@ export async function detectTrackedFace(
       result = landmarker.detectForVideo(video, fallbackTimestamp);
     }
   } catch (error) {
+    // GPU delegate가 런타임에 죽으면(WebGL 컨텍스트 손실, D3D 드라이버 리셋 등)
+    // 이후 모든 추론이 실패한 채 복구되지 않으므로, 연속 실패 시 인스턴스를 폐기하고
+    // CPU delegate로 재생성한다.
+    entry.consecutiveFailures += 1;
+    if (entry.consecutiveFailures >= FACE_LANDMARKER_MAX_CONSECUTIVE_FAILURES) {
+      if (faceLandmarkerDelegate === "GPU") preferCpuDelegate = true;
+      console.warn(
+        "[face-filter] detectForVideo 연속 실패로 FaceLandmarker를 재생성합니다",
+        { poolKey, error },
+      );
+      recycleFaceLandmarker(entry);
+      entry.consecutiveFailures = 0;
+    }
     if (PERF_MEASUREMENT_ENABLED) {
       recordFaceInferencePerfSample({
         startedAt: inferenceStartedAt,
@@ -406,6 +453,7 @@ export async function detectTrackedFace(
     }
     throw error;
   }
+  entry.consecutiveFailures = 0;
   const landmarks = result.faceLandmarks[0];
   if (PERF_MEASUREMENT_ENABLED) {
     recordFaceInferencePerfSample({
