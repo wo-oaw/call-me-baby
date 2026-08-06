@@ -14,6 +14,11 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.when;
 
 @SpringBootTest
 @ActiveProfiles("dev")
@@ -26,6 +31,14 @@ class RefreshTokenServiceTest {
 
     @Autowired
     private RefreshTokenRepository refreshTokenRepository;
+
+    @MockitoBean
+    private AuthSessionService authSessionService;
+
+    @org.junit.jupiter.api.BeforeEach
+    void allowActiveSessionInServiceTests() {
+        when(authSessionService.isCurrent(anyInt(), anyString())).thenReturn(true);
+    }
 
     @Test
     void rotatesTokenAndRejectsReuseByRevokingTheWholeFamily() {

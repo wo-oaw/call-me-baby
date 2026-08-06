@@ -100,7 +100,7 @@ Cookie name: refresh_token
 Refresh Token Cookie: HttpOnly, 운영 환경 Secure, SameSite=Lax, Path=/api/auth
 ```
 
-동일 부모 계정은 하나의 활성 로그인 세션만 유지한다. 새 OAuth 로그인이 성공하면 기존 Refresh Token을 모두 폐기하고 새 Refresh Token만 발급한다. 따라서 이전 기기의 Refresh Token 재발급 요청은 실패한다. 다만 기존 Access Token은 JWT 특성상 만료 전까지 유효할 수 있으며, 로그아웃은 현재 기기의 Refresh Token만 폐기한다. Cookie 인증 요청에는 Spring Security의 `CookieCsrfTokenRepository`를 사용한다. 프론트는 `XSRF-TOKEN` Cookie 값을 `X-XSRF-TOKEN` 헤더로 전송한다.
+동일 부모 계정은 하나의 활성 로그인 세션만 유지한다. 새 OAuth 로그인이 성공하면 기존 Refresh Token을 모두 폐기하고 새 Refresh Token만 발급한다. Access Token에는 세션 ID를 포함하며 요청마다 Redis의 현재 세션과 비교하므로 이전 기기의 Access Token도 즉시 무효화된다. 따라서 이전 기기의 Refresh Token 재발급 요청도 실패한다. 로그아웃은 현재 세션을 폐기하며, Cookie 인증 요청에는 Spring Security의 `CookieCsrfTokenRepository`를 사용한다. 프론트는 `XSRF-TOKEN` Cookie 값을 `X-XSRF-TOKEN` 헤더로 전송한다.
 
 Refresh Token은 32바이트 이상의 암호학적으로 안전한 난수로 발급하고 DB에는 SHA-256 hash만 저장한다. 재발급 요청이 성공하면 기존 토큰을 즉시 폐기하고 같은 token family의 새 토큰을 HttpOnly Cookie로 회전한다. 이미 폐기된 토큰이 다시 제출되면 재사용 공격으로 판단해 해당 token family의 활성 토큰을 모두 폐기하고 `REFRESH_TOKEN_REUSED`를 반환한다. 로그아웃은 현재 Cookie의 토큰만 폐기하며 Cookie를 만료시킨다.
 

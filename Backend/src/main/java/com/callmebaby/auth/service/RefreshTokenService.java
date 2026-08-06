@@ -30,6 +30,7 @@ public class RefreshTokenService {
     private final RefreshTokenRepository refreshTokenRepository;
     private final ParentRepository parentRepository;
     private final JwtTokenService jwtTokenService;
+    private final AuthSessionService authSessionService;
     private final RefreshTokenProperties properties;
     private final SecureRandom secureRandom;
     private final Clock clock;
@@ -39,13 +40,15 @@ public class RefreshTokenService {
             RefreshTokenRepository refreshTokenRepository,
             ParentRepository parentRepository,
             JwtTokenService jwtTokenService,
-            RefreshTokenProperties properties
+            RefreshTokenProperties properties,
+            AuthSessionService authSessionService
     ) {
         this(
                 refreshTokenRepository,
                 parentRepository,
                 jwtTokenService,
                 properties,
+                authSessionService,
                 new SecureRandom(),
                 Clock.systemUTC()
         );
@@ -56,6 +59,7 @@ public class RefreshTokenService {
             ParentRepository parentRepository,
             JwtTokenService jwtTokenService,
             RefreshTokenProperties properties,
+            AuthSessionService authSessionService,
             SecureRandom secureRandom,
             Clock clock
     ) {
@@ -63,6 +67,7 @@ public class RefreshTokenService {
         this.parentRepository = parentRepository;
         this.jwtTokenService = jwtTokenService;
         this.properties = properties;
+        this.authSessionService = authSessionService;
         this.secureRandom = secureRandom;
         this.clock = clock;
     }
@@ -74,13 +79,15 @@ public class RefreshTokenService {
         }
 
         String rawToken = generateRawToken();
+        String tokenFamily = UUID.randomUUID().toString();
         refreshTokenRepository.save(RefreshToken.create(
                 parent,
                 hash(rawToken),
                 expiresAt(),
-                UUID.randomUUID().toString()
+                tokenFamily
         ));
-        return issuedToken(parent, rawToken);
+        authSessionService.activate(parent.getId(), tokenFamily, properties.expirationSeconds());
+        return issuedToken(parent, rawToken, tokenFamily);
     }
 
     /**
@@ -115,6 +122,10 @@ public class RefreshTokenService {
         if (current.isExpired(now)) {
             throw new BusinessException(ErrorCode.INVALID_REFRESH_TOKEN);
         }
+        if (!authSessionService.isCurrent(current.getParent().getId(), current.getTokenFamily())) {
+            current.revoke(now, null);
+            throw new BusinessException(ErrorCode.INVALID_REFRESH_TOKEN);
+        }
 
         String nextRawToken = generateRawToken();
         String nextHash = hash(nextRawToken);
@@ -126,7 +137,12 @@ public class RefreshTokenService {
                 now.plusSeconds(properties.expirationSeconds()),
                 current.getTokenFamily()
         ));
-        return issuedToken(current.getParent(), nextRawToken);
+        authSessionService.activate(
+                current.getParent().getId(),
+                current.getTokenFamily(),
+                properties.expirationSeconds()
+        );
+        return issuedToken(current.getParent(), nextRawToken, current.getTokenFamily());
     }
 
     @Transactional
@@ -136,7 +152,13 @@ public class RefreshTokenService {
         }
 
         refreshTokenRepository.findByTokenHashForUpdate(hash(rawToken))
-                .ifPresent(token -> token.revoke(clock.instant(), null));
+                .ifPresent(token -> {
+                    token.revoke(clock.instant(), null);
+                    authSessionService.revokeIfCurrent(
+                            token.getParent().getId(),
+                            token.getTokenFamily()
+                    );
+                });
     }
 
     @Transactional
@@ -144,6 +166,7 @@ public class RefreshTokenService {
         Instant now = clock.instant();
         refreshTokenRepository.findAllByParent_IdAndRevokedAtIsNull(parentId)
                 .forEach(token -> token.revoke(now, null));
+        authSessionService.revoke(parentId);
     }
 
     private void revokeFamily(String tokenFamily, Instant revokedAt) {
@@ -151,8 +174,8 @@ public class RefreshTokenService {
                 .forEach(token -> token.revoke(revokedAt, null));
     }
 
-    private IssuedToken issuedToken(Parent parent, String rawRefreshToken) {
-        AccessTokenResponse accessToken = jwtTokenService.issueAccessToken(parent.getId());
+    private IssuedToken issuedToken(Parent parent, String rawRefreshToken, String sessionId) {
+        AccessTokenResponse accessToken = jwtTokenService.issueAccessToken(parent.getId(), sessionId);
         return new IssuedToken(
                 new TokenResponse(
                         accessToken.accessToken(),

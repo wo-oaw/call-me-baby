@@ -16,7 +16,12 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.when;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -30,6 +35,14 @@ class RefreshTokenControllerTest {
 
     @Autowired
     private RefreshTokenService refreshTokenService;
+
+    @MockitoBean
+    private com.callmebaby.auth.service.AuthSessionService authSessionService;
+
+    @org.junit.jupiter.api.BeforeEach
+    void allowActiveSessionInControllerTest() {
+        when(authSessionService.isCurrent(anyInt(), anyString())).thenReturn(true);
+    }
 
     @Test
     void refreshRotatesCookieAndLogoutClearsIt() throws Exception {

@@ -1,5 +1,6 @@
 package com.callmebaby.common.config;
 
+import com.callmebaby.auth.service.AuthSessionService;
 import com.callmebaby.common.exception.ErrorCode;
 import com.callmebaby.common.response.ApiError;
 import com.callmebaby.common.response.ApiResponse;
@@ -14,6 +15,10 @@ import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
+import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.authentication.AbstractAuthenticationToken;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.core.convert.converter.Converter;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
@@ -24,6 +29,7 @@ import java.io.IOException;
 @Configuration
 public class SecurityConfig {
     private final ObjectMapper objectMapper;
+    private final AuthSessionService authSessionService;
     private final boolean h2ConsoleEnabled;
     private final String csrfCookieDomain;
     private final boolean csrfCookieSecure;
@@ -31,12 +37,14 @@ public class SecurityConfig {
 
     public SecurityConfig(
             ObjectMapper objectMapper,
+            AuthSessionService authSessionService,
             @Value("${app.h2-console.enabled:false}") boolean h2ConsoleEnabled,
             @Value("${app.security.csrf-cookie-domain:}") String csrfCookieDomain,
             @Value("${app.security.csrf-cookie-secure:false}") boolean csrfCookieSecure,
             @Value("${app.security.csrf-cookie-same-site:Lax}") String csrfCookieSameSite
     ) {
         this.objectMapper = objectMapper;
+        this.authSessionService = authSessionService;
         this.h2ConsoleEnabled = h2ConsoleEnabled;
         this.csrfCookieDomain = csrfCookieDomain;
         this.csrfCookieSecure = csrfCookieSecure;
@@ -121,10 +129,23 @@ public class SecurityConfig {
         return http.build();
     }
 
-    private JwtAuthenticationConverter jwtAuthenticationConverter() {
-        JwtAuthenticationConverter converter = new JwtAuthenticationConverter();
-        converter.setPrincipalClaimName("parentId");
-        return converter;
+    private Converter<Jwt, AbstractAuthenticationToken> jwtAuthenticationConverter() {
+        JwtAuthenticationConverter delegate = new JwtAuthenticationConverter();
+        delegate.setPrincipalClaimName("parentId");
+        return jwt -> {
+            String parentId = jwt.getClaimAsString("parentId");
+            String sessionId = jwt.getClaimAsString("sid");
+            if (sessionId != null) {
+                try {
+                    if (!authSessionService.isCurrent(Integer.valueOf(parentId), sessionId)) {
+                        throw new BadCredentialsException("Access token session is no longer active");
+                    }
+                } catch (NumberFormatException exception) {
+                    throw new BadCredentialsException("Access token parent id is invalid", exception);
+                }
+            }
+            return delegate.convert(jwt);
+        };
     }
 
     private void writeError(HttpServletResponse response, HttpStatus status, ErrorCode errorCode) throws IOException {
