@@ -129,7 +129,7 @@ public class OAuthCallbackService {
         OAuthLoginCodePayload payload = temporaryDataService.consumeLoginCode(loginCode);
         var loginResult = socialAccountService.loginOrSignupResult(payload.toUserInfo(), termsAgreed);
         return new OAuthExchangeResult(
-                refreshTokenService.issueFor(loginResult.parent()),
+                refreshTokenService.issueForSingleSession(loginResult.parent()),
                 loginResult.parent().getId(),
                 loginResult.created()
         );

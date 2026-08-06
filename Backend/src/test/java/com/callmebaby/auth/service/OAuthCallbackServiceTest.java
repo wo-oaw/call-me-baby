@@ -104,7 +104,7 @@ class OAuthCallbackServiceTest {
                 new TokenResponse("access-token", 900, 1209600),
                 "refresh-token"
         );
-        when(refreshTokenService.issueFor(parent)).thenReturn(issuedToken);
+        when(refreshTokenService.issueForSingleSession(parent)).thenReturn(issuedToken);
 
         OAuthExchangeResult result = service.exchange("login-code", true);
 
