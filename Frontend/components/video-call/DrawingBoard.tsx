@@ -175,8 +175,28 @@ const DRAWING_COLORS = [
   "#fbbf24",
   "#4f9f45",
   "#3478bd",
-  "#67412b",
   "#ffffff",
+] as const;
+
+const DRAWING_COLOR_LABELS: Record<(typeof DRAWING_COLORS)[number], string> = {
+  "#1f2124": "검정",
+  "#ef4444": "빨강",
+  "#f97316": "주황",
+  "#fbbf24": "노랑",
+  "#4f9f45": "초록",
+  "#3478bd": "파랑",
+  "#ffffff": "하양",
+};
+
+const EXTRA_DRAWING_COLORS = [
+  "#ec4899",
+  "#a855f7",
+  "#6366f1",
+  "#06b6d4",
+  "#22c55e",
+  "#84cc16",
+  "#fde047",
+  "#fb7185",
 ] as const;
 
 const STROKE_WIDTHS = [3, 7, 13] as const;
@@ -286,6 +306,7 @@ export const DrawingBoard = forwardRef<DrawingBoardHandle, DrawingBoardProps>(
   const [tool, setTool] = useState<DrawingTool>("pen");
   const [color, setColor] = useState<string>(DRAWING_COLORS[1]);
   const [strokeWidth, setStrokeWidth] = useState<number>(STROKE_WIDTHS[1]);
+  const [colorPickerOpen, setColorPickerOpen] = useState(false);
   const [saveStatus, setSaveStatus] = useState<SaveStatus>("idle");
   const [saveMessage, setSaveMessage] = useState("");
   const [finalSaveFailed, setFinalSaveFailed] = useState(false);
@@ -1730,51 +1751,96 @@ export const DrawingBoard = forwardRef<DrawingBoardHandle, DrawingBoardProps>(
           <FloatingPanel
             className="call-drawing-toolbar"
             contained
-            defaultSize={{ height: 48, width: 640 }}
+            defaultSize={{ height: 148, width: 1040 }}
             label="그림 팔레트"
             storageKey="callmebaby-drawing-palette"
           >
           <div aria-label="그림 도구" className="call-drawing-toolbar-content" role="toolbar">
-            <div aria-label="색상" className="call-drawing-colors">
-              {DRAWING_COLORS.map((drawingColor) => (
-                <button
-                  aria-label={`색상 ${drawingColor}`}
-                  aria-pressed={color === drawingColor}
-                  className={color === drawingColor ? "is-active" : ""}
-                  disabled={canvasInteractionLocked}
-                  key={drawingColor}
-                  onClick={() => {
-                    setColor(drawingColor);
-                    setTool("pen");
-                  }}
-                  style={{ "--drawing-color": drawingColor } as React.CSSProperties}
-                  title={`색상 ${drawingColor}`}
-                  type="button"
-                />
-              ))}
-            </div>
-
-            <div className="call-drawing-bottom-controls">
-              <div aria-label="선 굵기" className="call-drawing-widths">
-                {STROKE_WIDTHS.map((width) => (
+            <div aria-label="색상" className="call-drawing-tool-group is-color-group" role="group">
+              <span className="call-drawing-group-label">색상</span>
+              <div className="call-drawing-colors">
+                {DRAWING_COLORS.map((drawingColor) => (
                   <button
-                    aria-label={`선 굵기 ${width}`}
-                    aria-pressed={strokeWidth === width}
-                    className={strokeWidth === width ? "is-active" : ""}
+                    aria-label={`${DRAWING_COLOR_LABELS[drawingColor]} 색상`}
+                    aria-pressed={color === drawingColor}
+                    className={color === drawingColor ? "is-active" : ""}
                     disabled={canvasInteractionLocked}
-                    key={width}
-                    onClick={() => setStrokeWidth(width)}
-                    title={`선 굵기 ${width}`}
+                    key={drawingColor}
+                    onClick={() => {
+                      setColor(drawingColor);
+                      setTool("pen");
+                    }}
+                    style={{ "--drawing-color": drawingColor } as React.CSSProperties}
+                    title={DRAWING_COLOR_LABELS[drawingColor]}
                     type="button"
                   >
-                    <span style={{ width: Math.max(5, width + 2), height: Math.max(5, width + 2) }} />
+                    <span aria-hidden="true" />
                   </button>
                 ))}
+                <div className="call-drawing-color-picker">
+                  <button
+                    aria-controls="drawing-color-popover"
+                    aria-expanded={colorPickerOpen}
+                    aria-label="더 많은 색상 고르기"
+                    aria-pressed={!DRAWING_COLORS.includes(color as (typeof DRAWING_COLORS)[number])}
+                    className={`call-drawing-gradient-color${!DRAWING_COLORS.includes(color as (typeof DRAWING_COLORS)[number]) ? " is-active" : ""}`}
+                    disabled={canvasInteractionLocked}
+                    onClick={() => setColorPickerOpen((open) => !open)}
+                    title="더 많은 색상"
+                    type="button"
+                  >
+                    <span aria-hidden="true" />
+                  </button>
+                  {colorPickerOpen && (
+                    <div
+                      aria-label="더 많은 색상"
+                      className="call-drawing-color-popover"
+                      data-floating-no-drag
+                      id="drawing-color-popover"
+                      onKeyDown={(event) => {
+                        if (event.key === "Escape") setColorPickerOpen(false);
+                      }}
+                      role="group"
+                    >
+                      <strong>색을 골라 보세요</strong>
+                      <div className="call-drawing-extra-colors">
+                        {EXTRA_DRAWING_COLORS.map((extraColor) => (
+                          <button
+                            aria-label={`${extraColor} 색상`}
+                            aria-pressed={color === extraColor}
+                            className={color === extraColor ? "is-active" : ""}
+                            key={extraColor}
+                            onClick={() => {
+                              setColor(extraColor);
+                              setTool("pen");
+                              setColorPickerOpen(false);
+                            }}
+                            style={{ "--drawing-color": extraColor } as React.CSSProperties}
+                            type="button"
+                          />
+                        ))}
+                      </div>
+                      <label className="call-drawing-custom-color">
+                        <span>직접 고르기</span>
+                        <input
+                          aria-label="직접 색상 고르기"
+                          onChange={(event) => {
+                            setColor(event.currentTarget.value);
+                            setTool("pen");
+                          }}
+                          type="color"
+                          value={color}
+                        />
+                      </label>
+                    </div>
+                  )}
+                </div>
               </div>
+            </div>
 
-              <span aria-hidden="true" className="call-drawing-toolbar-divider" />
-
-              <div className="call-drawing-actions">
+            <div aria-label="도구와 굵기" className="call-drawing-tool-group is-tool-group" role="group">
+              <span className="call-drawing-group-label">도구 · 굵기</span>
+              <div className="call-drawing-tool-row">
                 <ToolButton
                   active={tool === "pen"}
                   disabled={canvasInteractionLocked}
@@ -1789,6 +1855,36 @@ export const DrawingBoard = forwardRef<DrawingBoardHandle, DrawingBoardProps>(
                   label="지우개"
                   onClick={() => setTool("eraser")}
                 />
+                <div aria-label="선 굵기" className="call-drawing-widths">
+                  {STROKE_WIDTHS.map((width, index) => {
+                    const widthLabel = ["얇게", "보통", "굵게"][index];
+                    return (
+                      <button
+                        aria-label={`선 굵기 ${widthLabel}`}
+                        aria-pressed={strokeWidth === width}
+                        className={strokeWidth === width ? "is-active" : ""}
+                        disabled={canvasInteractionLocked}
+                        key={width}
+                        onClick={() => setStrokeWidth(width)}
+                        title={`선 굵기 ${widthLabel}`}
+                        type="button"
+                      >
+                        <span
+                          aria-hidden="true"
+                          className="call-drawing-width-preview"
+                          style={{ height: width }}
+                        />
+                        <small>{widthLabel}</small>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+
+            <div aria-label="실행 기능" className="call-drawing-tool-group is-action-group" role="group">
+              <span className="call-drawing-group-label">실행</span>
+              <div className="call-drawing-actions">
                 <ToolButton
                   disabled={canvasInteractionLocked || historyIndex <= 0}
                   icon={undoIcon}
@@ -1806,6 +1902,7 @@ export const DrawingBoard = forwardRef<DrawingBoardHandle, DrawingBoardProps>(
                   icon={clearIcon}
                   label="전체 지우기"
                   onClick={clearCanvas}
+                  tone="danger"
                 />
               </div>
             </div>
@@ -1948,6 +2045,7 @@ type ToolButtonProps = {
   icon: string;
   label: string;
   onClick: () => void;
+  tone?: "default" | "danger";
 };
 
 function ToolButton({
@@ -1956,18 +2054,20 @@ function ToolButton({
   icon,
   label,
   onClick,
+  tone = "default",
 }: ToolButtonProps) {
   return (
     <button
       aria-label={label}
       aria-pressed={active || undefined}
-      className={`call-drawing-tool${active ? " is-active" : ""}`}
+      className={`call-drawing-tool${active ? " is-active" : ""}${tone === "danger" ? " is-danger" : ""}`}
       disabled={disabled}
       onClick={onClick}
       title={label}
       type="button"
     >
       <img alt="" src={icon} />
+      <span>{label}</span>
     </button>
   );
 }

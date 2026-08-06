@@ -1,0 +1,82 @@
+import { expect, test } from "@playwright/test";
+import {
+  INVITE_TOKEN,
+  createApiState,
+  expectSingleActiveConnection,
+  installApi,
+  seedGuest,
+} from "../support/callFixtures";
+
+const VIEWPORT_WIDTHS = [1440, 768, 390] as const;
+
+test("아이 그림판 팔레트는 부모와 같은 그룹과 터치 크기를 유지한다", async ({
+  page,
+}) => {
+  await seedGuest(page);
+  await installApi(page, createApiState());
+  await page.goto(`/call/invites/${INVITE_TOKEN}`);
+  await expectSingleActiveConnection(page, "child");
+
+  await page.getByRole("button", { name: /그림판/ }).click();
+  await expect(page.locator(".call-drawing-layout.is-child-viewer")).toBeVisible();
+
+  const palette = page.locator(
+    '.call-toolbar-palette[data-palette-viewer="CHILD"]',
+  );
+  await expect(palette.locator(".call-drawing-tool-group")).toHaveCount(3);
+  await expect(palette.locator(".call-drawing-group-label")).toHaveText([
+    "색상",
+    "도구 · 굵기",
+    "실행",
+  ]);
+  await expect(palette.getByRole("button", { name: "펜" })).toBeVisible();
+  await expect(palette.getByRole("button", { name: "지우개" })).toBeVisible();
+  await expect(palette.getByRole("button", { name: "실행 취소" })).toBeVisible();
+  await expect(palette.getByRole("button", { name: "다시 실행" })).toBeVisible();
+  await expect(palette.getByRole("button", { name: "전체 지우기" })).toBeVisible();
+
+  for (const width of VIEWPORT_WIDTHS) {
+    await test.step(`${width}px`, async () => {
+      await page.setViewportSize({ width, height: 900 });
+
+      const metrics = await palette.evaluate((element) => {
+        const paletteRect = element.getBoundingClientRect();
+        const controls = [
+          ...element.querySelectorAll(
+            ".call-drawing-tool, .call-drawing-widths button",
+          ),
+        ].map((control) => {
+          const rect = control.getBoundingClientRect();
+          return { height: rect.height, width: rect.width };
+        });
+        return {
+          controls,
+          paletteLeft: paletteRect.left,
+          paletteRight: paletteRect.right,
+          scrollWidth: document.scrollingElement?.scrollWidth ?? 0,
+        };
+      });
+
+      expect(metrics.scrollWidth).toBeLessThanOrEqual(width);
+      expect(metrics.paletteLeft).toBeGreaterThanOrEqual(-0.5);
+      expect(metrics.paletteRight).toBeLessThanOrEqual(width + 0.5);
+      for (const control of metrics.controls) {
+        expect(control.width).toBeGreaterThanOrEqual(52);
+        expect(control.height).toBeGreaterThanOrEqual(52);
+      }
+
+      const gradientButton = palette.getByRole("button", {
+        name: "더 많은 색상 고르기",
+      });
+      await gradientButton.click();
+      const popover = palette.locator("#drawing-color-popover");
+      await expect(popover).toBeVisible();
+      const popoverBox = await popover.boundingBox();
+      expect(popoverBox).not.toBeNull();
+      expect(popoverBox!.x).toBeGreaterThanOrEqual(-0.5);
+      expect(popoverBox!.x + popoverBox!.width).toBeLessThanOrEqual(width + 0.5);
+      await gradientButton.click();
+      await expect(popover).toHaveCount(0);
+    });
+  }
+});
