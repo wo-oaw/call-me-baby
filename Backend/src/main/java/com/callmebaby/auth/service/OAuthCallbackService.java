@@ -1,11 +1,10 @@
 package com.callmebaby.auth.service;
 
 import com.callmebaby.auth.config.OAuthProperties;
-import com.callmebaby.auth.dto.IssuedToken;
 import com.callmebaby.auth.dto.OAuthLoginCodePayload;
+import com.callmebaby.auth.dto.OAuthExchangeResult;
 import com.callmebaby.common.exception.BusinessException;
 import com.callmebaby.common.exception.ErrorCode;
-import com.callmebaby.parent.entity.Parent;
 import com.callmebaby.social.dto.OAuthUserInfo;
 import com.callmebaby.social.entity.OAuthProvider;
 import com.callmebaby.social.service.OAuthUserInfoAdapterFactory;
@@ -77,6 +76,7 @@ public class OAuthCallbackService {
         if (!registration.getScopes().isEmpty()) {
             builder.queryParam("scope", String.join(" ", registration.getScopes()));
         }
+        appendReauthenticationParameter(builder, provider);
         return builder.build().encode().toUri();
     }
 
@@ -121,10 +121,28 @@ public class OAuthCallbackService {
                 .toUri();
     }
 
-    public IssuedToken exchange(String loginCode, boolean termsAgreed) {
+    public OAuthExchangeResult exchange(String loginCode, boolean termsAgreed) {
         OAuthLoginCodePayload payload = temporaryDataService.consumeLoginCode(loginCode);
-        Parent parent = socialAccountService.loginOrSignup(payload.toUserInfo(), termsAgreed);
-        return refreshTokenService.issueFor(parent);
+        var loginResult = socialAccountService.loginOrSignupResult(payload.toUserInfo(), termsAgreed);
+        return new OAuthExchangeResult(
+                refreshTokenService.issueFor(loginResult.parent()),
+                loginResult.parent().getId(),
+                loginResult.created()
+        );
+    }
+
+    private void appendReauthenticationParameter(UriComponentsBuilder builder, OAuthProvider provider) {
+        if (!properties.forceReauthentication()) {
+            return;
+        }
+
+        // Google and Kakao support the standard/provider-documented prompt=login
+        // authorization parameter. Naver's web authorization endpoint does not
+        // expose an equivalent query parameter, so its provider session remains
+        // controlled by Naver or the user's browser.
+        if (provider == OAuthProvider.GOOGLE || provider == OAuthProvider.KAKAO) {
+            builder.queryParam("prompt", "login");
+        }
     }
 
     private ClientRegistration registration(String registrationId) {

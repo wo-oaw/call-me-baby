@@ -5,6 +5,7 @@ import com.callmebaby.common.exception.ErrorCode;
 import com.callmebaby.parent.entity.Parent;
 import com.callmebaby.parent.repository.ParentRepository;
 import com.callmebaby.social.dto.OAuthAccountUpsertResult;
+import com.callmebaby.social.dto.OAuthLoginResult;
 import com.callmebaby.social.dto.OAuthUserInfo;
 import com.callmebaby.social.entity.SocialAccount;
 import com.callmebaby.social.repository.SocialAccountRepository;
@@ -31,19 +32,21 @@ public class SocialAccountService {
 
     @Transactional
     public OAuthAccountUpsertResult upsert(OAuthUserInfo userInfo, boolean termsAgreed) {
-        boolean activeAccountExisted = userInfo != null
-                && userInfo.provider() != null
-                && userInfo.providerUserId() != null
-                && socialAccountRepository.findByProviderAndProviderUserId(
-                userInfo.provider(), userInfo.providerUserId())
-                .map(account -> account.getParent().isAccountStatus())
-                .orElse(false);
-        Parent parent = loginOrSignup(userInfo, termsAgreed);
-        return new OAuthAccountUpsertResult(parent.getId(), userInfo.provider(), !activeAccountExisted);
+        OAuthLoginResult result = loginOrSignupResult(userInfo, termsAgreed);
+        return new OAuthAccountUpsertResult(
+                result.parent().getId(),
+                result.provider(),
+                result.created()
+        );
     }
 
     @Transactional
     public Parent loginOrSignup(OAuthUserInfo userInfo, boolean termsAgreed) {
+        return loginOrSignupResult(userInfo, termsAgreed).parent();
+    }
+
+    @Transactional
+    public OAuthLoginResult loginOrSignupResult(OAuthUserInfo userInfo, boolean termsAgreed) {
         if (userInfo == null || userInfo.provider() == null || userInfo.providerUserId() == null) {
             throw new BusinessException(ErrorCode.SOCIAL_LOGIN_FAILED);
         }
@@ -54,7 +57,11 @@ public class SocialAccountService {
 
         if (socialAccount != null) {
             if (socialAccount.getParent().isAccountStatus()) {
-                return socialAccount.getParent();
+                return new OAuthLoginResult(
+                        socialAccount.getParent(),
+                        userInfo.provider(),
+                        false
+                );
             }
 
             // Legacy withdrawals may still own the provider identity. Remove
@@ -76,6 +83,6 @@ public class SocialAccountService {
         socialAccountRepository.save(
                 SocialAccount.create(parent, userInfo.provider(), userInfo.providerUserId())
         );
-        return parent;
+        return new OAuthLoginResult(parent, userInfo.provider(), true);
     }
 }

@@ -31,8 +31,8 @@ export function OAuthCallbackPage() {
 
     const exchangeLoginCode = async () => {
       try {
-        const accessToken = await exchangeOAuthLoginCode(loginCode);
-        const isAuthenticated = await completeLogin(accessToken);
+        const loginResult = await exchangeOAuthLoginCode(loginCode);
+        const isAuthenticated = await completeLogin(loginResult.accessToken);
 
         if (!isAuthenticated) {
           setErrorMessage("로그인 정보를 확인하지 못했습니다.");

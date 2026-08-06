@@ -6,7 +6,8 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 public record OAuthProperties(
         String frontendCallbackUri,
         long stateExpirationSeconds,
-        long loginCodeExpirationSeconds
+        long loginCodeExpirationSeconds,
+        boolean forceReauthentication
 ) {
     public OAuthProperties {
         if (frontendCallbackUri == null || frontendCallbackUri.isBlank()) {
