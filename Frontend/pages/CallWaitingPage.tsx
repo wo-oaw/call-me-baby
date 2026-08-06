@@ -50,6 +50,11 @@ export function CallWaitingPage() {
     navigate(ROUTES.home, { replace: true });
   };
 
+  const viewDiary = () => {
+    clearCallSessionStorage();
+    navigate(ROUTES.diary, { replace: true });
+  };
+
   const endCall = async () => {
     try {
       await endCallRoom(callData.session.callRoomId);
@@ -70,6 +75,7 @@ export function CallWaitingPage() {
         childProfileImage={callData.childProfileImage}
         onBeforeEnd={endCall}
         onEnd={leaveCall}
+        onViewDiary={viewDiary}
         onError={(livekitError) => setError(livekitError.message)}
         session={callData.session}
       />

@@ -29,6 +29,7 @@ type PostCallFlowProps = {
   childName: string;
   diaryId?: number | null;
   onComplete: () => void;
+  onViewDiary: () => void;
 };
 
 const MAX_INTERESTS = 5;
@@ -50,6 +51,7 @@ export function PostCallFlow({
   childName,
   diaryId = null,
   onComplete,
+  onViewDiary,
 }: PostCallFlowProps) {
   const [memo, setMemo] = useState("");
   const [interestModalOpen, setInterestModalOpen] = useState(false);
@@ -333,7 +335,7 @@ export function PostCallFlow({
         <div className="post-call-saved-content">
           <h1 id="memo-saved-title">그림 일기가 저장되었어요!</h1>
           <img alt="여우와 토끼가 함께 만든 그림일기" src={memoSavedImage} />
-          <button onClick={onComplete} type="button">홈으로</button>
+          <button onClick={onViewDiary} type="button">그림일기 보러가기</button>
         </div>
       </section>
     );
