@@ -1,10 +1,11 @@
 import { createPortal } from "react-dom";
+import type { ReactNode } from "react";
 import { Button } from "./Button";
 
 type ConfirmModalProps = {
   open: boolean;
   title: string;
-  description: string;
+  description: ReactNode;
   confirmLabel?: string;
   cancelLabel?: string | null;
   onConfirm: () => void;

@@ -1,6 +1,7 @@
 package com.callmebaby.social.service;
 
 import com.callmebaby.parent.repository.ParentRepository;
+import com.callmebaby.parent.entity.Parent;
 import com.callmebaby.common.exception.BusinessException;
 import com.callmebaby.social.dto.OAuthAccountUpsertResult;
 import com.callmebaby.social.dto.OAuthUserInfo;
@@ -13,6 +14,7 @@ import org.springframework.test.context.ActiveProfiles;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -96,5 +98,32 @@ class SocialAccountServiceTest {
                 OAuthProvider.NAVER,
                 providerUserId
         ).isEmpty());
+    }
+
+    @Test
+    void createsFreshAccountWhenWithdrawnSocialIdentityReturns() {
+        String providerUserId = "withdrawn-returning-" + System.nanoTime();
+        OAuthUserInfo userInfo = new OAuthUserInfo(
+                OAuthProvider.GOOGLE,
+                providerUserId,
+                "재가입 OAuth 사용자",
+                "returning@example.com",
+                null
+        );
+        OAuthAccountUpsertResult original = socialAccountService.upsert(userInfo);
+        Parent originalParent = parentRepository.findById(original.parentId()).orElseThrow();
+        originalParent.deactivate();
+        parentRepository.saveAndFlush(originalParent);
+
+        OAuthAccountUpsertResult registeredAgain = socialAccountService.upsert(userInfo);
+
+        assertTrue(registeredAgain.created());
+        assertNotEquals(original.parentId(), registeredAgain.parentId());
+        assertTrue(parentRepository.findById(registeredAgain.parentId()).orElseThrow().isAccountStatus());
+        assertEquals(registeredAgain.parentId(), socialAccountRepository
+                .findByProviderAndProviderUserId(OAuthProvider.GOOGLE, providerUserId)
+                .orElseThrow()
+                .getParent()
+                .getId());
     }
 }
