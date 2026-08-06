@@ -1985,7 +1985,11 @@ export function StickerLayer({
       )}
       {stickers.map((sticker) => {
         if (isAnimalFilter(sticker.optionId)) return null;
+        // 팔레트에서 스티커를 고른(armed) 상태에서는 기존 스티커가 클릭을
+        // 가로채지 않고 타일까지 버블링시켜, 그 위에 새 스티커가 배치됩니다.
+        const placementArmed = mode !== "select";
         const selected =
+          !placementArmed &&
           selectedSticker?.category === "background" &&
           sticker.id === selectedSticker.stickerId;
         const canDelete = selected && Boolean(onDelete);
@@ -1999,10 +2003,11 @@ export function StickerLayer({
             className={`call-placed-sticker has-effect is-${sticker.optionId}${selected ? " is-selected" : ""}${interactingStickerId === sticker.id ? " is-interacting" : ""}`}
             data-face-anchor={sticker.anchor}
             data-sticker-effect={sticker.optionId}
-            data-sticker-interactive="background"
+            data-sticker-interactive={placementArmed ? undefined : "background"}
             data-placed-sticker={sticker.id}
             key={sticker.id}
             onKeyDown={(event) => {
+              if (placementArmed) return;
               if (event.key === "Enter" || event.key === " ") {
                 event.preventDefault();
                 onSelectBackground?.(sticker.id);
@@ -2012,11 +2017,13 @@ export function StickerLayer({
               }
             }}
             onClick={(event) => {
+              if (placementArmed) return;
               event.stopPropagation();
               onSelectBackground?.(sticker.id);
             }}
             onPointerCancel={stopDrag}
             onPointerDown={(event) => {
+              if (placementArmed) return;
               event.stopPropagation();
               startDrag(event, sticker);
             }}
