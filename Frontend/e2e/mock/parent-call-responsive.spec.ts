@@ -205,7 +205,7 @@ async function expectDrawingLayout(page: Page, width: number) {
   const widthDots = page.locator(".call-drawing-width-preview");
   await expect(widthDots).toHaveCount(3);
   expect(await widthDots.evaluateAll((dots) => dots.map((dot) => dot.getBoundingClientRect().width)))
-    .toEqual([8, 15, 23]);
+    .toEqual([10, 18, 28]);
   await expectPageContained(page, width);
 
   const metrics = await page.evaluate(() => {
