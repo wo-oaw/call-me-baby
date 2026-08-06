@@ -9,6 +9,16 @@ import {
 
 const VIEWPORT_WIDTHS = [1440, 1024, 768, 390] as const;
 
+async function allowResponsiveInspection(page: import("@playwright/test").Page) {
+  await page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())));
+  await page.evaluate(() => {
+    document.querySelector(".desktop-viewport-backdrop")?.remove();
+    document.getElementById("root")?.removeAttribute("inert");
+    document.getElementById("root")?.removeAttribute("aria-hidden");
+    document.body.classList.remove("desktop-viewport-blocked");
+  });
+}
+
 test("아이 그림판 팔레트는 부모와 같은 그룹과 터치 크기를 유지한다", async ({
   page,
 }) => {
@@ -38,6 +48,7 @@ test("아이 그림판 팔레트는 부모와 같은 그룹과 터치 크기를 
   for (const width of VIEWPORT_WIDTHS) {
     await test.step(`${width}px`, async () => {
       await page.setViewportSize({ width, height: 900 });
+      await allowResponsiveInspection(page);
 
       const metrics = await palette.evaluate((element) => {
         const paletteRect = element.getBoundingClientRect();
@@ -64,8 +75,12 @@ test("아이 그림판 팔레트는 부모와 같은 그룹과 터치 크기를 
           featureLeft: featureRect.left,
           paletteLeft: paletteRect.left,
           paletteRight: paletteRect.right,
-          sessionLeft: sessionRect.left,
+          sessionBottom: sessionRect.bottom,
           sessionRight: sessionRect.right,
+          sessionTop: sessionRect.top,
+          surfaceTop: document
+            .querySelector(".call-drawing-layout")!
+            .getBoundingClientRect().top,
           scrollWidth: document.scrollingElement?.scrollWidth ?? 0,
         };
       });
@@ -73,10 +88,12 @@ test("아이 그림판 팔레트는 부모와 같은 그룹과 터치 크기를 
       expect(metrics.scrollWidth).toBeLessThanOrEqual(width);
       expect(metrics.paletteLeft).toBeGreaterThanOrEqual(-0.5);
       expect(metrics.paletteRight).toBeLessThanOrEqual(width + 0.5);
+      expect(metrics.sessionTop).toBeGreaterThanOrEqual(-0.5);
+      expect(metrics.sessionRight).toBeGreaterThanOrEqual(width - 32);
+      expect(metrics.sessionRight).toBeLessThanOrEqual(width + 0.5);
+      expect(metrics.sessionBottom).toBeLessThanOrEqual(metrics.surfaceTop + 0.5);
       if (width > 820) {
         expect(metrics.deviceRight).toBeLessThanOrEqual(metrics.paletteLeft + 0.5);
-        expect(metrics.deviceRight).toBeLessThanOrEqual(metrics.sessionLeft + 0.5);
-        expect(metrics.sessionRight).toBeLessThanOrEqual(metrics.paletteLeft + 0.5);
         expect(metrics.paletteRight).toBeLessThanOrEqual(metrics.featureLeft + 0.5);
       }
       const minimumControlSize = width > 820 && width <= 1160 ? 44 : 52;

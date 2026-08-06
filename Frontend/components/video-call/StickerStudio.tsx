@@ -296,13 +296,13 @@ function UndoIcon({ direction }: { direction: "left" | "right" }) {
   );
 }
 
-function BroomIcon() {
+function TrashIcon() {
   return (
     <svg aria-hidden="true" fill="none" viewBox="0 0 24 24">
-      <path d="m14.5 3.5-5.8 9.1" />
-      <path d="m12.2 14.2 3.1-4.9 2.3 1.5-3.1 4.9" />
-      <path d="M4.5 19.5c2.1-4.5 4.4-6.4 7.1-5.8l3.3 2.1c.5 2.2-.2 3.8-2 4.8H5.1a.7.7 0 0 1-.6-1.1Z" />
-      <path d="M8.2 16.8 7 20.2M11 17.5l-.2 3" />
+      <path d="M4 7h16" />
+      <path d="M9 7V4h6v3" />
+      <path d="m6.5 7 .8 13h9.4l.8-13" />
+      <path d="M10 11v5M14 11v5" />
     </svg>
   );
 }
@@ -326,33 +326,36 @@ function StickerHistoryToolbar({
     <div aria-label="스티커 편집 기록" className="call-sticker-history-toolbar" role="toolbar">
       <div className="call-sticker-history-group">
         <button
+          aria-label="되돌리기"
           data-sticker-history="undo"
           disabled={!canUndo}
           onClick={onUndo}
+          title="되돌리기"
           type="button"
         >
           <UndoIcon direction="left" />
-          <span>되돌리기</span>
         </button>
         <button
+          aria-label="다시하기"
           data-sticker-history="redo"
           disabled={!canRedo}
           onClick={onRedo}
+          title="다시하기"
           type="button"
         >
           <UndoIcon direction="right" />
-          <span>다시하기</span>
         </button>
       </div>
       <button
+        aria-label="모두 지우기"
         className="is-clear-all"
         data-sticker-history="clear"
         disabled={!canClear}
         onClick={onClear}
+        title="모두 지우기"
         type="button"
       >
-        <BroomIcon />
-        <span>모두 지우기</span>
+        <TrashIcon />
       </button>
     </div>
   );

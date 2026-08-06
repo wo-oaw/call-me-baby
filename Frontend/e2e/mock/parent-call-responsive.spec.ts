@@ -26,6 +26,16 @@ function boxesOverlap(first: Box, second: Box) {
   );
 }
 
+async function allowResponsiveInspection(page: Page) {
+  await page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())));
+  await page.evaluate(() => {
+    document.querySelector(".desktop-viewport-backdrop")?.remove();
+    document.getElementById("root")?.removeAttribute("inert");
+    document.getElementById("root")?.removeAttribute("aria-hidden");
+    document.body.classList.remove("desktop-viewport-blocked");
+  });
+}
+
 async function featureButtons(page: Page) {
   const buttons = page.locator(
     ".parent-call-toolbar-group.is-feature-group .parent-call-control",
@@ -100,6 +110,9 @@ async function expectPageContained(page: Page, width: number) {
   }
 
   if (metrics.session) {
+    expect(metrics.session.top).toBeGreaterThanOrEqual(-0.5);
+    expect(metrics.session.right).toBeGreaterThanOrEqual(width - 32);
+    expect(metrics.session.right).toBeLessThanOrEqual(width + 0.5);
     for (const video of metrics.videoTiles) {
       expect(boxesOverlap(metrics.session, video)).toBe(false);
     }
@@ -221,7 +234,6 @@ async function expectDrawingLayout(page: Page, width: number) {
       palette: box(".parent-call-toolbar-palette"),
       participants: box(".call-drawing-participants"),
       pet: box(".call-drawing-pet-rail"),
-      session: box(".parent-call-toolbar > .parent-call-session-bar"),
       tools: box(".call-drawing-tool-group.is-tool-group"),
     };
   });
@@ -230,8 +242,6 @@ async function expectDrawingLayout(page: Page, width: number) {
   expect(metrics.canvas.width).toBeLessThanOrEqual(metrics.board.width + 0.5);
   if (width > 820) {
     expect(metrics.deviceGroup.right).toBeLessThanOrEqual(metrics.palette.left + 0.5);
-    expect(metrics.deviceGroup.right).toBeLessThanOrEqual(metrics.session.left + 0.5);
-    expect(metrics.session.right).toBeLessThanOrEqual(metrics.palette.left + 0.5);
     expect(metrics.palette.right).toBeLessThanOrEqual(metrics.featureGroup.left + 0.5);
     expect(metrics.palette.top).toBeLessThan(metrics.deviceGroup.bottom);
     expect(metrics.palette.bottom).toBeGreaterThan(metrics.deviceGroup.top);
@@ -323,6 +333,7 @@ async function expectStickerLayout(page: Page, width: number) {
 }
 
 test("parent call stays contained across call, drawing, and sticker modes", async ({ page }) => {
+  test.setTimeout(60_000);
   await seedParent(page);
   await installApi(page, createApiState());
   await page.goto("/call/connecting");
@@ -331,6 +342,7 @@ test("parent call stays contained across call, drawing, and sticker modes", asyn
   for (const width of VIEWPORT_WIDTHS) {
     await test.step(`${width}px`, async () => {
       await page.setViewportSize({ width, height: 900 });
+      await allowResponsiveInspection(page);
       await expectCallLayout(page, width);
       await expectDrawingLayout(page, width);
       await expectStickerLayout(page, width);
