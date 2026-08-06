@@ -5176,15 +5176,6 @@
   color: #a4a4a4;
 }
 
-.interest-picker-search > button {
-  min-height: 44px;
-  border-radius: 11px;
-  background: #ffd95a;
-  color: #2b2b2b;
-  font-size: 13px;
-  font-weight: 900;
-}
-
 .interest-picker-limit {
   color: #666;
   font-size: 13px;

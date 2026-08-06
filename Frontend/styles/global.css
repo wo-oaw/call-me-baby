@@ -648,7 +648,6 @@ html:has(.child-register-backdrop) {
 .interest-search-icon { color: #a5a5aa; font-size: 38px; line-height: 1; transform: rotate(-20deg); }
 .interest-picker-search input { min-width: 0; flex: 1; border: 0; outline: 0; background: transparent; color: var(--color-text-primary); font-size: 20px; }
 .interest-picker-search input::placeholder { color: #a8a8ad; }
-.interest-picker-search button { min-width: 140px; min-height: 56px; border-radius: 18px; background: var(--color-primary); color: var(--color-text-primary); font-size: 20px; font-weight: 800; }
 .interest-picker-guide { margin-top: 32px; color: #606064; font-size: 20px; font-weight: 800; letter-spacing: -.04em; }
 .interest-picker-content { display: grid; grid-template-columns: 280px minmax(0, 1fr); gap: 22px; margin-top: 20px; }
 .interest-picker-categories { display: grid; align-content: start; gap: 6px; padding: 10px; border-radius: 20px; background: #f5f5f7; }
@@ -1159,7 +1158,6 @@ html:has(.child-register-backdrop) {
   .interest-picker-search { min-height: 62px; gap: 8px; padding-left: 14px; }
   .interest-search-icon { font-size: 30px; }
   .interest-picker-search input { font-size: 15px; }
-  .interest-picker-search button { min-width: 74px; min-height: 44px; border-radius: 14px; font-size: 15px; }
   .interest-picker-guide { margin-top: 22px; font-size: 16px; }
   .interest-picker-categories { grid-template-columns: 1fr; }
   .interest-picker-categories button { min-height: 40px; font-size: 14px; }
