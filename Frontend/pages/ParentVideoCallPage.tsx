@@ -62,10 +62,6 @@ import {
   resolveConnectionStatus,
 } from "../components/video-call/connectionStatus";
 import {
-  describeMediaDeviceError,
-  isMediaDeviceError,
-} from "../components/video-call/callConnectionState";
-import {
   CALL_LIFECYCLE_DATA_TOPIC,
   createCallEndRequestPayload,
   createCallEndedPayload,
@@ -75,6 +71,7 @@ import {
 } from "../components/video-call/callLifecycleChannel";
 import {
   countStickersByTarget,
+  getInteractingStickerId,
   normalizePlacedSticker,
   mergeSynchronizedSticker,
   reconcileStickerState,
@@ -170,6 +167,7 @@ type ParentVideoCallPageProps = {
   childProfileImage?: string | null;
   onBeforeEnd?: () => Promise<void>;
   onEnd?: () => void;
+  onViewDiary?: () => void;
   onError?: (error: Error) => void;
 };
 
@@ -241,6 +239,7 @@ export function ParentVideoCallPage({
   childProfileImage = null,
   onBeforeEnd,
   onEnd,
+  onViewDiary,
   onError,
 }: ParentVideoCallPageProps) {
   if (session && session.participantRole !== "PARENT") {
@@ -269,6 +268,7 @@ export function ParentVideoCallPage({
         childProfileImage={childProfileImage}
         onBeforeEnd={onBeforeEnd}
         onEnd={onEnd}
+        onViewDiary={onViewDiary}
         onError={onError}
         onResyncTiming={
           session
@@ -301,6 +301,7 @@ export function ParentVideoCallExperience({
   childProfileImage = null,
   onBeforeEnd,
   onEnd,
+  onViewDiary,
   onError,
   onResyncTiming,
   parentName = "부모님",
@@ -1110,11 +1111,24 @@ export function ParentVideoCallExperience({
 
         if (message.type === "sticker-state") {
           if (isParentViewer || message.participant !== "parent") return;
+          const interactingStickerId = getInteractingStickerId();
+          const interactingSticker = interactingStickerId
+            ? stickersRef.current.find(
+                ({ id }) => id === interactingStickerId,
+              )
+            : undefined;
           const nextStickers = reconcileStickerState(message.stickers
             .map((sticker) => normalizePlacedSticker(sticker, remoteTarget))
             .filter(
               (sticker): sticker is PlacedSticker => sticker !== null,
-            ));
+            ))
+            // 드래그 중인 스티커는 낡은 상태 방송이 위치를 되돌리지 않도록
+            // 로컬 진행 중 버전을 유지합니다.
+            .map((sticker) =>
+              interactingSticker && sticker.id === interactingSticker.id
+                ? interactingSticker
+                : sticker,
+            );
           // 상태 교체가 로컬 스티커를 지우거나 새로 만들면 그 차이를 남깁니다.
           // "방금 붙인 스티커가 사라졌다"가 어느 상태 방송 때문인지 추적하는 근거입니다.
           const nextStickerIds = new Set(nextStickers.map(({ id }) => id));
@@ -1188,6 +1202,11 @@ export function ParentVideoCallExperience({
             remoteTarget,
           );
           if (!sticker) return;
+          if (sticker.id === getInteractingStickerId()) {
+            // 내가 지금 드래그·리사이즈 중인 스티커의 원격 echo(대부분 내
+            // 이동의 지연 복사본)를 적용하면 스티커가 과거 위치로 튕깁니다.
+            return;
+          }
           console.info("[AnimalFilter][Target]", {
             callRoomId: callRoomId ?? null,
             roomName: room.name || null,
@@ -1240,11 +1259,11 @@ export function ParentVideoCallExperience({
           }
           if (isParentViewer) {
             const committed = message.committed ?? !exists;
-            sendStickerMessage(
-              { type: "sticker", sticker, committed },
-              committed,
-            );
+            // 미커밋(드래그 중) 업데이트는 재방송하지 않습니다. 2인 통화에서
+            // 이 재방송은 원 발신자에게만 되돌아가 드래그 중인 스티커를
+            // 과거 위치로 되돌리는 스냅백만 만듭니다.
             if (committed) {
+              sendStickerMessage({ type: "sticker", sticker, committed });
               window.setTimeout(
                 () => sendCurrentStickerState("after-remote-commit"),
                 0,
@@ -1550,11 +1569,7 @@ export function ParentVideoCallExperience({
       }
     } catch (error) {
       const mediaError =
-        error instanceof Error && isMediaDeviceError(error)
-          ? new Error(describeMediaDeviceError(error))
-          : error instanceof Error
-            ? error
-            : new Error(`${label} 상태를 바꾸지 못했어요.`);
+        error instanceof Error ? error : new Error(`${label} 상태를 바꾸지 못했어요.`);
       onError?.(mediaError);
       setAnnouncement(mediaError.message);
     }
@@ -1616,6 +1631,10 @@ export function ParentVideoCallExperience({
         onComplete={() => {
           if (onEnd) onEnd();
           else navigate(ROUTES.home);
+        }}
+        onViewDiary={() => {
+          if (onViewDiary) onViewDiary();
+          else navigate(ROUTES.diary);
         }}
       />
     );

@@ -189,7 +189,11 @@ export async function exchangeOAuthLoginCode(loginCode: string) {
     );
   }
 
-  return data.accessToken;
+  return {
+    accessToken: data.accessToken,
+    parentId: typeof data.parentId === "number" ? data.parentId : null,
+    isNewAccount: data.isNewAccount === true,
+  };
 }
 
 export async function requestCurrentUser(

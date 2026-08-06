@@ -39,6 +39,9 @@ export function shouldShowParentConnectionOverlay(
     state === "auth-expired" ||
     state === "room-ended" ||
     state === "forbidden" ||
+    state === "media-permission-denied" ||
+    state === "mic-permission-denied" ||
+    state === "camera-permission-denied" ||
     state === "network-error" ||
     state === "unrecoverable-error"
   );

@@ -9,10 +9,10 @@ import { bindCallConnectionEvents } from "../node_modules/.tmp/components/video-
 import {
   connectionStateFromGuestRecoveryFailure,
   connectionStateFromParentRecoveryFailure,
-  describeMediaDeviceError,
   getCallConnectionPresentation,
-  isMediaDeviceError,
+  isMediaPermissionError,
   isRecoverableLiveKitConnectionError,
+  mediaPermissionConnectionState,
   shouldFinalizeCall,
   shouldStartCallRecovery,
 } from "../node_modules/.tmp/components/video-call/callConnectionState.js";
@@ -62,34 +62,87 @@ test("the shared overlay only renders actionable connection failures", () => {
   assert.equal(connectedMarkup, "");
 });
 
-test("media permission failures are announced separately from reconnect failures", () => {
+test("the shared overlay shows permission copy for NotAllowedError and reconnect copy otherwise", () => {
   const permissionError = new Error("Permission denied");
   permissionError.name = "NotAllowedError";
-  assert.equal(isMediaDeviceError(permissionError), true);
+  assert.equal(isMediaPermissionError(permissionError), true);
   assert.equal(isRecoverableLiveKitConnectionError(permissionError), false);
+
+  // 거부된 장치에 따라 마이크/카메라/둘 다 안내가 나뉜다.
   assert.equal(
-    describeMediaDeviceError(permissionError),
-    "마이크 권한이 필요해요. 브라우저 설정에서 마이크 사용을 허용해 주세요.",
+    mediaPermissionConnectionState(["audioinput"]),
+    "mic-permission-denied",
+  );
+  assert.equal(
+    mediaPermissionConnectionState(["videoinput"]),
+    "camera-permission-denied",
+  );
+  assert.equal(
+    mediaPermissionConnectionState(["audioinput", "videoinput"]),
+    "media-permission-denied",
+  );
+  assert.equal(
+    mediaPermissionConnectionState([]),
+    "media-permission-denied",
   );
 
-  const missingDevice = new Error("Requested device not found");
-  missingDevice.name = "NotFoundError";
-  assert.equal(isMediaDeviceError(missingDevice), true);
-  assert.match(describeMediaDeviceError(missingDevice), /찾지 못했어요/);
+  const micPresentation = getCallConnectionPresentation(
+    "mic-permission-denied",
+  );
+  assert.equal(micPresentation.title, "마이크 권한이 필요해요");
+  assert.equal(
+    micPresentation.description,
+    "브라우저 설정에서 마이크 사용을 허용해 주세요.",
+  );
+  assert.equal(micPresentation.primaryAction, "retry");
 
-  const busyDevice = new Error("Could not start video source");
-  busyDevice.name = "NotReadableError";
-  assert.equal(isMediaDeviceError(busyDevice), true);
-  assert.match(describeMediaDeviceError(busyDevice), /사용하고 있어요/);
+  const cameraPresentation = getCallConnectionPresentation(
+    "camera-permission-denied",
+  );
+  assert.equal(cameraPresentation.title, "카메라 권한이 필요해요");
+  assert.equal(
+    cameraPresentation.description,
+    "브라우저 설정에서 카메라 사용을 허용해 주세요.",
+  );
 
-  // 실제 연결 오류는 그대로 재연결 실패 흐름("통화 연결을 복구하지 못했어요")을 탄다.
+  const bothPresentation = getCallConnectionPresentation(
+    "media-permission-denied",
+  );
+  assert.equal(bothPresentation.title, "마이크와 카메라 권한이 필요해요");
+  assert.equal(bothPresentation.primaryAction, "retry");
+
+  // 실제 재연결 실패는 기존 문구를 그대로 유지한다.
   const connectionError = new Error("could not establish pc connection");
   connectionError.name = "ConnectionError";
-  assert.equal(isMediaDeviceError(connectionError), false);
+  assert.equal(isMediaPermissionError(connectionError), false);
   assert.match(
     getCallConnectionPresentation("unrecoverable-error").title,
     /통화 연결을 복구하지 못했어요/,
   );
+
+  // 두 상태 모두 같은 팝업(다시 연결 + 홈으로 이동)을 사용한다.
+  const permissionMarkup = renderToStaticMarkup(
+    createElement(CallConnectionOverlay, {
+      state: "mic-permission-denied",
+      onHome() {},
+      onRetry() {},
+    }),
+  );
+  assert.match(permissionMarkup, /마이크 권한이 필요해요/);
+  assert.match(permissionMarkup, /브라우저 설정에서 마이크 사용을 허용해 주세요/);
+  assert.match(permissionMarkup, />다시 연결<\/button>/);
+  assert.match(permissionMarkup, />홈으로 이동<\/button>/);
+
+  const cameraMarkup = renderToStaticMarkup(
+    createElement(CallConnectionOverlay, {
+      state: "camera-permission-denied",
+      onHome() {},
+      onRetry() {},
+    }),
+  );
+  assert.match(cameraMarkup, /카메라 권한이 필요해요/);
+  assert.match(cameraMarkup, /브라우저 설정에서 카메라 사용을 허용해 주세요/);
+  assert.match(cameraMarkup, />다시 연결<\/button>/);
 });
 
 test("LiveKit token errors remain recoverable instead of becoming login expiry", () => {

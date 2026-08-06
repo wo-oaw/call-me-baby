@@ -90,6 +90,85 @@ body {
   background: var(--color-background);
 }
 
+body.desktop-viewport-blocked {
+  overflow: hidden;
+}
+
+.desktop-viewport-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background:
+    radial-gradient(circle at 50% 36%, rgba(255, 229, 128, .2), transparent 34%),
+    rgba(44, 40, 34, .72);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+}
+
+.desktop-viewport-dialog {
+  width: min(100%, 520px);
+  padding: 44px 38px 40px;
+  border: 1px solid rgba(255, 216, 77, .5);
+  border-radius: 28px;
+  background: #fffdf8;
+  box-shadow: 0 28px 80px rgba(25, 22, 17, .3);
+  color: #4f4638;
+  text-align: center;
+}
+
+.desktop-viewport-mark {
+  width: 70px;
+  height: 70px;
+  display: grid;
+  place-items: center;
+  margin: 0 auto 22px;
+  border-radius: 22px;
+  background: #ffd84d;
+  box-shadow: 0 10px 24px rgba(217, 163, 0, .2);
+  color: #5c4710;
+  font-size: 20px;
+  font-weight: 900;
+  letter-spacing: -.04em;
+}
+
+.desktop-viewport-dialog h1 {
+  color: #342f28;
+  font-size: clamp(24px, 3.5vw, 32px);
+  font-weight: 900;
+  line-height: 1.35;
+  letter-spacing: -.055em;
+}
+
+.desktop-viewport-dialog p {
+  margin-top: 16px;
+  color: #756b5e;
+  font-size: clamp(15px, 2.2vw, 18px);
+  font-weight: 600;
+  line-height: 1.7;
+  word-break: keep-all;
+}
+
+@media (max-height: 480px) {
+  .desktop-viewport-dialog {
+    padding: 24px 28px;
+  }
+
+  .desktop-viewport-mark {
+    width: 52px;
+    height: 52px;
+    margin-bottom: 14px;
+    border-radius: 16px;
+    font-size: 16px;
+  }
+
+  .desktop-viewport-dialog p {
+    margin-top: 10px;
+  }
+}
+
 button, input, textarea, select { color: inherit; }
 
 .text-input-with-count {

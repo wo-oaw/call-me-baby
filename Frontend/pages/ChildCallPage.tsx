@@ -1,16 +1,16 @@
 import { useRoomContext } from "@livekit/components-react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { RoomEvent, type DisconnectReason } from "livekit-client";
+import {
+  RoomEvent,
+  type DisconnectReason,
+  type MediaDeviceFailure,
+} from "livekit-client";
 import {
   reissueGuestLiveKitToken,
   type GuestCallSession,
 } from "../api/callRooms";
 import { CallConnectionOverlay } from "../components/video-call/CallConnectionOverlay";
-import {
-  describeMediaDeviceError,
-  isMediaDeviceError,
-  type CallConnectionState,
-} from "../components/video-call/callConnectionState";
+import type { CallConnectionState } from "../components/video-call/callConnectionState";
 import { LiveKitRoomProvider } from "../components/video-call/LiveKitRoomProvider";
 import {
   CALL_LIFECYCLE_DATA_TOPIC,
@@ -33,6 +33,10 @@ type ChildCallPageProps = {
   onDisconnected?: (reason?: DisconnectReason) => void;
   onEnd: () => void;
   onHome?: () => void;
+  onMediaDeviceFailure?: (
+    failure?: MediaDeviceFailure,
+    kind?: MediaDeviceKind,
+  ) => void;
   onRecheckInvite?: () => void;
   onReconnected?: () => void;
   onReconnecting?: () => void;
@@ -54,6 +58,7 @@ export function ChildCallPage({
   onDisconnected,
   onEnd,
   onHome,
+  onMediaDeviceFailure,
   onRecheckInvite,
   onReconnected,
   onReconnecting,
@@ -84,15 +89,8 @@ export function ChildCallPage({
         }}
         onConnecting={onConnecting}
         onDisconnected={onDisconnected}
-        onError={(connectionError) => {
-          if (isMediaDeviceError(connectionError)) {
-            // 권한 거부·장치 실패는 연결 장애가 아니므로 재연결 흐름을 타지
-            // 않고, 방 연결을 유지한 채 권한 안내 문구만 보여준다.
-            setError(describeMediaDeviceError(connectionError));
-            return;
-          }
-          onConnectionError?.(connectionError);
-        }}
+        onError={onConnectionError}
+        onMediaDeviceFailure={onMediaDeviceFailure}
         onReconnected={onReconnected}
         onReconnecting={onReconnecting}
         role="CHILD"
