@@ -733,6 +733,30 @@ class DiaryControllerTest {
     }
 
     @Test
+    void updateDiaryAllowsOwnerToWriteBodyOfFailedDiary() throws Exception {
+        Parent parent = parentRepository.save(Parent.create("Diary Failed Update Parent"));
+        Child child = childRepository.save(Child.create(
+                parent,
+                "Child",
+                LocalDate.of(2020, 1, 1),
+                null,
+                null
+        ));
+        Diary diary = saveFailedDiary(child, LocalDate.of(2026, 7, 21));
+
+        mockMvc.perform(patch("/api/diaries/{diaryId}", diary.getId())
+                        .contentType(APPLICATION_JSON)
+                        .content("{\"body\":\"부모가 직접 작성한 일기 내용이다.\"}")
+                        .with(jwt().jwt(token -> token.subject(parent.getId().toString())))
+                        .with(csrf()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data.id").value(diary.getId()))
+                .andExpect(jsonPath("$.data.body").value("부모가 직접 작성한 일기 내용이다."))
+                .andExpect(jsonPath("$.data.diaryStatus").value("COMPLETED"));
+    }
+
+    @Test
     void updateDiaryRejectsBodyLongerThanLimit() throws Exception {
         Parent parent = parentRepository.save(Parent.create("Diary Update Parent"));
         Child child = childRepository.save(Child.create(
