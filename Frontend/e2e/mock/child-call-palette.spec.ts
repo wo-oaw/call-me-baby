@@ -24,11 +24,11 @@ test("아이 그림판 팔레트는 부모와 같은 그룹과 터치 크기를 
     '.call-toolbar-palette[data-palette-viewer="CHILD"]',
   );
   await expect(palette.locator(".call-drawing-tool-group")).toHaveCount(3);
-  await expect(palette.locator(".call-drawing-group-label")).toHaveText([
-    "색상",
-    "도구 · 굵기",
-    "실행",
-  ]);
+  await expect(palette.locator(".call-drawing-group-label")).toHaveCount(0);
+  const widthDots = palette.locator(".call-drawing-width-preview");
+  await expect(widthDots).toHaveCount(3);
+  expect(await widthDots.evaluateAll((dots) => dots.map((dot) => dot.getBoundingClientRect().width)))
+    .toEqual([8, 15, 23]);
   await expect(palette.getByRole("button", { name: "펜" })).toBeVisible();
   await expect(palette.getByRole("button", { name: "지우개" })).toBeVisible();
   await expect(palette.getByRole("button", { name: "실행 취소" })).toBeVisible();
@@ -47,6 +47,9 @@ test("아이 그림판 팔레트는 부모와 같은 그룹과 터치 크기를 
         const featureRect = document
           .querySelector(".parent-call-toolbar-group.is-feature-group")!
           .getBoundingClientRect();
+        const sessionRect = document
+          .querySelector(".parent-call-toolbar > .parent-call-session-bar")!
+          .getBoundingClientRect();
         const controls = [
           ...element.querySelectorAll(
             ".call-drawing-tool, .call-drawing-widths button",
@@ -61,6 +64,8 @@ test("아이 그림판 팔레트는 부모와 같은 그룹과 터치 크기를 
           featureLeft: featureRect.left,
           paletteLeft: paletteRect.left,
           paletteRight: paletteRect.right,
+          sessionLeft: sessionRect.left,
+          sessionRight: sessionRect.right,
           scrollWidth: document.scrollingElement?.scrollWidth ?? 0,
         };
       });
@@ -70,6 +75,8 @@ test("아이 그림판 팔레트는 부모와 같은 그룹과 터치 크기를 
       expect(metrics.paletteRight).toBeLessThanOrEqual(width + 0.5);
       if (width > 820) {
         expect(metrics.deviceRight).toBeLessThanOrEqual(metrics.paletteLeft + 0.5);
+        expect(metrics.deviceRight).toBeLessThanOrEqual(metrics.sessionLeft + 0.5);
+        expect(metrics.sessionRight).toBeLessThanOrEqual(metrics.paletteLeft + 0.5);
         expect(metrics.paletteRight).toBeLessThanOrEqual(metrics.featureLeft + 0.5);
       }
       const minimumControlSize = width > 820 && width <= 1160 ? 44 : 52;
@@ -84,11 +91,13 @@ test("아이 그림판 팔레트는 부모와 같은 그룹과 터치 크기를 
       await gradientButton.click();
       const popover = palette.locator("#drawing-color-popover");
       await expect(popover).toBeVisible();
+      await expect(popover.locator(".call-drawing-extra-colors button")).toHaveCount(16);
+      await expect(popover.locator("input")).toHaveCount(0);
       const popoverBox = await popover.boundingBox();
       expect(popoverBox).not.toBeNull();
       expect(popoverBox!.x).toBeGreaterThanOrEqual(-0.5);
       expect(popoverBox!.x + popoverBox!.width).toBeLessThanOrEqual(width + 0.5);
-      await gradientButton.click();
+      await popover.locator(".call-drawing-extra-colors button").first().click();
       await expect(popover).toHaveCount(0);
     });
   }

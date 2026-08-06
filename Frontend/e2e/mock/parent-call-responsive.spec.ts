@@ -42,6 +42,13 @@ async function setConversationPet(page: Page, open: boolean) {
   }
 }
 
+async function setCallMode(page: Page) {
+  if (!(await page.locator(".parent-call-main-layout").isVisible())) {
+    await page.keyboard.press("Escape");
+  }
+  await expect(page.locator(".parent-call-main-layout")).toBeVisible();
+}
+
 async function expectPageContained(page: Page, width: number) {
   const metrics = await page.evaluate(() => {
     const toBox = (element: Element | null) => {
@@ -111,6 +118,7 @@ async function expectPageContained(page: Page, width: number) {
 }
 
 async function expectCallLayout(page: Page, width: number) {
+  await setCallMode(page);
   await setConversationPet(page, false);
   await expect(page.locator(".parent-call-main-layout.is-pet-closed")).toBeVisible();
   await expect.poll(() => page.evaluate(() => {
@@ -177,11 +185,11 @@ async function expectDrawingLayout(page: Page, width: number) {
   await buttons.nth(0).click();
   await expect(page.locator(".call-drawing-layout")).toBeVisible();
   await expect(page.locator(".call-drawing-tool-group")).toHaveCount(3);
-  await expect(page.locator(".call-drawing-group-label")).toHaveText([
-    "색상",
-    "도구 · 굵기",
-    "실행",
-  ]);
+  await expect(page.locator(".call-drawing-group-label")).toHaveCount(0);
+  const widthDots = page.locator(".call-drawing-width-preview");
+  await expect(widthDots).toHaveCount(3);
+  expect(await widthDots.evaluateAll((dots) => dots.map((dot) => dot.getBoundingClientRect().width)))
+    .toEqual([8, 15, 23]);
   await expectPageContained(page, width);
 
   const metrics = await page.evaluate(() => {
@@ -213,6 +221,7 @@ async function expectDrawingLayout(page: Page, width: number) {
       palette: box(".parent-call-toolbar-palette"),
       participants: box(".call-drawing-participants"),
       pet: box(".call-drawing-pet-rail"),
+      session: box(".parent-call-toolbar > .parent-call-session-bar"),
       tools: box(".call-drawing-tool-group.is-tool-group"),
     };
   });
@@ -221,6 +230,8 @@ async function expectDrawingLayout(page: Page, width: number) {
   expect(metrics.canvas.width).toBeLessThanOrEqual(metrics.board.width + 0.5);
   if (width > 820) {
     expect(metrics.deviceGroup.right).toBeLessThanOrEqual(metrics.palette.left + 0.5);
+    expect(metrics.deviceGroup.right).toBeLessThanOrEqual(metrics.session.left + 0.5);
+    expect(metrics.session.right).toBeLessThanOrEqual(metrics.palette.left + 0.5);
     expect(metrics.palette.right).toBeLessThanOrEqual(metrics.featureGroup.left + 0.5);
     expect(metrics.palette.top).toBeLessThan(metrics.deviceGroup.bottom);
     expect(metrics.palette.bottom).toBeGreaterThan(metrics.deviceGroup.top);
@@ -240,6 +251,8 @@ async function expectDrawingLayout(page: Page, width: number) {
   const gradientButton = page.getByRole("button", { name: "더 많은 색상 고르기" });
   await gradientButton.click();
   await expect(page.locator("#drawing-color-popover")).toBeVisible();
+  await expect(page.locator(".call-drawing-extra-colors button")).toHaveCount(16);
+  await expect(page.locator("#drawing-color-popover input")).toHaveCount(0);
   const popoverBox = await page.locator("#drawing-color-popover").boundingBox();
   expect(popoverBox).not.toBeNull();
   expect(popoverBox!.x).toBeGreaterThanOrEqual(-0.5);

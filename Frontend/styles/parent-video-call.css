@@ -886,6 +886,24 @@
   transform: none;
 }
 
+.parent-call-toolbar > .parent-call-session-bar {
+  width: max-content;
+  min-height: 34px;
+  position: static;
+  inset: auto;
+  flex: 0 0 auto;
+  z-index: 2;
+  transform: none;
+}
+
+.parent-call-toolbar > .parent-call-session-bar .parent-call-session-meta {
+  min-height: 34px;
+  gap: 6px;
+  padding: 0 8px;
+  background: rgba(255, 255, 255, 0.9);
+  box-shadow: 0 4px 14px rgba(67, 49, 24, 0.08);
+}
+
 .parent-call-control {
   width: 56px;
   min-width: 56px;
@@ -6016,7 +6034,7 @@
    tools into the document flow before their fixed-size tracks can collide. */
 @media (min-width: 821px) and (max-width: 1160px) {
   .parent-video-call-page {
-    grid-template-rows: auto minmax(0, 1fr) auto;
+    grid-template-rows: minmax(0, 1fr) auto;
     gap: clamp(8px, 1vw, 12px);
   }
 
@@ -6069,6 +6087,27 @@
   .parent-call-control.is-feature {
     height: clamp(88px, 9vw, 98px);
     min-height: clamp(88px, 9vw, 98px);
+  }
+
+  .parent-video-call-page.is-drawing-mode
+    .parent-call-toolbar-group.is-device-group .parent-call-control,
+  .parent-video-call-page.is-drawing-mode
+    .parent-call-control.is-feature {
+    width: 64px;
+    min-width: 64px;
+  }
+
+  .parent-video-call-page.is-drawing-mode
+    .parent-call-toolbar-group.is-device-group .parent-call-control,
+  .parent-video-call-page.is-drawing-mode
+    .parent-call-toolbar-group.is-device-group .parent-call-control-icon,
+  .parent-video-call-page.is-drawing-mode
+    .parent-call-control.is-feature .parent-call-control-icon {
+    width: 64px;
+    min-width: 64px;
+    height: 64px;
+    min-height: 64px;
+    flex-basis: 64px;
   }
 }
 
@@ -6127,6 +6166,7 @@
     grid-template-columns: minmax(0, 1fr);
     grid-template-areas:
       "devices"
+      "status"
       "features"
       "palette";
     justify-content: stretch;
@@ -6152,6 +6192,11 @@
   .parent-call-toolbar-group.is-feature-group {
     grid-area: features;
     justify-content: center;
+  }
+
+  .parent-call-toolbar > .parent-call-session-bar {
+    grid-area: status;
+    justify-self: center;
   }
 
   .parent-call-toolbar-palette {
@@ -6502,8 +6547,7 @@
   transition-timing-function: cubic-bezier(0.2, 0, 0, 1);
 }
 
-.call-drawing-colors > button > span,
-.call-drawing-gradient-color > span {
+.call-drawing-colors > button > .call-drawing-color-swatch {
   width: 36px;
   height: 36px;
   display: block;
@@ -6539,42 +6583,43 @@
   flex: 0 0 auto;
 }
 
-.call-drawing-gradient-color > span {
-  background:
-    conic-gradient(
-      from 30deg,
-      #ef4444,
-      #fbbf24,
-      #4f9f45,
-      #22c5d9,
-      #3478bd,
-      #a855f7,
-      #ec4899,
-      #ef4444
-    );
+.call-drawing-color-grid-icon {
+  width: 34px;
+  height: 34px;
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 2px;
+  padding: 4px;
+  border: 3px solid #fff;
+  border-radius: 11px;
+  background: #fff;
+  box-shadow: 0 0 0 1px #d6d0c7;
 }
 
+.call-drawing-color-grid-icon i {
+  display: block;
+  border-radius: 3px;
+}
+
+.call-drawing-color-grid-icon i:nth-child(1) { background: #ec4899; }
+.call-drawing-color-grid-icon i:nth-child(2) { background: #6366f1; }
+.call-drawing-color-grid-icon i:nth-child(3) { background: #22c55e; }
+.call-drawing-color-grid-icon i:nth-child(4) { background: #fbbf24; }
+
 .call-drawing-color-popover {
-  width: 258px;
+  width: 250px;
   position: absolute;
   z-index: 120;
   right: 0;
   bottom: calc(100% + 10px);
   display: grid;
-  gap: 10px;
-  padding: 14px;
+  padding: 13px;
   border: 1px solid #ded7cb;
   border-radius: 18px;
   background: #fffefa;
   box-shadow:
     0 16px 38px rgba(50, 39, 23, 0.18),
     0 3px 10px rgba(50, 39, 23, 0.09);
-}
-
-.call-drawing-color-popover strong {
-  color: #4f493f;
-  font-size: 13px;
-  font-weight: 850;
 }
 
 .call-drawing-extra-colors {
@@ -6600,31 +6645,6 @@
   box-shadow:
     0 0 0 2px #e7ad00,
     0 0 0 5px rgba(255, 197, 5, 0.18);
-}
-
-.call-drawing-custom-color {
-  min-height: 52px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 6px 7px 6px 13px;
-  border-radius: 13px;
-  background: #f5f1e9;
-  color: #595146;
-  font-size: 13px;
-  font-weight: 800;
-  cursor: pointer;
-}
-
-.call-drawing-custom-color input {
-  width: 48px;
-  height: 38px;
-  padding: 2px;
-  border: 0;
-  border-radius: 10px;
-  background: #fff;
-  cursor: pointer;
 }
 
 .call-drawing-tool-row {
@@ -6672,8 +6692,8 @@
 }
 
 .call-drawing-tool img {
-  width: 23px;
-  height: 23px;
+  width: 28px;
+  height: 28px;
   object-fit: contain;
 }
 
@@ -6704,7 +6724,7 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: 0;
   padding: 6px 8px;
   border: 2px solid transparent;
   border-radius: 15px;
@@ -6727,19 +6747,12 @@
 }
 
 .call-drawing-widths .call-drawing-width-preview {
-  width: 38px;
-  min-height: 3px;
+  min-width: 8px;
+  min-height: 8px;
   display: block;
   flex: 0 0 auto;
   border-radius: 999px;
   background: #2f3032;
-}
-
-.call-drawing-widths small {
-  color: #5d574f;
-  font-size: 10px;
-  font-weight: 850;
-  line-height: 1;
 }
 
 .call-drawing-actions {
@@ -6762,15 +6775,21 @@
 @media (min-width: 821px) {
   .parent-video-call-page.is-drawing-mode > .parent-call-toolbar {
     display: grid;
-    grid-template-columns: max-content minmax(0, 1fr) max-content;
+    grid-template-columns: max-content auto minmax(0, 1fr) max-content;
     align-items: center;
-    gap: clamp(8px, 1vw, 18px);
+    gap: clamp(5px, 0.7vw, 12px);
+  }
+
+  .parent-video-call-page.is-drawing-mode
+    > .parent-call-toolbar > .parent-call-session-bar {
+    grid-column: 2;
+    grid-row: 1;
   }
 
   .parent-video-call-page.is-drawing-mode .parent-call-toolbar-palette {
     width: 100%;
     min-width: 0;
-    grid-column: 2;
+    grid-column: 3;
     grid-row: 1;
   }
 
@@ -6807,10 +6826,6 @@
     border-left: 1px solid #e8e2d8;
   }
 
-  .parent-video-call-page.is-drawing-mode .call-drawing-group-label {
-    font-size: 10px;
-  }
-
   .parent-video-call-page.is-drawing-mode .call-drawing-colors,
   .parent-video-call-page.is-drawing-mode .call-drawing-tool-row {
     justify-content: flex-start;
@@ -6827,8 +6842,8 @@
     border-radius: 13px;
   }
 
-  .parent-video-call-page.is-drawing-mode .call-drawing-colors > button > span,
-  .parent-video-call-page.is-drawing-mode .call-drawing-gradient-color > span {
+  .parent-video-call-page.is-drawing-mode
+    .call-drawing-colors > button > .call-drawing-color-swatch {
     width: 32px;
     height: 32px;
   }
@@ -6846,11 +6861,11 @@
   }
 
   .parent-video-call-page.is-drawing-mode .call-drawing-tool img {
-    width: 20px;
-    height: 20px;
+    width: 26px;
+    height: 26px;
   }
 
-  .parent-video-call-page.is-drawing-mode .call-drawing-tool > span {
+  .parent-video-call-page.is-drawing-mode .call-drawing-tool.has-label > span {
     font-size: 10px;
   }
 
@@ -6865,11 +6880,6 @@
     min-height: 52px;
     gap: 6px;
     border-radius: 13px;
-  }
-
-  .parent-video-call-page.is-drawing-mode
-    .call-drawing-widths .call-drawing-width-preview {
-    width: 32px;
   }
 
   .parent-video-call-page.is-drawing-mode .call-drawing-actions {
@@ -6903,8 +6913,8 @@
   }
 
   .parent-video-call-page.is-drawing-mode .call-drawing-toolbar-content {
-    grid-template-columns: minmax(0, 1fr) 64px;
-    gap: 6px 7px;
+    grid-template-columns: minmax(0, 1fr) 56px;
+    gap: 5px;
   }
 
   .parent-video-call-page.is-drawing-mode .call-drawing-tool-group {
@@ -6912,7 +6922,7 @@
   }
 
   .parent-video-call-page.is-drawing-mode .call-drawing-tool-group.is-action-group {
-    padding-left: 7px;
+    padding-left: 5px;
   }
 
   .parent-video-call-page.is-drawing-mode .call-drawing-colors,
@@ -6928,30 +6938,40 @@
   .parent-video-call-page.is-drawing-mode .call-drawing-colors > button,
   .parent-video-call-page.is-drawing-mode
     .call-drawing-color-picker > .call-drawing-gradient-color {
-    width: 36px;
-    min-width: 36px;
+    width: 29px;
+    min-width: 29px;
     height: 44px;
     min-height: 44px;
   }
 
-  .parent-video-call-page.is-drawing-mode .call-drawing-colors > button > span,
-  .parent-video-call-page.is-drawing-mode .call-drawing-gradient-color > span {
-    width: 27px;
-    height: 27px;
+  .parent-video-call-page.is-drawing-mode
+    .call-drawing-colors > button > .call-drawing-color-swatch {
+    width: 23px;
+    height: 23px;
+    border-width: 2px;
+  }
+
+  .parent-video-call-page.is-drawing-mode .call-drawing-color-grid-icon {
+    width: 25px;
+    height: 25px;
+    gap: 1px;
+    padding: 3px;
+    border-width: 2px;
+    border-radius: 8px;
   }
 
   .parent-video-call-page.is-drawing-mode .call-drawing-tool {
-    width: 52px;
-    min-width: 52px;
-    height: 48px;
-    min-height: 48px;
+    width: 44px;
+    min-width: 44px;
+    height: 44px;
+    min-height: 44px;
   }
 
   .parent-video-call-page.is-drawing-mode .call-drawing-widths button {
-    width: 50px;
-    min-width: 50px;
-    height: 48px;
-    min-height: 48px;
+    width: 44px;
+    min-width: 44px;
+    height: 44px;
+    min-height: 44px;
   }
 
   .parent-video-call-page.is-drawing-mode
@@ -7004,15 +7024,8 @@
   }
 
   .call-drawing-color-popover {
-    right: 0;
+    right: -28px;
     transform: none;
-  }
-}
-
-@media (max-width: 430px) {
-  .call-drawing-color-popover {
-    right: 50%;
-    transform: translateX(50%);
   }
 }
 
