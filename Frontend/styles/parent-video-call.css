@@ -2346,8 +2346,7 @@
   transform: scale(0.96);
 }
 
-.call-sticker-history-toolbar button:focus-visible,
-.call-sticker-clear-notice button:focus-visible {
+.call-sticker-history-toolbar button:focus-visible {
   outline: 3px solid rgba(140, 114, 214, 0.5);
   outline-offset: 2px;
 }
@@ -2387,42 +2386,6 @@
 
 .call-sticker-history-toolbar svg.is-flipped {
   transform: scaleX(-1);
-}
-
-.call-sticker-clear-notice {
-  min-height: 64px;
-  position: absolute;
-  z-index: 24;
-  left: 50%;
-  bottom: 108px;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 4px 4px 4px 18px;
-  border-radius: 20px;
-  background: rgba(44, 40, 36, 0.92);
-  color: #fff;
-  font-size: 14px;
-  font-weight: 800;
-  box-shadow: 0 12px 28px rgba(34, 27, 20, 0.2);
-  transform: translateX(-50%);
-  backdrop-filter: blur(12px);
-}
-
-.call-sticker-clear-notice button {
-  min-width: 92px;
-  min-height: 56px;
-  padding: 0 14px;
-  border: 0;
-  border-radius: 16px;
-  background: #ffe58d;
-  color: #4a3c16;
-  font: inherit;
-  font-weight: 900;
-}
-
-.call-sticker-clear-notice button:active:not(:disabled) {
-  transform: scale(0.96);
 }
 
 @media (max-width: 1120px) and (min-width: 821px) {
@@ -2466,11 +2429,6 @@
     width: 20px;
     height: 20px;
     flex-basis: 20px;
-  }
-
-  .call-sticker-clear-notice {
-    width: calc(100% - 24px);
-    justify-content: space-between;
   }
 }
 

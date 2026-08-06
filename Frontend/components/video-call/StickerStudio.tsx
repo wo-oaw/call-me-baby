@@ -548,7 +548,6 @@ export function StickerStudio({
   const stickerPlacedAtRef = useRef(new Map<string, number>());
   const [selectedSticker, setSelectedSticker] = useState<SelectedSticker>(null);
   const [hintVisible, setHintVisible] = useState(true);
-  const [clearNoticeVisible, setClearNoticeVisible] = useState(false);
   const [filterDebugEnabled, setFilterDebugEnabled] = useState(isFilterDebugEnabled);
   const [animalFaceFilterSettings, setAnimalFaceFilterSettings] = useState<AnimalFaceFilterSettingsMap>(
     createDefaultAnimalFaceFilterSettings,
@@ -595,12 +594,6 @@ export function StickerStudio({
     const timeout = window.setTimeout(() => setHintVisible(false), 3000);
     return () => window.clearTimeout(timeout);
   }, []);
-
-  useEffect(() => {
-    if (!clearNoticeVisible) return;
-    const timeout = window.setTimeout(() => setClearNoticeVisible(false), 4200);
-    return () => window.clearTimeout(timeout);
-  }, [clearNoticeVisible]);
 
   useEffect(
     () => () => {
@@ -917,7 +910,6 @@ export function StickerStudio({
     pendingOptionRef.current = null;
     setPendingOption(null);
     setSelectedSticker(null);
-    setClearNoticeVisible(true);
     onCommitAction("clear-all", before, []);
   };
 
@@ -1037,21 +1029,6 @@ export function StickerStudio({
       </div>
 
       {toolbarHost && createPortal(historyToolbar, toolbarHost)}
-      {clearNoticeVisible && (
-        <div className="call-sticker-clear-notice" role="status">
-          <span>스티커를 모두 지웠어요</span>
-          <button
-            disabled={!canUndo}
-            onClick={() => {
-              setClearNoticeVisible(false);
-              onHistoryCommand("undo");
-            }}
-            type="button"
-          >
-            되돌리기
-          </button>
-        </div>
-      )}
       <div className="call-mode-pet-overlay">{conversationPet}</div>
       {import.meta.env.DEV && (
         <AnimalFaceFilterDebugPanel

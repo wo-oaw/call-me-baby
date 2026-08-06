@@ -177,10 +177,14 @@ export function isRecoverableLiveKitConnectionError(error: Error) {
 // LiveKit은 방 연결이 성공해도 마이크·카메라 publish 실패(권한 거부)를 같은
 // onError 콜백으로 전달한다. 이 경우 재연결 실패 문구("통화 연결을 복구하지
 // 못했어요") 대신 권한 안내 문구를 같은 팝업에 보여줘야 한다.
+// 장치가 아예 없는 데스크탑(NotFoundError 계열)도 재연결로는 해결되지
+// 않으므로 같은 권한 안내 팝업으로 유도한다.
 const MEDIA_PERMISSION_ERROR_NAMES = new Set([
   "NotAllowedError",
   "PermissionDeniedError",
   "SecurityError",
+  "NotFoundError",
+  "DevicesNotFoundError",
 ]);
 
 export function isMediaPermissionError(error: Error) {

@@ -32,7 +32,7 @@ GOOGLE_CLIENT_SECRET=...
 GOOGLE_REDIRECT_URI=http://localhost:8080/api/auth/oauth/google/callback
 
 FRONTEND_OAUTH_CALLBACK_URL=http://localhost:5173/oauth/callback
-OAUTH_FORCE_REAUTHENTICATION=true
+OAUTH_FORCE_REAUTHENTICATION=false
 ```
 
 OAuth 제공자 콘솔에도 백엔드 callback URI를 동일하게 등록해야 합니다. Client Secret은 프론트에 전달하지 않습니다.
@@ -83,4 +83,6 @@ Content-Type: application/json
 
 `isNewAccount=true`이면 해당 OAuth identity로 새 부모 계정을 만든 경우입니다. 탈퇴한 계정의 Access Token·Refresh Token과 소셜 연결은 복구하지 않고 새 `parentId`를 발급합니다.
 
-`OAUTH_FORCE_REAUTHENTICATION=true`이면 Google·Kakao authorization 요청에 `prompt=login`을 추가해 provider 재인증을 요청합니다. provider의 로그인 세션 자체를 백엔드가 삭제할 수 있는 것은 아니며, Naver 웹 authorization endpoint에는 동일한 표준 query 옵션이 없어 provider 또는 브라우저 세션을 직접 로그아웃해야 합니다.
+`OAUTH_FORCE_REAUTHENTICATION=true`이면 모든 OAuth 로그인 요청에서 provider 재인증을 요청합니다. 일반적으로는 `false`를 사용해 기존 사용자의 자동 로그인을 허용합니다.
+
+회원탈퇴 직후에는 백엔드가 짧은 시간 동안 재인증 필요 쿠키를 발급합니다. 이 쿠키가 있는 다음 OAuth 로그인에만 Google·Kakao는 `prompt=login`, Naver는 `auth_type=reauthenticate`를 전달합니다. 따라서 일반 로그인은 자동 로그인으로 유지하면서, 탈퇴 직후에는 기존 provider 세션이 남아 있어도 다시 인증하도록 만들 수 있습니다.
