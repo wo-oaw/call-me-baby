@@ -580,6 +580,7 @@ class CallRoomServiceTest {
         Parent parent = saveParent(1, "Parent");
         Child child = saveChild(3, parent, "Child");
         CallRoom callRoom = saveCallRoom(15, child);
+        callRoom.activate(NOW.minusSeconds(60));
         DrawingUploadUrlRequest request = new DrawingUploadUrlRequest("drawing.png", "image/png", 1024L);
         DrawingUploadUrlResponse uploadUrl = new DrawingUploadUrlResponse(
                 "https://s3.example.com/upload",
@@ -625,6 +626,26 @@ class CallRoomServiceTest {
         CallRoom callRoom = saveCallRoom(15, child);
         callRoom.activate(NOW.minusSeconds(59));
         callRoom.end(NOW);
+        when(parentRepository.findById(1)).thenReturn(Optional.of(parent));
+        when(callRoomRepository.findByIdAndChild_Parent_Id(15, 1)).thenReturn(Optional.of(callRoom));
+
+        assertThatThrownBy(() -> service.issueDrawingUploadUrl(
+                1,
+                15,
+                new DrawingUploadUrlRequest("drawing.png", "image/png", 1024L)
+        ))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.CALL_TOO_SHORT);
+        verifyNoInteractions(drawingStorageService);
+    }
+
+    @Test
+    void rejectsDrawingUploadUrlForActiveRoomShorterThanOneMinute() {
+        Parent parent = saveParent(1, "Parent");
+        Child child = saveChild(3, parent, "Child");
+        CallRoom callRoom = saveCallRoom(15, child);
+        callRoom.activate(NOW.minusSeconds(59));
         when(parentRepository.findById(1)).thenReturn(Optional.of(parent));
         when(callRoomRepository.findByIdAndChild_Parent_Id(15, 1)).thenReturn(Optional.of(callRoom));
 
