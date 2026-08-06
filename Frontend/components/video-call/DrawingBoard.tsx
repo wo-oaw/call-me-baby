@@ -63,6 +63,7 @@ type DrawingBoardProps = {
   remoteName: string;
   remoteMicrophoneOn?: boolean;
   remoteProfileImage?: string | null;
+  sessionOverlay?: ReactNode;
   toolbarHost?: HTMLElement | null;
   viewerRole?: CallRole;
 };
@@ -244,6 +245,7 @@ export const DrawingBoard = forwardRef<DrawingBoardHandle, DrawingBoardProps>(
     remoteMicrophoneOn = true,
     remoteName,
     remoteProfileImage = null,
+    sessionOverlay = null,
     toolbarHost = null,
     viewerRole = "PARENT",
   }, ref) {
@@ -1746,6 +1748,7 @@ export const DrawingBoard = forwardRef<DrawingBoardHandle, DrawingBoardProps>(
             label="나"
             microphoneOn={microphoneOn}
             profileImage={localProfileImage}
+            sessionOverlay={sessionOverlay}
           />
         </div>
 
@@ -2005,6 +2008,7 @@ type MiniVideoTileProps = {
   label: string;
   microphoneOn: boolean;
   profileImage?: string | null;
+  sessionOverlay?: ReactNode;
 };
 
 function MiniVideoTile({
@@ -2013,6 +2017,7 @@ function MiniVideoTile({
   label,
   microphoneOn,
   profileImage = null,
+  sessionOverlay = null,
 }: MiniVideoTileProps) {
   return (
     <div className="call-drawing-mini-video" data-livekit-video-slot={isLocal ? "local" : "remote"}>
@@ -2026,6 +2031,7 @@ function MiniVideoTile({
         <RemoteVideo label={label} profileImage={profileImage} />
       )}
       <span>{label}</span>
+      {isLocal && sessionOverlay}
       <MediaStatusBadge
         enabled={microphoneOn}
         isLocal={isLocal}

@@ -230,6 +230,7 @@ type StickerStudioProps = {
   parentProfileImage?: string | null;
   parentName?: string;
   remoteMicrophoneOn?: boolean;
+  sessionOverlay?: ReactNode;
   stickers: PlacedSticker[];
   toolbarHost?: HTMLElement | null;
   viewerRole?: CallRole;
@@ -526,6 +527,7 @@ export function StickerStudio({
   parentProfileImage = null,
   parentName = "부모님",
   remoteMicrophoneOn = true,
+  sessionOverlay = null,
   stickers,
   toolbarHost = null,
   viewerRole = "PARENT",
@@ -966,6 +968,7 @@ export function StickerStudio({
           microphoneOn={microphoneOn}
           label="나"
           profileImage={localProfileImage}
+          sessionOverlay={sessionOverlay}
           onPlace={(event) => placeSticker(localTarget, event)}
           onPlaceAtCenter={() => placeStickerAtCenter(localTarget)}
           target={localTarget}
@@ -1050,6 +1053,7 @@ type StickerVideoTileProps = {
   label: string;
   microphoneOn: boolean;
   profileImage?: string | null;
+  sessionOverlay?: ReactNode;
   onPlace: (event: ReactMouseEvent<HTMLDivElement>) => void;
   onPlaceAtCenter: () => void;
   target: StickerTarget;
@@ -1062,6 +1066,7 @@ function StickerVideoTile({
   label,
   microphoneOn,
   profileImage = null,
+  sessionOverlay = null,
   onPlace,
   onPlaceAtCenter,
   target,
@@ -1095,6 +1100,7 @@ function StickerVideoTile({
         <RemoteVideo label={label} profileImage={profileImage} />
       )}
       <span className="call-video-name">{label}</span>
+      {isLocal && sessionOverlay}
       <MediaStatusBadge
         enabled={microphoneOn}
         isLocal={isLocal}
