@@ -69,4 +69,25 @@ class RefreshTokenServiceTest {
         );
         assertThat(reuse.errorCode()).isEqualTo(ErrorCode.REFRESH_TOKEN_REUSED);
     }
+
+    @Test
+    void newLoginRevokesPreviousRefreshTokenAndLeavesOnlyOneActiveSession() {
+        Parent parent = parentRepository.save(Parent.create("Single Session Parent"));
+
+        IssuedToken first = refreshTokenService.issueForSingleSession(parent);
+        IssuedToken second = refreshTokenService.issueForSingleSession(parent);
+
+        long activeTokenCount = refreshTokenRepository.findAll().stream()
+                .filter(token -> token.getParent().getId().equals(parent.getId()))
+                .filter(token -> !token.isRevoked())
+                .count();
+
+        assertThat(activeTokenCount).isEqualTo(1);
+        assertThat(catchThrowableOfType(
+                () -> refreshTokenService.rotate(first.refreshToken()),
+                BusinessException.class
+        ).errorCode()).isEqualTo(ErrorCode.REFRESH_TOKEN_REUSED);
+        assertThat(refreshTokenService.rotate(second.refreshToken()).refreshToken())
+                .isNotBlank();
+    }
 }

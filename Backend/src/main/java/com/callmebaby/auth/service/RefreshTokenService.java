@@ -18,6 +18,7 @@ import com.callmebaby.auth.repository.RefreshTokenRepository;
 import com.callmebaby.common.exception.BusinessException;
 import com.callmebaby.common.exception.ErrorCode;
 import com.callmebaby.parent.entity.Parent;
+import com.callmebaby.parent.repository.ParentRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -27,6 +28,7 @@ public class RefreshTokenService {
     private static final int RANDOM_TOKEN_BYTES = 32;
 
     private final RefreshTokenRepository refreshTokenRepository;
+    private final ParentRepository parentRepository;
     private final JwtTokenService jwtTokenService;
     private final RefreshTokenProperties properties;
     private final SecureRandom secureRandom;
@@ -35,20 +37,30 @@ public class RefreshTokenService {
     @Autowired
     public RefreshTokenService(
             RefreshTokenRepository refreshTokenRepository,
+            ParentRepository parentRepository,
             JwtTokenService jwtTokenService,
             RefreshTokenProperties properties
     ) {
-        this(refreshTokenRepository, jwtTokenService, properties, new SecureRandom(), Clock.systemUTC());
+        this(
+                refreshTokenRepository,
+                parentRepository,
+                jwtTokenService,
+                properties,
+                new SecureRandom(),
+                Clock.systemUTC()
+        );
     }
 
     RefreshTokenService(
             RefreshTokenRepository refreshTokenRepository,
+            ParentRepository parentRepository,
             JwtTokenService jwtTokenService,
             RefreshTokenProperties properties,
             SecureRandom secureRandom,
             Clock clock
     ) {
         this.refreshTokenRepository = refreshTokenRepository;
+        this.parentRepository = parentRepository;
         this.jwtTokenService = jwtTokenService;
         this.properties = properties;
         this.secureRandom = secureRandom;
@@ -69,6 +81,24 @@ public class RefreshTokenService {
                 UUID.randomUUID().toString()
         ));
         return issuedToken(parent, rawToken);
+    }
+
+    /**
+     * Issues the only active refresh-token session for a parent.
+     *
+     * A parent row lock serializes concurrent OAuth exchanges for the same
+     * account, so two simultaneous logins cannot both leave an active token.
+     */
+    @Transactional
+    public IssuedToken issueForSingleSession(Parent parent) {
+        if (parent == null || parent.getId() == null) {
+            throw new IllegalArgumentException("A persisted parent is required");
+        }
+
+        Parent lockedParent = parentRepository.findByIdForUpdate(parent.getId())
+                .orElseThrow(() -> new BusinessException(ErrorCode.RESOURCE_NOT_FOUND));
+        revokeAllForParent(lockedParent.getId());
+        return issueFor(lockedParent);
     }
 
     @Transactional(noRollbackFor = BusinessException.class)

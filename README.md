@@ -217,7 +217,8 @@ parent_memos
 
 - Access Token은 DB에 저장하지 않는다.
 - Refresh Token은 원문이 아닌 Hash만 DB에 저장한다.
-- 로그아웃 시 현재 기기의 Refresh Token을 삭제한다.
+- 새 OAuth 로그인 시 기존 Refresh Token을 모두 폐기하고, 로그아웃 시 현재 기기의 Refresh Token을 폐기한다.
+- 동일 부모 계정은 하나의 활성 Refresh Token 세션만 유지한다. 기존 Access Token은 만료 전까지 유효할 수 있다.
 - 카카오·네이버·구글 Access Token과 Refresh Token은 MVP에서 저장하지 않는다.
 - 초대 링크 Token은 Hash 또는 안전한 임의 값을 Redis에 TTL과 함께 저장한다.
 

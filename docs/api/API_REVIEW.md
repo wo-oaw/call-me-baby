@@ -39,6 +39,7 @@
 - Postman과 프론트가 Cookie 기반 요청을 준비할 수 있도록 `GET /api/auth/csrf`가 XSRF-TOKEN Cookie와 `X-XSRF-TOKEN` 헤더 이름을 발급합니다.
 - Refresh Token은 원문이 아니라 SHA-256 hash만 저장하며, refresh 성공 시 기존 토큰을 폐기하고 같은 token family의 새 토큰으로 회전합니다.
 - 폐기된 Refresh Token이 다시 제출되면 `REFRESH_TOKEN_REUSED`로 판단하고 해당 token family의 활성 토큰을 모두 폐기합니다.
+- 동일 부모 계정의 새 OAuth 로그인 성공 시 기존 활성 Refresh Token을 모두 폐기하고 새 토큰만 유지합니다. 기존 Access Token은 JWT 특성상 만료 전까지 유효할 수 있습니다.
 - 로그아웃은 현재 기기의 Refresh Token만 폐기하고 `refresh_token` Cookie를 만료시킵니다.
 - LiveKit Webhook은 Bearer 인증이 아니라 LiveKit 서명 검증을 사용합니다.
 - LiveKit Webhook은 `Authorization` JWT의 issuer/API key와 본문 SHA-256 claim을 검증합니다. `call-room-{callRoomId}` 형식의 방만 처리하며, 참가자 입장·퇴장 상태는 `call:participants:{callRoomId}` Redis Set에 기록합니다.
