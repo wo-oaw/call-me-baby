@@ -526,7 +526,10 @@ public class CallRoomService {
         if (!isDrawingUploadAllowed(callRoom.getRoomStatus())) {
             throw new BusinessException(ErrorCode.INVALID_STATUS_TRANSITION);
         }
-        rejectShortEndedCall(callRoom, now());
+        // The client uploads directly to S3 after receiving this URL. Check the
+        // duration before issuing it so a short call can never leave a final
+        // drawing object behind, even when the client has not ended the room yet.
+        rejectShortCall(callRoom, now());
 
         return drawingStorageService.issueUploadUrl(
                 parentId,
@@ -889,13 +892,6 @@ public class CallRoomService {
 
     private void rejectShortCall(CallRoom callRoom, Instant referenceTime) {
         if (!CallRoomDurationPolicy.meetsMinimumDuration(callRoom, referenceTime)) {
-            throw new BusinessException(ErrorCode.CALL_TOO_SHORT);
-        }
-    }
-
-    private void rejectShortEndedCall(CallRoom callRoom, Instant referenceTime) {
-        if (callRoom.getRoomStatus() == RoomStatus.ENDED
-                && !CallRoomDurationPolicy.meetsMinimumDuration(callRoom, referenceTime)) {
             throw new BusinessException(ErrorCode.CALL_TOO_SHORT);
         }
     }

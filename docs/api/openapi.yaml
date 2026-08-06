@@ -553,7 +553,7 @@ paths:
       tags: [Drawing]
       operationId: issueDrawingUploadUrl
       summary: S3 업로드 URL 발급
-      description: 종료된 통화가 60초 미만이면 CALL_TOO_SHORT를 반환하고 최종 그림 업로드 URL을 발급하지 않습니다.
+      description: 서버가 계산한 통화 시간이 60초 미만이면 CALL_TOO_SHORT를 반환하고 최종 그림 업로드 URL을 발급하지 않습니다. 통화 중 요청이어도 현재까지의 시간이 60초 미만이면 거절합니다.
       requestBody:
         required: true
         content:

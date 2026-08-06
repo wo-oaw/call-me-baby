@@ -13,6 +13,12 @@ type UseCallDurationOptions = {
   resyncOnMount?: boolean;
 };
 
+export const MINIMUM_DIARY_CALL_DURATION_SECONDS = 60;
+
+export function isCallTooShortForDiary(durationSeconds: number) {
+  return durationSeconds < MINIMUM_DIARY_CALL_DURATION_SECONDS;
+}
+
 export function calculateCallDurationSeconds(
   anchor: DurationAnchor,
   now: number,

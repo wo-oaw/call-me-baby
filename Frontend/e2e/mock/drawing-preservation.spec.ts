@@ -239,6 +239,38 @@ test("명시적 종료는 최신 PNG 업로드, diary 연결, 방 종료 순서�
   expect(events.indexOf("diary-drawing")).toBeLessThan(events.indexOf("end-room"));
 });
 
+test("1분 미만 통화는 경고 후 그림을 저장하지 않고 정상 종료한다", async ({ page }) => {
+  const state = createApiState();
+  state.startedAt = new Date(Date.now() - 30_000).toISOString();
+  const drawingRequests: string[] = [];
+  await seedParent(page);
+  await installApi(page, state);
+  page.on("request", (request) => {
+    const path = new URL(request.url()).pathname;
+    if (path.startsWith(`/api/call-rooms/${CALL_ROOM_ID}/drawing`)) {
+      drawingRequests.push(path);
+    }
+  });
+  await page.goto("/call/connecting");
+  await expectSingleActiveConnection(page, "parent");
+  await openDrawing(page);
+  await drawStroke(page);
+
+  await page.getByRole("button", { name: /^통화 종료/ }).click();
+  const dialog = page.getByRole("alertdialog");
+  await expect(dialog).toContainText("1분 미만 통화를 종료할까요?");
+  await expect(dialog).toContainText("그림일기가 저장되지 않고 통화가 종료돼요");
+
+  await dialog.getByRole("button", { name: "계속 통화하기" }).click();
+  await expect(dialog).not.toBeVisible();
+  expect(state.ended).toBe(0);
+
+  await page.getByRole("button", { name: /^통화 종료/ }).click();
+  await dialog.getByRole("button", { name: "통화 종료" }).click();
+  await expect.poll(() => state.ended, { timeout: 10_000 }).toBe(1);
+  expect(drawingRequests).toEqual([]);
+});
+
 test("최종 업로드 실패 시 임시 그림을 보존하고 단일 재시도로 완료한다", async ({ page }) => {
   const state = createApiState();
   let uploadAttempts = 0;
