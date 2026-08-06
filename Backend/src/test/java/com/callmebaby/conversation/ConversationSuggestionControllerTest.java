@@ -6,6 +6,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicReference;
 
 import com.callmebaby.callroom.entity.CallRoom;
 import com.callmebaby.callroom.repository.CallRoomRepository;
@@ -18,6 +19,7 @@ import com.callmebaby.parent.entity.Parent;
 import com.callmebaby.parent.repository.ParentRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInstance;
 import org.junit.jupiter.api.parallel.Execution;
 import org.junit.jupiter.api.parallel.ExecutionMode;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -49,6 +51,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("dev")
+@TestInstance(TestInstance.Lifecycle.PER_CLASS)
 @Execution(ExecutionMode.SAME_THREAD)
 class ConversationSuggestionControllerTest {
     @Autowired
@@ -75,7 +78,7 @@ class ConversationSuggestionControllerTest {
     @MockitoBean
     private AiTopicClient aiTopicClient;
 
-    private final Map<Integer, String> storedPayload = new ConcurrentHashMap<>();
+    private final Map<Integer, AtomicReference<String>> storedPayload = new ConcurrentHashMap<>();
 
     @BeforeEach
     void setUpRedisStorage() {
@@ -83,7 +86,9 @@ class ConversationSuggestionControllerTest {
         when(redisService.findSuggestions(org.mockito.ArgumentMatchers.anyInt()))
                 .thenAnswer(invocation -> {
                     Integer callRoomId = invocation.getArgument(0);
-                    return Optional.ofNullable(storedPayload.get(callRoomId));
+                    return Optional.ofNullable(storedPayload.get(callRoomId))
+                            .map(AtomicReference::get)
+                            .filter(Objects::nonNull);
                 });
         // 추천 목록 CAS 동작 모사
         when(redisService.compareAndSetSuggestions(
@@ -95,13 +100,16 @@ class ConversationSuggestionControllerTest {
             Optional<String> expected = invocation.getArgument(1);
             String updated = invocation.getArgument(2);
             String expectedPayload = expected.orElse(null);
+            AtomicReference<String> currentValue = storedPayload.computeIfAbsent(
+                    callRoomId,
+                    ignored -> new AtomicReference<>()
+            );
             synchronized (storedPayload) {
-                String currentPayload = storedPayload.get(callRoomId);
+                String currentPayload = currentValue.get();
                 if (!Objects.equals(currentPayload, expectedPayload)) {
                     return false;
                 }
-                storedPayload.put(callRoomId, updated);
-                return true;
+                return currentValue.compareAndSet(currentPayload, updated);
             }
         });
     }
@@ -190,7 +198,7 @@ class ConversationSuggestionControllerTest {
                                 && request.questionSetId().startsWith("qset_")
                                 && request.count() == 3)
         );
-        assertThat(storedPayload.get(testCall.callRoom().getId()))
+        assertThat(storedPayload.get(testCall.callRoom().getId()).get())
                 .contains("\"questionSetId\":\"qset_")
                 .contains("\"sourceQuestionId\":\"qset_")
                 .contains("\"templateId\":\"nature_observe\"")
@@ -315,7 +323,7 @@ class ConversationSuggestionControllerTest {
         assertThat(first).hasSize(1);
         assertThat(first.getFirst().topicKey()).isEqualTo("DINOSAURS");
         assertThat(next).isEmpty();
-        assertThat(storedPayload.get(999))
+        assertThat(storedPayload.get(999).get())
                 .contains("DINOSAURS")
                 .doesNotContain("SPACE_ASTRONOMY");
     }
@@ -362,7 +370,7 @@ class ConversationSuggestionControllerTest {
                         .with(jwt().jwt(token -> token.subject(testCall.parent().getId().toString()))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.items.length()").value(0));
-        assertThat(storedPayload.get(testCall.callRoom().getId()))
+        assertThat(storedPayload.get(testCall.callRoom().getId()).get())
                 .contains("\"status\":\"SELECTED\"");
     }
 
