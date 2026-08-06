@@ -1667,19 +1667,6 @@ export function ParentVideoCallExperience({
         </div>
       )}
 
-      <div
-        aria-label="통신 상태 바"
-        className="parent-call-session-bar"
-        role="group"
-      >
-        <div className="parent-call-session-meta">
-          <ConnectionIndicator status={connectionStatus} />
-          <time className="parent-call-duration" dateTime={`PT${duration}S`}>
-            {formatCallDuration(duration)}
-          </time>
-        </div>
-      </div>
-
       <DrawingBoard
         callRoomId={callRoomId}
         childId={childId}
@@ -1810,6 +1797,19 @@ export function ParentVideoCallExperience({
                 : undefined
             }
           />
+        </div>
+
+        <div
+          aria-label="통신 상태 바"
+          className="parent-call-session-bar"
+          role="group"
+        >
+          <div className="parent-call-session-meta">
+            <ConnectionIndicator status={connectionStatus} />
+            <time className="parent-call-duration" dateTime={`PT${duration}S`}>
+              {formatCallDuration(duration)}
+            </time>
+          </div>
         </div>
 
         <div

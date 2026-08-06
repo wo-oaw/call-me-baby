@@ -197,6 +197,14 @@ const EXTRA_DRAWING_COLORS = [
   "#84cc16",
   "#fde047",
   "#fb7185",
+  "#be123c",
+  "#c2410c",
+  "#a16207",
+  "#15803d",
+  "#0e7490",
+  "#1d4ed8",
+  "#6d28d9",
+  "#be185d",
 ] as const;
 
 const STROKE_WIDTHS = [3, 7, 13] as const;
@@ -1757,7 +1765,6 @@ export const DrawingBoard = forwardRef<DrawingBoardHandle, DrawingBoardProps>(
           >
           <div aria-label="그림 도구" className="call-drawing-toolbar-content" role="toolbar">
             <div aria-label="색상" className="call-drawing-tool-group is-color-group" role="group">
-              <span className="call-drawing-group-label">색상</span>
               <div className="call-drawing-colors">
                 {DRAWING_COLORS.map((drawingColor) => (
                   <button
@@ -1774,7 +1781,7 @@ export const DrawingBoard = forwardRef<DrawingBoardHandle, DrawingBoardProps>(
                     title={DRAWING_COLOR_LABELS[drawingColor]}
                     type="button"
                   >
-                    <span aria-hidden="true" />
+                    <span aria-hidden="true" className="call-drawing-color-swatch" />
                   </button>
                 ))}
                 <div className="call-drawing-color-picker">
@@ -1789,7 +1796,12 @@ export const DrawingBoard = forwardRef<DrawingBoardHandle, DrawingBoardProps>(
                     title="더 많은 색상"
                     type="button"
                   >
-                    <span aria-hidden="true" />
+                    <span aria-hidden="true" className="call-drawing-color-grid-icon">
+                      <i />
+                      <i />
+                      <i />
+                      <i />
+                    </span>
                   </button>
                   {colorPickerOpen && (
                     <div
@@ -1802,7 +1814,6 @@ export const DrawingBoard = forwardRef<DrawingBoardHandle, DrawingBoardProps>(
                       }}
                       role="group"
                     >
-                      <strong>색을 골라 보세요</strong>
                       <div className="call-drawing-extra-colors">
                         {EXTRA_DRAWING_COLORS.map((extraColor) => (
                           <button
@@ -1820,18 +1831,6 @@ export const DrawingBoard = forwardRef<DrawingBoardHandle, DrawingBoardProps>(
                           />
                         ))}
                       </div>
-                      <label className="call-drawing-custom-color">
-                        <span>직접 고르기</span>
-                        <input
-                          aria-label="직접 색상 고르기"
-                          onChange={(event) => {
-                            setColor(event.currentTarget.value);
-                            setTool("pen");
-                          }}
-                          type="color"
-                          value={color}
-                        />
-                      </label>
                     </div>
                   )}
                 </div>
@@ -1839,7 +1838,6 @@ export const DrawingBoard = forwardRef<DrawingBoardHandle, DrawingBoardProps>(
             </div>
 
             <div aria-label="도구와 굵기" className="call-drawing-tool-group is-tool-group" role="group">
-              <span className="call-drawing-group-label">도구 · 굵기</span>
               <div className="call-drawing-tool-row">
                 <ToolButton
                   active={tool === "pen"}
@@ -1858,6 +1856,7 @@ export const DrawingBoard = forwardRef<DrawingBoardHandle, DrawingBoardProps>(
                 <div aria-label="선 굵기" className="call-drawing-widths">
                   {STROKE_WIDTHS.map((width, index) => {
                     const widthLabel = ["얇게", "보통", "굵게"][index];
+                    const dotSize = [8, 15, 23][index];
                     return (
                       <button
                         aria-label={`선 굵기 ${widthLabel}`}
@@ -1872,9 +1871,8 @@ export const DrawingBoard = forwardRef<DrawingBoardHandle, DrawingBoardProps>(
                         <span
                           aria-hidden="true"
                           className="call-drawing-width-preview"
-                          style={{ height: width }}
+                          style={{ height: dotSize, width: dotSize }}
                         />
-                        <small>{widthLabel}</small>
                       </button>
                     );
                   })}
@@ -1883,25 +1881,27 @@ export const DrawingBoard = forwardRef<DrawingBoardHandle, DrawingBoardProps>(
             </div>
 
             <div aria-label="실행 기능" className="call-drawing-tool-group is-action-group" role="group">
-              <span className="call-drawing-group-label">실행</span>
               <div className="call-drawing-actions">
                 <ToolButton
                   disabled={canvasInteractionLocked || historyIndex <= 0}
                   icon={undoIcon}
                   label="실행 취소"
                   onClick={undo}
+                  showLabel
                 />
                 <ToolButton
                   disabled={canvasInteractionLocked || historyIndex >= historyLength - 1}
                   icon={redoIcon}
                   label="다시 실행"
                   onClick={redo}
+                  showLabel
                 />
                 <ToolButton
                   disabled={canvasInteractionLocked}
                   icon={clearIcon}
                   label="전체 지우기"
                   onClick={clearCanvas}
+                  showLabel
                   tone="danger"
                 />
               </div>
@@ -2045,6 +2045,7 @@ type ToolButtonProps = {
   icon: string;
   label: string;
   onClick: () => void;
+  showLabel?: boolean;
   tone?: "default" | "danger";
 };
 
@@ -2054,20 +2055,21 @@ function ToolButton({
   icon,
   label,
   onClick,
+  showLabel = false,
   tone = "default",
 }: ToolButtonProps) {
   return (
     <button
       aria-label={label}
       aria-pressed={active || undefined}
-      className={`call-drawing-tool${active ? " is-active" : ""}${tone === "danger" ? " is-danger" : ""}`}
+      className={`call-drawing-tool${active ? " is-active" : ""}${tone === "danger" ? " is-danger" : ""}${showLabel ? " has-label" : ""}`}
       disabled={disabled}
       onClick={onClick}
       title={label}
       type="button"
     >
       <img alt="" src={icon} />
-      <span>{label}</span>
+      {showLabel && <span>{label}</span>}
     </button>
   );
 }
