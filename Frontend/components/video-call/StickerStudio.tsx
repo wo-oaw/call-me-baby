@@ -254,7 +254,14 @@ const FACE_ANCHOR_POSITIONS: Record<FaceAnchor, { x: number; y: number }> = {
 };
 
 const STICKER_SYNC_INTERVAL_MS = 32;
-let activeStickerInteractionCount = 0;
+// 드래그·리사이즈 중인 스티커 id. 원격에서 되돌아온 오래된 echo 업데이트가
+// 진행 중인 로컬 조작을 덮어써 스냅백(잔상)을 만들지 않도록, 수신 측에서
+// 이 스티커의 업데이트를 건너뛰는 데 사용합니다.
+let interactingStickerIdGlobal: string | null = null;
+
+export function getInteractingStickerId() {
+  return interactingStickerIdGlobal;
+}
 
 function debugStickerInteraction(
   eventName: string,
@@ -265,15 +272,14 @@ function debugStickerInteraction(
   }
 }
 
-function beginStickerInteraction() {
-  activeStickerInteractionCount += 1;
+function beginStickerInteraction(stickerId: string) {
+  interactingStickerIdGlobal = stickerId;
 }
 
-function endStickerInteraction() {
-  activeStickerInteractionCount = Math.max(
-    0,
-    activeStickerInteractionCount - 1,
-  );
+function endStickerInteraction(stickerId: string) {
+  if (interactingStickerIdGlobal === stickerId) {
+    interactingStickerIdGlobal = null;
+  }
 }
 
 function UndoIcon({ direction }: { direction: "left" | "right" }) {
@@ -880,31 +886,16 @@ export function StickerStudio({
     });
   };
 
-  const selectAnimalSticker = (target: StickerTarget) => {
-    const animalSticker = [...stickersRef.current]
-      .reverse()
-      .find(
-        (sticker) =>
-          sticker.target === target && isAnimalFilter(sticker.optionId),
-      );
+  const removeAnimalSticker = (stickerId: string) => {
     if (
-      animalSticker &&
       !canActivatePlacedSticker(
-        stickerPlacedAtRef.current.get(animalSticker.id),
+        stickerPlacedAtRef.current.get(stickerId),
         performance.now(),
       )
     ) {
       return;
     }
-    pendingOptionRef.current = null;
-    setPendingOption(null);
-    setSelectedSticker({ category: "animal", faceTarget: target });
-    debugStickerInteraction("stickerSelect", {
-      category: "animal",
-      stickerId: null,
-      faceTarget: target === localTarget ? "local" : "remote",
-      pointer: null,
-    });
+    deleteSticker(stickerId);
   };
 
   const placeStickerAtCenter = (target: StickerTarget) => {
@@ -968,7 +959,7 @@ export function StickerStudio({
             target={remoteTarget}
             onDelete={deleteSticker}
             onCommit={commitSticker}
-            onSelectAnimal={selectAnimalSticker}
+            onRemoveAnimal={removeAnimalSticker}
             onSelectBackground={selectBackgroundSticker}
             onUpdate={updateSticker}
           />
@@ -994,7 +985,7 @@ export function StickerStudio({
             target={localTarget}
             onDelete={deleteSticker}
             onCommit={commitSticker}
-            onSelectAnimal={selectAnimalSticker}
+            onRemoveAnimal={removeAnimalSticker}
             onSelectBackground={selectBackgroundSticker}
             onUpdate={updateSticker}
           />
@@ -1003,32 +994,42 @@ export function StickerStudio({
 
       <div className="call-sticker-palette-panel">
         <div aria-label="동물 변신과 배경 꾸미기 스티커" className="call-sticker-palette is-sticker-effects" role="toolbar">
-          {STICKER_OPTIONS.map((option, index) => (
-            <button
-              aria-label={option.label}
-              className={index === ANIMAL_FILTER_CONFIGS.length ? "is-background-start" : undefined}
-              data-sticker-category={option.category}
-              data-sticker-option={option.id}
-              key={option.id}
-              onClick={() => {
-                console.info("[AnimalFilter][Select]", {
-                  category: option.category,
-                  roomName: room.name || null,
-                  selectedByParticipantIdentity:
-                    localParticipant.identity || null,
-                  stickerOptionId: option.id,
-                  timestamp: Date.now(),
-                });
-                pendingOptionRef.current = option;
-                setPendingOption(option);
-                setSelectedSticker(null);
-              }}
-              title={option.name}
-              type="button"
-            >
-              <StickerPalettePreview emoji={option.emoji} optionId={option.id} />
-            </button>
-          ))}
+          {STICKER_OPTIONS.map((option, index) => {
+            const armed = pendingOption?.id === option.id;
+            return (
+              <button
+                aria-label={option.label}
+                aria-pressed={armed}
+                className={`${index === ANIMAL_FILTER_CONFIGS.length ? "is-background-start " : ""}${armed ? "is-armed" : ""}`.trim() || undefined}
+                data-sticker-category={option.category}
+                data-sticker-option={option.id}
+                key={option.id}
+                onClick={() => {
+                  // 활성화된 버튼을 다시 누르면 선택이 취소됩니다.
+                  if (armed) {
+                    pendingOptionRef.current = null;
+                    setPendingOption(null);
+                    return;
+                  }
+                  console.info("[AnimalFilter][Select]", {
+                    category: option.category,
+                    roomName: room.name || null,
+                    selectedByParticipantIdentity:
+                      localParticipant.identity || null,
+                    stickerOptionId: option.id,
+                    timestamp: Date.now(),
+                  });
+                  pendingOptionRef.current = option;
+                  setPendingOption(option);
+                  setSelectedSticker(null);
+                }}
+                title={option.name}
+                type="button"
+              >
+                <StickerPalettePreview emoji={option.emoji} optionId={option.id} />
+              </button>
+            );
+          })}
         </div>
       </div>
 
@@ -1145,7 +1146,7 @@ type StickerLayerProps = {
     kind: "move" | "resize",
   ) => void;
   onDelete?: (id: string) => void;
-  onSelectAnimal?: (target: StickerTarget) => void;
+  onRemoveAnimal?: (stickerId: string) => void;
   onSelectBackground?: (id: string) => void;
   onUpdate?: (
     id: string,
@@ -1354,7 +1355,7 @@ export function StickerLayer({
   target = "parent",
   onCommit,
   onDelete,
-  onSelectAnimal,
+  onRemoveAnimal,
   onSelectBackground,
   onUpdate,
 }: StickerLayerProps) {
@@ -1528,8 +1529,9 @@ export function StickerLayer({
         return { layer, readiness: "inactive", video };
       }
 
+      // 이 레이어에서 진행 중인 조작만 추론을 잠시 멈춥니다. 다른 화면의
+      // 드래그가 이쪽 얼굴 추적(필터 따라오기)까지 멈추면 안 됩니다.
       if (
-        activeStickerInteractionCount > 0 ||
         dragRef.current ||
         resizeRef.current ||
         (FACE_INFERENCE_SCHEDULER_MODE === "legacy" &&
@@ -1561,12 +1563,7 @@ export function StickerLayer({
       inferenceDurationTotal += performance.now() - inferenceStartedAt;
       inferenceCount += 1;
 
-      if (
-        active &&
-        activeStickerInteractionCount === 0 &&
-        !dragRef.current &&
-        !resizeRef.current
-      ) {
+      if (active && !dragRef.current && !resizeRef.current) {
         const detectedAt = performance.now();
         const face = faceResult.status === "fulfilled" ? faceResult.value : null;
         if (face && face.confidence >= 0.5) {
@@ -1741,12 +1738,12 @@ export function StickerLayer({
       }
       pendingInteractionUpdateRef.current = null;
       if (dragRef.current) {
+        endStickerInteraction(dragRef.current.id);
         dragRef.current = null;
-        endStickerInteraction();
       }
       if (resizeRef.current) {
+        endStickerInteraction(resizeRef.current.id);
         resizeRef.current = null;
-        endStickerInteraction();
       }
     },
     [],
@@ -1822,7 +1819,7 @@ export function StickerLayer({
       minOffsetY: Math.min(50, halfHeightPct) - sticker.y,
       maxOffsetY: Math.max(50, 100 - halfHeightPct) - sticker.y,
     };
-    beginStickerInteraction();
+    beginStickerInteraction(sticker.id);
     setInteractingStickerId(sticker.id);
     onSelectBackground?.(sticker.id);
   };
@@ -1852,12 +1849,14 @@ export function StickerLayer({
     event.stopPropagation();
     dragRef.current = null;
     setInteractingStickerId(null);
-    endStickerInteraction();
+    endStickerInteraction(drag.id);
     if (event.currentTarget.hasPointerCapture(event.pointerId)) {
       event.currentTarget.releasePointerCapture(event.pointerId);
     }
     flushInteractionUpdate();
     onCommit?.(drag.id, drag.initialSticker, "move");
+    // 조작이 끝났으니 잠시 멈춘 얼굴 추론을 바로 깨웁니다.
+    schedulerWakeRef.current?.();
   };
 
   const startResize = (
@@ -1878,7 +1877,7 @@ export function StickerLayer({
       startX: event.clientX,
       startY: event.clientY,
     };
-    beginStickerInteraction();
+    beginStickerInteraction(sticker.id);
     setInteractingStickerId(sticker.id);
     onSelectBackground?.(sticker.id);
   };
@@ -1901,12 +1900,13 @@ export function StickerLayer({
     event.stopPropagation();
     resizeRef.current = null;
     setInteractingStickerId(null);
-    endStickerInteraction();
+    endStickerInteraction(resize.id);
     if (event.currentTarget.hasPointerCapture(event.pointerId)) {
       event.currentTarget.releasePointerCapture(event.pointerId);
     }
     flushInteractionUpdate();
     onCommit?.(resize.id, resize.initialSticker, "resize");
+    schedulerWakeRef.current?.();
   };
 
   const activeAnimalSticker = [...stickers]
@@ -1947,11 +1947,10 @@ export function StickerLayer({
         videoSurface?.dataset.livekitVideoSlot ?? null,
     });
   }, [activeAnimalId, activeAnimalStickerId, animalFilterVisible, target]);
-  const animalSelected =
-    selectedSticker?.category === "animal" &&
-    selectedSticker.faceTarget === target;
-  // 팔레트에서 스티커를 고른 상태여도 배치된 필터를 클릭하면 편집 영역이 열립니다.
-  const animalSelectable = Boolean(onSelectAnimal);
+  // 필터를 클릭하면 바로 제거합니다. 단, 팔레트에서 스티커를 고른(armed)
+  // 상태에서는 히트 타깃이 클릭을 가로채지 않아 그 자리에 새 필터·스티커가
+  // 대신 배치됩니다.
+  const animalRemovable = Boolean(onRemoveAnimal) && mode === "select";
 
   return (
     <div className={`call-sticker-layer is-${mode}-mode`} ref={layerRef}>
@@ -1973,31 +1972,30 @@ export function StickerLayer({
       )}
       {activeAnimalSticker && trackedFace && faceTrackingVisible && (
         <div
-          aria-label={`${activeAnimalSticker.emoji} 동물 얼굴 스티커${animalSelected ? ", 선택됨" : ""}`}
-          aria-pressed={animalSelected}
-          className={`call-animal-filter-hit-target${animalSelectable ? " is-selectable" : ""}${animalSelected ? " is-selected" : ""}`}
-          data-sticker-interactive={animalSelectable ? "animal" : undefined}
+          aria-label={`${activeAnimalSticker.emoji} 동물 필터 제거`}
+          className={`call-animal-filter-hit-target${animalRemovable ? " is-selectable" : ""}`}
+          data-sticker-interactive={animalRemovable ? "animal" : undefined}
           onClick={(event) => {
-            if (!animalSelectable) return;
+            if (!animalRemovable) return;
             event.stopPropagation();
-            onSelectAnimal?.(target);
+            onRemoveAnimal?.(activeAnimalSticker.id);
           }}
           onKeyDown={(event) => {
-            if (!animalSelectable) return;
-            if (event.key === "Enter" || event.key === " ") {
-              event.preventDefault();
-              event.stopPropagation();
-              onSelectAnimal?.(target);
-            } else if (
-              (event.key === "Delete" || event.key === "Backspace") &&
-              animalSelected
+            if (!animalRemovable) return;
+            if (
+              event.key === "Enter" ||
+              event.key === " " ||
+              event.key === "Delete" ||
+              event.key === "Backspace"
             ) {
               event.preventDefault();
               event.stopPropagation();
-              onDelete?.(activeAnimalSticker.id);
+              onRemoveAnimal?.(activeAnimalSticker.id);
             }
           }}
-          onPointerDown={(event) => event.stopPropagation()}
+          onPointerDown={(event) => {
+            if (animalRemovable) event.stopPropagation();
+          }}
           role="button"
           style={{
             height: `${Math.max(18, trackedFace.faceHeight * 1.35)}%`,
@@ -2005,68 +2003,8 @@ export function StickerLayer({
             top: `${trackedFace.center.y}%`,
             width: `${Math.max(18, trackedFace.faceWidth * 1.35)}%`,
           }}
-          tabIndex={animalSelectable ? 0 : -1}
-        >
-          {animalSelected && onDelete && (
-            <button
-              aria-label="동물 얼굴 스티커 삭제"
-              className="call-sticker-handle is-delete"
-              data-sticker-remove="animal"
-              onClick={(event) => {
-                event.preventDefault();
-                event.stopPropagation();
-                onDelete(activeAnimalSticker.id);
-              }}
-              onPointerDown={(event) => {
-                event.preventDefault();
-                event.stopPropagation();
-              }}
-              title="동물 얼굴 스티커 삭제"
-              type="button"
-            >
-              ×
-            </button>
-          )}
-          {animalSelected && interactive && onUpdate && (
-            <button
-              aria-label="동물 얼굴 스티커 크기 조절"
-              className="call-sticker-handle is-resize"
-              onKeyDown={(event) => {
-                const grows =
-                  event.key === "ArrowRight" || event.key === "ArrowUp";
-                const shrinks =
-                  event.key === "ArrowLeft" || event.key === "ArrowDown";
-                if (!grows && !shrinks) return;
-                event.preventDefault();
-                event.stopPropagation();
-                onUpdate(
-                  activeAnimalSticker.id,
-                  {
-                    size: Math.min(
-                      2.2,
-                      Math.max(
-                        0.5,
-                        activeAnimalSticker.size + (grows ? 0.1 : -0.1),
-                      ),
-                    ),
-                  },
-                  true,
-                );
-              }}
-              onPointerCancel={stopResize}
-              onPointerDown={(event) =>
-                startResize(event, activeAnimalSticker)
-              }
-              onLostPointerCapture={stopResize}
-              onPointerMove={resizeSticker}
-              onPointerUp={stopResize}
-              title="드래그해서 동물 얼굴 스티커 크기 조절"
-              type="button"
-            >
-              <span aria-hidden="true">↘</span>
-            </button>
-          )}
-        </div>
+          tabIndex={animalRemovable ? 0 : -1}
+        />
       )}
       {stickers.map((sticker) => {
         if (isAnimalFilter(sticker.optionId)) return null;
