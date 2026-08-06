@@ -15,6 +15,9 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import type { CallRole } from "../../api/callRooms";
+import redoIcon from "../../assets/video-call/drawing/redo.svg";
+import clearIcon from "../../assets/video-call/drawing/trash-kids.png";
+import undoIcon from "../../assets/video-call/drawing/undo.svg";
 import {
   MediaStatusBadge,
 } from "./ParentMediaStatus";
@@ -284,28 +287,11 @@ function endStickerInteraction(stickerId: string) {
 }
 
 function UndoIcon({ direction }: { direction: "left" | "right" }) {
-  return (
-    <svg
-      aria-hidden="true"
-      className={direction === "right" ? "is-flipped" : undefined}
-      fill="none"
-      viewBox="0 0 24 24"
-    >
-      <path d="M9 7 4.5 11.5 9 16" />
-      <path d="M5 11.5h8.2a5.8 5.8 0 0 1 0 11.6H11" />
-    </svg>
-  );
+  return <img alt="" src={direction === "right" ? redoIcon : undoIcon} />;
 }
 
 function TrashIcon() {
-  return (
-    <svg aria-hidden="true" fill="none" viewBox="0 0 24 24">
-      <path d="M4 7h16" />
-      <path d="M9 7V4h6v3" />
-      <path d="m6.5 7 .8 13h9.4l.8-13" />
-      <path d="M10 11v5M14 11v5" />
-    </svg>
-  );
+  return <img alt="" className="is-clear-icon" src={clearIcon} />;
 }
 
 function StickerHistoryToolbar({
@@ -714,8 +700,12 @@ export function StickerStudio({
     ];
     const before = stickersRef.current;
     stickersRef.current = next;
-    pendingOptionRef.current = null;
-    setPendingOption(null);
+    // 배경 스티커는 팔레트 선택을 유지해, 아이가 다시 고르지 않아도
+    // 화면을 누를 때마다 같은 스티커를 연달아 붙일 수 있게 합니다.
+    if (option.category !== "background") {
+      pendingOptionRef.current = null;
+      setPendingOption(null);
+    }
     setSelectedSticker(null);
     replacedStickers.forEach((current) => {
       pendingStickerBroadcastsRef.current.delete(current.id);
@@ -777,14 +767,12 @@ export function StickerStudio({
       defaultPrevented: event.defaultPrevented,
       propagationStopped: event.isPropagationStopped(),
     });
-    if (selectedSticker) {
-      setSelectedSticker(null);
-      return;
-    }
     if (stickerMode === "select") {
       setSelectedSticker(null);
       return;
     }
+    // 빈 화면을 누르면 기존 스티커의 X 선택만 풀고, 곧바로 새 스티커를 만듭니다.
+    if (selectedSticker) setSelectedSticker(null);
     addSticker(target, pointer);
   };
 
@@ -873,8 +861,8 @@ export function StickerStudio({
     ) {
       return;
     }
-    pendingOptionRef.current = null;
-    setPendingOption(null);
+    // 붙어 있는 스티커를 고를 때도 팔레트 선택은 그대로 두어,
+    // X로 지운 뒤에도 같은 스티커를 이어서 붙일 수 있게 합니다.
     setSelectedSticker({ category: "background", stickerId });
     debugStickerInteraction("stickerSelect", {
       category: "background",
@@ -897,10 +885,11 @@ export function StickerStudio({
   };
 
   const placeStickerAtCenter = (target: StickerTarget) => {
-    if (selectedSticker) {
+    if (!pendingOptionRef.current) {
       setSelectedSticker(null);
       return;
     }
+    if (selectedSticker) setSelectedSticker(null);
     addSticker(target);
   };
 
@@ -1997,11 +1986,9 @@ export function StickerLayer({
       )}
       {stickers.map((sticker) => {
         if (isAnimalFilter(sticker.optionId)) return null;
-        // 팔레트에서 스티커를 고른(armed) 상태에서는 기존 스티커가 클릭을
-        // 가로채지 않고 타일까지 버블링시켜, 그 위에 새 스티커가 배치됩니다.
-        const placementArmed = mode !== "select";
+        // 팔레트 선택이 유지되더라도 이미 붙인 배경 스티커는 항상 클릭을
+        // 직접 받아, 그 위에 새 스티커가 겹쳐 생기지 않고 선택(X)만 됩니다.
         const selected =
-          !placementArmed &&
           selectedSticker?.category === "background" &&
           sticker.id === selectedSticker.stickerId;
         const canDelete = selected && Boolean(onDelete);
@@ -2015,11 +2002,10 @@ export function StickerLayer({
             className={`call-placed-sticker has-effect is-${sticker.optionId}${selected ? " is-selected" : ""}${interactingStickerId === sticker.id ? " is-interacting" : ""}`}
             data-face-anchor={sticker.anchor}
             data-sticker-effect={sticker.optionId}
-            data-sticker-interactive={placementArmed ? undefined : "background"}
+            data-sticker-interactive="background"
             data-placed-sticker={sticker.id}
             key={sticker.id}
             onKeyDown={(event) => {
-              if (placementArmed) return;
               if (event.key === "Enter" || event.key === " ") {
                 event.preventDefault();
                 onSelectBackground?.(sticker.id);
@@ -2029,13 +2015,11 @@ export function StickerLayer({
               }
             }}
             onClick={(event) => {
-              if (placementArmed) return;
               event.stopPropagation();
               onSelectBackground?.(sticker.id);
             }}
             onPointerCancel={stopDrag}
             onPointerDown={(event) => {
-              if (placementArmed) return;
               event.stopPropagation();
               startDrag(event, sticker);
             }}

@@ -2445,18 +2445,21 @@
   color: #a4a39f;
 }
 
-.call-sticker-history-toolbar svg {
+.call-sticker-history-toolbar img {
   width: 24px;
   height: 24px;
   flex: 0 0 24px;
-  stroke: currentColor;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  stroke-width: 2;
+  object-fit: contain;
 }
 
-.call-sticker-history-toolbar svg.is-flipped {
-  transform: scaleX(-1);
+.call-sticker-history-toolbar img.is-clear-icon {
+  width: 40px;
+  height: 40px;
+  flex-basis: 40px;
+}
+
+.call-sticker-history-toolbar button:disabled img {
+  opacity: 0.38;
 }
 
 @media (max-width: 1120px) and (min-width: 821px) {
@@ -2472,10 +2475,16 @@
     min-width: 56px;
   }
 
-  .call-sticker-history-toolbar svg {
+  .call-sticker-history-toolbar img {
     width: 20px;
     height: 20px;
     flex-basis: 20px;
+  }
+
+  .call-sticker-history-toolbar img.is-clear-icon {
+    width: 34px;
+    height: 34px;
+    flex-basis: 34px;
   }
 }
 
@@ -2496,10 +2505,16 @@
     flex: 0 0 56px;
   }
 
-  .call-sticker-history-toolbar svg {
+  .call-sticker-history-toolbar img {
     width: 20px;
     height: 20px;
     flex-basis: 20px;
+  }
+
+  .call-sticker-history-toolbar img.is-clear-icon {
+    width: 34px;
+    height: 34px;
+    flex-basis: 34px;
   }
 }
 
@@ -3968,15 +3983,6 @@
 
 .call-placed-sticker:active {
   cursor: grabbing;
-}
-
-/* 팔레트에서 스티커를 고른(armed) 상태에서는 기존 스티커 위 클릭이
-   새 스티커 배치로 이어지므로 드래그 커서를 보여주지 않습니다. */
-.call-sticker-layer.is-animal-mode .call-placed-sticker,
-.call-sticker-layer.is-background-mode .call-placed-sticker,
-.call-sticker-layer.is-animal-mode .call-placed-sticker:active,
-.call-sticker-layer.is-background-mode .call-placed-sticker:active {
-  cursor: inherit;
 }
 
 .call-placed-sticker.is-interacting {
