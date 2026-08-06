@@ -44,8 +44,12 @@ public class ParentService {
 
     @Transactional
     public void deactivateMyAccount(Integer parentId) {
-        Parent parent = findParent(parentId);
-        parent.deactivate();
+        Parent parent = parentRepository.findById(parentId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.RESOURCE_NOT_FOUND));
+        if (parent.isAccountStatus()) {
+            parent.deactivate();
+        }
+        socialAccountRepository.deleteAllByParent_Id(parentId);
         refreshTokenService.revokeAllForParent(parentId);
     }
 

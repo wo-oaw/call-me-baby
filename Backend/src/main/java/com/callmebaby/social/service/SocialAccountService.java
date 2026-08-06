@@ -31,13 +31,15 @@ public class SocialAccountService {
 
     @Transactional
     public OAuthAccountUpsertResult upsert(OAuthUserInfo userInfo, boolean termsAgreed) {
-        boolean existed = userInfo != null
+        boolean activeAccountExisted = userInfo != null
                 && userInfo.provider() != null
                 && userInfo.providerUserId() != null
                 && socialAccountRepository.findByProviderAndProviderUserId(
-                userInfo.provider(), userInfo.providerUserId()).isPresent();
+                userInfo.provider(), userInfo.providerUserId())
+                .map(account -> account.getParent().isAccountStatus())
+                .orElse(false);
         Parent parent = loginOrSignup(userInfo, termsAgreed);
-        return new OAuthAccountUpsertResult(parent.getId(), userInfo.provider(), !existed);
+        return new OAuthAccountUpsertResult(parent.getId(), userInfo.provider(), !activeAccountExisted);
     }
 
     @Transactional
@@ -51,10 +53,15 @@ public class SocialAccountService {
                 .orElse(null);
 
         if (socialAccount != null) {
-            if (!socialAccount.getParent().isAccountStatus()) {
-                throw new BusinessException(ErrorCode.ACCOUNT_INACTIVE);
+            if (socialAccount.getParent().isAccountStatus()) {
+                return socialAccount.getParent();
             }
-            return socialAccount.getParent();
+
+            // Legacy withdrawals may still own the provider identity. Remove
+            // that stale link so the same social identity can register a new,
+            // empty parent account without restoring withdrawn data.
+            socialAccountRepository.delete(socialAccount);
+            socialAccountRepository.flush();
         }
 
         if (userInfo.name() == null || userInfo.name().isBlank()) {

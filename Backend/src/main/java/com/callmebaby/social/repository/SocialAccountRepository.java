@@ -14,4 +14,6 @@ public interface SocialAccountRepository extends JpaRepository<SocialAccount, In
     );
 
     Optional<SocialAccount> findFirstByParent_IdOrderByIdAsc(Integer parentId);
+
+    void deleteAllByParent_Id(Integer parentId);
 }

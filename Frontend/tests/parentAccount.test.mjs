@@ -76,3 +76,27 @@ test("회원탈퇴 실패 시 백엔드 오류 메시지를 전달한다", async
     },
   );
 });
+
+test("탈퇴 응답이 유실되어도 비활성 계정이면 성공으로 처리한다", async () => {
+  let requestCount = 0;
+  globalThis.fetch = async () => {
+    requestCount += 1;
+    if (requestCount === 1) {
+      throw new TypeError("Failed to fetch");
+    }
+    return new Response(
+      JSON.stringify({
+        success: false,
+        error: {
+          code: "ACCOUNT_INACTIVE",
+          message: "비활성화된 계정입니다.",
+        },
+      }),
+      { status: 403, headers: { "Content-Type": "application/json" } },
+    );
+  };
+
+  await deactivateCurrentParent();
+
+  assert.equal(requestCount, 2);
+});
