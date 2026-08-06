@@ -2054,3 +2054,12 @@
     font-size: 13px;
   }
 }
+
+/* 터치 기기: hover 에뮬레이션으로 버튼이 이동해 탭이 무효화되는 것 방지 */
+@media (hover: none), (pointer: coarse) {
+  .child-room-retry-button:hover:not(:disabled),
+  .child-call-action:hover,
+  .child-sticker-delete:hover {
+    transform: none;
+  }
+}

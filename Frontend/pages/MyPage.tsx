@@ -274,6 +274,7 @@ export function MyPage() {
         }
         cancelLabel="취소"
         confirmLabel="회원탈퇴 확인"
+        pending={isWithdrawing}
         onCancel={() => setIsWithdrawConfirmOpen(false)}
         onConfirm={() => void handleWithdraw()}
       />

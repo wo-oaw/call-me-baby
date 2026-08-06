@@ -792,3 +792,18 @@
     transition: none;
   }
 }
+
+/* 터치 기기: hover 에뮬레이션으로 버튼이 이동해 탭이 무효화되는 것 방지 */
+@media (hover: none), (pointer: coarse) {
+  .role-call-invite-actions button:hover,
+  .livekit-control:hover,
+  .livekit-sticker-picker button:hover {
+    transform: none;
+  }
+}
+
+/* 마이크/카메라 토글 처리 중(pending) 시각 피드백: 버튼이 입력을 삼키는 동안 사용자에게 표시 */
+.livekit-control.is-pending {
+  opacity: 0.55;
+  cursor: progress;
+}
