@@ -6,3 +6,6 @@
 __pycache__/
 *.py[cod]
 .venv/
+
+CLAUDE.md
+.DS_Store

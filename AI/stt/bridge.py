@@ -28,6 +28,9 @@ class BridgeProcessResult:
     total_seconds: float
     provider_inference_seconds: float
     eligible_topic_count: int
+    no_speech_probability: float | None = None
+    average_log_probability: float | None = None
+    compression_ratio: float | None = None
 
 
 def utterance_to_wav_bytes(utterance: Utterance) -> bytes:
@@ -70,9 +73,30 @@ class SttBridgeClient:
         event_id: str,
     ) -> BridgeProcessResult:
         started = time.perf_counter()
-        transcription, stt_seconds, provider_inference_seconds = (
-            await self._transcribe(utterance, request_id=event_id)
-        )
+        (
+            transcription,
+            stt_seconds,
+            provider_inference_seconds,
+            no_speech_probability,
+            average_log_probability,
+            compression_ratio,
+        ) = await self._transcribe(utterance, request_id=event_id)
+        if self._settings.diagnostic_raw_text_enabled:
+            logger.info(
+                "event=stt_transcription_diagnostic event_id=%s "
+                "utterance_index=%d duration_ms=%d speech_ms=%d "
+                "text_length=%d no_speech_probability=%s "
+                "average_log_probability=%s compression_ratio=%s text=%r",
+                event_id,
+                utterance_index,
+                utterance.duration_ms,
+                utterance.speech_ms,
+                len(transcription),
+                no_speech_probability,
+                average_log_probability,
+                compression_ratio,
+                transcription,
+            )
         if not transcription:
             return BridgeProcessResult(
                 delivered=False,
@@ -81,6 +105,9 @@ class SttBridgeClient:
                 total_seconds=time.perf_counter() - started,
                 provider_inference_seconds=provider_inference_seconds,
                 eligible_topic_count=0,
+                no_speech_probability=no_speech_probability,
+                average_log_probability=average_log_probability,
+                compression_ratio=compression_ratio,
             )
 
         backend_started = time.perf_counter()
@@ -115,6 +142,9 @@ class SttBridgeClient:
             total_seconds=time.perf_counter() - started,
             provider_inference_seconds=provider_inference_seconds,
             eligible_topic_count=eligible_topic_count,
+            no_speech_probability=no_speech_probability,
+            average_log_probability=average_log_probability,
+            compression_ratio=compression_ratio,
         )
 
     async def _transcribe(
@@ -122,7 +152,14 @@ class SttBridgeClient:
         utterance: Utterance,
         *,
         request_id: str,
-    ) -> tuple[str, float, float]:
+    ) -> tuple[
+        str,
+        float,
+        float,
+        float | None,
+        float | None,
+        float | None,
+    ]:
         wav_bytes = utterance_to_wav_bytes(utterance)
         started = time.perf_counter()
         payload = await self._post_files(
@@ -147,7 +184,20 @@ class SttBridgeClient:
         inference_seconds = data.get("inferenceSeconds", 0.0)
         if not isinstance(inference_seconds, (int, float)):
             inference_seconds = 0.0
-        return text.strip(), stt_seconds, float(inference_seconds)
+        return (
+            text.strip(),
+            stt_seconds,
+            float(inference_seconds),
+            self._optional_metric(data.get("noSpeechProbability")),
+            self._optional_metric(data.get("averageLogProbability")),
+            self._optional_metric(data.get("compressionRatio")),
+        )
+
+    @staticmethod
+    def _optional_metric(value: Any) -> float | None:
+        if not isinstance(value, (int, float)) or isinstance(value, bool):
+            return None
+        return float(value)
 
     async def _post_files(
         self,

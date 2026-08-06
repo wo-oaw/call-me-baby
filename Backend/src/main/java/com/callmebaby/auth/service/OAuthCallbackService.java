@@ -1,11 +1,10 @@
 package com.callmebaby.auth.service;
 
 import com.callmebaby.auth.config.OAuthProperties;
-import com.callmebaby.auth.dto.IssuedToken;
 import com.callmebaby.auth.dto.OAuthLoginCodePayload;
+import com.callmebaby.auth.dto.OAuthExchangeResult;
 import com.callmebaby.common.exception.BusinessException;
 import com.callmebaby.common.exception.ErrorCode;
-import com.callmebaby.parent.entity.Parent;
 import com.callmebaby.social.dto.OAuthUserInfo;
 import com.callmebaby.social.entity.OAuthProvider;
 import com.callmebaby.social.service.OAuthUserInfoAdapterFactory;
@@ -63,6 +62,10 @@ public class OAuthCallbackService {
     }
 
     public URI start(String registrationId) {
+        return start(registrationId, properties.forceReauthentication());
+    }
+
+    public URI start(String registrationId, boolean forceReauthentication) {
         ClientRegistration registration = registration(registrationId);
         OAuthProvider provider = provider(registration.getRegistrationId());
         String state = randomValue();
@@ -77,6 +80,7 @@ public class OAuthCallbackService {
         if (!registration.getScopes().isEmpty()) {
             builder.queryParam("scope", String.join(" ", registration.getScopes()));
         }
+        appendReauthenticationParameter(builder, provider, forceReauthentication);
         return builder.build().encode().toUri();
     }
 
@@ -121,10 +125,30 @@ public class OAuthCallbackService {
                 .toUri();
     }
 
-    public IssuedToken exchange(String loginCode, boolean termsAgreed) {
+    public OAuthExchangeResult exchange(String loginCode, boolean termsAgreed) {
         OAuthLoginCodePayload payload = temporaryDataService.consumeLoginCode(loginCode);
-        Parent parent = socialAccountService.loginOrSignup(payload.toUserInfo(), termsAgreed);
-        return refreshTokenService.issueFor(parent);
+        var loginResult = socialAccountService.loginOrSignupResult(payload.toUserInfo(), termsAgreed);
+        return new OAuthExchangeResult(
+                refreshTokenService.issueForSingleSession(loginResult.parent()),
+                loginResult.parent().getId(),
+                loginResult.created()
+        );
+    }
+
+    private void appendReauthenticationParameter(
+            UriComponentsBuilder builder,
+            OAuthProvider provider,
+            boolean forceReauthentication
+    ) {
+        if (!forceReauthentication) {
+            return;
+        }
+
+        if (provider == OAuthProvider.NAVER) {
+            builder.queryParam("auth_type", "reauthenticate");
+        } else if (provider == OAuthProvider.GOOGLE || provider == OAuthProvider.KAKAO) {
+            builder.queryParam("prompt", "login");
+        }
     }
 
     private ClientRegistration registration(String registrationId) {

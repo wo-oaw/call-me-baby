@@ -553,6 +553,7 @@ paths:
       tags: [Drawing]
       operationId: issueDrawingUploadUrl
       summary: S3 업로드 URL 발급
+      description: 서버가 계산한 통화 시간이 60초 미만이면 CALL_TOO_SHORT를 반환하고 최종 그림 업로드 URL을 발급하지 않습니다. 통화 중 요청이어도 현재까지의 시간이 60초 미만이면 거절합니다.
       requestBody:
         required: true
         content:
@@ -569,6 +570,7 @@ paths:
       tags: [Drawing]
       operationId: confirmDrawing
       summary: 최종 그림 확정
+      description: 서버가 계산한 통화 시간이 60초 미만이면 CALL_TOO_SHORT를 반환하며 S3 최종 그림과 Diary를 저장하지 않습니다.
       requestBody:
         required: true
         content:
@@ -654,9 +656,9 @@ paths:
               examples:
                 conversationSuggestionCreated:
                   value: |
-                    id: evt-1001
+                    id: evt_sug_101
                     event: CONVERSATION_SUGGESTION_CREATED
-                    data: {"callRoomId":15,"suggestionId":"sug_101","suggestionType":"TOPIC_CONFIRMATION","question":"공룡 이야기를 더 이어가 볼까요?","topicKey":"DINOSAURS"}
+                    data: {"callRoomId":15,"suggestionId":"sug_101","suggestionType":"TOPIC_CONFIRMATION","question":"공룡 이야기를 더 이어가 볼까요?","topicKey":"DINOSAURS","topicName":"공룡","matchType":"DIRECT","semanticSimilarity":null,"priority":330,"evidenceText":"티라노사우루스가 제일 좋아","createdAt":"2026-08-06T00:00:00Z","exposedAt":null,"expiresAt":"2026-08-06T00:00:20Z"}
 
         '401': { $ref: '#/components/responses/Error' }
         '403': { $ref: '#/components/responses/Error' }
@@ -1651,15 +1653,47 @@ components:
         confirmedAt: { type: string, format: date-time }
     Suggestion:
       type: object
-      required: [suggestionId, suggestionType, question, status]
+      required:
+        - suggestionId
+        - suggestionType
+        - question
+        - topicKey
+        - topicName
+        - priority
+        - evidenceText
+        - questionSetId
+        - parentTopicSuggestionId
+        - questions
+        - status
       properties:
         suggestionId: { type: string }
         suggestionType: { type: string, enum: [TOPIC_CONFIRMATION, QUESTION] }
         question: { type: string }
-        topicKey: { type: [string, 'null'] }
+        topicKey: { type: string }
+        topicName: { type: string }
+        matchType: { type: [string, 'null'], enum: [DIRECT, CONTEXT_REQUIRED, SEMANTIC, null] }
+        semanticSimilarity: { type: [number, 'null'], format: double, minimum: 0, maximum: 1 }
+        priority: { type: integer }
+        evidenceText: { type: [string, 'null'] }
+        questionSetId: { type: [string, 'null'] }
+        parentTopicSuggestionId: { type: [string, 'null'] }
+        questions:
+          type: array
+          description: QUESTION이면 정확히 3개이며 TOPIC_CONFIRMATION이면 빈 배열
+          items: { $ref: '#/components/schemas/ConversationQuestion' }
         status: { type: string, enum: [AVAILABLE, SELECTED, HIDDEN] }
         createdAt: { type: [string, 'null'], format: date-time }
+        exposedAt: { type: [string, 'null'], format: date-time }
+        expiresAt: { type: [string, 'null'], format: date-time }
         selectedAt: { type: [string, 'null'], format: date-time }
+    ConversationQuestion:
+      type: object
+      required: [questionId, text]
+      properties:
+        questionId: { type: string }
+        text: { type: string }
+        templateId: { type: [string, 'null'] }
+        purpose: { type: [string, 'null'] }
     SuggestionListData:
       type: object
       required: [items]
@@ -1677,7 +1711,7 @@ components:
         childName: { type: string, maxLength: 100 }
         childProfileImageKey: { type: [string, 'null'], maxLength: 500 }
         diaryDate: { type: string, format: date }
-        body: { type: [string, 'null'], maxLength: 500 }
+        body: { type: [string, 'null'], maxLength: 378 }
         diaryStatus: { type: string, enum: [PENDING, PROCESSING, COMPLETED, FAILED, CONFIRMED] }
         drawingUrl: { type: [string, 'null'], format: uri }
         hasMemo: { type: boolean }
@@ -1705,7 +1739,7 @@ components:
         childName: { type: string, maxLength: 100 }
         childProfileImageKey: { type: [string, 'null'], maxLength: 500 }
         diaryDate: { type: string, format: date }
-        body: { type: [string, 'null'], maxLength: 500 }
+        body: { type: [string, 'null'], maxLength: 378 }
         diaryStatus: { type: string, enum: [PENDING, PROCESSING, COMPLETED, FAILED, CONFIRMED] }
         drawingUrl: { type: [string, 'null'], format: uri }
         hasMemo: { type: boolean }
@@ -1837,7 +1871,7 @@ components:
       type: object
       required: [body]
       properties:
-        body: { type: string, minLength: 1, maxLength: 500 }
+        body: { type: string, minLength: 1, maxLength: 378 }
     MemoRequest:
       type: object
       required: [memoContent]

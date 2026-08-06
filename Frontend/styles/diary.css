@@ -1118,26 +1118,6 @@
   overflow: visible;
 }
 
-.diary-story-failure {
-  min-height: 360px;
-  display: grid;
-  place-items: center;
-  align-content: center;
-  gap: 24px;
-  padding: 48px 32px;
-  border-top: 4px double #cbd5e4;
-  color: #625951;
-  text-align: center;
-}
-
-.diary-story-failure p {
-  max-width: 420px;
-  margin: 0;
-  font-size: clamp(16px, 1.7vw, 21px);
-  line-height: 1.8;
-  word-break: keep-all;
-}
-
 .diary-story-pagination {
   display: flex;
   align-items: center;
@@ -1438,6 +1418,7 @@
   outline: 2px solid transparent;
   background: transparent;
   color: #403a34;
+  overflow-x: hidden;
   overflow-y: auto;
   scrollbar-color: #bea172 rgba(235, 218, 177, .3);
   scrollbar-width: thin;
@@ -1446,6 +1427,7 @@
   font-weight: 700;
   line-height: 24px;
   word-break: keep-all;
+  overflow-wrap: anywhere;
   white-space: pre-wrap;
   transition: background-color 120ms ease, box-shadow 120ms ease;
 }
@@ -1594,7 +1576,15 @@
   box-shadow: none;
 }
 
+/* 상태 메시지는 흐름에서 분리해 버튼 아래에 겹쳐 배치합니다.
+   bottom 기준으로 고정된 controls 블록이 메시지 때문에 위로 자라며
+   저장 버튼이 메모 본문을 가리는 것을 막기 위함입니다. */
 .diary-memo-controls p {
+  position: absolute;
+  top: calc(100% + 3px);
+  right: 0;
+  left: 0;
+  margin: 0;
   min-height: 15px;
   color: #6a865f;
   font-size: 10px;
@@ -1939,5 +1929,19 @@
   .diary-book-rings {
     right: 8%;
     left: 8%;
+  }
+}
+
+/* 터치 기기: hover 에뮬레이션으로 버튼/카드가 이동해 탭이 무효화되는 것 방지 */
+@media (hover: none), (pointer: coarse) {
+  .diary-selection-actions > button:hover:not(:disabled),
+  .diary-polaroid:hover,
+  .diary-detail-edit:hover:not(:disabled),
+  .diary-detail-regenerate:hover:not(:disabled),
+  .diary-detail-delete:hover:not(:disabled),
+  .diary-drawing-download:hover:not(:disabled),
+  .diary-story-pagination button:hover:not(:disabled),
+  .diary-story-editor-footer button:hover:not(:disabled) {
+    transform: none;
   }
 }

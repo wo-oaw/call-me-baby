@@ -1,6 +1,7 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter } from "react-router-dom";
+import { DesktopViewportGuard } from "../components/common/DesktopViewportGuard";
 import { ParentVideoCallPage } from "../pages/ParentVideoCallPage";
 import "../globals.css";
 
@@ -12,10 +13,13 @@ if (rootElement === null) {
 
 createRoot(rootElement).render(
   <StrictMode>
-    <BrowserRouter>
-      <ParentVideoCallPage
-        childName={new URLSearchParams(window.location.search).get("childName") ?? undefined}
-      />
-    </BrowserRouter>
+    <>
+      <DesktopViewportGuard />
+      <BrowserRouter>
+        <ParentVideoCallPage
+          childName={new URLSearchParams(window.location.search).get("childName") ?? undefined}
+        />
+      </BrowserRouter>
+    </>
   </StrictMode>,
 );

@@ -108,6 +108,21 @@ test("부모와 아이의 연속 새로고침은 동일 방과 단일 활성 Roo
     const metrics = await activePage.evaluate(() => window.__CALL_E2E_LIVEKIT__!);
     expect(metrics.connections.filter((connection) => connection.active)).toHaveLength(1);
     expect(metrics.listenerAdds.dataReceived ?? 0).toBeGreaterThan(0);
+
+    await activePage.evaluate(() =>
+      window.__CALL_E2E_LIVEKIT__!.emit("reconnecting"),
+    );
+    const connectionIndicator = activePage.locator(
+      '[data-connection-status="reconnecting"]',
+    );
+    await expect(connectionIndicator).toBeVisible();
+    await expect(
+      connectionIndicator.locator(".parent-call-connection-icon svg"),
+    ).toBeVisible();
+    await expect(connectionIndicator.locator("img")).toHaveCount(0);
+    await activePage.evaluate(() =>
+      window.__CALL_E2E_LIVEKIT__!.emit("reconnected"),
+    );
   }
   await parentContext.close();
   await childContext.close();
@@ -177,6 +192,14 @@ test("LiveKit reconnecting/reconnected UI는 종료 요청 없이 기존 화면�
   await page.evaluate(() => window.__CALL_E2E_LIVEKIT__!.emit("reconnecting"));
   await expect(page.locator(".call-connection-overlay")).toHaveCount(0);
   await expect(page.locator(".parent-video-call-page")).toBeVisible();
+  const connectionIndicator = page.locator(
+    '[data-connection-status="reconnecting"]',
+  );
+  await expect(connectionIndicator).toBeVisible();
+  await expect(
+    connectionIndicator.locator(".parent-call-connection-icon svg"),
+  ).toBeVisible();
+  await expect(connectionIndicator.locator("img")).toHaveCount(0);
   expect(state.ended).toBe(0);
   await page.evaluate(() => window.__CALL_E2E_LIVEKIT__!.emit("reconnected"));
   await expect.poll(() => state.timingReads).toBeGreaterThanOrEqual(2);

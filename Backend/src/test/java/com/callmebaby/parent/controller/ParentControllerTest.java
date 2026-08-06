@@ -4,6 +4,7 @@ import com.callmebaby.parent.entity.Parent;
 import com.callmebaby.parent.repository.ParentRepository;
 import com.callmebaby.auth.dto.IssuedToken;
 import com.callmebaby.auth.service.RefreshTokenService;
+import com.callmebaby.auth.service.AuthSessionService;
 import com.callmebaby.social.entity.OAuthProvider;
 import com.callmebaby.social.entity.SocialAccount;
 import com.callmebaby.social.repository.SocialAccountRepository;
@@ -12,9 +13,13 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 import static org.hamcrest.Matchers.containsString;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.when;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.http.MediaType.APPLICATION_JSON;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
@@ -42,6 +47,14 @@ class ParentControllerTest {
 
     @Autowired
     private RefreshTokenService refreshTokenService;
+
+    @MockitoBean
+    private AuthSessionService authSessionService;
+
+    @org.junit.jupiter.api.BeforeEach
+    void allowActiveSessionInControllerTest() {
+        when(authSessionService.isCurrent(anyInt(), anyString())).thenReturn(true);
+    }
 
     @Test
     void getsMyProfileFromAuthenticatedParentId() throws Exception {
@@ -144,6 +157,9 @@ class ParentControllerTest {
     void deactivatesMyAccountAndRevokesAllRefreshTokens() throws Exception {
         Parent parent = parentRepository.save(Parent.create("탈퇴 부모"));
         Parent otherParent = parentRepository.save(Parent.create("탈퇴하지 않은 부모"));
+        SocialAccount socialAccount = socialAccountRepository.save(
+                SocialAccount.create(parent, OAuthProvider.NAVER, "withdraw-parent-naver")
+        );
         IssuedToken issuedToken = refreshTokenService.issueFor(parent);
 
         mockMvc.perform(delete("/api/parents/me")
@@ -155,11 +171,27 @@ class ParentControllerTest {
         Parent deactivatedParent = parentRepository.findById(parent.getId()).orElseThrow();
         assertThat(deactivatedParent.isAccountStatus()).isFalse();
         assertThat(parentRepository.findById(otherParent.getId()).orElseThrow().isAccountStatus()).isTrue();
+        assertThat(socialAccountRepository.findById(socialAccount.getId())).isEmpty();
         mockMvc.perform(post("/api/auth/refresh")
                         .cookie(new jakarta.servlet.http.Cookie("refresh_token", issuedToken.refreshToken()))
                         .with(csrf()))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.error.code").value("REFRESH_TOKEN_REUSED"));
+    }
+
+    @Test
+    void repeatedAccountDeactivationIsIdempotent() throws Exception {
+        Parent parent = parentRepository.save(Parent.create("중복 탈퇴 부모"));
+
+        mockMvc.perform(delete("/api/parents/me")
+                        .with(jwt().jwt(token -> token.subject(parent.getId().toString())))
+                        .with(csrf()))
+                .andExpect(status().isNoContent());
+
+        mockMvc.perform(delete("/api/parents/me")
+                        .with(jwt().jwt(token -> token.subject(parent.getId().toString())))
+                        .with(csrf()))
+                .andExpect(status().isNoContent());
     }
 
     @Test

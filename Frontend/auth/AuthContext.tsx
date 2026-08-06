@@ -14,6 +14,7 @@ import {
   requestCurrentUser,
   requestLogout,
 } from "../api/auth";
+import { deactivateCurrentParent } from "../api/parents";
 import {
   ACCESS_TOKEN_UPDATED_EVENT,
   AUTH_SESSION_EXPIRED_EVENT,
@@ -35,6 +36,7 @@ type AuthContextValue = {
   completeLogin: (accessToken: string) => Promise<boolean>;
   reloadUser: () => Promise<void>;
   logout: () => Promise<void>;
+  withdraw: () => Promise<void>;
 };
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -258,6 +260,11 @@ export function AuthProvider({ children }: AuthProviderProps) {
     }
   }, [clearAuthState]);
 
+  const withdraw = useCallback(async () => {
+    await deactivateCurrentParent();
+    clearAuthState();
+  }, [clearAuthState]);
+
   const value = useMemo<AuthContextValue>(() => ({
     user,
     status,
@@ -266,6 +273,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
     completeLogin,
     reloadUser,
     logout,
+    withdraw,
   }), [
     completeLogin,
     errorMessage,
@@ -274,6 +282,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
     reloadUser,
     status,
     user,
+    withdraw,
   ]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

@@ -132,6 +132,7 @@ class SttBridgeSettings:
     max_retries: int = 2
     retry_backoff_seconds: float = 0.25
     queue_maxsize: int = 8
+    diagnostic_raw_text_enabled: bool = False
 
     def __post_init__(self) -> None:
         self._require_http_url(self.stt_api_base_url, "STT_API_BASE_URL")
@@ -190,7 +191,21 @@ class SttBridgeSettings:
                 0.25,
             ),
             queue_maxsize=cls._int_env("STT_BRIDGE_QUEUE_MAXSIZE", 8),
+            diagnostic_raw_text_enabled=cls._bool_env(
+                "STT_DIAGNOSTIC_RAW_TEXT_ENABLED",
+                False,
+            ),
         )
+
+    @staticmethod
+    def _bool_env(name: str, default: bool) -> bool:
+        raw = os.getenv(name)
+        if raw is None:
+            return default
+        normalized = raw.strip().lower()
+        if normalized not in {"true", "false"}:
+            raise ValueError(f"{name} must be true or false")
+        return normalized == "true"
 
     @staticmethod
     def _required_env(name: str) -> str:
@@ -245,9 +260,9 @@ class SttAgentSettings:
     audio_channels: int = 1
     audio_frame_size_ms: int = 20
     vad_aggressiveness: int = 2
-    vad_speech_start_ms: int = 60
+    vad_speech_start_ms: int = 120
     vad_silence_end_ms: int = 600
-    vad_min_speech_ms: int = 200
+    vad_min_speech_ms: int = 350
     vad_pre_roll_ms: int = 200
     vad_max_utterance_ms: int = 15_000
 
@@ -271,7 +286,9 @@ class SttAgentSettings:
             raise ValueError("STT_VAD_AGGRESSIVENESS must be between 0 and 3")
         self._require_frame_multiple(self.vad_speech_start_ms, "STT_VAD_SPEECH_START_MS")
         self._require_frame_multiple(self.vad_silence_end_ms, "STT_VAD_SILENCE_END_MS")
-        self._require_frame_multiple(self.vad_min_speech_ms, "STT_VAD_MIN_SPEECH_MS")
+        # 최소 음성 길이는 정책 임계값이다. 20ms 프레임 환경에서 350ms는
+        # 누적 음성이 처음 임계값을 넘는 360ms에 실제로 충족된다.
+        self._require_positive(self.vad_min_speech_ms, "STT_VAD_MIN_SPEECH_MS")
         self._require_frame_multiple(self.vad_pre_roll_ms, "STT_VAD_PRE_ROLL_MS")
         self._require_frame_multiple(self.vad_max_utterance_ms, "STT_VAD_MAX_UTTERANCE_MS")
 
@@ -300,9 +317,9 @@ class SttAgentSettings:
             audio_channels=cls._int_env("STT_AUDIO_CHANNELS", 1),
             audio_frame_size_ms=cls._int_env("STT_AUDIO_FRAME_SIZE_MS", 20),
             vad_aggressiveness=cls._int_env("STT_VAD_AGGRESSIVENESS", 2),
-            vad_speech_start_ms=cls._int_env("STT_VAD_SPEECH_START_MS", 60),
+            vad_speech_start_ms=cls._int_env("STT_VAD_SPEECH_START_MS", 120),
             vad_silence_end_ms=cls._int_env("STT_VAD_SILENCE_END_MS", 600),
-            vad_min_speech_ms=cls._int_env("STT_VAD_MIN_SPEECH_MS", 200),
+            vad_min_speech_ms=cls._int_env("STT_VAD_MIN_SPEECH_MS", 350),
             vad_pre_roll_ms=cls._int_env("STT_VAD_PRE_ROLL_MS", 200),
             vad_max_utterance_ms=cls._int_env("STT_VAD_MAX_UTTERANCE_MS", 15_000),
         )

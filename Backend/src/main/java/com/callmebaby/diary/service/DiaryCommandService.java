@@ -1,7 +1,6 @@
 package com.callmebaby.diary.service;
 
 import java.time.Clock;
-import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
@@ -9,6 +8,7 @@ import java.time.ZoneOffset;
 import com.callmebaby.callroom.entity.CallRoom;
 import com.callmebaby.callroom.entity.RoomStatus;
 import com.callmebaby.callroom.repository.CallRoomRepository;
+import com.callmebaby.callroom.service.CallRoomDurationPolicy;
 import com.callmebaby.common.exception.BusinessException;
 import com.callmebaby.common.exception.ErrorCode;
 import com.callmebaby.diary.dto.DiaryGenerationResponse;
@@ -16,7 +16,6 @@ import com.callmebaby.diary.dto.DiaryStatusResponse;
 import com.callmebaby.diary.dto.DiaryUpdateRequest;
 import com.callmebaby.diary.entity.Diary;
 import com.callmebaby.diary.entity.DiaryStatus;
-import com.callmebaby.diary.entity.DiaryFailureCode;
 import com.callmebaby.diary.repository.DiaryRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationEventPublisher;
@@ -25,8 +24,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class DiaryCommandService {
-    private static final Duration MINIMUM_DIARY_CALL_DURATION = Duration.ofMinutes(1);
-
     private final DiaryRepository diaryRepository;
     private final CallRoomRepository callRoomRepository;
     private final ApplicationEventPublisher eventPublisher;
@@ -142,23 +139,22 @@ public class DiaryCommandService {
     public void updateDiary(Integer parentId, Integer diaryId, DiaryUpdateRequest request) {
         Diary diary = diaryRepository.findByIdAndCallRoom_Child_Parent_Id(diaryId, parentId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.RESOURCE_NOT_FOUND));
-        boolean isInsufficientSpeechFailure = diary.getDiaryStatus() == DiaryStatus.FAILED
-                && diary.getFailureCode() == DiaryFailureCode.INSUFFICIENT_CHILD_SPEECH;
-        if (diary.getDiaryStatus() != DiaryStatus.COMPLETED
-                && diary.getDiaryStatus() != DiaryStatus.CONFIRMED
-                && !isInsufficientSpeechFailure) {
+        DiaryStatus status = diary.getDiaryStatus();
+        if (status != DiaryStatus.COMPLETED
+                && status != DiaryStatus.CONFIRMED
+                && status != DiaryStatus.FAILED) {
             throw new BusinessException(ErrorCode.INVALID_STATUS_TRANSITION);
         }
         if (request.body() == null || request.body().isBlank()) {
             throw new BusinessException(ErrorCode.INVALID_REQUEST, "body must contain a value");
         }
 
-        String body = normalize(request.body());
-        if (isInsufficientSpeechFailure) {
-            diary.complete(body);
-            return;
+        if (status == DiaryStatus.FAILED) {
+            // 생성 실패(예: 음성 미입력) 일기는 부모가 직접 작성해 완성할 수 있다
+            diary.complete(normalize(request.body()));
+        } else {
+            diary.updateBody(normalize(request.body()));
         }
-        diary.updateBody(body);
     }
 
     @Transactional
@@ -175,12 +171,8 @@ public class DiaryCommandService {
     }
 
     private void validateMinimumCallDuration(CallRoom callRoom) {
-        Instant startedAt = callRoom.getStartedAt();
         Instant endedAt = callRoom.getEndedAt();
-        if (startedAt == null
-                || endedAt == null
-                || endedAt.isBefore(startedAt)
-                || Duration.between(startedAt, endedAt).compareTo(MINIMUM_DIARY_CALL_DURATION) < 0) {
+        if (!CallRoomDurationPolicy.meetsMinimumDuration(callRoom, endedAt)) {
             throw new BusinessException(ErrorCode.CALL_TOO_SHORT);
         }
     }

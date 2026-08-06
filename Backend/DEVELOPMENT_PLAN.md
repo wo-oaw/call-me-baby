@@ -88,6 +88,8 @@ Access Token JSON + refresh_token HttpOnly Cookie
 - callback URL query에는 자체 Access Token이나 Refresh Token을 넣지 않는다.
 - `state`, authorization code, loginCode는 검증·일회성·TTL 정책을 적용한다.
 - OAuth 최초 가입 시 provider 동의와 별도로 서비스 약관 동의를 받는다.
+- OAuth exchange 응답은 `parentId`와 `isNewAccount`를 함께 반환해 프론트가 기존 로그인과 탈퇴 후 신규 가입을 구분한다.
+- `OAUTH_FORCE_REAUTHENTICATION=false`를 기본으로 사용하며, 평소에는 provider 자동 로그인을 허용한다. 회원탈퇴 직후에만 재인증 쿠키를 발급하고 다음 OAuth 요청에 Google·Kakao는 `prompt=login`, Naver는 `auth_type=reauthenticate`를 적용한다.
 
 HttpOnly Cookie 방식도 유지한다. Refresh Token은 API request body나 JSON response에 포함하지 않는다.
 
@@ -98,7 +100,7 @@ Cookie name: refresh_token
 Refresh Token Cookie: HttpOnly, 운영 환경 Secure, SameSite=Lax, Path=/api/auth
 ```
 
-MVP에서는 여러 기기 로그인을 허용하고, 로그아웃은 현재 기기의 Refresh Token만 폐기한다. Cookie 인증 요청에는 Spring Security의 `CookieCsrfTokenRepository`를 사용한다. 프론트는 `XSRF-TOKEN` Cookie 값을 `X-XSRF-TOKEN` 헤더로 전송한다.
+동일 부모 계정은 하나의 활성 로그인 세션만 유지한다. 새 OAuth 로그인이 성공하면 기존 Refresh Token을 모두 폐기하고 새 Refresh Token만 발급한다. Access Token에는 세션 ID를 포함하며 요청마다 Redis의 현재 세션과 비교하므로 이전 기기의 Access Token도 즉시 무효화된다. 따라서 이전 기기의 Refresh Token 재발급 요청도 실패한다. 로그아웃은 현재 세션을 폐기하며, Cookie 인증 요청에는 Spring Security의 `CookieCsrfTokenRepository`를 사용한다. 프론트는 `XSRF-TOKEN` Cookie 값을 `X-XSRF-TOKEN` 헤더로 전송한다.
 
 Refresh Token은 32바이트 이상의 암호학적으로 안전한 난수로 발급하고 DB에는 SHA-256 hash만 저장한다. 재발급 요청이 성공하면 기존 토큰을 즉시 폐기하고 같은 token family의 새 토큰을 HttpOnly Cookie로 회전한다. 이미 폐기된 토큰이 다시 제출되면 재사용 공격으로 판단해 해당 token family의 활성 토큰을 모두 폐기하고 `REFRESH_TOKEN_REUSED`를 반환한다. 로그아웃은 현재 Cookie의 토큰만 폐기하며 Cookie를 만료시킨다.
 
@@ -520,6 +522,7 @@ Flyway migration과 Entity를 만든다.
 - [x] 그림일기·영상통화 연동 회귀 테스트 및 목록·상세 조회 계약 문서화
 - [x] 그림일기 생성 요청 즉시 반환, 커밋 후 백그라운드 생성, 실패·재시도 상태 처리
 - [x] 1분 미만 통화의 그림일기 생성 차단 및 `CALL_TOO_SHORT` 오류 계약
+- [x] 1분 미만 통화의 최종 그림 업로드 URL·확정 및 그림일기 저장 차단
 
 </details>
 
@@ -1040,6 +1043,20 @@ OAuth 로그인
 - [x] 부모 소유권과 아이 게스트 세션의 정상·만료·잘못된 방 바인딩 테스트를 확인
 - [x] OpenAPI에 재접속 유예 및 Webhook 인증·상태 전이 계약 반영
 - [x] Postman·운영 문서에 재접속 절차, Redis 키/TTL, 로그와 배포 후 확인 명령 추가
+
+### S15P11B101-434 시간대 저장·표시 일관화 — 구현 완료
+
+- [x] 영속 시각 필드는 `Instant`로 유지하고 Hibernate JDBC 바인딩 시간대를 UTC로 전역 고정
+- [x] 운영 MySQL 연결의 `serverTimezone=UTC`와 Jackson UTC ISO-8601 응답 계약 유지
+- [x] 프론트는 `Z`가 포함된 서버 시각을 브라우저 현지 시간대로 표시하며 특정 국가 시간대에 하드코딩하지 않음
+- [x] UTC DB 바인딩·ISO-8601 직렬화·브라우저 현지 표시 회귀 테스트 추가
+
+시간 계약:
+
+- `Instant` 계열(`startedAt`, `endedAt`, `expiresAt`, `confirmedAt` 등)은 DB와 API에서 UTC 기준으로 처리한다.
+- API의 `Instant` 응답은 `2026-08-06T03:30:00Z`처럼 UTC ISO-8601 문자열로 내려준다.
+- 프론트는 이 값을 `new Date(value)`와 현지 시간대 포맷터로 표시한다. 따라서 사용자의 운영체제/브라우저 시간대에 따라 화면 시간이 달라질 수 있다.
+- `diaryDate`, `birthDate` 같은 `LocalDate`는 시각이 없는 업무 날짜이므로 UTC 변환 대상이 아니다. 그림일기의 통화 시각은 `callStartedAt`을 사용해 현지 시간으로 표시한다.
 
 ## 6. 5주 권장 일정
 

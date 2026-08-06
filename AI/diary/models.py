@@ -73,7 +73,7 @@ class DiaryEventExtraction(ApiModel):
     """그림일기 생성을 위한 사건 추출 결과."""
 
     selected_event_id: str | None = Field(default=None, alias="selectedEventId")
-    events: list[ExtractedEvent] = Field(default_factory=list, max_length=5)
+    events: list[ExtractedEvent] = Field(min_length=1, max_length=5)
 
 
 class DiaryGenerationRequest(ApiModel):
@@ -132,7 +132,7 @@ class DiaryGenerationData(ApiModel):
     model_name: str = Field(alias="modelName")
     model_revision: str = Field(alias="modelRevision")
     prompt_version: str = Field(alias="promptVersion")
-    safety_status: Literal["PASSED", "FALLBACK"] = Field(alias="safetyStatus")
+    safety_status: Literal["PASSED"] = Field(alias="safetyStatus")
     fallback_used: bool = Field(alias="fallbackUsed")
     injection_signals_detected: int = Field(alias="injectionSignalsDetected", ge=0)
     grounding_filtered_clause_count: int = Field(

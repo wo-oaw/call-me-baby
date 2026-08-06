@@ -130,19 +130,12 @@ export function ChildRegisterModal({
   };
 
   return (
-    <div
-      className="child-register-backdrop"
-      role="presentation"
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget) onClose();
-      }}
-    >
+    <div className="child-register-backdrop" role="presentation">
       <section
         className="child-register-modal"
         role="dialog"
         aria-modal="true"
         aria-labelledby="child-register-title"
-        onMouseDown={(event) => event.stopPropagation()}
       >
         <div className="child-register-modal-card">
           <div className="child-register-modal-intro">
