@@ -81,6 +81,22 @@ class SttBridgeClient:
             average_log_probability,
             compression_ratio,
         ) = await self._transcribe(utterance, request_id=event_id)
+        if self._settings.diagnostic_raw_text_enabled:
+            logger.info(
+                "event=stt_transcription_diagnostic event_id=%s "
+                "utterance_index=%d duration_ms=%d speech_ms=%d "
+                "text_length=%d no_speech_probability=%s "
+                "average_log_probability=%s compression_ratio=%s text=%r",
+                event_id,
+                utterance_index,
+                utterance.duration_ms,
+                utterance.speech_ms,
+                len(transcription),
+                no_speech_probability,
+                average_log_probability,
+                compression_ratio,
+                transcription,
+            )
         if not transcription:
             return BridgeProcessResult(
                 delivered=False,

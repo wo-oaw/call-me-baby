@@ -132,6 +132,7 @@ class SttBridgeSettings:
     max_retries: int = 2
     retry_backoff_seconds: float = 0.25
     queue_maxsize: int = 8
+    diagnostic_raw_text_enabled: bool = False
 
     def __post_init__(self) -> None:
         self._require_http_url(self.stt_api_base_url, "STT_API_BASE_URL")
@@ -190,7 +191,21 @@ class SttBridgeSettings:
                 0.25,
             ),
             queue_maxsize=cls._int_env("STT_BRIDGE_QUEUE_MAXSIZE", 8),
+            diagnostic_raw_text_enabled=cls._bool_env(
+                "STT_DIAGNOSTIC_RAW_TEXT_ENABLED",
+                False,
+            ),
         )
+
+    @staticmethod
+    def _bool_env(name: str, default: bool) -> bool:
+        raw = os.getenv(name)
+        if raw is None:
+            return default
+        normalized = raw.strip().lower()
+        if normalized not in {"true", "false"}:
+            raise ValueError(f"{name} must be true or false")
+        return normalized == "true"
 
     @staticmethod
     def _required_env(name: str) -> str:
