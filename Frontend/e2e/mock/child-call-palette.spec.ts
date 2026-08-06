@@ -59,7 +59,10 @@ test("아이 그림판 팔레트는 부모와 같은 그룹과 터치 크기를 
           .querySelector(".parent-call-toolbar-group.is-feature-group")!
           .getBoundingClientRect();
         const sessionRect = document
-          .querySelector(".parent-call-toolbar > .parent-call-session-bar")!
+          .querySelector(".call-drawing-mini-video[data-livekit-video-slot='local'] .parent-call-session-bar")!
+          .getBoundingClientRect();
+        const localVideoRect = document
+          .querySelector(".call-drawing-mini-video[data-livekit-video-slot='local']")!
           .getBoundingClientRect();
         const controls = [
           ...element.querySelectorAll(
@@ -73,14 +76,14 @@ test("아이 그림판 팔레트는 부모와 같은 그룹과 터치 크기를 
           controls,
           deviceRight: deviceRect.right,
           featureLeft: featureRect.left,
+          localVideoBottom: localVideoRect.bottom,
+          localVideoLeft: localVideoRect.left,
+          localVideoRight: localVideoRect.right,
           paletteLeft: paletteRect.left,
           paletteRight: paletteRect.right,
           sessionBottom: sessionRect.bottom,
           sessionRight: sessionRect.right,
           sessionTop: sessionRect.top,
-          surfaceTop: document
-            .querySelector(".call-drawing-layout")!
-            .getBoundingClientRect().top,
           scrollWidth: document.scrollingElement?.scrollWidth ?? 0,
         };
       });
@@ -89,9 +92,10 @@ test("아이 그림판 팔레트는 부모와 같은 그룹과 터치 크기를 
       expect(metrics.paletteLeft).toBeGreaterThanOrEqual(-0.5);
       expect(metrics.paletteRight).toBeLessThanOrEqual(width + 0.5);
       expect(metrics.sessionTop).toBeGreaterThanOrEqual(-0.5);
-      expect(metrics.sessionRight).toBeGreaterThanOrEqual(width - 32);
-      expect(metrics.sessionRight).toBeLessThanOrEqual(width + 0.5);
-      expect(metrics.sessionBottom).toBeLessThanOrEqual(metrics.surfaceTop + 0.5);
+      expect(metrics.sessionRight).toBeLessThanOrEqual(metrics.localVideoRight + 0.5);
+      expect(metrics.sessionBottom).toBeLessThanOrEqual(metrics.localVideoBottom + 0.5);
+      expect(metrics.sessionTop).toBeLessThan(metrics.localVideoBottom);
+      expect(metrics.sessionRight).toBeGreaterThan(metrics.localVideoLeft);
       if (width > 820) {
         expect(metrics.deviceRight).toBeLessThanOrEqual(metrics.paletteLeft + 0.5);
         expect(metrics.paletteRight).toBeLessThanOrEqual(metrics.featureLeft + 0.5);

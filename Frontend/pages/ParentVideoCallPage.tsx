@@ -11,6 +11,7 @@ import {
   useRef,
   useState,
   type Ref,
+  type ReactNode,
 } from "react";
 import { useNavigate } from "react-router-dom";
 import {
@@ -59,6 +60,7 @@ import {
 import {
   isConnectionAvailable,
   resolveConnectionStatus,
+  type ConnectionStatus,
 } from "../components/video-call/connectionStatus";
 import {
   CALL_LIFECYCLE_DATA_TOPIC,
@@ -1680,6 +1682,11 @@ export function ParentVideoCallExperience({
         remoteMicrophoneOn={remoteMicrophoneOn}
         remoteName={remoteName}
         remoteProfileImage={remoteProfileImage}
+        sessionOverlay={
+          mode === "drawing" ? (
+            <CallSessionOverlay duration={duration} status={connectionStatus} />
+          ) : null
+        }
         toolbarHost={drawingToolbarHost}
         viewerRole={viewerRole}
       />
@@ -1697,6 +1704,9 @@ export function ParentVideoCallExperience({
           parentName={parentName}
           parentProfileImage={parentProfileImage}
           remoteMicrophoneOn={remoteMicrophoneOn}
+          sessionOverlay={
+            <CallSessionOverlay duration={duration} status={connectionStatus} />
+          }
           stickers={stickers}
           toolbarHost={drawingToolbarHost}
           viewerRole={viewerRole}
@@ -1733,6 +1743,9 @@ export function ParentVideoCallExperience({
                 label="나"
                 microphoneOn={isMicEnabled}
                 profileImage={localProfileImage}
+                sessionOverlay={
+                  <CallSessionOverlay duration={duration} status={connectionStatus} />
+                }
                 stickers={[]}
                 target={localTarget}
               />
@@ -1791,19 +1804,6 @@ export function ParentVideoCallExperience({
                 : undefined
             }
           />
-        </div>
-
-        <div
-          aria-label="통신 상태 바"
-          className="parent-call-session-bar"
-          role="group"
-        >
-          <div className="parent-call-session-meta">
-            <ConnectionIndicator status={connectionStatus} />
-            <time className="parent-call-duration" dateTime={`PT${duration}S`}>
-              {formatCallDuration(duration)}
-            </time>
-          </div>
         </div>
 
         <div
@@ -1881,6 +1881,7 @@ type VideoTileProps = {
   label: string;
   microphoneOn: boolean;
   profileImage?: string | null;
+  sessionOverlay?: ReactNode;
   stickers: PlacedSticker[];
   target: StickerTarget;
   tileRef?: Ref<HTMLDivElement>;
@@ -1893,6 +1894,7 @@ function VideoTile({
   label,
   microphoneOn,
   profileImage = null,
+  sessionOverlay = null,
   stickers,
   target,
   tileRef,
@@ -1917,6 +1919,7 @@ function VideoTile({
       </div>
 
       <span className="call-video-name">{label}</span>
+      {isLocal && sessionOverlay}
       <MediaStatusBadge
         enabled={microphoneOn}
         isLocal={isLocal}
@@ -1933,6 +1936,29 @@ function VideoTile({
           <StickerLayer stickers={stickers.filter((sticker) => sticker.target === target)} />
         </div>
       )}
+    </div>
+  );
+}
+
+function CallSessionOverlay({
+  duration,
+  status,
+}: {
+  duration: number;
+  status: ConnectionStatus;
+}) {
+  return (
+    <div
+      aria-label="통신 상태 바"
+      className="parent-call-session-bar is-video-overlay"
+      role="group"
+    >
+      <div className="parent-call-session-meta">
+        <ConnectionIndicator status={status} />
+        <time className="parent-call-duration" dateTime={`PT${duration}S`}>
+          {formatCallDuration(duration)}
+        </time>
+      </div>
     </div>
   );
 }

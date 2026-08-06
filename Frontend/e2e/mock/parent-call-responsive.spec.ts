@@ -82,6 +82,7 @@ async function expectPageContained(page: Page, width: number) {
         })
         .map((element) => toBox(element)!);
 
+    const sessionElement = document.querySelector(".parent-call-session-bar");
     return {
       clientWidth: document.documentElement.clientWidth,
       deviceButtons: visibleBoxes(
@@ -91,7 +92,10 @@ async function expectPageContained(page: Page, width: number) {
         ".parent-call-toolbar-group.is-feature-group .parent-call-control",
       ),
       pageScrollWidth: document.scrollingElement?.scrollWidth ?? 0,
-      session: toBox(document.querySelector(".parent-call-session-bar")),
+      localVideo: toBox(sessionElement?.closest(
+        ".parent-call-video-tile, .call-drawing-mini-video, .call-sticker-video",
+      ) ?? null),
+      session: toBox(sessionElement),
       toolbarButtons: visibleBoxes(".parent-call-toolbar .parent-call-control"),
       videoTiles: visibleBoxes(
         ".parent-call-main-layout .parent-call-video-tile",
@@ -110,12 +114,11 @@ async function expectPageContained(page: Page, width: number) {
   }
 
   if (metrics.session) {
+    expect(metrics.localVideo).not.toBeNull();
     expect(metrics.session.top).toBeGreaterThanOrEqual(-0.5);
-    expect(metrics.session.right).toBeGreaterThanOrEqual(width - 32);
-    expect(metrics.session.right).toBeLessThanOrEqual(width + 0.5);
-    for (const video of metrics.videoTiles) {
-      expect(boxesOverlap(metrics.session, video)).toBe(false);
-    }
+    expect(metrics.session.left).toBeGreaterThanOrEqual(metrics.localVideo!.left - 0.5);
+    expect(metrics.session.right).toBeLessThanOrEqual(metrics.localVideo!.right + 0.5);
+    expect(metrics.session.bottom).toBeLessThanOrEqual(metrics.localVideo!.bottom + 0.5);
     for (const button of metrics.toolbarButtons) {
       expect(boxesOverlap(metrics.session, button)).toBe(false);
     }

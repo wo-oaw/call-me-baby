@@ -421,6 +421,59 @@
   backdrop-filter: blur(8px);
 }
 
+.parent-call-session-bar.is-video-overlay {
+  max-width: calc(100% - 62px);
+  min-height: 30px;
+  position: absolute;
+  z-index: 5;
+  inset: auto auto 13px 13px;
+  border-radius: 999px;
+  pointer-events: none;
+  transform: none;
+}
+
+.parent-call-session-bar.is-video-overlay .parent-call-session-meta {
+  min-height: 30px;
+  gap: 6px;
+  padding: 0 10px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 999px;
+  background: rgba(27, 23, 21, 0.58);
+  box-shadow: 0 3px 12px rgba(20, 17, 15, 0.16);
+  color: #fff;
+  backdrop-filter: blur(8px);
+}
+
+.parent-call-session-bar.is-video-overlay .parent-call-connection-indicator {
+  min-width: 0;
+  height: 28px;
+  gap: 5px;
+}
+
+.parent-call-session-bar.is-video-overlay .parent-call-connection-icon {
+  width: 17px;
+  height: 14px;
+  flex-basis: 17px;
+}
+
+.parent-call-session-bar.is-video-overlay .parent-call-connection-icon > svg {
+  width: 17px;
+  height: 14px;
+}
+
+.parent-call-session-bar.is-video-overlay .parent-call-connection-label,
+.parent-call-session-bar.is-video-overlay .parent-call-duration {
+  color: #fff;
+  font-size: 10px;
+  font-weight: 750;
+}
+
+.parent-call-session-bar.is-video-overlay .parent-call-duration {
+  padding-left: 6px;
+  border-left-color: rgba(255, 255, 255, 0.28);
+}
+
 .call-media-status-badge {
   width: 36px;
   height: 36px;
@@ -6786,7 +6839,7 @@
 
   .parent-video-call-page.is-drawing-mode .call-drawing-colors,
   .parent-video-call-page.is-drawing-mode .call-drawing-tool-row {
-    justify-content: flex-start;
+    justify-content: center;
     gap: 3px;
   }
 
@@ -6984,76 +7037,6 @@
   .call-drawing-color-popover {
     right: -28px;
     transform: none;
-  }
-}
-
-/* Keep call quality and elapsed time in one predictable, non-overlapping
-   viewport position across call, drawing, and sticker modes. */
-.parent-video-call-page {
-  box-sizing: border-box;
-  padding-top: max(62px, calc(env(safe-area-inset-top) + 52px));
-}
-
-.parent-video-call-page
-  > .parent-call-toolbar
-  > .parent-call-session-bar {
-  width: max-content;
-  max-width: calc(100vw - 28px);
-  min-height: 42px;
-  position: fixed;
-  z-index: 90;
-  top: max(12px, env(safe-area-inset-top));
-  right: max(14px, env(safe-area-inset-right));
-  bottom: auto;
-  left: auto;
-  grid-area: auto;
-  justify-self: auto;
-  pointer-events: none;
-  transform: none;
-}
-
-.parent-video-call-page
-  > .parent-call-toolbar
-  > .parent-call-session-bar
-  .parent-call-session-meta {
-  min-height: 42px;
-  gap: 8px;
-  padding: 0 12px;
-  border-radius: 14px;
-  background: rgba(255, 255, 255, 0.94);
-  box-shadow:
-    0 0 0 1px rgba(211, 201, 185, 0.72),
-    0 8px 22px rgba(67, 49, 24, 0.12);
-  backdrop-filter: blur(12px);
-}
-
-.parent-video-call-page
-  > .parent-call-toolbar
-  > .parent-call-session-bar
-  .parent-call-duration {
-  font-size: 13px;
-}
-
-@media (max-width: 600px) {
-  .parent-video-call-page {
-    padding-top: max(58px, calc(env(safe-area-inset-top) + 48px));
-  }
-
-  .parent-video-call-page
-    > .parent-call-toolbar
-    > .parent-call-session-bar {
-    min-height: 38px;
-    top: max(10px, env(safe-area-inset-top));
-    right: max(10px, env(safe-area-inset-right));
-  }
-
-  .parent-video-call-page
-    > .parent-call-toolbar
-    > .parent-call-session-bar
-    .parent-call-session-meta {
-    min-height: 38px;
-    padding: 0 10px;
-    border-radius: 13px;
   }
 }
 
