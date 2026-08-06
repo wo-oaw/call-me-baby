@@ -8,11 +8,12 @@ from copy import deepcopy
 from typing import Any
 
 
-POLICY_VERSION = "post-call-interest-v2"
+POLICY_VERSION = "post-call-interest-v3"
 SCORE_VERSION = "post-call-interest-score-v2"
 
 SEMANTIC_MIN_SIMILARITY = 0.60
-SINGLE_MENTION_SEMANTIC_MIN_SIMILARITY = 0.70
+SINGLE_MENTION_SEMANTIC_MIN_SIMILARITY = 0.80
+MAX_CANDIDATES = 3
 
 SAME_AS_ACTIVE = "SAME_AS_ACTIVE"
 RELATED_TO_ACTIVE = "RELATED_TO_ACTIVE"
@@ -49,25 +50,7 @@ class PostCallInterestAnalyzer:
             exclusion_reason = self._exclusion_reason(topic)
             if exclusion_reason is not None:
                 excluded_topics.append(
-                    {
-                        "topicKey": topic["topicKey"],
-                        "catalogInterestName": topic["catalogInterestName"],
-                        "reason": exclusion_reason,
-                        "utteranceCount": topic["utteranceCount"],
-                        "matchTypes": topic["matchTypes"],
-                        "directMatch": topic["directMatch"],
-                        "maxSemanticSimilarity": topic[
-                            "maxSemanticSimilarity"
-                        ],
-                        "semanticSimilarityBand": topic[
-                            "semanticSimilarityBand"
-                        ],
-                        "preferenceCounts": topic["preferenceCounts"],
-                        "realtimeDecisionCounts": topic[
-                            "realtimeDecisionCounts"
-                        ],
-                        "evidence": topic["evidence"],
-                    }
+                    self._excluded_topic(topic, exclusion_reason)
                 )
                 continue
 
@@ -83,6 +66,12 @@ class PostCallInterestAnalyzer:
                 item["catalogInterestName"],
                 item["topicKey"],
             )
+        )
+        overflow = candidates[MAX_CANDIDATES:]
+        candidates = candidates[:MAX_CANDIDATES]
+        excluded_topics.extend(
+            self._excluded_topic(topic, "RANK_LIMIT")
+            for topic in overflow
         )
         for rank, candidate in enumerate(candidates, start=1):
             candidate["rank"] = rank
@@ -102,6 +91,25 @@ class PostCallInterestAnalyzer:
             "exclusionReasonCounts": dict(sorted(exclusion_counts.items())),
             "candidates": candidates,
             "excludedTopics": excluded_topics,
+        }
+
+    @staticmethod
+    def _excluded_topic(
+        topic: Mapping[str, Any],
+        reason: str,
+    ) -> dict[str, Any]:
+        return {
+            "topicKey": topic["topicKey"],
+            "catalogInterestName": topic["catalogInterestName"],
+            "reason": reason,
+            "utteranceCount": topic["utteranceCount"],
+            "matchTypes": topic["matchTypes"],
+            "directMatch": topic["directMatch"],
+            "maxSemanticSimilarity": topic["maxSemanticSimilarity"],
+            "semanticSimilarityBand": topic["semanticSimilarityBand"],
+            "preferenceCounts": topic["preferenceCounts"],
+            "realtimeDecisionCounts": topic["realtimeDecisionCounts"],
+            "evidence": topic["evidence"],
         }
 
     def _summarize_topic(
@@ -257,18 +265,34 @@ class PostCallInterestAnalyzer:
         if preference["NEGATIVE"] > 0 and preference["POSITIVE"] == 0:
             return "EXPLICIT_NEGATIVE_ONLY"
 
+        has_positive = preference["POSITIVE"] > 0
+        has_repetition = topic["utteranceCount"] >= 2
+        has_parent_continue = topic["realtimeDecisionCounts"][CONTINUE] > 0
+        if not (has_positive or has_repetition or has_parent_continue):
+            return "INSUFFICIENT_INTEREST_SIGNAL"
+
         if topic["directMatch"]:
             return None
         similarity = topic.get("maxSemanticSimilarity")
         if not isinstance(similarity, (int, float)):
             return "INSUFFICIENT_TOPIC_EVIDENCE"
-        if similarity >= SINGLE_MENTION_SEMANTIC_MIN_SIMILARITY:
+        if (
+            similarity >= SINGLE_MENTION_SEMANTIC_MIN_SIMILARITY
+            and has_parent_continue
+        ):
+            return None
+        if (
+            similarity >= SINGLE_MENTION_SEMANTIC_MIN_SIMILARITY
+            and has_positive
+        ):
             return None
         if (
             similarity >= SEMANTIC_MIN_SIMILARITY
-            and topic["utteranceCount"] >= 2
+            and has_repetition
         ):
             return None
+        if similarity >= SINGLE_MENTION_SEMANTIC_MIN_SIMILARITY:
+            return "STRONG_SEMANTIC_POSITIVE_REQUIRED"
         if similarity >= SEMANTIC_MIN_SIMILARITY:
             return "SEMANTIC_REPETITION_REQUIRED"
         return "LOW_SEMANTIC_CONFIDENCE"

@@ -161,12 +161,15 @@ class RealtimeSttPipeline:
             logger.info(
                 (
                     "STT utterance skipped reason=empty_transcript "
-                    "index=%d event_id=%s duration_ms=%d stt_ms=%d"
+                    "index=%d event_id=%s duration_ms=%d stt_ms=%d "
+                    "no_speech_probability=%s average_log_probability=%s"
                 ),
                 pending.utterance_index,
                 pending.event_id,
                 pending.utterance.duration_ms,
                 round(result.stt_seconds * 1_000),
+                result.no_speech_probability,
+                result.average_log_probability,
             )
             return
 
@@ -175,7 +178,8 @@ class RealtimeSttPipeline:
                 "STT utterance delivered index=%d event_id=%s "
                 "duration_ms=%d speech_ms=%d stt_ms=%d "
                 "provider_inference_ms=%d backend_ms=%d total_ms=%d "
-                "eligible_topics=%d"
+                "eligible_topics=%d no_speech_probability=%s "
+                "average_log_probability=%s compression_ratio=%s"
             ),
             pending.utterance_index,
             pending.event_id,
@@ -186,4 +190,7 @@ class RealtimeSttPipeline:
             round(result.backend_seconds * 1_000),
             round(result.total_seconds * 1_000),
             result.eligible_topic_count,
+            result.no_speech_probability,
+            result.average_log_probability,
+            result.compression_ratio,
         )

@@ -109,9 +109,11 @@ LLM을 사용하는 파이프라인의 추가 규칙:
 | `ai_request_rejected` | 인증·검증·도메인 요청 거절 | requestId, path, errorCode |
 | `ai_dependency_failed` | Redis 등 의존성 장애 | requestId, path, dependency, errorCode |
 
-STT 원문, 질문 문장, 부모·아이 이름, API Key, Access Token은 로그에 남기지 않는다.
-후보 응답에는 부모 설명용 근거 발화가 포함될 수 있지만 로그에는 후보 수와 제외 사유
-집계만 기록한다.
+STT 원문, 질문 문장, 부모·아이 이름, API Key, Access Token은 운영 로그에 남기지 않는다.
+후보 응답에는 부모 설명용 근거 발화가 포함될 수 있지만 로그의 후보 근거에서는 원문을
+제거한다. QA 개발 환경에서만 `AI_DIAGNOSTIC_RAW_TEXT_ENABLED=true`로 원문 진단을
+일시 활성화할 수 있으며, 운영 기본값은 `false`다. 사용 후 플래그를 끄고 접근 권한과
+보존 기간을 점검한다.
 
 인프라팀은 컨테이너 표준 출력에서 다음처럼 확인할 수 있다.
 

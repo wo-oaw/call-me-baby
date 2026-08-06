@@ -52,7 +52,14 @@ class FakeTopicSessionService:
             "callRoomId": call_room_id,
             "childId": child_id,
             "candidateCount": 1,
-            "candidates": [{"topicKey": "DINOSAURS", "score": 0.9}],
+            "candidates": [
+                {
+                    "topicKey": "DINOSAURS",
+                    "score": 0.9,
+                    "evidence": [{"text": "로그에 남기지 않을 근거 발화"}],
+                }
+            ],
+            "excludedTopics": [],
         }
 
     def get_snapshot(self, call_room_id: int, child_id: int) -> dict:
@@ -125,9 +132,32 @@ class TopicApiTest(unittest.TestCase):
         )
         logs = "\n".join(captured.output)
         self.assertIn("topic_event_processed", logs)
-        self.assertIn("개발 검증용 공룡 발화", logs)
+        self.assertNotIn("개발 검증용 공룡 발화", logs)
         self.assertIn('"analysisMs":', logs)
         self.assertTrue(response.headers["X-Request-Id"].startswith("ai-"))
+
+    def test_raw_text_is_logged_only_when_diagnostic_flag_is_enabled(self) -> None:
+        body = valid_event_body()
+        body["event"]["text"] = "개발 진단 플래그 전용 발화"
+        with TestClient(
+            create_app(
+                self.service,
+                internal_api_key=API_KEY,
+                diagnostic_raw_text_enabled=True,
+            )
+        ) as client:
+            with self.assertLogs(
+                "uvicorn.error.callmebaby.interest",
+                level="INFO",
+            ) as captured:
+                response = client.post(
+                    "/internal/ai/topic-sessions/events",
+                    headers=AUTH_HEADERS,
+                    json=body,
+                )
+
+        self.assertEqual(200, response.status_code)
+        self.assertIn("개발 진단 플래그 전용 발화", "\n".join(captured.output))
 
     def test_parent_or_partial_stt_is_rejected_without_echoing_text(self) -> None:
         body = valid_event_body()
@@ -212,17 +242,25 @@ class TopicApiTest(unittest.TestCase):
         self.assertEqual("VALIDATION_ERROR", response.json()["error"]["code"])
 
     def test_post_call_interest_candidate_contract(self) -> None:
-        response = self.client.post(
-            "/internal/ai/topic-sessions/101/interest-candidates",
-            headers=AUTH_HEADERS,
-            json={"childId": 7},
-        )
+        with self.assertLogs(
+            "uvicorn.error.callmebaby.interest",
+            level="INFO",
+        ) as captured:
+            response = self.client.post(
+                "/internal/ai/topic-sessions/101/interest-candidates",
+                headers=AUTH_HEADERS,
+                json={"childId": 7},
+            )
 
         self.assertEqual(200, response.status_code)
         data = response.json()["data"]
         self.assertEqual(101, data["callRoomId"])
         self.assertEqual(7, data["childId"])
         self.assertEqual("DINOSAURS", data["candidates"][0]["topicKey"])
+        self.assertNotIn(
+            "로그에 남기지 않을 근거 발화",
+            "\n".join(captured.output),
+        )
 
     def test_domain_errors_use_common_error_envelope(self) -> None:
         self.service.raise_value_error = True
