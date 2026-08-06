@@ -23,6 +23,16 @@ class CatalogTest(unittest.TestCase):
 
         self.assertEqual(10, len(categories))
         self.assertEqual(51, len(interests))
+        self.assertTrue(all(interest.realtime_name for interest in interests.values()))
+        self.assertTrue(
+            all(
+                not any(
+                    separator in interest.realtime_name
+                    for separator in ("·", ",", "/")
+                )
+                for interest in interests.values()
+            )
+        )
         self.assertTrue(
             all(
                 codepoint_length(alias) >= 2
@@ -78,6 +88,12 @@ class KiwiInterestExtractorTest(unittest.TestCase):
 
         self.assertEqual("공룡", dinosaur["interestName"])
         self.assertEqual("생명·자연·과학", dinosaur["categoryName"])
+
+    def test_catalog_keeps_storage_name_and_realtime_name_separate(self) -> None:
+        _, interests = load_catalog(DEFAULT_CATALOG_PATH)
+
+        self.assertEqual("건강·안전", interests["HEALTH_SAFETY"].name)
+        self.assertEqual("건강", interests["HEALTH_SAFETY"].realtime_name)
 
     def test_sample_expectations_are_detected(self) -> None:
         sample_path = (

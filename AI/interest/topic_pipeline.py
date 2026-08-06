@@ -146,20 +146,17 @@ class TopicPipeline:
         if event.get("isFinal") is not True:
             raise ValueError("only final STT can be analyzed")
 
-    @staticmethod
-    def _topic_name(candidate: Mapping[str, Any]) -> str:
+    def _topic_name(self, candidate: Mapping[str, Any]) -> str:
         aliases = [
             match
             for match in candidate.get("matchedAliases", [])
             if isinstance(match.get("alias"), str) and match["alias"].strip()
         ]
         if not aliases:
-            catalog_name = str(candidate["interestName"]).strip()
-            for separator in ("·", ",", "/"):
-                primary, found, _ = catalog_name.partition(separator)
-                if found and primary.strip():
-                    return primary.strip()
-            return catalog_name
+            interest = self.interests.get(str(candidate["interestKey"]))
+            if interest is not None:
+                return interest.realtime_name
+            return str(candidate["interestName"]).strip()
         best = max(
             aliases,
             key=lambda match: (
