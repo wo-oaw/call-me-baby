@@ -6,11 +6,7 @@ import {
   type GuestCallSession,
 } from "../api/callRooms";
 import { CallConnectionOverlay } from "../components/video-call/CallConnectionOverlay";
-import {
-  describeMediaDeviceError,
-  isMediaDeviceError,
-  type CallConnectionState,
-} from "../components/video-call/callConnectionState";
+import type { CallConnectionState } from "../components/video-call/callConnectionState";
 import { LiveKitRoomProvider } from "../components/video-call/LiveKitRoomProvider";
 import {
   CALL_LIFECYCLE_DATA_TOPIC,
@@ -84,15 +80,7 @@ export function ChildCallPage({
         }}
         onConnecting={onConnecting}
         onDisconnected={onDisconnected}
-        onError={(connectionError) => {
-          if (isMediaDeviceError(connectionError)) {
-            // 권한 거부·장치 없음은 연결 장애가 아니므로 재연결 흐름을 타지
-            // 않고, 방 연결을 유지한 채 안내 문구만 보여준다.
-            setError(describeMediaDeviceError(connectionError));
-            return;
-          }
-          onConnectionError?.(connectionError);
-        }}
+        onError={onConnectionError}
         onReconnected={onReconnected}
         onReconnecting={onReconnecting}
         role="CHILD"

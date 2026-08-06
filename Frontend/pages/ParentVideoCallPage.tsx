@@ -62,10 +62,6 @@ import {
   resolveConnectionStatus,
 } from "../components/video-call/connectionStatus";
 import {
-  describeMediaDeviceError,
-  isMediaDeviceError,
-} from "../components/video-call/callConnectionState";
-import {
   CALL_LIFECYCLE_DATA_TOPIC,
   createCallEndRequestPayload,
   createCallEndedPayload,
@@ -1200,66 +1196,6 @@ export function ParentVideoCallExperience({
     })();
   }, [isParentViewer, navigate, onBeforeEnd, onEnd, onError, room]);
 
-  const performCallFinish = useCallback(
-    async (skipDrawingSave: boolean) => {
-      if (callFinishStartedRef.current) return;
-      callFinishStartedRef.current = true;
-      setFinalSaveRetryNeeded(false);
-      setEndingCall(true);
-      setAnnouncement(
-        isParentViewer
-          ? skipDrawingSave
-            ? "그림 저장 없이 통화를 종료하고 있어요."
-            : "그림 저장이 끝나면 통화를 종료할게요."
-          : "통화를 종료하고 있어요.",
-      );
-      try {
-        if (isParentViewer) {
-          if (skipDrawingSave) {
-            // 최종 저장을 건너뛰더라도 임시 스냅샷은 최대한 남겨,
-            // 나중에 복구할 여지를 유지한다.
-            await drawingBoardRef.current
-              ?.flushTemporarySnapshot()
-              .catch(() => undefined);
-          } else {
-            await drawingBoardRef.current?.saveIfNeeded();
-          }
-        }
-        await onBeforeEnd?.();
-        await room.localParticipant.publishData(
-          isParentViewer
-            ? createCallEndedPayload()
-            : createCallEndRequestPayload(),
-          {
-            reliable: true,
-            topic: CALL_LIFECYCLE_DATA_TOPIC,
-          },
-        ).catch(() => {
-          // 연결이 이미 닫힌 경우 disconnect 이벤트가 상대 화면을 정리합니다.
-        });
-        await room.disconnect();
-        if (isParentViewer) {
-          setPostCallOpen(true);
-        } else if (onEnd) {
-          onEnd();
-        } else {
-          navigate(ROUTES.home);
-        }
-      } catch (error) {
-        const endError =
-          error instanceof Error
-            ? error
-            : new Error("통화를 종료하지 못했어요.");
-        onError?.(endError);
-        setAnnouncement(endError.message);
-        if (isParentViewer && !skipDrawingSave) setFinalSaveRetryNeeded(true);
-        callFinishStartedRef.current = false;
-        setEndingCall(false);
-      }
-    },
-    [isParentViewer, navigate, onBeforeEnd, onEnd, onError, room],
-  );
-
   useEffect(() => {
     if (!isParentViewer) return;
 
@@ -1358,11 +1294,7 @@ export function ParentVideoCallExperience({
       }
     } catch (error) {
       const mediaError =
-        error instanceof Error && isMediaDeviceError(error)
-          ? new Error(describeMediaDeviceError(error))
-          : error instanceof Error
-            ? error
-            : new Error(`${label} 상태를 바꾸지 못했어요.`);
+        error instanceof Error ? error : new Error(`${label} 상태를 바꾸지 못했어요.`);
       onError?.(mediaError);
       setAnnouncement(mediaError.message);
     }
@@ -1456,12 +1388,6 @@ export function ParentVideoCallExperience({
             type="button"
           >
             저장 다시 시도
-          </button>
-          <button
-            onClick={() => void performCallFinish(true)}
-            type="button"
-          >
-            저장하지 않고 종료
           </button>
         </div>
       )}
@@ -1663,9 +1589,6 @@ export function ParentVideoCallExperience({
         }}
         onConfirm={() => {
           setEndCallPending(false);
-<<<<<<< HEAD
-          void performCallFinish(false);
-=======
           void (async () => {
             callFinishStartedRef.current = true;
             setFinalSaveRetryNeeded(false);
@@ -1720,7 +1643,6 @@ export function ParentVideoCallExperience({
               setEndingCall(false);
             }
           })();
->>>>>>> f6f2198fede1b43d21b4b55e17dcf0ba41c0c931
         }}
       />
     </main>

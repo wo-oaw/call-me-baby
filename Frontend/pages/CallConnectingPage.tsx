@@ -25,8 +25,6 @@ import { LoadingDots } from "../components/common/LoadingDots";
 import { CallConnectionOverlay } from "../components/video-call/CallConnectionOverlay";
 import {
   connectionStateFromParentRecoveryFailure,
-  describeMediaDeviceError,
-  isMediaDeviceError,
   isRecoverableLiveKitConnectionError,
   shouldFinalizeCall,
   shouldStartCallRecovery,
@@ -192,13 +190,6 @@ export function CallConnectingPage() {
 
   const handleLiveKitError = useCallback(
     (livekitError: Error) => {
-      if (isMediaDeviceError(livekitError)) {
-        // 마이크·카메라 권한/장치 실패는 연결 장애가 아니다. 방 연결은
-        // 유지한 채 안내 문구만 보여준다.
-        console.warn("[LiveKit] 미디어 장치를 사용하지 못했습니다.", livekitError);
-        setError(describeMediaDeviceError(livekitError));
-        return;
-      }
       console.error("[LiveKit] 통화방 연결에 실패했습니다.", livekitError);
       if (
         isRecoverableLiveKitConnectionError(livekitError) &&
@@ -348,15 +339,12 @@ export function CallConnectingPage() {
     } catch (leaveError) {
       if (
         leaveError instanceof CallRoomApiError &&
-        (leaveError.status === 401 ||
-          leaveError.code === "INVALID_STATUS_TRANSITION")
+        leaveError.status === 401
       ) {
         clearCallSessionStorage();
         // requestApiData already tried refresh + retry. If the refresh
         // session is also expired, do not leave the user stuck in the room
         // just because the best-effort end request could not be authorized.
-        // INVALID_STATUS_TRANSITION means the room is already terminal on the
-        // server, so the leave has effectively succeeded.
         navigate(ROUTES.call, { replace: true });
         return;
       }
@@ -396,28 +384,6 @@ export function CallConnectingPage() {
     } catch (endError) {
       if (endError instanceof CallRoomApiError && endError.status === 401) {
         clearCallSessionStorage();
-        return;
-      }
-
-      if (
-        endError instanceof CallRoomApiError &&
-        endError.code === "INVALID_STATUS_TRANSITION"
-      ) {
-        // The room was already finalized on the server (e.g. the reconnect
-        // grace period expired). Treat the explicit end as succeeded instead
-        // of trapping the parent in a room that can never end again.
-        const endedCallData: CallData = {
-          ...callData,
-          session: {
-            ...callData.session,
-            roomStatus: "ENDED",
-          },
-        };
-        currentCallDataRef.current = endedCallData;
-        setCallData(endedCallData);
-        if (shouldClearParentCallSession("EXPLICIT_END")) {
-          clearCallSessionStorage();
-        }
         return;
       }
 
@@ -570,23 +536,21 @@ function CallConnectingExperience({
     }
   };
 
-  const toDeviceToggleError = (error: unknown, fallbackMessage: string) => {
-    if (!(error instanceof Error)) return new Error(fallbackMessage);
-    return isMediaDeviceError(error)
-      ? new Error(describeMediaDeviceError(error))
-      : error;
-  };
   const toggleMicrophone = () => {
     void microphone.toggle().catch((microphoneError) => {
       onError(
-        toDeviceToggleError(microphoneError, "마이크 상태를 바꾸지 못했어요."),
+        microphoneError instanceof Error
+          ? microphoneError
+          : new Error("마이크 상태를 바꾸지 못했어요."),
       );
     });
   };
   const toggleCamera = () => {
     void camera.toggle().catch((cameraError) => {
       onError(
-        toDeviceToggleError(cameraError, "카메라 상태를 바꾸지 못했어요."),
+        cameraError instanceof Error
+          ? cameraError
+          : new Error("카메라 상태를 바꾸지 못했어요."),
       );
     });
   };
