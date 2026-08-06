@@ -339,6 +339,14 @@ class TopicPipelineTest(unittest.TestCase):
         self.assertEqual("블록·구조물 만들기", topic["catalogInterestName"])
         self.assertEqual("블록 이야기를 더 이어가 볼까요?", topic["promptText"])
 
+    def test_semantic_topic_uses_curated_name_not_catalog_separator_heuristic(self) -> None:
+        topic = self.pipeline(
+            [candidate("HEALTH_SAFETY", semantic_similarity=0.90)]
+        ).analyze_event(event("몸이 좋지 않아서 병원에 다녀왔어요"), [])["topics"][0]
+
+        self.assertEqual("건강", topic["topicName"])
+        self.assertEqual("건강·안전", topic["catalogInterestName"])
+
     def test_short_direct_alias_is_allowed_but_short_semantic_is_not(self) -> None:
         direct = self.pipeline(
             [candidate("DINOSAURS", alias="공룡", semantic_similarity=None)]
