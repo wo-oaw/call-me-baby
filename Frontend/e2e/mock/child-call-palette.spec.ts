@@ -38,7 +38,7 @@ test("아이 그림판 팔레트는 부모와 같은 그룹과 터치 크기를 
   const widthDots = palette.locator(".call-drawing-width-preview");
   await expect(widthDots).toHaveCount(3);
   expect(await widthDots.evaluateAll((dots) => dots.map((dot) => dot.getBoundingClientRect().width)))
-    .toEqual([8, 15, 23]);
+    .toEqual([10, 18, 28]);
   await expect(palette.getByRole("button", { name: "펜" })).toBeVisible();
   await expect(palette.getByRole("button", { name: "지우개" })).toBeVisible();
   await expect(palette.getByRole("button", { name: "실행 취소" })).toBeVisible();

@@ -23,8 +23,8 @@ import {
   type DrawingSaveResult,
 } from "../../api/callRooms";
 import clearIcon from "../../assets/video-call/drawing/clear.svg";
-import eraserIcon from "../../assets/video-call/drawing/eraser.svg";
-import penIcon from "../../assets/video-call/drawing/pen.svg";
+import eraserIcon from "../../assets/video-call/drawing/eraser-kids.png";
+import penIcon from "../../assets/video-call/drawing/pen-kids.png";
 import redoIcon from "../../assets/video-call/drawing/redo.svg";
 import undoIcon from "../../assets/video-call/drawing/undo.svg";
 import { MediaStatusBadge } from "./ParentMediaStatus";
@@ -1859,7 +1859,7 @@ export const DrawingBoard = forwardRef<DrawingBoardHandle, DrawingBoardProps>(
                 <div aria-label="선 굵기" className="call-drawing-widths">
                   {STROKE_WIDTHS.map((width, index) => {
                     const widthLabel = ["얇게", "보통", "굵게"][index];
-                    const dotSize = [8, 15, 23][index];
+                    const dotSize = [10, 18, 28][index];
                     return (
                       <button
                         aria-label={`선 굵기 ${widthLabel}`}
