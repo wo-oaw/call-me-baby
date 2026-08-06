@@ -22,7 +22,7 @@ import {
   type CallRole,
   type DrawingSaveResult,
 } from "../../api/callRooms";
-import clearIcon from "../../assets/video-call/drawing/clear.svg";
+import clearIcon from "../../assets/video-call/drawing/trash-kids.png";
 import eraserIcon from "../../assets/video-call/drawing/eraser-kids.png";
 import penIcon from "../../assets/video-call/drawing/pen-kids.png";
 import redoIcon from "../../assets/video-call/drawing/redo.svg";
@@ -1772,13 +1772,14 @@ export const DrawingBoard = forwardRef<DrawingBoardHandle, DrawingBoardProps>(
                 {DRAWING_COLORS.map((drawingColor) => (
                   <button
                     aria-label={`${DRAWING_COLOR_LABELS[drawingColor]} 색상`}
-                    aria-pressed={color === drawingColor}
-                    className={color === drawingColor ? "is-active" : ""}
+                    aria-pressed={color === drawingColor && !colorPickerOpen}
+                    className={color === drawingColor && !colorPickerOpen ? "is-active" : ""}
                     disabled={canvasInteractionLocked}
                     key={drawingColor}
                     onClick={() => {
                       setColor(drawingColor);
                       setTool("pen");
+                      setColorPickerOpen(false);
                     }}
                     style={{ "--drawing-color": drawingColor } as React.CSSProperties}
                     title={DRAWING_COLOR_LABELS[drawingColor]}
@@ -1792,8 +1793,8 @@ export const DrawingBoard = forwardRef<DrawingBoardHandle, DrawingBoardProps>(
                     aria-controls="drawing-color-popover"
                     aria-expanded={colorPickerOpen}
                     aria-label="더 많은 색상 고르기"
-                    aria-pressed={!DRAWING_COLORS.includes(color as (typeof DRAWING_COLORS)[number])}
-                    className={`call-drawing-gradient-color${!DRAWING_COLORS.includes(color as (typeof DRAWING_COLORS)[number]) ? " is-active" : ""}`}
+                    aria-pressed={colorPickerOpen || !DRAWING_COLORS.includes(color as (typeof DRAWING_COLORS)[number])}
+                    className={`call-drawing-gradient-color${colorPickerOpen || !DRAWING_COLORS.includes(color as (typeof DRAWING_COLORS)[number]) ? " is-active" : ""}`}
                     disabled={canvasInteractionLocked}
                     onClick={() => setColorPickerOpen((open) => !open)}
                     title="더 많은 색상"
