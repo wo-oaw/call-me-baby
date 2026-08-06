@@ -1478,43 +1478,51 @@
   border-radius: 14px;
 }
 
-/* The child's drawing mat keeps the 4:3 canvas untouched while turning the
-   leftover side space into a small Call Me Baby cheering corner. */
+/* Keep the child's 4:3 drawing paper as the visual focus. Soft, low-contrast
+   shapes stay around the outer edge of the mat and never capture input. */
 .call-drawing-layout.is-child-viewer .call-drawing-canvas-stage {
+  --drawing-mat-cream: #f8f3e8;
+  --drawing-mat-yellow: rgba(248, 218, 137, 0.3);
+  --drawing-mat-mint: rgba(177, 220, 199, 0.28);
+  --drawing-mat-sky: rgba(181, 216, 232, 0.24);
+  --drawing-mat-pink: rgba(238, 190, 197, 0.22);
+  --drawing-mat-olive: rgba(202, 211, 158, 0.22);
   position: relative;
   isolation: isolate;
   background:
-    radial-gradient(circle at 13% 18%, rgba(255, 255, 255, 0.86) 0 5px, transparent 6px),
-    radial-gradient(circle at 86% 78%, rgba(255, 255, 255, 0.72) 0 4px, transparent 5px),
-    linear-gradient(115deg, #ffedb6 0%, #fff8dd 39%, #eef9e9 64%, #dff4e8 100%);
-  background-size: 36px 36px, 30px 30px, auto;
+    radial-gradient(ellipse 32% 42% at -2% 8%, var(--drawing-mat-yellow) 0 68%, transparent 70%),
+    radial-gradient(ellipse 30% 38% at 102% 12%, var(--drawing-mat-sky) 0 66%, transparent 68%),
+    radial-gradient(ellipse 28% 36% at 3% 98%, var(--drawing-mat-mint) 0 64%, transparent 66%),
+    radial-gradient(ellipse 25% 32% at 98% 94%, var(--drawing-mat-pink) 0 64%, transparent 66%),
+    var(--drawing-mat-cream);
 }
 
 .call-drawing-layout.is-child-viewer .call-drawing-canvas-stage::before,
 .call-drawing-layout.is-child-viewer .call-drawing-canvas-stage::after {
   content: "";
-  width: clamp(84px, 15cqw, 190px);
-  aspect-ratio: 1;
   position: absolute;
-  z-index: 1;
-  bottom: clamp(24px, 8cqh, 70px);
-  background-position: center;
-  background-repeat: no-repeat;
-  background-size: contain;
-  filter: drop-shadow(0 12px 14px rgba(102, 79, 38, 0.16));
+  z-index: 0;
   pointer-events: none;
 }
 
 .call-drawing-layout.is-child-viewer .call-drawing-canvas-stage::before {
-  left: clamp(8px, 2cqw, 28px);
-  background-image: url("../src/assets/characters/character-01.png");
-  transform: rotate(-6deg);
+  width: clamp(140px, 27cqw, 360px);
+  height: clamp(110px, 25cqh, 250px);
+  top: clamp(-96px, -9cqh, -38px);
+  left: clamp(4%, 12cqw, 18%);
+  border-radius: 41% 59% 62% 38% / 48% 43% 57% 52%;
+  background: var(--drawing-mat-olive);
+  transform: rotate(-8deg);
 }
 
 .call-drawing-layout.is-child-viewer .call-drawing-canvas-stage::after {
-  right: clamp(8px, 2cqw, 28px);
-  background-image: url("../src/assets/characters/character-08.png");
-  transform: rotate(6deg);
+  width: clamp(150px, 29cqw, 390px);
+  height: clamp(100px, 23cqh, 230px);
+  right: clamp(2%, 9cqw, 14%);
+  bottom: clamp(-90px, -8cqh, -34px);
+  border-radius: 58% 42% 38% 62% / 44% 57% 43% 56%;
+  background: var(--drawing-mat-yellow);
+  transform: rotate(7deg);
 }
 
 .call-drawing-layout.is-child-viewer .call-drawing-canvas-wrap {
@@ -6328,6 +6336,456 @@
 
   .call-drawing-toolbar-content {
     min-width: max-content;
+  }
+}
+
+/* Child-friendly drawing palette
+   The side call controls keep their own grid tracks while this center panel
+   wraps by complete semantic groups. */
+.parent-call-toolbar-palette {
+  position: relative;
+  z-index: 2;
+  container-type: inline-size;
+}
+
+.parent-call-toolbar-palette > .call-drawing-toolbar {
+  width: 100%;
+  max-width: 1180px;
+  padding: 10px 12px;
+  border: 1px solid rgba(91, 77, 51, 0.12);
+  border-radius: 22px;
+  background: rgba(255, 254, 250, 0.98);
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.9) inset,
+    0 10px 26px rgba(67, 53, 31, 0.12),
+    0 2px 6px rgba(67, 53, 31, 0.08);
+  backdrop-filter: blur(14px);
+}
+
+.parent-call-toolbar-palette .call-drawing-toolbar > .call-floating-panel-content {
+  width: 100%;
+  overflow: visible;
+  border-radius: 12px;
+}
+
+.parent-call-toolbar-palette .call-drawing-toolbar-content {
+  width: 100%;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  justify-content: center;
+  gap: 10px 0;
+}
+
+.call-drawing-tool-group {
+  min-width: 0;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 7px;
+  padding: 0 14px;
+}
+
+.call-drawing-tool-group + .call-drawing-tool-group {
+  border-left: 1px solid #e8e2d8;
+}
+
+.call-drawing-group-label {
+  color: #82786a;
+  font-size: 11px;
+  font-weight: 850;
+  line-height: 1;
+  letter-spacing: -0.02em;
+}
+
+.call-drawing-colors,
+.call-drawing-tool-row,
+.call-drawing-widths,
+.call-drawing-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+}
+
+.call-drawing-colors {
+  padding: 0;
+  overflow: visible;
+}
+
+.call-drawing-colors > button,
+.call-drawing-color-picker > .call-drawing-gradient-color {
+  width: 48px;
+  min-width: 48px;
+  height: 58px;
+  min-height: 58px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: 15px;
+  background: transparent;
+  box-shadow: none;
+  transition-property: background-color, border-color, box-shadow, transform;
+  transition-duration: 140ms;
+  transition-timing-function: cubic-bezier(0.2, 0, 0, 1);
+}
+
+.call-drawing-colors > button > span,
+.call-drawing-gradient-color > span {
+  width: 36px;
+  height: 36px;
+  display: block;
+  border: 3px solid #fff;
+  border-radius: 50%;
+  background: var(--drawing-color);
+  box-shadow: 0 0 0 1px #d6d0c7;
+}
+
+.call-drawing-colors > button:hover:not(:disabled),
+.call-drawing-gradient-color:hover:not(:disabled) {
+  background: #f5f1e9;
+}
+
+.call-drawing-colors > button.is-active,
+.call-drawing-gradient-color.is-active {
+  border-color: #e7ad00;
+  background: #fff4c7;
+  box-shadow: 0 0 0 3px rgba(255, 197, 5, 0.18);
+  transform: none;
+}
+
+.call-drawing-colors > button:focus-visible,
+.call-drawing-gradient-color:focus-visible,
+.call-drawing-widths button:focus-visible,
+.call-drawing-tool:focus-visible {
+  outline: 3px solid rgba(119, 93, 206, 0.34);
+  outline-offset: 2px;
+}
+
+.call-drawing-color-picker {
+  position: relative;
+  flex: 0 0 auto;
+}
+
+.call-drawing-gradient-color > span {
+  background:
+    conic-gradient(
+      from 30deg,
+      #ef4444,
+      #fbbf24,
+      #4f9f45,
+      #22c5d9,
+      #3478bd,
+      #a855f7,
+      #ec4899,
+      #ef4444
+    );
+}
+
+.call-drawing-color-popover {
+  width: 258px;
+  position: absolute;
+  z-index: 120;
+  right: 0;
+  bottom: calc(100% + 10px);
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid #ded7cb;
+  border-radius: 18px;
+  background: #fffefa;
+  box-shadow:
+    0 16px 38px rgba(50, 39, 23, 0.18),
+    0 3px 10px rgba(50, 39, 23, 0.09);
+}
+
+.call-drawing-color-popover strong {
+  color: #4f493f;
+  font-size: 13px;
+  font-weight: 850;
+}
+
+.call-drawing-extra-colors {
+  display: grid;
+  grid-template-columns: repeat(4, 44px);
+  justify-content: space-between;
+  gap: 7px;
+}
+
+.call-drawing-extra-colors button {
+  --drawing-color: #242629;
+  width: 44px;
+  min-width: 44px;
+  height: 44px;
+  min-height: 44px;
+  border: 3px solid #fff;
+  border-radius: 13px;
+  background: var(--drawing-color);
+  box-shadow: 0 0 0 1px #d6d0c7;
+}
+
+.call-drawing-extra-colors button.is-active {
+  box-shadow:
+    0 0 0 2px #e7ad00,
+    0 0 0 5px rgba(255, 197, 5, 0.18);
+}
+
+.call-drawing-custom-color {
+  min-height: 52px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 7px 6px 13px;
+  border-radius: 13px;
+  background: #f5f1e9;
+  color: #595146;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.call-drawing-custom-color input {
+  width: 48px;
+  height: 38px;
+  padding: 2px;
+  border: 0;
+  border-radius: 10px;
+  background: #fff;
+  cursor: pointer;
+}
+
+.call-drawing-tool-row {
+  align-items: stretch;
+}
+
+.call-drawing-tool {
+  width: 72px;
+  min-width: 72px;
+  height: 60px;
+  min-height: 60px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 5px 7px;
+  border: 2px solid transparent;
+  border-radius: 15px;
+  background: #f7f4ee;
+  color: #4f4b45;
+  box-shadow: none;
+  transition-property: background-color, border-color, box-shadow, color, opacity, transform;
+  transition-duration: 140ms;
+  transition-timing-function: cubic-bezier(0.2, 0, 0, 1);
+}
+
+.call-drawing-tool:hover:not(:disabled) {
+  background: #ede8df;
+}
+
+.call-drawing-tool.is-active {
+  border-color: #e7ad00;
+  background: #fff0b5;
+  color: #3e3520;
+  box-shadow: 0 0 0 3px rgba(255, 197, 5, 0.16);
+}
+
+.call-drawing-tool.is-danger {
+  color: #a33b35;
+}
+
+.call-drawing-tool.is-danger:hover:not(:disabled) {
+  background: #fff0ed;
+}
+
+.call-drawing-tool img {
+  width: 23px;
+  height: 23px;
+  object-fit: contain;
+}
+
+.call-drawing-tool > span {
+  font-size: 11px;
+  font-weight: 850;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+
+.call-drawing-tool:disabled,
+.call-drawing-colors button:disabled,
+.call-drawing-widths button:disabled {
+  cursor: not-allowed;
+  opacity: 0.38;
+}
+
+.call-drawing-widths {
+  align-items: stretch;
+}
+
+.call-drawing-widths button {
+  width: 67px;
+  min-width: 67px;
+  height: 60px;
+  min-height: 60px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border: 2px solid transparent;
+  border-radius: 15px;
+  background: #f7f4ee;
+  box-shadow: none;
+  transition-property: background-color, border-color, box-shadow, transform;
+  transition-duration: 140ms;
+  transition-timing-function: cubic-bezier(0.2, 0, 0, 1);
+}
+
+.call-drawing-widths button:hover:not(:disabled) {
+  background: #ede8df;
+}
+
+.call-drawing-widths button.is-active {
+  border-color: #e7ad00;
+  background: #fff0b5;
+  box-shadow: 0 0 0 3px rgba(255, 197, 5, 0.16);
+  transform: none;
+}
+
+.call-drawing-widths .call-drawing-width-preview {
+  width: 38px;
+  min-height: 3px;
+  display: block;
+  flex: 0 0 auto;
+  border-radius: 999px;
+  background: #2f3032;
+}
+
+.call-drawing-widths small {
+  color: #5d574f;
+  font-size: 10px;
+  font-weight: 850;
+  line-height: 1;
+}
+
+.call-drawing-actions {
+  align-items: stretch;
+}
+
+.call-drawing-actions .call-drawing-tool {
+  width: 78px;
+  min-width: 78px;
+}
+
+.call-drawing-colors > button:active:not(:disabled),
+.call-drawing-gradient-color:active:not(:disabled),
+.call-drawing-extra-colors button:active:not(:disabled),
+.call-drawing-widths button:active:not(:disabled),
+.call-drawing-tool:active:not(:disabled) {
+  transform: scale(0.96);
+}
+
+@media (min-width: 1501px) {
+  .parent-video-call-page.is-drawing-mode > .parent-call-toolbar {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr) max-content;
+    align-items: center;
+  }
+}
+
+@media (min-width: 821px) and (max-width: 1500px) {
+  .parent-video-call-page.is-drawing-mode > .parent-call-toolbar {
+    display: grid;
+    grid-template-columns: max-content max-content;
+    grid-template-areas:
+      "devices features"
+      "palette palette";
+    justify-content: space-between;
+  }
+
+  .parent-video-call-page.is-drawing-mode .parent-call-toolbar-group.is-device-group {
+    grid-area: devices;
+  }
+
+  .parent-video-call-page.is-drawing-mode .parent-call-toolbar-group.is-feature-group {
+    grid-area: features;
+  }
+
+  .parent-video-call-page.is-drawing-mode .parent-call-toolbar-palette {
+    width: 100%;
+    grid-area: palette;
+  }
+}
+
+@container (max-width: 980px) {
+  .call-drawing-tool-group.is-color-group {
+    flex: 1 1 100%;
+    align-items: center;
+    padding-bottom: 10px;
+    border-bottom: 1px solid #e8e2d8;
+  }
+
+  .call-drawing-tool-group.is-tool-group {
+    border-left: 0;
+  }
+}
+
+@container (max-width: 650px) {
+  .call-drawing-tool-group {
+    flex: 1 1 100%;
+    align-items: center;
+    padding: 10px 4px;
+    border-left: 0 !important;
+  }
+
+  .call-drawing-tool-group + .call-drawing-tool-group {
+    border-top: 1px solid #e8e2d8;
+  }
+
+  .call-drawing-colors,
+  .call-drawing-tool-row,
+  .call-drawing-actions {
+    max-width: 100%;
+    flex-wrap: wrap;
+  }
+}
+
+@media (max-width: 480px) {
+  .parent-call-toolbar-palette .call-drawing-toolbar-content {
+    min-width: 0;
+  }
+
+  .parent-call-toolbar-palette > .call-drawing-toolbar {
+    padding: 8px;
+  }
+
+  .call-drawing-colors {
+    gap: 3px;
+  }
+
+  .call-drawing-colors > button,
+  .call-drawing-color-picker > .call-drawing-gradient-color {
+    width: 45px;
+    min-width: 45px;
+    height: 54px;
+    min-height: 54px;
+  }
+
+  .call-drawing-color-popover {
+    right: 0;
+    transform: none;
+  }
+}
+
+@media (max-width: 430px) {
+  .call-drawing-color-popover {
+    right: 50%;
+    transform: translateX(50%);
   }
 }
 
