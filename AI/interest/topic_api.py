@@ -463,6 +463,7 @@ def create_app(
         result = service.process_event(event, active_interests)
         analysis_ms = round((perf_counter() - started_at) * 1000, 2)
         topics = result.get("analysis", {}).get("topics", [])
+        speech_quality = result.get("analysis", {}).get("speechQuality", {})
         diagnostic_fields: dict[str, Any] = {}
         if diagnostic_raw_text_enabled:
             diagnostic_fields["text"] = request.event.text
@@ -481,6 +482,11 @@ def create_app(
                 for topic in topics
                 if isinstance(topic, dict)
             ),
+            speechAccepted=speech_quality.get("accepted"),
+            speechTextLength=speech_quality.get("textLength"),
+            speechCompactLength=speech_quality.get("compactLength"),
+            speechRepetitionRatio=speech_quality.get("repetitionRatio"),
+            speechQualityReason=speech_quality.get("reason"),
             topics=[
                 _topic_log_fields(topic)
                 for topic in topics

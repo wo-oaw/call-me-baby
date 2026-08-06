@@ -12,11 +12,14 @@ import com.callmebaby.common.exception.BusinessException;
 import com.callmebaby.common.exception.ErrorCode;
 import com.callmebaby.interest.entity.ChildInterestStatus;
 import com.callmebaby.interest.repository.ChildInterestRepository;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 /** Agent STT 검증과 AI 토픽 분석 연결 */
 @Service
 public class RealtimeTopicEventService {
+    private static final Logger log = LoggerFactory.getLogger(RealtimeTopicEventService.class);
     private static final EnumSet<RoomStatus> ANALYZABLE_STATUSES = EnumSet.of(
             RoomStatus.WAITING,
             RoomStatus.ACTIVE
@@ -29,6 +32,7 @@ public class RealtimeTopicEventService {
     private final ConversationSuggestionEventBroker eventBroker;
     private final TopicIntegrationProperties properties;
     private final SttTranscriptStore sttTranscriptStore;
+    private final SttTextQualityPolicy textQualityPolicy;
 
     public RealtimeTopicEventService(
             CallRoomRepository callRoomRepository,
@@ -37,7 +41,8 @@ public class RealtimeTopicEventService {
             ConversationSuggestionService suggestionService,
             ConversationSuggestionEventBroker eventBroker,
             TopicIntegrationProperties properties,
-            SttTranscriptStore sttTranscriptStore
+            SttTranscriptStore sttTranscriptStore,
+            SttTextQualityPolicy textQualityPolicy
     ) {
         this.callRoomRepository = callRoomRepository;
         this.childInterestRepository = childInterestRepository;
@@ -46,6 +51,7 @@ public class RealtimeTopicEventService {
         this.eventBroker = eventBroker;
         this.properties = properties;
         this.sttTranscriptStore = sttTranscriptStore;
+        this.textQualityPolicy = textQualityPolicy;
     }
 
     public AiTopicClient.AnalyzeEventResult process(
@@ -58,6 +64,22 @@ public class RealtimeTopicEventService {
                 .orElseThrow(() -> new BusinessException(ErrorCode.RESOURCE_NOT_FOUND));
         if (!ANALYZABLE_STATUSES.contains(callRoom.getRoomStatus())) {
             throw new BusinessException(ErrorCode.INVALID_STATUS_TRANSITION);
+        }
+
+        if ("CHILD".equals(event.speaker())) {
+            SttTextQualityPolicy.Assessment quality = textQualityPolicy.assess(event.text());
+            if (!quality.accepted()) {
+                log.info(
+                        "event=stt_topic_input_filtered eventId={} textLength={} compactLength={} "
+                                + "repetitionRatio={} reason={}",
+                        event.eventId(),
+                        quality.textLength(),
+                        quality.compactLength(),
+                        quality.repetitionRatio(),
+                        quality.reason()
+                );
+                return new AiTopicClient.AnalyzeEventResult(false, event.eventId(), List.of());
+            }
         }
 
         sttTranscriptStore.save(callRoomId, new SttTranscriptStore.SttTranscriptEvent(
