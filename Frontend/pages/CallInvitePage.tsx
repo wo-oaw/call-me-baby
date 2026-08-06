@@ -6,7 +6,7 @@ import {
   useState,
 } from "react";
 import { useParams } from "react-router-dom";
-import { DisconnectReason } from "livekit-client";
+import { DisconnectReason, MediaDeviceFailure } from "livekit-client";
 import {
   clearGuestCallSessionStorage,
   guestCallInviteInfo,
@@ -23,6 +23,7 @@ import {
   connectionStateFromGuestRecoveryFailure,
   isMediaPermissionError,
   isRecoverableLiveKitConnectionError,
+  mediaPermissionConnectionState,
   shouldFinalizeCall,
   shouldStartCallRecovery,
   type CallConnectionState,
@@ -142,6 +143,7 @@ export function CallInvitePage() {
   const roomEndedRef = useRef(false);
   const connectedRef = useRef(false);
   const automaticRecoveryBlockedRef = useRef(false);
+  const deniedMediaKindsRef = useRef<Set<string>>(new Set());
   const initializationRef = useRef<{
     inviteToken: string;
     promise: Promise<void>;
@@ -325,6 +327,19 @@ export function CallInvitePage() {
     initializationRef.current = { inviteToken, promise: initialize };
   }, [inviteToken, recoverGuestConnection]);
 
+  // LiveKit이 알려준 거부 장치(kind)에 따라 마이크/카메라 안내를 나눈다.
+  const blockForMediaPermission = (kind?: MediaDeviceKind) => {
+    if (kind === "audioinput" || kind === "videoinput") {
+      deniedMediaKindsRef.current.add(kind);
+    }
+    connectedRef.current = false;
+    automaticRecoveryBlockedRef.current = true;
+    setConnectEnabled(false);
+    setConnectionState(
+      mediaPermissionConnectionState(deniedMediaKindsRef.current),
+    );
+  };
+
   if (session && invite) {
     return (
       <ChildCallPage
@@ -340,6 +355,7 @@ export function CallInvitePage() {
           connectedRef.current = true;
           automaticRecoveryBlockedRef.current = false;
           recoveryAttemptRef.current = 0;
+          deniedMediaKindsRef.current.clear();
           setErrorKind(null);
           setErrorMessage(null);
           setConnectionState(null);
@@ -356,16 +372,14 @@ export function CallInvitePage() {
         }}
         onConnectionError={(connectionError) => {
           connectedRef.current = false;
-          const snapshot = guestSnapshotRef.current;
-          if (!snapshot || automaticRecoveryBlockedRef.current) return;
           if (isMediaPermissionError(connectionError)) {
-            // 마이크 권한 거부는 재연결 실패가 아니므로, 같은 팝업에
-            // 권한 안내 문구를 보여준다.
-            automaticRecoveryBlockedRef.current = true;
-            setConnectEnabled(false);
-            setConnectionState("media-permission-denied");
+            // 권한 거부는 재연결 실패가 아니므로, 같은 팝업에 권한 안내
+            // 문구를 보여준다. 장치 정보는 onMediaDeviceFailure가 채운다.
+            blockForMediaPermission();
             return;
           }
+          const snapshot = guestSnapshotRef.current;
+          if (!snapshot || automaticRecoveryBlockedRef.current) return;
           if (!isRecoverableLiveKitConnectionError(connectionError)) {
             automaticRecoveryBlockedRef.current = true;
             setConnectEnabled(false);
@@ -402,6 +416,11 @@ export function CallInvitePage() {
           finishInvitePage();
         }}
         onHome={finishInvitePage}
+        onMediaDeviceFailure={(failure, kind) => {
+          if (failure !== MediaDeviceFailure.PermissionDenied) return;
+          if (explicitEndRef.current || roomEndedRef.current) return;
+          blockForMediaPermission(kind);
+        }}
         onRecheckInvite={() => window.location.reload()}
         onReconnected={() => {
           if (
@@ -434,6 +453,7 @@ export function CallInvitePage() {
           if (connectedRef.current || recoveryPromiseRef.current) return;
           automaticRecoveryBlockedRef.current = false;
           recoveryAttemptRef.current = 0;
+          deniedMediaKindsRef.current.clear();
           void recoverGuestConnection(snapshot);
         }}
         parentName={invite.parentName}

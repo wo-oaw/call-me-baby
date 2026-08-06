@@ -4,7 +4,7 @@ import {
   useRoomContext,
 } from "@livekit/components-react";
 import { useCallback, useEffect, useRef, type ReactNode } from "react";
-import type { DisconnectReason } from "livekit-client";
+import type { DisconnectReason, MediaDeviceFailure } from "livekit-client";
 import type { CallRole } from "../../api/callRooms";
 import { bindCallConnectionEvents } from "./callConnectionEvents";
 import "../../styles/livekit-call.css";
@@ -21,6 +21,10 @@ type LiveKitRoomProviderProps = {
   onConnected?: () => void;
   onDisconnected?: (reason?: DisconnectReason) => void;
   onError?: (error: Error) => void;
+  onMediaDeviceFailure?: (
+    failure?: MediaDeviceFailure,
+    kind?: MediaDeviceKind,
+  ) => void;
   onReconnected?: () => void;
   onReconnecting?: () => void;
 };
@@ -63,6 +67,7 @@ export function LiveKitRoomProvider({
   onConnected,
   onDisconnected,
   onError,
+  onMediaDeviceFailure,
   onReconnected,
   onReconnecting,
 }: LiveKitRoomProviderProps) {
@@ -123,6 +128,7 @@ export function LiveKitRoomProvider({
         onConnected={handleConnected}
         onDisconnected={onDisconnected}
         onError={handleError}
+        onMediaDeviceFailure={onMediaDeviceFailure}
         serverUrl={livekitUrl}
         token={livekitToken}
         video

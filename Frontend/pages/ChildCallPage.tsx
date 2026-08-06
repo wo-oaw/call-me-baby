@@ -1,6 +1,10 @@
 import { useRoomContext } from "@livekit/components-react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { RoomEvent, type DisconnectReason } from "livekit-client";
+import {
+  RoomEvent,
+  type DisconnectReason,
+  type MediaDeviceFailure,
+} from "livekit-client";
 import {
   reissueGuestLiveKitToken,
   type GuestCallSession,
@@ -29,6 +33,10 @@ type ChildCallPageProps = {
   onDisconnected?: (reason?: DisconnectReason) => void;
   onEnd: () => void;
   onHome?: () => void;
+  onMediaDeviceFailure?: (
+    failure?: MediaDeviceFailure,
+    kind?: MediaDeviceKind,
+  ) => void;
   onRecheckInvite?: () => void;
   onReconnected?: () => void;
   onReconnecting?: () => void;
@@ -50,6 +58,7 @@ export function ChildCallPage({
   onDisconnected,
   onEnd,
   onHome,
+  onMediaDeviceFailure,
   onRecheckInvite,
   onReconnected,
   onReconnecting,
@@ -81,6 +90,7 @@ export function ChildCallPage({
         onConnecting={onConnecting}
         onDisconnected={onDisconnected}
         onError={onConnectionError}
+        onMediaDeviceFailure={onMediaDeviceFailure}
         onReconnected={onReconnected}
         onReconnecting={onReconnecting}
         role="CHILD"

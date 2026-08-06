@@ -40,14 +40,25 @@ function StatusIcon({ children }: { children: ReactNode }) {
 
 // 상태마다 무엇이 문제인지 아이콘으로 먼저 보여준다. 문구와 함께 읽히는
 // 보조 신호이므로 장식용 도형은 두지 않는다.
+const MIC_ICON = (
+  <StatusIcon>
+    <rect height="10" rx="3" width="6" x="9" y="3" />
+    <path d="M5 11a7 7 0 0 0 14 0" />
+    <path d="M12 18v3" />
+  </StatusIcon>
+);
+
+const CAMERA_ICON = (
+  <StatusIcon>
+    <rect height="14" rx="3" width="14" x="2" y="5" />
+    <path d="m16 10 5-3v10l-5-3" />
+  </StatusIcon>
+);
+
 const STATE_ICONS: Partial<Record<CallConnectionState, ReactNode>> = {
-  "media-permission-denied": (
-    <StatusIcon>
-      <rect height="10" rx="3" width="6" x="9" y="3" />
-      <path d="M5 11a7 7 0 0 0 14 0" />
-      <path d="M12 18v3" />
-    </StatusIcon>
-  ),
+  "mic-permission-denied": MIC_ICON,
+  "camera-permission-denied": CAMERA_ICON,
+  "media-permission-denied": MIC_ICON,
   "network-error": (
     <StatusIcon>
       <path d="M5 12.5a10 10 0 0 1 14 0" />
@@ -116,7 +127,9 @@ export function CallConnectionOverlay({
   const showSecondaryHome =
     (state === "network-error" ||
       state === "unrecoverable-error" ||
-      state === "media-permission-denied") &&
+      state === "media-permission-denied" ||
+      state === "mic-permission-denied" ||
+      state === "camera-permission-denied") &&
     Boolean(onHome);
   const statusIcon = STATE_ICONS[state];
 
