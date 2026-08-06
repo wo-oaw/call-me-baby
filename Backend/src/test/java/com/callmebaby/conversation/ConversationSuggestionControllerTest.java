@@ -135,6 +135,10 @@ class ConversationSuggestionControllerTest {
                 .andExpect(jsonPath("$.data.items.length()").value(1))
                 .andExpect(jsonPath("$.data.items[0].suggestionType").value("TOPIC_CONFIRMATION"))
                 .andExpect(jsonPath("$.data.items[0].topicKey").value("DINOSAURS"))
+                .andExpect(jsonPath("$.data.items[0].topicName").value("공룡"))
+                .andExpect(jsonPath("$.data.items[0].matchType").value("SEMANTIC"))
+                .andExpect(jsonPath("$.data.items[0].priority").value(100))
+                .andExpect(jsonPath("$.data.items[0].expiresAt").isNotEmpty())
                 .andExpect(jsonPath("$.data.items[0].status").value("AVAILABLE"))
                 .andReturn()
                 .getResponse()
@@ -288,7 +292,7 @@ class ConversationSuggestionControllerTest {
 
     // 상위 토픽 한 건과 미처리 중복 방지 확인
     @Test
-    void storesOnlyTopTopicAndDoesNotReplaceAvailableDuplicate() {
+    void storesOnlyTopTopicAndUpdatesAvailableDuplicate() {
         AiTopicClient.AnalyzeEventResult firstAnalysis = new AiTopicClient.AnalyzeEventResult(
                 false,
                 "stt-top-001",
@@ -322,7 +326,8 @@ class ConversationSuggestionControllerTest {
 
         assertThat(first).hasSize(1);
         assertThat(first.getFirst().topicKey()).isEqualTo("DINOSAURS");
-        assertThat(next).isEmpty();
+        assertThat(next).hasSize(1);
+        assertThat(next.getFirst().suggestionId()).isEqualTo(first.getFirst().suggestionId());
         assertThat(storedPayload.get(999).get())
                 .contains("DINOSAURS")
                 .doesNotContain("SPACE_ASTRONOMY");

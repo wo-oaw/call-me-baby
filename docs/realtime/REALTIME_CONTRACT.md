@@ -157,9 +157,9 @@ Accept: text/event-stream
 ### 이벤트
 
 ```text
-id: evt-1001
+id: evt_sug_101
 event: CONVERSATION_SUGGESTION_CREATED
-data: {"callRoomId":15,"suggestionId":"sug_101","question":"공룡은 어디에서 살고 있을까?"}
+data: {"callRoomId":15,"suggestionId":"sug_101","suggestionType":"TOPIC_CONFIRMATION","question":"공룡 이야기를 더 해볼까요?","topicKey":"DINOSAURS","topicName":"공룡","matchType":"DIRECT","semanticSimilarity":null,"priority":330,"evidenceText":"티라노사우루스가 제일 좋아","createdAt":"2026-08-06T00:00:00Z","exposedAt":null,"expiresAt":"2026-08-06T00:00:20Z"}
 ```
 
 MVP 재연결 정책:
@@ -168,6 +168,15 @@ MVP 재연결 정책:
 2. 재연결 전에 `GET /conversation-suggestions`로 현재 사용 가능한 질문을 조회한다.
 3. 이벤트 replay는 구현하지 않는다.
 4. 서버는 15~30초마다 heartbeat comment를 보낼 수 있다.
+
+추천 정렬과 만료 정책:
+
+- `priority` 내림차순, 같은 우선순위는 `createdAt` 최신순으로 표시한다.
+- 화면 노출이 기록된 항목(`exposedAt != null`)은 새 후보가 와도 현재 카드로 유지한다.
+- 아직 노출되지 않은 토픽 추천은 `expiresAt` 이후 목록 조회와 로컬 대기열에서 제외한다.
+- 질문 추천과 이미 노출된 토픽 추천에는 20초 만료를 적용하지 않는다.
+- 같은 `topicKey`의 미노출 추천은 새 카드로 중복 생성하지 않고 동일 `suggestionId`의
+  근거·우선순위·생성 및 만료 시점을 갱신한다.
 
 질문을 선택하거나 숨기는 동작은 SSE가 아니라 다음 REST API를 사용한다.
 

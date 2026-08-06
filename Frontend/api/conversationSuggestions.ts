@@ -14,8 +14,15 @@ export type ConversationSuggestion = {
   suggestionType: ConversationSuggestionType;
   question: string;
   topicKey: string;
+  topicName: string | null;
+  matchType: string | null;
+  semanticSimilarity: number | null;
+  priority: number;
+  evidenceText: string | null;
   status: ConversationSuggestionStatus;
   createdAt: string | null;
+  exposedAt: string | null;
+  expiresAt: string | null;
   selectedAt: string | null;
 };
 
@@ -41,6 +48,14 @@ function isSuggestionStatus(value: unknown): value is ConversationSuggestionStat
   return value === "AVAILABLE" || value === "SELECTED" || value === "HIDDEN";
 }
 
+function nullableString(value: unknown) {
+  return typeof value === "string" ? value : null;
+}
+
+function nullableNumber(value: unknown) {
+  return typeof value === "number" && Number.isFinite(value) ? value : null;
+}
+
 // 추천 응답 변환
 function parseSuggestion(value: unknown): ConversationSuggestion {
   if (
@@ -51,6 +66,12 @@ function parseSuggestion(value: unknown): ConversationSuggestion {
     typeof value.topicKey !== "string" ||
     !isSuggestionStatus(value.status) ||
     (value.createdAt !== null && typeof value.createdAt !== "string") ||
+    (value.exposedAt !== undefined &&
+      value.exposedAt !== null &&
+      typeof value.exposedAt !== "string") ||
+    (value.expiresAt !== undefined &&
+      value.expiresAt !== null &&
+      typeof value.expiresAt !== "string") ||
     (value.selectedAt !== null && typeof value.selectedAt !== "string")
   ) {
     throw new ApiClientError("대화 추천 응답 형식을 확인해 주세요.", 200);
@@ -61,8 +82,15 @@ function parseSuggestion(value: unknown): ConversationSuggestion {
     suggestionType: value.suggestionType,
     question: value.question,
     topicKey: value.topicKey,
+    topicName: nullableString(value.topicName),
+    matchType: nullableString(value.matchType),
+    semanticSimilarity: nullableNumber(value.semanticSimilarity),
+    priority: nullableNumber(value.priority) ?? 0,
+    evidenceText: nullableString(value.evidenceText),
     status: value.status,
     createdAt: value.createdAt,
+    exposedAt: nullableString(value.exposedAt),
+    expiresAt: nullableString(value.expiresAt),
     selectedAt: value.selectedAt,
   };
 }
@@ -88,8 +116,15 @@ function parseSuggestionEvent(
     suggestionType: value.suggestionType,
     question: value.question,
     topicKey: value.topicKey,
+    topicName: nullableString(value.topicName),
+    matchType: nullableString(value.matchType),
+    semanticSimilarity: nullableNumber(value.semanticSimilarity),
+    priority: nullableNumber(value.priority) ?? 0,
+    evidenceText: nullableString(value.evidenceText),
     status: "AVAILABLE",
-    createdAt: null,
+    createdAt: nullableString(value.createdAt),
+    exposedAt: nullableString(value.exposedAt),
+    expiresAt: nullableString(value.expiresAt),
     selectedAt: null,
   };
 }
