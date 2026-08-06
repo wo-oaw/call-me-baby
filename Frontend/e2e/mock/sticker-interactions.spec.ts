@@ -9,6 +9,7 @@ import {
 } from "../support/callFixtures";
 
 test("부모와 아이 화면의 필터·스티커를 독립적으로 배치하고 편집한다", async ({ browser }) => {
+  test.setTimeout(90_000);
   const callContext = await browser.newContext();
   const parent = await callContext.newPage();
   const child = await callContext.newPage();
@@ -71,32 +72,70 @@ test("부모와 아이 화면의 필터·스티커를 독립적으로 배치하�
   await expect(parentBubble).toBeVisible();
   await expect(childBubble).toBeVisible();
 
-  await parent.locator('[data-sticker-option="background-stars"]').click();
+  const starsOption = parent.locator('[data-sticker-option="background-stars"]');
+  await starsOption.click();
   // 배치 직후에는 잔여 클릭 억제가 있으므로 억제 시간이 지난 뒤 클릭합니다.
   await parent.waitForTimeout(500);
-  // 팔레트에서 스티커를 고른(armed) 상태에서는 기존 스티커가 클릭을 가로채지
-  // 않고, 그 자리에 새 스티커가 배치됩니다.
+  // 팔레트에서 스티커를 고른(armed) 상태여도 이미 붙인 스티커를 누르면
+  // 새 스티커가 생기지 않고 그 스티커만 선택되어 X 버튼이 나타납니다.
   await parentBubble.click();
   const parentStars = parent.locator(
     '[data-sticker-effect="background-stars"]',
   );
-  await expect(parentStars).toBeVisible();
-  await expect(parentBubble).not.toHaveClass(/is-selected/);
+  await expect(parentStars).toHaveCount(0);
+  await expect(parentBubble).toHaveClass(/is-selected/);
+  await expect(
+    parentBubble.locator("button.call-sticker-handle.is-delete"),
+  ).toBeVisible();
+  await expect(
+    parentBubble.getByRole("button", { name: /크기 조절/ }),
+  ).toBeVisible();
 
-  // 선택 모드(armed 아님)에서는 기존처럼 클릭으로 선택·편집 핸들이 열립니다.
+  // 빈 화면을 누르면 X 선택이 풀리면서 고른 스티커가 새로 생성됩니다.
+  await parentTiles.nth(0).click({ position: { x: 430, y: 100 } });
+  await expect(parentStars).toHaveCount(1);
+  await expect(parentBubble).not.toHaveClass(/is-selected/);
+  // 팔레트 선택이 유지되므로 다시 고르지 않아도 연속으로 생성됩니다.
+  await expect(starsOption).toHaveClass(/is-armed/);
+  await parentTiles.nth(0).click({ position: { x: 430, y: 330 } });
+  await expect(parentStars).toHaveCount(2);
+  await expect(
+    child.locator('[data-sticker-effect="background-stars"]'),
+  ).toHaveCount(2);
+
+  // 정원(3개)이 찬 뒤에는 가장 최근에 붙인 스티커가 교체됩니다(LIFO).
+  const petalsOption = parent.locator('[data-sticker-option="background-petals"]');
+  const parentPetals = parent.locator(
+    '[data-sticker-effect="background-petals"]',
+  );
+  await petalsOption.click();
+  await parentTiles.nth(0).click({ position: { x: 150, y: 350 } });
+  await expect(parentPetals).toHaveCount(1);
+  await expect(parentStars).toHaveCount(1);
+  await expect(parentBubble).toHaveCount(1);
+  await expect(
+    child.locator('[data-sticker-effect="background-petals"]'),
+  ).toHaveCount(1);
+  await expect(
+    child.locator('[data-sticker-effect="background-stars"]'),
+  ).toHaveCount(1);
+
+  // X 버튼으로 지운 뒤에도 팔레트 선택은 유지되어 이어서 붙일 수 있습니다.
   await parent.waitForTimeout(500);
   await parentStars.click();
   await expect(parentStars).toHaveClass(/is-selected/);
+  await parentStars.locator("button.call-sticker-handle.is-delete").click();
+  await expect(parentStars).toHaveCount(0);
   await expect(
-    parentStars.getByRole("button", { name: /크기 조절/ }),
-  ).toBeVisible();
-  await expect(
-    parentStars.locator("button.call-sticker-handle.is-delete"),
-  ).toBeVisible();
+    child.locator('[data-sticker-effect="background-stars"]'),
+  ).toHaveCount(0);
+  await expect(petalsOption).toHaveClass(/is-armed/);
+  await parentTiles.nth(0).click({ position: { x: 430, y: 330 } });
+  await expect(parentPetals).toHaveCount(2);
 
   await parent.getByRole("button", { name: /스티커.*닫기/ }).click();
   await expect(
-    parent.getByRole("button", { name: /스티커.*2개 적용/ }),
+    parent.getByRole("button", { name: /스티커.*3개 적용/ }),
   ).toBeVisible();
 
   await callContext.close();

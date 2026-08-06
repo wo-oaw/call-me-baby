@@ -1849,13 +1849,6 @@
   box-shadow: 0 0 0 4px color-mix(in srgb, var(--pointer-color) 20%, transparent);
 }
 
-/* 첫 좌표가 정해지기 전에는 --pointer-x/y 가 0px 이라 포인터가 그림판
-   좌측 상단 모서리에서 overflow:hidden 에 잘립니다. 좌표가 확정될 때까지 숨깁니다. */
-.call-collab-pointer:not(.is-placed) {
-  opacity: 0;
-  transition: none;
-}
-
 .call-drawing-save-toast {
   position: absolute;
   z-index: 8;
@@ -3986,15 +3979,6 @@
 
 .call-placed-sticker:active {
   cursor: grabbing;
-}
-
-/* 팔레트에서 스티커를 고른(armed) 상태에서는 기존 스티커 위 클릭이
-   새 스티커 배치로 이어지므로 드래그 커서를 보여주지 않습니다. */
-.call-sticker-layer.is-animal-mode .call-placed-sticker,
-.call-sticker-layer.is-background-mode .call-placed-sticker,
-.call-sticker-layer.is-animal-mode .call-placed-sticker:active,
-.call-sticker-layer.is-background-mode .call-placed-sticker:active {
-  cursor: inherit;
 }
 
 .call-placed-sticker.is-interacting {
