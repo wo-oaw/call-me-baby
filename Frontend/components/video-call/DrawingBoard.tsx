@@ -1887,21 +1887,18 @@ export const DrawingBoard = forwardRef<DrawingBoardHandle, DrawingBoardProps>(
                   icon={undoIcon}
                   label="실행 취소"
                   onClick={undo}
-                  showLabel
                 />
                 <ToolButton
                   disabled={canvasInteractionLocked || historyIndex >= historyLength - 1}
                   icon={redoIcon}
                   label="다시 실행"
                   onClick={redo}
-                  showLabel
                 />
                 <ToolButton
                   disabled={canvasInteractionLocked}
                   icon={clearIcon}
                   label="전체 지우기"
                   onClick={clearCanvas}
-                  showLabel
                   tone="danger"
                 />
               </div>
@@ -2045,7 +2042,6 @@ type ToolButtonProps = {
   icon: string;
   label: string;
   onClick: () => void;
-  showLabel?: boolean;
   tone?: "default" | "danger";
 };
 
@@ -2055,21 +2051,19 @@ function ToolButton({
   icon,
   label,
   onClick,
-  showLabel = false,
   tone = "default",
 }: ToolButtonProps) {
   return (
     <button
       aria-label={label}
       aria-pressed={active || undefined}
-      className={`call-drawing-tool${active ? " is-active" : ""}${tone === "danger" ? " is-danger" : ""}${showLabel ? " has-label" : ""}`}
+      className={`call-drawing-tool${active ? " is-active" : ""}${tone === "danger" ? " is-danger" : ""}`}
       disabled={disabled}
       onClick={onClick}
       title={label}
       type="button"
     >
       <img alt="" src={icon} />
-      {showLabel && <span>{label}</span>}
     </button>
   );
 }
