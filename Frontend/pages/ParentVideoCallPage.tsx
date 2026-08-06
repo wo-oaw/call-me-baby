@@ -47,7 +47,6 @@ import { ConnectionIndicator } from "../components/video-call/ConnectionIndicato
 import { MediaStatusBadge } from "../components/video-call/ParentMediaStatus";
 import { PostCallFlow } from "../components/video-call/PostCallFlow";
 import { RemoteVideo } from "../components/video-call/RemoteVideo";
-import { isAnimalFilter } from "../components/video-call/StickerEffectVisual";
 import { PerformanceMeasurementPanel } from "../components/video-call/PerformanceMeasurementPanel";
 import { PERF_MEASUREMENT_ENABLED } from "../components/video-call/performanceMeasurement";
 import {
@@ -902,13 +901,11 @@ export function ParentVideoCallExperience({
     [isParentViewer, sendCurrentStickerState, sendStickerMessage],
   );
 
-  const clearAnimalFilterForTarget = useCallback(
+  // 카메라가 꺼진 화면은 동물 필터뿐 아니라 배경 스티커까지 모두 초기화합니다.
+  const clearStickersForTarget = useCallback(
     (target: StickerTarget) => {
       const removedStickerIds = stickersRef.current
-        .filter(
-          (sticker) =>
-            sticker.target === target && isAnimalFilter(sticker.optionId),
-        )
+        .filter((sticker) => sticker.target === target)
         .map((sticker) => sticker.id);
       if (removedStickerIds.length === 0) return;
 
@@ -927,10 +924,7 @@ export function ParentVideoCallExperience({
       });
 
       replaceStickers(
-        stickersRef.current.filter(
-          (sticker) =>
-            sticker.target !== target || !isAnimalFilter(sticker.optionId),
-        ),
+        stickersRef.current.filter((sticker) => sticker.target !== target),
       );
       removedStickerIds.forEach((stickerId) => {
         sendStickerMessage({ type: "sticker-delete", stickerId });
@@ -1354,13 +1348,13 @@ export function ParentVideoCallExperience({
   ]);
 
   useEffect(() => {
-    if (!isCameraEnabled) clearAnimalFilterForTarget(localTarget);
-  }, [clearAnimalFilterForTarget, isCameraEnabled, localTarget, stickers]);
+    if (!isCameraEnabled) clearStickersForTarget(localTarget);
+  }, [clearStickersForTarget, isCameraEnabled, localTarget, stickers]);
 
   useEffect(() => {
-    if (!remoteCameraEnabled) clearAnimalFilterForTarget(remoteTarget);
+    if (!remoteCameraEnabled) clearStickersForTarget(remoteTarget);
   }, [
-    clearAnimalFilterForTarget,
+    clearStickersForTarget,
     remoteCameraEnabled,
     remoteTarget,
     stickers,

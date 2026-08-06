@@ -72,25 +72,31 @@ test("부모와 아이 화면의 필터·스티커를 독립적으로 배치하�
   await expect(childBubble).toBeVisible();
 
   await parent.locator('[data-sticker-option="background-stars"]').click();
-  // 배치 직후에는 잔여 클릭 억제로 선택이 차단되므로 억제 시간이 지난 뒤 클릭합니다.
+  // 배치 직후에는 잔여 클릭 억제가 있으므로 억제 시간이 지난 뒤 클릭합니다.
   await parent.waitForTimeout(500);
+  // 팔레트에서 스티커를 고른(armed) 상태에서는 기존 스티커가 클릭을 가로채지
+  // 않고, 그 자리에 새 스티커가 배치됩니다.
   await parentBubble.click();
-  await expect(parentBubble).toHaveClass(/is-selected/);
-  await expect(
-    parentBubble.getByRole("button", { name: /크기 조절/ }),
-  ).toBeVisible();
-  await expect(
-    parentBubble.locator("button.call-sticker-handle.is-delete"),
-  ).toBeVisible();
+  const parentStars = parent.locator(
+    '[data-sticker-effect="background-stars"]',
+  );
+  await expect(parentStars).toBeVisible();
+  await expect(parentBubble).not.toHaveClass(/is-selected/);
 
-  await parentTiles.nth(1).click({ position: { x: 220, y: 180 } });
+  // 선택 모드(armed 아님)에서는 기존처럼 클릭으로 선택·편집 핸들이 열립니다.
+  await parent.waitForTimeout(500);
+  await parentStars.click();
+  await expect(parentStars).toHaveClass(/is-selected/);
   await expect(
-    parent.locator('[data-sticker-effect="background-stars"]'),
-  ).toHaveCount(0);
+    parentStars.getByRole("button", { name: /크기 조절/ }),
+  ).toBeVisible();
+  await expect(
+    parentStars.locator("button.call-sticker-handle.is-delete"),
+  ).toBeVisible();
 
   await parent.getByRole("button", { name: /스티커.*닫기/ }).click();
   await expect(
-    parent.getByRole("button", { name: /스티커.*1개 적용/ }),
+    parent.getByRole("button", { name: /스티커.*2개 적용/ }),
   ).toBeVisible();
 
   await callContext.close();
@@ -129,6 +135,16 @@ test("스티커 행동 기록과 모두 지우기가 부모·아이 화면에서
     expect(box?.width ?? 0).toBeGreaterThanOrEqual(56);
   }
 
+  // 스티커 모드 진입 시 .call-sticker-layout에 scale(0.975→1) 등장 애니메이션이
+  // 적용되고 boundingBox는 transform이 반영된 크기를 반환하므로, 애니메이션이
+  // 끝난 뒤에 타일 크기를 측정해야 이후 측정값과 비교할 수 있습니다.
+  await parent.locator(".call-sticker-layout").evaluate((element) =>
+    Promise.all(
+      element
+        .getAnimations()
+        .map((animation) => animation.finished.catch(() => {})),
+    ),
+  );
   const videoSizeBefore = await parent.locator(".call-sticker-video").first().boundingBox();
   await parent.locator('[data-sticker-option="background-crown"]').click();
   await parent.locator(".call-sticker-video").first().click({ position: { x: 160, y: 150 } });
