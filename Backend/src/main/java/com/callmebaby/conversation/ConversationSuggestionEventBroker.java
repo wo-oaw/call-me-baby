@@ -61,7 +61,10 @@ public class ConversationSuggestionEventBroker {
                 suggestion.evidenceText(),
                 suggestion.createdAt(),
                 suggestion.exposedAt(),
-                suggestion.expiresAt()
+                suggestion.expiresAt(),
+                suggestion.questionSetId(),
+                suggestion.parentTopicSuggestionId(),
+                suggestion.questions()
         );
         for (SseEmitter emitter : roomEmitters) {
             try {
@@ -100,7 +103,10 @@ public class ConversationSuggestionEventBroker {
             String evidenceText,
             java.time.Instant createdAt,
             java.time.Instant exposedAt,
-            java.time.Instant expiresAt
+            java.time.Instant expiresAt,
+            String questionSetId,
+            String parentTopicSuggestionId,
+            java.util.List<ConversationSuggestionService.QuestionItem> questions
     ) {
     }
 }

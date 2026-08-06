@@ -9,16 +9,24 @@ import {
 export type ConversationSuggestionType = "TOPIC_CONFIRMATION" | "QUESTION";
 export type ConversationSuggestionStatus = "AVAILABLE" | "SELECTED" | "HIDDEN";
 
+export type ConversationQuestion = {
+  questionId: string;
+  text: string;
+};
+
 export type ConversationSuggestion = {
   suggestionId: string;
   suggestionType: ConversationSuggestionType;
   question: string;
   topicKey: string;
-  topicName: string | null;
+  topicName: string;
   matchType: string | null;
   semanticSimilarity: number | null;
   priority: number;
   evidenceText: string | null;
+  questionSetId: string | null;
+  parentTopicSuggestionId: string | null;
+  questions: ConversationQuestion[];
   status: ConversationSuggestionStatus;
   createdAt: string | null;
   exposedAt: string | null;
@@ -56,14 +64,35 @@ function nullableNumber(value: unknown) {
   return typeof value === "number" && Number.isFinite(value) ? value : null;
 }
 
+function parseQuestions(value: unknown): ConversationQuestion[] {
+  if (!Array.isArray(value)) return [];
+  const questions = value.map((item) => {
+    if (
+      !isRecord(item) ||
+      typeof item.questionId !== "string" ||
+      typeof item.text !== "string"
+    ) {
+      throw new ApiClientError("질문 묶음 응답 형식을 확인해 주세요.", 200);
+    }
+    return { questionId: item.questionId, text: item.text };
+  });
+  return questions;
+}
+
 // 추천 응답 변환
-function parseSuggestion(value: unknown): ConversationSuggestion {
+export function parseConversationSuggestion(value: unknown): ConversationSuggestion {
+  const questions = isRecord(value) ? parseQuestions(value.questions) : [];
   if (
     !isRecord(value) ||
     typeof value.suggestionId !== "string" ||
     !isSuggestionType(value.suggestionType) ||
     typeof value.question !== "string" ||
     typeof value.topicKey !== "string" ||
+    typeof value.topicName !== "string" ||
+    (value.evidenceText !== null && typeof value.evidenceText !== "string") ||
+    (value.questionSetId !== null && typeof value.questionSetId !== "string") ||
+    (value.parentTopicSuggestionId !== null &&
+      typeof value.parentTopicSuggestionId !== "string") ||
     !isSuggestionStatus(value.status) ||
     (value.createdAt !== null && typeof value.createdAt !== "string") ||
     (value.exposedAt !== undefined &&
@@ -76,17 +105,23 @@ function parseSuggestion(value: unknown): ConversationSuggestion {
   ) {
     throw new ApiClientError("대화 추천 응답 형식을 확인해 주세요.", 200);
   }
+  if (value.suggestionType === "QUESTION" && questions.length !== 3) {
+    throw new ApiClientError("후속 질문은 정확히 3개여야 해요.", 200);
+  }
 
   return {
     suggestionId: value.suggestionId,
     suggestionType: value.suggestionType,
     question: value.question,
     topicKey: value.topicKey,
-    topicName: nullableString(value.topicName),
+    topicName: value.topicName,
     matchType: nullableString(value.matchType),
     semanticSimilarity: nullableNumber(value.semanticSimilarity),
     priority: nullableNumber(value.priority) ?? 0,
-    evidenceText: nullableString(value.evidenceText),
+    evidenceText: value.evidenceText,
+    questionSetId: value.questionSetId,
+    parentTopicSuggestionId: value.parentTopicSuggestionId,
+    questions,
     status: value.status,
     createdAt: value.createdAt,
     exposedAt: nullableString(value.exposedAt),
@@ -100,15 +135,24 @@ function parseSuggestionEvent(
   value: unknown,
   callRoomId: number,
 ): ConversationSuggestion {
+  const questions = isRecord(value) ? parseQuestions(value.questions) : [];
   if (
     !isRecord(value) ||
     value.callRoomId !== callRoomId ||
     typeof value.suggestionId !== "string" ||
     !isSuggestionType(value.suggestionType) ||
     typeof value.question !== "string" ||
-    typeof value.topicKey !== "string"
+    typeof value.topicKey !== "string" ||
+    typeof value.topicName !== "string" ||
+    (value.evidenceText !== null && typeof value.evidenceText !== "string") ||
+    (value.questionSetId !== null && typeof value.questionSetId !== "string") ||
+    (value.parentTopicSuggestionId !== null &&
+      typeof value.parentTopicSuggestionId !== "string")
   ) {
     throw new ApiClientError("대화 추천 이벤트 형식을 확인해 주세요.", 200);
+  }
+  if (value.suggestionType === "QUESTION" && questions.length !== 3) {
+    throw new ApiClientError("후속 질문은 정확히 3개여야 해요.", 200);
   }
 
   return {
@@ -116,11 +160,14 @@ function parseSuggestionEvent(
     suggestionType: value.suggestionType,
     question: value.question,
     topicKey: value.topicKey,
-    topicName: nullableString(value.topicName),
+    topicName: value.topicName,
     matchType: nullableString(value.matchType),
     semanticSimilarity: nullableNumber(value.semanticSimilarity),
     priority: nullableNumber(value.priority) ?? 0,
-    evidenceText: nullableString(value.evidenceText),
+    evidenceText: value.evidenceText,
+    questionSetId: value.questionSetId,
+    parentTopicSuggestionId: value.parentTopicSuggestionId,
+    questions,
     status: "AVAILABLE",
     createdAt: nullableString(value.createdAt),
     exposedAt: nullableString(value.exposedAt),
@@ -170,7 +217,7 @@ export async function getConversationSuggestions(callRoomId: number) {
   if (!isRecord(value) || !Array.isArray(value.items)) {
     throw new ApiClientError("대화 추천 목록 형식을 확인해 주세요.", 200);
   }
-  return value.items.map(parseSuggestion);
+  return value.items.map(parseConversationSuggestion);
 }
 
 // 추천 노출 기록
@@ -178,7 +225,7 @@ export async function markConversationSuggestionExposed(
   callRoomId: number,
   suggestionId: string,
 ) {
-  return parseSuggestion(
+  return parseConversationSuggestion(
     await requestApiData(
       `/api/call-rooms/${callRoomId}/conversation-suggestions/${encodeURIComponent(suggestionId)}/exposure`,
       { method: "POST" },
@@ -192,7 +239,7 @@ export async function updateConversationSuggestion(
   suggestionId: string,
   status: Exclude<ConversationSuggestionStatus, "AVAILABLE">,
 ) {
-  return parseSuggestion(
+  return parseConversationSuggestion(
     await requestApiData(
       `/api/call-rooms/${callRoomId}/conversation-suggestions/${encodeURIComponent(suggestionId)}`,
       {

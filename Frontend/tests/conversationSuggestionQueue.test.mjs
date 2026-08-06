@@ -58,6 +58,20 @@ test("an exposed topic stays pinned while new topics arrive", () => {
   assert.equal(sorted[0].suggestionId, "exposed-old");
 });
 
+test("a generated question set is shown before remaining topic candidates", () => {
+  const sorted = sortConversationSuggestions([
+    suggestion({ suggestionId: "remaining-topic", priority: 330 }),
+    suggestion({
+      suggestionId: "question-set",
+      suggestionType: "QUESTION",
+      priority: 1000,
+      expiresAt: null,
+    }),
+  ]);
+
+  assert.equal(sorted[0].suggestionId, "question-set");
+});
+
 test("expired unseen topics are removed and same id is updated", () => {
   const merged = mergeConversationSuggestions(
     [

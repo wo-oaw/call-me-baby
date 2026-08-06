@@ -473,6 +473,27 @@ public class AiTopicClient {
                     null
             );
         }
+
+        public TopicCandidate(
+                String topicKey,
+                String topicName,
+                boolean realtimePromptEligible,
+                String realtimeEligibilityReason,
+                String promptText,
+                TopicEvidence evidence
+        ) {
+            this(
+                    topicKey,
+                    topicName,
+                    realtimePromptEligible,
+                    realtimeEligibilityReason,
+                    promptText,
+                    List.of(),
+                    "UNKNOWN",
+                    "UNRESOLVED",
+                    evidence
+            );
+        }
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
