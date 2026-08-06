@@ -9,7 +9,9 @@ import { bindCallConnectionEvents } from "../node_modules/.tmp/components/video-
 import {
   connectionStateFromGuestRecoveryFailure,
   connectionStateFromParentRecoveryFailure,
+  describeMediaDeviceError,
   getCallConnectionPresentation,
+  isMediaDeviceError,
   isRecoverableLiveKitConnectionError,
   shouldFinalizeCall,
   shouldStartCallRecovery,
@@ -58,6 +60,36 @@ test("the shared overlay only renders actionable connection failures", () => {
   assert.match(networkMarkup, />다시 연결<\/button>/);
   assert.match(networkMarkup, />홈으로 이동<\/button>/);
   assert.equal(connectedMarkup, "");
+});
+
+test("media permission failures are announced separately from reconnect failures", () => {
+  const permissionError = new Error("Permission denied");
+  permissionError.name = "NotAllowedError";
+  assert.equal(isMediaDeviceError(permissionError), true);
+  assert.equal(isRecoverableLiveKitConnectionError(permissionError), false);
+  assert.equal(
+    describeMediaDeviceError(permissionError),
+    "마이크 권한이 필요해요. 브라우저 설정에서 마이크 사용을 허용해 주세요.",
+  );
+
+  const missingDevice = new Error("Requested device not found");
+  missingDevice.name = "NotFoundError";
+  assert.equal(isMediaDeviceError(missingDevice), true);
+  assert.match(describeMediaDeviceError(missingDevice), /찾지 못했어요/);
+
+  const busyDevice = new Error("Could not start video source");
+  busyDevice.name = "NotReadableError";
+  assert.equal(isMediaDeviceError(busyDevice), true);
+  assert.match(describeMediaDeviceError(busyDevice), /사용하고 있어요/);
+
+  // 실제 연결 오류는 그대로 재연결 실패 흐름("통화 연결을 복구하지 못했어요")을 탄다.
+  const connectionError = new Error("could not establish pc connection");
+  connectionError.name = "ConnectionError";
+  assert.equal(isMediaDeviceError(connectionError), false);
+  assert.match(
+    getCallConnectionPresentation("unrecoverable-error").title,
+    /통화 연결을 복구하지 못했어요/,
+  );
 });
 
 test("LiveKit token errors remain recoverable instead of becoming login expiry", () => {
