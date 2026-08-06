@@ -2028,6 +2028,14 @@
   transform: scale(0.96);
 }
 
+/* 클릭으로 고른(armed) 스티커는 hover와 같은 노란 상태를 화면에 배치하거나
+   같은 버튼을 다시 누를 때까지 유지합니다. */
+.call-sticker-palette button.is-armed {
+  border-color: #ffd84d;
+  background: #fff8de;
+  transform: translateY(-1px);
+}
+
 .call-sticker-palette button.is-selected {
   border-color: #15b8ad;
   background: #fff;
