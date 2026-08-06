@@ -166,6 +166,7 @@ type ParentVideoCallPageProps = {
   childProfileImage?: string | null;
   onBeforeEnd?: () => Promise<void>;
   onEnd?: () => void;
+  onViewDiary?: () => void;
   onError?: (error: Error) => void;
 };
 
@@ -237,6 +238,7 @@ export function ParentVideoCallPage({
   childProfileImage = null,
   onBeforeEnd,
   onEnd,
+  onViewDiary,
   onError,
 }: ParentVideoCallPageProps) {
   if (session && session.participantRole !== "PARENT") {
@@ -265,6 +267,7 @@ export function ParentVideoCallPage({
         childProfileImage={childProfileImage}
         onBeforeEnd={onBeforeEnd}
         onEnd={onEnd}
+        onViewDiary={onViewDiary}
         onError={onError}
         onResyncTiming={
           session
@@ -297,6 +300,7 @@ export function ParentVideoCallExperience({
   childProfileImage = null,
   onBeforeEnd,
   onEnd,
+  onViewDiary,
   onError,
   onResyncTiming,
   parentName = "부모님",
@@ -1608,6 +1612,10 @@ export function ParentVideoCallExperience({
         onComplete={() => {
           if (onEnd) onEnd();
           else navigate(ROUTES.home);
+        }}
+        onViewDiary={() => {
+          if (onViewDiary) onViewDiary();
+          else navigate(ROUTES.diary);
         }}
       />
     );
