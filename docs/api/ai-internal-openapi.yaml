@@ -904,7 +904,7 @@ components:
         matchTypes:
           type: array
           uniqueItems: true
-          items: { type: string, enum: [DIRECT, CONTEXT_REQUIRED, SEMANTIC] }
+          items: { type: string, enum: [STRONG_DIRECT, CONTEXT_REQUIRED, SEMANTIC] }
         preference: { type: string, enum: [POSITIVE, NEGATIVE, UNKNOWN, CONFLICT] }
         realtimePromptEligible: { type: boolean }
         realtimeEligibilityReason:

@@ -203,7 +203,7 @@ class MvpInterestExtractor(EojeolNgramInterestExtractor):
             }
             match_types: list[str] = []
             if "MORPHEME" in methods:
-                match_types.append("DIRECT")
+                match_types.append("STRONG_DIRECT")
             if "CONTEXT_NGRAM" in methods:
                 match_types.append("CONTEXT_REQUIRED")
 

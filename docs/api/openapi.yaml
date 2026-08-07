@@ -658,7 +658,7 @@ paths:
                   value: |
                     id: evt_sug_101
                     event: CONVERSATION_SUGGESTION_CREATED
-                    data: {"callRoomId":15,"suggestionId":"sug_101","suggestionType":"TOPIC_CONFIRMATION","question":"공룡 이야기를 더 이어가 볼까요?","topicKey":"DINOSAURS","topicName":"공룡","matchType":"DIRECT","semanticSimilarity":null,"priority":330,"evidenceText":"티라노사우루스가 제일 좋아","createdAt":"2026-08-06T00:00:00Z","exposedAt":null,"expiresAt":"2026-08-06T00:00:20Z"}
+                    data: {"callRoomId":15,"suggestionId":"sug_101","suggestionType":"TOPIC_CONFIRMATION","question":"공룡 이야기를 더 이어가 볼까요?","topicKey":"DINOSAURS","topicName":"공룡","matchType":"STRONG_DIRECT","semanticSimilarity":null,"priority":330,"evidenceText":"티라노사우루스가 제일 좋아","createdAt":"2026-08-06T00:00:00Z","exposedAt":null,"expiresAt":"2026-08-06T00:00:20Z"}
 
         '401': { $ref: '#/components/responses/Error' }
         '403': { $ref: '#/components/responses/Error' }
@@ -1671,7 +1671,7 @@ components:
         question: { type: string }
         topicKey: { type: string }
         topicName: { type: string }
-        matchType: { type: [string, 'null'], enum: [DIRECT, CONTEXT_REQUIRED, SEMANTIC, null] }
+        matchType: { type: [string, 'null'], enum: [STRONG_DIRECT, CONTEXT_REQUIRED, SEMANTIC, null] }
         semanticSimilarity: { type: [number, 'null'], format: double, minimum: 0, maximum: 1 }
         priority: { type: integer }
         evidenceText: { type: [string, 'null'] }

@@ -60,7 +60,7 @@ class AiTopicClientTest {
                                   "realtimePromptEligible": true,
                                   "realtimeEligibilityReason": "SUPPORTED_TOPIC",
                                   "promptText": "공룡 이야기를 더 이어가 볼까요?",
-                                  "matchTypes": ["DIRECT"],
+                                  "matchTypes": ["STRONG_DIRECT"],
                                   "preference": "POSITIVE",
                                   "relationToActive": "NEW_UNRELATED",
                                   "evidence": {
@@ -85,7 +85,7 @@ class AiTopicClientTest {
         assertThat(result.topics()).singleElement().satisfies(topic -> {
             assertThat(topic.topicKey()).isEqualTo("DINOSAURS");
             assertThat(topic.realtimePromptEligible()).isTrue();
-            assertThat(topic.matchTypes()).containsExactly("DIRECT");
+            assertThat(topic.matchTypes()).containsExactly("STRONG_DIRECT");
             assertThat(topic.preference()).isEqualTo("POSITIVE");
             assertThat(topic.evidence().text()).isEqualTo("티라노사우루스가 제일 좋아");
             assertThat(topic.evidence().semanticSimilarity()).isEqualByComparingTo("0.91");

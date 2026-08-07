@@ -44,7 +44,7 @@ class StubTopicPipeline:
         preference = event.get("testPreference", "UNKNOWN")
         relation = event.get("testRelationToActive", "NEW_UNRELATED")
         related_active = event.get("testRelatedActiveInterest")
-        match_types = event.get("testMatchTypes", ["DIRECT"])
+        match_types = event.get("testMatchTypes", ["STRONG_DIRECT"])
         similarity = event.get("testSemanticSimilarity", 0.9)
         eligible = event.get(
             "testRealtimePromptEligible",
@@ -416,7 +416,7 @@ class TopicSessionTest(unittest.TestCase):
 
         result = self.manager.summarize_interest_candidates(101, 7)
 
-        self.assertEqual("post-call-interest-v3", result["policyVersion"])
+        self.assertEqual("post-call-interest-v4", result["policyVersion"])
         self.assertEqual(1, result["candidateCount"])
         candidate = result["candidates"][0]
         self.assertEqual("DINOSAURS", candidate["topicKey"])
@@ -567,6 +567,35 @@ class TopicSessionTest(unittest.TestCase):
             "PARENT_CONTINUE",
             result["candidates"][0]["eligibleReasons"],
         )
+
+    def test_post_call_semantic_only_repetition_is_excluded(self) -> None:
+        for event_id, utterance_index in (("evt-semantic-1", 1), ("evt-semantic-2", 2)):
+            semantic_event = event(event_id, utterance_index)
+            semantic_event.update(
+                {
+                    "testMatchTypes": ["SEMANTIC"],
+                    "testSemanticSimilarity": 0.85,
+                }
+            )
+            self.process(semantic_event)
+
+        result = self.manager.summarize_interest_candidates(101, 7)
+
+        self.assertEqual(0, result["candidateCount"])
+        self.assertEqual(
+            {"SEMANTIC_ONLY_REPETITION": 1},
+            result["exclusionReasonCounts"],
+        )
+
+    def test_post_call_legacy_direct_session_remains_eligible(self) -> None:
+        legacy_event = event("evt-legacy-direct", 1, preference="POSITIVE")
+        legacy_event["testMatchTypes"] = ["DIRECT"]
+        self.process(legacy_event)
+
+        result = self.manager.summarize_interest_candidates(101, 7)
+
+        self.assertEqual(1, result["candidateCount"])
+        self.assertTrue(result["candidates"][0]["directMatch"])
 
     def test_post_call_candidates_are_limited_to_top_three(self) -> None:
         for index, (topic_key, topic_name) in enumerate(

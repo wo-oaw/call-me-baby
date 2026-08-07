@@ -431,7 +431,7 @@ public class ConversationSuggestionService {
 
     private static int priority(AiTopicClient.TopicCandidate topic) {
         int priority = switch (primaryMatchType(topic)) {
-            case "DIRECT" -> DIRECT_PRIORITY;
+            case "STRONG_DIRECT", "DIRECT" -> DIRECT_PRIORITY;
             case "CONTEXT_REQUIRED" -> CONTEXT_PRIORITY;
             default -> SEMANTIC_PRIORITY;
         };
@@ -452,6 +452,10 @@ public class ConversationSuggestionService {
 
     private static String primaryMatchType(AiTopicClient.TopicCandidate topic) {
         List<String> matchTypes = topic.matchTypes() == null ? List.of() : topic.matchTypes();
+        if (matchTypes.contains("STRONG_DIRECT")) {
+            return "STRONG_DIRECT";
+        }
+        // Compatibility with topic sessions produced before policy v4.
         if (matchTypes.contains("DIRECT")) {
             return "DIRECT";
         }
@@ -462,7 +466,7 @@ public class ConversationSuggestionService {
             return "SEMANTIC";
         }
         if ("DIRECT_MATCH".equals(topic.realtimeEligibilityReason())) {
-            return "DIRECT";
+            return "STRONG_DIRECT";
         }
         return "SEMANTIC";
     }
