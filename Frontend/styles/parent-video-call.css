@@ -778,9 +778,14 @@
   width: min(80%, 470px);
 }
 
+/* 패널 높이는 통화 모드에서 사이드 컬럼이 정하므로 창이 낮으면 컨텐츠가 넘친다.
+   질문 목록이 부족분을 흡수해야 아래 '다른 주제 보기'가 잘리지 않는다. */
 .conversation-pet-question-list {
   width: 100%;
+  min-height: 0;
+  flex: 0 1 auto;
   display: grid;
+  overflow-y: auto;
   gap: 8px;
   margin-top: 12px;
   padding: 0;
@@ -822,6 +827,7 @@
 .conversation-pet-panel .conversation-pet-other-topic-card {
   width: 100%;
   min-height: 44px;
+  flex: 0 0 auto;
   justify-content: center;
   margin-top: 9px;
   border-style: dashed;
