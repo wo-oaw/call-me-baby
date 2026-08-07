@@ -11,7 +11,7 @@ ct2-transformers-converter `
   --model C:\models\whisper-small-child-ko-v2-merged `
   --output_dir C:\models\whisper-small-child-ko-v2-ct2-int8 `
   --quantization int8 `
-  --copy_files tokenizer.json tokenizer_config.json processor_config.json generation_config.json
+  --copy_files tokenizer.json tokenizer_config.json preprocessor_config.json generation_config.json
 ```
 
 Set `STT_MODEL_HOST_PATH` to the converted directory and generate a random API

@@ -28,15 +28,27 @@ case "$quantization" in
     ;;
 esac
 
+if [[ ! -f "$source_model/tokenizer.json" ]]; then
+  echo "Source model is missing tokenizer.json: $source_model" >&2
+  exit 1
+fi
+
+copy_files=(tokenizer.json)
+for optional_file in \
+  tokenizer_config.json \
+  preprocessor_config.json \
+  processor_config.json \
+  generation_config.json; do
+  if [[ -f "$source_model/$optional_file" ]]; then
+    copy_files+=("$optional_file")
+  fi
+done
+
 ct2-transformers-converter \
   --model "$source_model" \
   --output_dir "$output_model" \
   --quantization "$quantization" \
-  --copy_files \
-    tokenizer.json \
-    tokenizer_config.json \
-    processor_config.json \
-    generation_config.json
+  --copy_files "${copy_files[@]}"
 
 for required_file in model.bin config.json tokenizer.json; do
   if [[ ! -f "$output_model/$required_file" ]]; then
