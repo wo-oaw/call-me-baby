@@ -103,7 +103,8 @@ test("부모와 아이 화면의 필터·스티커를 독립적으로 배치하�
     child.locator('[data-sticker-effect="background-stars"]'),
   ).toHaveCount(2);
 
-  // 정원(3개)이 찬 뒤에는 가장 최근에 붙인 스티커가 교체됩니다(LIFO).
+  // 정원(3개)이 찬 뒤에는 가장 먼저 붙인 스티커가 밀려납니다(FIFO).
+  // bubbles -> stars -> stars 순으로 붙였으므로 bubbles가 빠진다.
   const petalsOption = parent.locator('[data-sticker-option="background-petals"]');
   const parentPetals = parent.locator(
     '[data-sticker-effect="background-petals"]',
@@ -111,24 +112,27 @@ test("부모와 아이 화면의 필터·스티커를 독립적으로 배치하�
   await petalsOption.click();
   await parentTiles.nth(0).click({ position: { x: 150, y: 350 } });
   await expect(parentPetals).toHaveCount(1);
-  await expect(parentStars).toHaveCount(1);
-  await expect(parentBubble).toHaveCount(1);
+  await expect(parentStars).toHaveCount(2);
+  await expect(parentBubble).toHaveCount(0);
   await expect(
     child.locator('[data-sticker-effect="background-petals"]'),
   ).toHaveCount(1);
   await expect(
     child.locator('[data-sticker-effect="background-stars"]'),
-  ).toHaveCount(1);
+  ).toHaveCount(2);
 
   // X 버튼으로 지운 뒤에도 팔레트 선택은 유지되어 이어서 붙일 수 있습니다.
   await parent.waitForTimeout(500);
-  await parentStars.click();
-  await expect(parentStars).toHaveClass(/is-selected/);
-  await parentStars.locator("button.call-sticker-handle.is-delete").click();
-  await expect(parentStars).toHaveCount(0);
+  await parentStars.first().click();
+  await expect(parentStars.first()).toHaveClass(/is-selected/);
+  await parentStars
+    .first()
+    .locator("button.call-sticker-handle.is-delete")
+    .click();
+  await expect(parentStars).toHaveCount(1);
   await expect(
     child.locator('[data-sticker-effect="background-stars"]'),
-  ).toHaveCount(0);
+  ).toHaveCount(1);
   await expect(petalsOption).toHaveClass(/is-armed/);
   await parentTiles.nth(0).click({ position: { x: 430, y: 330 } });
   await expect(parentPetals).toHaveCount(2);

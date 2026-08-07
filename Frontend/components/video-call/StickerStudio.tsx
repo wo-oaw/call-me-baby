@@ -460,8 +460,9 @@ export function reconcileStickerState(
     if (!isBackgroundStickerEffect(sticker.optionId)) return;
     const backgroundCount = backgroundCountByTarget.get(sticker.target) ?? 0;
     if (backgroundCount >= MAX_BACKGROUND_STICKERS) {
-      // 정원이 가득 차면 가장 최근에 추가된 배경 스티커를 새 스티커로 교체합니다(스택 방식).
-      for (let index = next.length - 1; index >= 0; index -= 1) {
+      // 정원이 가득 차면 가장 먼저 붙인 배경 스티커를 밀어냅니다(FIFO).
+      // next는 추가된 순서대로 쌓이므로 앞에서부터 찾으면 가장 오래된 것이다.
+      for (let index = 0; index < next.length; index += 1) {
         const candidate = next[index];
         if (
           candidate.target === sticker.target &&
@@ -624,18 +625,16 @@ export function StickerStudio({
 
     const targetCounts = countStickersByTarget(stickersRef.current)[target];
     const backgroundStickerCount = targetCounts.background;
-    // 정원이 가득 찬 화면에서는 가장 최근에 붙인 배경 스티커를 제거하고
-    // 새 스티커로 교체합니다(스택 방식).
+    // 정원이 가득 찬 화면에서는 가장 먼저 붙인 배경 스티커를 밀어냅니다(FIFO).
+    // stickersRef.current는 추가된 순서대로 쌓이므로 앞에서부터 찾는다.
     const replacedBackgroundSticker =
       option.category === "background" &&
       !canAddBackgroundStickerToTarget(stickersRef.current, target)
-        ? [...stickersRef.current]
-            .reverse()
-            .find(
-              (current) =>
-                current.target === target &&
-                isBackgroundStickerEffect(current.optionId),
-            ) ?? null
+        ? stickersRef.current.find(
+            (current) =>
+              current.target === target &&
+              isBackgroundStickerEffect(current.optionId),
+          ) ?? null
         : null;
 
     const position =
