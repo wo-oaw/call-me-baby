@@ -300,19 +300,20 @@ class FasterWhisperTranscriber:
         import numpy as np
         from faster_whisper import WhisperModel
 
-        device = self._resolve_device()
+        device, device_index = self._resolve_device()
         compute_type = self._settings.compute_type
-        if compute_type == "auto":
-            compute_type = "float16" if device == "cuda" else "int8"
         self._model = WhisperModel(
             str(self._settings.model_path),
             device=device,
+            device_index=device_index,
             compute_type=compute_type,
             cpu_threads=self._settings.cpu_threads,
+            num_workers=1,
             local_files_only=self._settings.local_files_only,
         )
         self._numpy = np
-        self._device = f"{device}:{compute_type}"
+        device_label = f"cuda:{device_index}" if device == "cuda" else device
+        self._device = f"{device_label}:{compute_type}"
 
     def health_check(self) -> bool:
         return self._model is not None
@@ -363,14 +364,23 @@ class FasterWhisperTranscriber:
             )
 
         started = time.perf_counter()
+        # Keep decoding deterministic and preserve raw segment diagnostics.
+        # Realtime audio is already segmented by WebRTC VAD; application-level
+        # quality thresholds are decided after QA instead of silently dropping
+        # a segment inside faster-whisper.
         segments, _ = model.transcribe(
             samples,
             language="ko",
             task="transcribe",
             beam_size=self._settings.beam_size,
+            temperature=0.0,
+            compression_ratio_threshold=None,
+            log_prob_threshold=None,
+            no_speech_threshold=None,
             condition_on_previous_text=False,
             vad_filter=False,
             without_timestamps=True,
+            max_new_tokens=self._settings.max_new_tokens,
         )
         segment_list = list(segments)
         text = " ".join(
@@ -421,21 +431,36 @@ class FasterWhisperTranscriber:
         target_positions = np.linspace(0.0, 1.0, num=target_length, endpoint=False)
         return np.interp(target_positions, source_positions, waveform).astype(np.float32)
 
-    def _resolve_device(self) -> str:
+    def _resolve_device(self) -> tuple[str, int]:
         requested = self._settings.device.lower()
         if requested == "auto":
-            return "cpu"
-        if requested.startswith("cuda"):
-            return "cuda"
-        if requested != "cpu":
-            raise RuntimeError("faster-whisper device must be cpu, cuda, or auto")
-        return requested
+            return "auto", 0
+        if requested == "cpu":
+            return "cpu", 0
+        if requested == "cuda":
+            return "cuda", 0
+        if requested.startswith("cuda:"):
+            raw_index = requested.partition(":")[2]
+            try:
+                device_index = int(raw_index)
+            except ValueError as exception:
+                raise RuntimeError(
+                    "faster-whisper CUDA device must use cuda or cuda:N"
+                ) from exception
+            if device_index < 0:
+                raise RuntimeError(
+                    "faster-whisper CUDA device index must not be negative"
+                )
+            return "cuda", device_index
+        raise RuntimeError("faster-whisper device must be cpu, cuda, or auto")
 
     @staticmethod
     def _validate_ctranslate2_model(model_path: Path) -> None:
         """Fail early when an unconverted Transformers directory is mounted."""
         required_files = ("model.bin", "config.json", "tokenizer.json")
-        missing = [name for name in required_files if not (model_path / name).is_file()]
+        missing = [
+            name for name in required_files if not (model_path / name).is_file()
+        ]
         if missing:
             missing_text = ", ".join(missing)
             raise RuntimeError(
@@ -446,6 +471,15 @@ class FasterWhisperTranscriber:
 
     @staticmethod
     def _read_model_name(model_path: Path) -> str:
+        manifest_path = model_path / "merged_manifest.json"
+        if manifest_path.is_file():
+            try:
+                manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+                release = manifest.get("release")
+                if isinstance(release, str) and release.strip():
+                    return release.strip()
+            except (OSError, ValueError, TypeError):
+                pass
         return model_path.name
 
 
