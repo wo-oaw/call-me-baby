@@ -788,6 +788,12 @@
   counter-reset: recommended-question;
 }
 
+.conversation-pet-panel.is-question-set .conversation-pet-question-list {
+  min-height: 0;
+  flex: 1 1 auto;
+  overflow-y: auto;
+}
+
 .conversation-pet-question-list > li {
   min-height: 46px;
   display: flex;
@@ -822,6 +828,7 @@
 .conversation-pet-panel .conversation-pet-other-topic-card {
   width: 100%;
   min-height: 44px;
+  flex: 0 0 auto;
   justify-content: center;
   margin-top: 9px;
   border-style: dashed;
