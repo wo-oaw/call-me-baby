@@ -45,4 +45,8 @@ for required_file in model.bin config.json tokenizer.json; do
   fi
 done
 
+if [[ -f "$source_model/merged_manifest.json" ]]; then
+  cp "$source_model/merged_manifest.json" "$output_model/merged_manifest.json"
+fi
+
 echo "CTranslate2 model ready: $output_model"
