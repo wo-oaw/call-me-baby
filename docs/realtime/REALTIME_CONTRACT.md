@@ -159,7 +159,7 @@ Accept: text/event-stream
 ```text
 id: evt_sug_101
 event: CONVERSATION_SUGGESTION_CREATED
-data: {"callRoomId":15,"suggestionId":"sug_101","suggestionType":"TOPIC_CONFIRMATION","question":"공룡 이야기를 더 해볼까요?","topicKey":"DINOSAURS","topicName":"공룡","matchType":"DIRECT","semanticSimilarity":null,"priority":330,"evidenceText":"티라노사우루스가 제일 좋아","createdAt":"2026-08-06T00:00:00Z","exposedAt":null,"expiresAt":"2026-08-06T00:00:20Z","questionSetId":null,"parentTopicSuggestionId":null,"questions":[]}
+data: {"callRoomId":15,"suggestionId":"sug_101","suggestionType":"TOPIC_CONFIRMATION","question":"공룡 이야기를 더 해볼까요?","topicKey":"DINOSAURS","topicName":"공룡","matchType":"STRONG_DIRECT","semanticSimilarity":null,"priority":330,"evidenceText":"티라노사우루스가 제일 좋아","createdAt":"2026-08-06T00:00:00Z","exposedAt":null,"expiresAt":"2026-08-06T00:00:20Z","questionSetId":null,"parentTopicSuggestionId":null,"questions":[]}
 ```
 
 MVP 재연결 정책:

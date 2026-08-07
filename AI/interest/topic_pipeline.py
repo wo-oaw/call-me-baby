@@ -147,25 +147,13 @@ class TopicPipeline:
             raise ValueError("only final STT can be analyzed")
 
     def _topic_name(self, candidate: Mapping[str, Any]) -> str:
-        aliases = [
-            match
-            for match in candidate.get("matchedAliases", [])
-            if isinstance(match.get("alias"), str) and match["alias"].strip()
-        ]
-        if not aliases:
-            interest = self.interests.get(str(candidate["interestKey"]))
-            if interest is not None:
-                return interest.realtime_name
-            return str(candidate["interestName"]).strip()
-        best = max(
-            aliases,
-            key=lambda match: (
-                len(normalize_surface(match["alias"])),
-                int(match.get("occurrenceCount", 0)),
-                match["alias"],
-            ),
-        )
-        return best["alias"]
+        # Matching aliases are diagnostic evidence, not parent-facing copy.
+        # Keeping the curated name here prevents aliases such as "맛있다" from
+        # leaking into prompts while preserving them in evidence.matchedAliases.
+        interest = self.interests.get(str(candidate["interestKey"]))
+        if interest is not None:
+            return interest.realtime_name
+        return str(candidate["interestName"]).strip()
 
     @staticmethod
     def _semantic_similarity(candidate: Mapping[str, Any]) -> float | None:
@@ -293,7 +281,7 @@ class TopicPipeline:
         match_types = set(candidate.get("matchTypes", []))
         if not match_types:
             return False, "NO_SUPPORTED_MATCH"
-        if match_types & {"DIRECT", "CONTEXT_REQUIRED"}:
+        if match_types & {"STRONG_DIRECT", "CONTEXT_REQUIRED"}:
             return True, "DIRECT_MATCH"
         if compact_length < 4:
             return False, "SHORT_SEMANTIC_ONLY"
@@ -450,7 +438,7 @@ class TopicPipeline:
     @staticmethod
     def _match_priority(topic: Mapping[str, Any]) -> int:
         match_types = set(topic.get("matchTypes", []))
-        if "DIRECT" in match_types:
+        if "STRONG_DIRECT" in match_types:
             return 0
         if "CONTEXT_REQUIRED" in match_types:
             return 1

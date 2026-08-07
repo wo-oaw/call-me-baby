@@ -8,7 +8,7 @@ from copy import deepcopy
 from typing import Any
 
 
-POLICY_VERSION = "post-call-interest-v3"
+POLICY_VERSION = "post-call-interest-v4"
 SCORE_VERSION = "post-call-interest-score-v2"
 
 SEMANTIC_MIN_SIMILARITY = 0.60
@@ -187,7 +187,9 @@ class PostCallInterestAnalyzer:
             },
             "matchTypes": match_types,
             "directMatch": bool(
-                {"DIRECT", "CONTEXT_REQUIRED"} & set(match_types)
+                # DIRECT is accepted only for Redis sessions created before v4.
+                {"STRONG_DIRECT", "CONTEXT_REQUIRED", "DIRECT"}
+                & set(match_types)
             ),
             "matchedAliases": matched_aliases,
             "maxSemanticSimilarity": max_similarity,
@@ -286,15 +288,12 @@ class PostCallInterestAnalyzer:
             and has_positive
         ):
             return None
-        if (
-            similarity >= SEMANTIC_MIN_SIMILARITY
-            and has_repetition
-        ):
-            return None
+        if has_repetition:
+            return "SEMANTIC_ONLY_REPETITION"
         if similarity >= SINGLE_MENTION_SEMANTIC_MIN_SIMILARITY:
             return "STRONG_SEMANTIC_POSITIVE_REQUIRED"
         if similarity >= SEMANTIC_MIN_SIMILARITY:
-            return "SEMANTIC_REPETITION_REQUIRED"
+            return "SEMANTIC_DIRECT_EVIDENCE_REQUIRED"
         return "LOW_SEMANTIC_CONFIDENCE"
 
     @staticmethod
@@ -306,11 +305,6 @@ class PostCallInterestAnalyzer:
         if isinstance(similarity, (int, float)):
             if similarity >= SINGLE_MENTION_SEMANTIC_MIN_SIMILARITY:
                 reasons.append("HIGH_SEMANTIC_SIMILARITY")
-            elif (
-                similarity >= SEMANTIC_MIN_SIMILARITY
-                and topic["utteranceCount"] >= 2
-            ):
-                reasons.append("REPEATED_SEMANTIC_MATCH")
         if topic["realtimeDecisionCounts"][CONTINUE] > 0:
             reasons.append("PARENT_CONTINUE")
         if topic["preferenceCounts"]["POSITIVE"] > 0:

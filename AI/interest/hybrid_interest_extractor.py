@@ -224,7 +224,7 @@ class HybridInterestExtractor(MvpInterestExtractor):
     @staticmethod
     def _match_priority(candidate: dict[str, Any]) -> int:
         match_types = set(candidate.get("matchTypes", []))
-        if "DIRECT" in match_types:
+        if "STRONG_DIRECT" in match_types:
             return 0
         if "CONTEXT_REQUIRED" in match_types:
             return 1

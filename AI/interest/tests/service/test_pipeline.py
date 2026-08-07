@@ -92,7 +92,7 @@ def candidate(
         "categoryName": interest.category_name,
         "matchedAliases": matched_aliases,
         "totalOccurrences": len(matched_aliases),
-        "matchTypes": ["DIRECT"] if matched_aliases else ["SEMANTIC"],
+        "matchTypes": ["STRONG_DIRECT"] if matched_aliases else ["SEMANTIC"],
         "preference": preference,
         "preferenceEvidence": [],
         "eligibleForPending": preference == "POSITIVE",
@@ -186,8 +186,12 @@ class TopicPipelineTest(unittest.TestCase):
         self.assertTrue(topic["personalizationBoost"])
         self.assertEqual("야생동물", topic["relatedActiveInterest"]["name"])
         self.assertEqual(
-            "티라노사우루스 이야기를 더 이어가 볼까요?",
+            "공룡 이야기를 더 이어가 볼까요?",
             topic["promptText"],
+        )
+        self.assertEqual(
+            ["티라노사우루스"],
+            topic["evidence"]["matchedAliases"],
         )
 
     def test_low_relation_score_keeps_new_topic_unrelated(self) -> None:
@@ -327,8 +331,9 @@ class TopicPipelineTest(unittest.TestCase):
         ).analyze_event(event("오늘 감기 걸린 것 같아요"), [])["topics"]
 
         self.assertEqual("HEALTH_SAFETY", topics[0]["topicKey"])
-        self.assertEqual("감기", topics[0]["topicName"])
+        self.assertEqual("건강", topics[0]["topicName"])
         self.assertEqual("건강·안전", topics[0]["catalogInterestName"])
+        self.assertEqual(["감기"], topics[0]["evidence"]["matchedAliases"])
 
     def test_semantic_topic_uses_concise_realtime_name(self) -> None:
         topic = self.pipeline(

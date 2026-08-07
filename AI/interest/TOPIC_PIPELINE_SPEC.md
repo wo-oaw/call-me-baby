@@ -244,7 +244,7 @@ E5 점수만으로 `SAME_AS_ACTIVE`를 결정하지 않는다. 의미가 가깝�
 - Kiwi 문맥 N-gram 매칭
 - E5 Top 1이 유사도 0.60 이상
 
-후보에는 탐지 방법을 `DIRECT`, `CONTEXT_REQUIRED`, `SEMANTIC`으로 보존한다.
+후보에는 탐지 방법을 `STRONG_DIRECT`, `CONTEXT_REQUIRED`, `SEMANTIC`으로 보존한다.
 
 첫 MVP 러프 기준값은 다음과 같다.
 
@@ -258,7 +258,7 @@ E5 점수만으로 `SAME_AS_ACTIVE`를 결정하지 않는다. 의미가 가깝�
 E5-only 후보는 Top 1만 사용한다. 0.80 이상은 한 발화로 추천할 수 있다.
 0.60~0.79는 진단과 통화 후 판정을 위한 세션 누적만 수행하며, 반복되더라도
 실시간 추천으로 승격하지 않는다. Top 1·2 점수 차는 제외 조건으로 사용하지 않고
-로그로만 수집한다. `DIRECT`, `CONTEXT_REQUIRED`는 한 번의 탐지로 실시간 추천할 수 있다.
+로그로만 수집한다. `STRONG_DIRECT`, `CONTEXT_REQUIRED`는 한 번의 탐지로 실시간 추천할 수 있다.
 
 ### 5.2 실시간 노출 기준
 
@@ -278,23 +278,23 @@ E5-only 후보는 Top 1만 사용한다. 0.80 이상은 한 발화로 추천할 
 
 통화 후 부모 확인 후보 규칙은 다음과 같다.
 
-유효한 직접 매칭 또는 의미 근거가 있으면서 다음 중 하나를 만족해야 부모 확인 후보가 된다.
+유효한 직접 매칭이 있으면서 다음 중 하나를 만족해야 부모 확인 후보가 된다.
 
 - 명시적 긍정이 한 번 이상 있다.
 - 서로 다른 두 발화 이상에서 같은 관심사가 반복되었다.
 - 부모가 실시간 주제에서 질문 보기를 선택했다(`CONTINUE`).
-- E5 최대 유사도가 0.80 이상이고 명시적 긍정이 함께 있다.
 
 직접 매칭이더라도 긍정·반복·부모 선택 없이 한 번만 탐지된 후보는 제외한다.
-의미 후보는 0.80 이상+긍정 또는 0.60 이상+두 발화 반복의 품질 조건을 함께
-만족해야 한다. 점수순 상위 3개까지만 반환한다.
+의미 후보는 E5 최대 유사도 0.80 이상과 명시적 긍정 또는 부모 `CONTINUE`를
+함께 만족해야 한다. 의미 매칭만 반복된 후보는 횟수와 무관하게 제외한다.
+점수순 상위 3개까지만 반환한다.
 
 예외:
 
 - `SAME_AS_ACTIVE`는 신규 후보에서 제외한다.
 - 명시적 부정만 있으면 제외한다.
-- `SKIP`만 있고 다른 관심 신호가 없으면 제외한다.
-- `CONTINUE`, 명시적 긍정, 반복, `RELATED_TO_ACTIVE`는 점수와 설명 근거를 보강한다.
+- `SKIP`은 부정 또는 제외 근거로 사용하지 않는 중립 신호다.
+- 후보 자격을 얻은 뒤 `CONTINUE`, 명시적 긍정, 반복, `RELATED_TO_ACTIVE`는 점수와 설명 근거를 보강한다.
 
 ## 6. 근거 데이터
 
@@ -305,7 +305,7 @@ E5-only 후보는 Top 1만 사용한다. 0.80 이상은 한 발화로 추천할 
 | `evidenceEventIds` | 후보를 만든 확정 STT 이벤트 ID |
 | `evidenceUtteranceIndexes` | 후보가 등장한 발화 순번 |
 | `matchedAliases` | Kiwi로 직접 매칭한 이름·별칭 |
-| `matchTypes` | `DIRECT`, `CONTEXT_REQUIRED`, `SEMANTIC` |
+| `matchTypes` | `STRONG_DIRECT`, `CONTEXT_REQUIRED`, `SEMANTIC` |
 | `preference` | `POSITIVE`, `NEGATIVE`, `UNKNOWN`, `CONFLICT` |
 | `semanticSimilarity` | 발화와 카탈로그 후보의 E5 점수 |
 | `relatedActiveInterest` | 가장 관련 있는 기존 ACTIVE 관심사와 유사도 |
@@ -364,10 +364,10 @@ E5-only 후보는 Top 1만 사용한다. 0.80 이상은 한 발화로 추천할 
         "name": "야생동물",
         "similarity": 0.89
       },
-      "matchTypes": ["DIRECT", "SEMANTIC"],
+      "matchTypes": ["STRONG_DIRECT", "SEMANTIC"],
       "preference": "POSITIVE",
       "realtimePromptEligible": true,
-      "promptText": "티라노사우루스 이야기를 더 이어가 볼까요?",
+      "promptText": "공룡 이야기를 더 이어가 볼까요?",
       "evidence": {
         "text": "티라노사우루스가 제일 좋아",
         "semanticSimilarity": 0.91,
@@ -378,7 +378,7 @@ E5-only 후보는 Top 1만 사용한다. 0.80 이상은 한 발화로 추천할 
 }
 ```
 
-최소기능의 `topicKey`는 카탈로그 `interestKey`를 그대로 사용하고, 부모에게 보여줄 `topicName`에는 발화에서 직접 매칭된 구체적인 별칭을 우선 사용한다. 직접 별칭이 없는 의미 매칭은 카탈로그의 짧은 `realtimeName`을 사용하고, 통화 후 저장은 묶음형 `catalogInterestName`을 유지한다. 카탈로그에 없는 열린 토픽의 영구 식별자 정책은 아직 확정하지 않는다.
+최소기능의 `topicKey`는 카탈로그 `interestKey`를 그대로 사용하고, 부모에게 보여줄 `topicName`은 매칭 방식과 무관하게 카탈로그의 짧은 `realtimeName`을 사용한다. 직접 매칭된 별칭은 `evidence.matchedAliases`에만 보존하고, 통화 후 저장은 묶음형 `catalogInterestName`을 유지한다. 카탈로그에 없는 열린 토픽의 영구 식별자 정책은 아직 확정하지 않는다.
 
 ### 7.4 통화 중 세션 누적 계약
 

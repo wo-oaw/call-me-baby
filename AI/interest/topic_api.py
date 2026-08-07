@@ -70,7 +70,8 @@ def _topic_log_fields(topic: dict[str, Any]) -> dict[str, Any]:
         "topicName": topic.get("topicName"),
         "matchTypes": match_types,
         "directMatch": bool(
-            {"DIRECT", "CONTEXT_REQUIRED"} & set(match_types)
+            {"STRONG_DIRECT", "CONTEXT_REQUIRED", "DIRECT"}
+            & set(match_types)
         ),
         "semanticSimilarity": similarity,
         "semanticSimilarityBand": _similarity_band(similarity),

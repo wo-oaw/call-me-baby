@@ -56,7 +56,7 @@ class ConversationSuggestionPriorityTest {
                 "evt-priority",
                 List.of(
                         topic("SPACE", "우주", "SEMANTIC", "POSITIVE", "우주가 좋아", 0.91),
-                        topic("DINOSAURS", "공룡", "DIRECT", "UNKNOWN", "티라노가 좋아", null)
+                        topic("DINOSAURS", "공룡", "STRONG_DIRECT", "UNKNOWN", "티라노가 좋아", null)
                 )
         );
 
@@ -65,9 +65,25 @@ class ConversationSuggestionPriorityTest {
                 .getFirst();
 
         assertThat(saved.topicKey()).isEqualTo("DINOSAURS");
-        assertThat(saved.matchType()).isEqualTo("DIRECT");
+        assertThat(saved.matchType()).isEqualTo("STRONG_DIRECT");
         assertThat(saved.priority()).isEqualTo(300);
         assertThat(saved.evidenceText()).isEqualTo("티라노가 좋아");
+    }
+
+    @Test
+    void legacyDirectTopicKeepsPriorityDuringRollingDeployment() {
+        ConversationSuggestionService.SuggestionResponse saved = service
+                .saveTopicConfirmations(
+                        CALL_ROOM_ID,
+                        CHILD_ID,
+                        analysis("evt-legacy", topic(
+                                "DINOSAURS", "공룡", "DIRECT", "UNKNOWN", "공룡", null
+                        ))
+                )
+                .getFirst();
+
+        assertThat(saved.matchType()).isEqualTo("DIRECT");
+        assertThat(saved.priority()).isEqualTo(300);
     }
 
     @Test
@@ -77,7 +93,7 @@ class ConversationSuggestionPriorityTest {
                         CALL_ROOM_ID,
                         CHILD_ID,
                         analysis("evt-1", topic(
-                                "DINOSAURS", "공룡", "DIRECT", "UNKNOWN", "공룡", null
+                                "DINOSAURS", "공룡", "STRONG_DIRECT", "UNKNOWN", "공룡", null
                         ))
                 )
                 .getFirst();
@@ -88,7 +104,7 @@ class ConversationSuggestionPriorityTest {
                         CALL_ROOM_ID,
                         CHILD_ID,
                         analysis("evt-2", topic(
-                                "DINOSAURS", "공룡", "DIRECT", "POSITIVE", "티라노가 제일 좋아", null
+                                "DINOSAURS", "공룡", "STRONG_DIRECT", "POSITIVE", "티라노가 제일 좋아", null
                         ))
                 )
                 .getFirst();
@@ -109,7 +125,7 @@ class ConversationSuggestionPriorityTest {
                         CALL_ROOM_ID,
                         CHILD_ID,
                         analysis("evt-exposed", topic(
-                                "DINOSAURS", "공룡", "DIRECT", "UNKNOWN", "공룡", null
+                                "DINOSAURS", "공룡", "STRONG_DIRECT", "UNKNOWN", "공룡", null
                         ))
                 )
                 .getFirst();
@@ -147,7 +163,9 @@ class ConversationSuggestionPriorityTest {
                 topicKey,
                 topicName,
                 true,
-                "DIRECT".equals(matchType) ? "DIRECT_MATCH" : "HIGH_SEMANTIC_SIMILARITY",
+                List.of("STRONG_DIRECT", "DIRECT").contains(matchType)
+                        ? "DIRECT_MATCH"
+                        : "HIGH_SEMANTIC_SIMILARITY",
                 topicName + " 이야기를 더 이어가 볼까요?",
                 List.of(matchType),
                 preference,
