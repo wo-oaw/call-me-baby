@@ -70,7 +70,7 @@ test("각 화면은 동물 1개와 배경 3개를 독립적으로 유지한다",
   assert.deepEqual(counts.child, { animal: 1, background: 3, total: 3 });
 });
 
-test("가득 찬 화면에 배경 스티커를 붙이면 가장 최근 스티커를 교체한다", () => {
+test("가득 찬 화면에 배경 스티커를 붙이면 가장 먼저 붙인 스티커가 밀려난다", () => {
   const reconciled = reconcileStickerState(fullCapacity);
   const parentFourth = mergeSynchronizedSticker(
     reconciled,
@@ -90,7 +90,7 @@ test("가득 찬 화면에 배경 스티커를 붙이면 가장 최근 스티커
           target === "parent" && !optionId.startsWith("animal-"),
       )
       .map(({ id }) => id),
-    ["parent-background-1", "parent-background-2", "parent-background-4"],
+    ["parent-background-2", "parent-background-3", "parent-background-4"],
   );
   // 다른 화면(child)의 스티커는 영향을 받지 않는다.
   assert.deepEqual(countStickersByTarget(parentFourth.stickers).child, {
