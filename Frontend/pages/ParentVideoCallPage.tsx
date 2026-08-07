@@ -106,6 +106,17 @@ import {
   useCallDuration,
 } from "../components/video-call/useCallDuration";
 
+// 근거 문장은 .conversation-pet-evidence에서 2줄로 clamp된다. 인용이 길면
+// 뒤에 붙는 "라고 말했어요."까지 같이 잘려서 문장이 끊긴 것처럼 보이므로,
+// 인용만 미리 줄여 문장 끝이 항상 남게 한다.
+const EVIDENCE_QUOTE_MAX_LENGTH = 40;
+
+function truncateEvidenceQuote(text: string) {
+  const compact = text.trim().replace(/\s+/g, " ");
+  if (compact.length <= EVIDENCE_QUOTE_MAX_LENGTH) return compact;
+  return `${compact.slice(0, EVIDENCE_QUOTE_MAX_LENGTH - 1)}…`;
+}
+
 type CallMode = "call" | "drawing" | "stickers";
 type CallModeVersion = {
   revision: number;
@@ -2010,7 +2021,8 @@ function ConversationPetPanel({
         </h2>
         {suggestion && !isQuestionSet && suggestion.evidenceText && (
           <p className="conversation-pet-evidence">
-            근거: 아이가 방금 <q>{suggestion.evidenceText}</q>라고 말했어요.
+            아이가 방금 <q>{truncateEvidenceQuote(suggestion.evidenceText)}</q>
+            라고 말했어요.
           </p>
         )}
         {!suggestion && <p>추천이 도착하면 바로 알려드릴게요.</p>}
