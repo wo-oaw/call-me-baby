@@ -111,8 +111,10 @@ faster-whisper가 제공하는 경우 `noSpeechProbability`, `averageLogProbabil
 
 CPU에서는 merged 모델을 CTranslate2 INT8로 한 번 변환하고
 `STT_MODEL_BACKEND=faster-whisper`, `STT_MODEL_DEVICE=cpu`,
-`STT_COMPUTE_TYPE=int8`을 사용한다. GPU에서는 원본 merged 모델에
-`STT_MODEL_BACKEND=transformers`, `STT_MODEL_DEVICE=cuda:0`을 사용한다.
+`STT_COMPUTE_TYPE=int8`을 사용한다. GPU에서는 별도로 변환한 CTranslate2 FP16
+모델에 `STT_MODEL_BACKEND=faster-whisper`, `STT_MODEL_DEVICE=cuda`,
+`STT_COMPUTE_TYPE=float16`을 사용한다. 원본 merged 모델과 Transformers
+백엔드는 롤백 경로로 유지한다.
 Docker, 외부 GPU 서버, 로컬 터널 실행 방법은 [`DEPLOYMENT.md`](DEPLOYMENT.md)를 따른다.
 
 ```powershell

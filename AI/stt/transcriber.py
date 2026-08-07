@@ -295,6 +295,7 @@ class FasterWhisperTranscriber:
             raise RuntimeError(
                 f"STT model directory does not exist: {self._settings.model_path}"
             )
+        self._validate_ctranslate2_model(self._settings.model_path)
 
         import numpy as np
         from faster_whisper import WhisperModel
@@ -429,6 +430,19 @@ class FasterWhisperTranscriber:
         if requested != "cpu":
             raise RuntimeError("faster-whisper device must be cpu, cuda, or auto")
         return requested
+
+    @staticmethod
+    def _validate_ctranslate2_model(model_path: Path) -> None:
+        """Fail early when an unconverted Transformers directory is mounted."""
+        required_files = ("model.bin", "config.json", "tokenizer.json")
+        missing = [name for name in required_files if not (model_path / name).is_file()]
+        if missing:
+            missing_text = ", ".join(missing)
+            raise RuntimeError(
+                "faster-whisper requires a CTranslate2 model directory; "
+                f"missing {missing_text} in {model_path}. "
+                "Convert the merged Transformers model before starting the API."
+            )
 
     @staticmethod
     def _read_model_name(model_path: Path) -> str:
