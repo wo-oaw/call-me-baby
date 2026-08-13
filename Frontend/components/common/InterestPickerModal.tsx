@@ -98,7 +98,6 @@ export function InterestPickerModal({
             placeholder="예: 공룡, 우주, 축구"
             aria-label="관심사 검색"
           />
-          <button type="button">검색</button>
         </div>
 
         <p className="interest-picker-limit">{categories.length}개 대분류에서 골라주세요 · 최대 {MAX_INTERESTS}개</p>

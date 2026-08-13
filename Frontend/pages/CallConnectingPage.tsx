@@ -209,8 +209,14 @@ export function CallConnectingPage() {
 
   const handleMediaDeviceFailure = useCallback(
     (failure?: MediaDeviceFailure, kind?: MediaDeviceKind) => {
-      if (failure !== MediaDeviceFailure.PermissionDenied) return;
-      console.warn("[LiveKit] 미디어 권한이 거부되었습니다.", { kind });
+      // 장치가 없는 기기(NotFound)도 권한 거부와 같은 안내 팝업으로 유도한다.
+      if (
+        failure !== MediaDeviceFailure.PermissionDenied &&
+        failure !== MediaDeviceFailure.NotFound
+      ) {
+        return;
+      }
+      console.warn("[LiveKit] 미디어 장치를 사용할 수 없습니다.", { failure, kind });
       blockForMediaPermission(kind);
     },
     [blockForMediaPermission],

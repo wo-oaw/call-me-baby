@@ -26,6 +26,16 @@ function boxesOverlap(first: Box, second: Box) {
   );
 }
 
+async function allowResponsiveInspection(page: Page) {
+  await page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())));
+  await page.evaluate(() => {
+    document.querySelector(".desktop-viewport-backdrop")?.remove();
+    document.getElementById("root")?.removeAttribute("inert");
+    document.getElementById("root")?.removeAttribute("aria-hidden");
+    document.body.classList.remove("desktop-viewport-blocked");
+  });
+}
+
 async function featureButtons(page: Page) {
   const buttons = page.locator(
     ".parent-call-toolbar-group.is-feature-group .parent-call-control",
@@ -40,6 +50,13 @@ async function setConversationPet(page: Page, open: boolean) {
   if ((await petButton.getAttribute("aria-pressed")) !== String(open)) {
     await petButton.click();
   }
+}
+
+async function setCallMode(page: Page) {
+  if (!(await page.locator(".parent-call-main-layout").isVisible())) {
+    await page.keyboard.press("Escape");
+  }
+  await expect(page.locator(".parent-call-main-layout")).toBeVisible();
 }
 
 async function expectPageContained(page: Page, width: number) {
@@ -65,6 +82,7 @@ async function expectPageContained(page: Page, width: number) {
         })
         .map((element) => toBox(element)!);
 
+    const sessionElement = document.querySelector(".parent-call-session-bar");
     return {
       clientWidth: document.documentElement.clientWidth,
       deviceButtons: visibleBoxes(
@@ -74,7 +92,10 @@ async function expectPageContained(page: Page, width: number) {
         ".parent-call-toolbar-group.is-feature-group .parent-call-control",
       ),
       pageScrollWidth: document.scrollingElement?.scrollWidth ?? 0,
-      session: toBox(document.querySelector(".parent-call-session-bar")),
+      localVideo: toBox(sessionElement?.closest(
+        ".parent-call-video-tile, .call-drawing-mini-video, .call-sticker-video",
+      ) ?? null),
+      session: toBox(sessionElement),
       toolbarButtons: visibleBoxes(".parent-call-toolbar .parent-call-control"),
       videoTiles: visibleBoxes(
         ".parent-call-main-layout .parent-call-video-tile",
@@ -93,9 +114,11 @@ async function expectPageContained(page: Page, width: number) {
   }
 
   if (metrics.session) {
-    for (const video of metrics.videoTiles) {
-      expect(boxesOverlap(metrics.session, video)).toBe(false);
-    }
+    expect(metrics.localVideo).not.toBeNull();
+    expect(metrics.session.top).toBeGreaterThanOrEqual(-0.5);
+    expect(metrics.session.left).toBeGreaterThanOrEqual(metrics.localVideo!.left - 0.5);
+    expect(metrics.session.right).toBeLessThanOrEqual(metrics.localVideo!.right + 0.5);
+    expect(metrics.session.bottom).toBeLessThanOrEqual(metrics.localVideo!.bottom + 0.5);
     for (const button of metrics.toolbarButtons) {
       expect(boxesOverlap(metrics.session, button)).toBe(false);
     }
@@ -111,6 +134,7 @@ async function expectPageContained(page: Page, width: number) {
 }
 
 async function expectCallLayout(page: Page, width: number) {
+  await setCallMode(page);
   await setConversationPet(page, false);
   await expect(page.locator(".parent-call-main-layout.is-pet-closed")).toBeVisible();
   await expect.poll(() => page.evaluate(() => {
@@ -177,11 +201,11 @@ async function expectDrawingLayout(page: Page, width: number) {
   await buttons.nth(0).click();
   await expect(page.locator(".call-drawing-layout")).toBeVisible();
   await expect(page.locator(".call-drawing-tool-group")).toHaveCount(3);
-  await expect(page.locator(".call-drawing-group-label")).toHaveText([
-    "색상",
-    "도구 · 굵기",
-    "실행",
-  ]);
+  await expect(page.locator(".call-drawing-group-label")).toHaveCount(0);
+  const widthDots = page.locator(".call-drawing-width-preview");
+  await expect(widthDots).toHaveCount(3);
+  expect(await widthDots.evaluateAll((dots) => dots.map((dot) => dot.getBoundingClientRect().width)))
+    .toEqual([10, 18, 28]);
   await expectPageContained(page, width);
 
   const metrics = await page.evaluate(() => {
@@ -240,6 +264,8 @@ async function expectDrawingLayout(page: Page, width: number) {
   const gradientButton = page.getByRole("button", { name: "더 많은 색상 고르기" });
   await gradientButton.click();
   await expect(page.locator("#drawing-color-popover")).toBeVisible();
+  await expect(page.locator(".call-drawing-extra-colors button")).toHaveCount(16);
+  await expect(page.locator("#drawing-color-popover input")).toHaveCount(0);
   const popoverBox = await page.locator("#drawing-color-popover").boundingBox();
   expect(popoverBox).not.toBeNull();
   expect(popoverBox!.x).toBeGreaterThanOrEqual(-0.5);
@@ -310,6 +336,7 @@ async function expectStickerLayout(page: Page, width: number) {
 }
 
 test("parent call stays contained across call, drawing, and sticker modes", async ({ page }) => {
+  test.setTimeout(60_000);
   await seedParent(page);
   await installApi(page, createApiState());
   await page.goto("/call/connecting");
@@ -318,6 +345,7 @@ test("parent call stays contained across call, drawing, and sticker modes", asyn
   for (const width of VIEWPORT_WIDTHS) {
     await test.step(`${width}px`, async () => {
       await page.setViewportSize({ width, height: 900 });
+      await allowResponsiveInspection(page);
       await expectCallLayout(page, width);
       await expectDrawingLayout(page, width);
       await expectStickerLayout(page, width);

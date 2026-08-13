@@ -11,6 +11,7 @@ import {
   useRef,
   useState,
   type Ref,
+  type ReactNode,
 } from "react";
 import { useNavigate } from "react-router-dom";
 import {
@@ -46,7 +47,6 @@ import { ConnectionIndicator } from "../components/video-call/ConnectionIndicato
 import { MediaStatusBadge } from "../components/video-call/ParentMediaStatus";
 import { PostCallFlow } from "../components/video-call/PostCallFlow";
 import { RemoteVideo } from "../components/video-call/RemoteVideo";
-import { isAnimalFilter } from "../components/video-call/StickerEffectVisual";
 import { PerformanceMeasurementPanel } from "../components/video-call/PerformanceMeasurementPanel";
 import { PERF_MEASUREMENT_ENABLED } from "../components/video-call/performanceMeasurement";
 import {
@@ -60,6 +60,7 @@ import {
 import {
   isConnectionAvailable,
   resolveConnectionStatus,
+  type ConnectionStatus,
 } from "../components/video-call/connectionStatus";
 import {
   CALL_LIFECYCLE_DATA_TOPIC,
@@ -71,6 +72,7 @@ import {
 } from "../components/video-call/callLifecycleChannel";
 import {
   countStickersByTarget,
+  getInteractingStickerId,
   normalizePlacedSticker,
   mergeSynchronizedSticker,
   reconcileStickerState,
@@ -103,6 +105,17 @@ import {
   isCallTooShortForDiary,
   useCallDuration,
 } from "../components/video-call/useCallDuration";
+
+// 근거 문장은 .conversation-pet-evidence에서 2줄로 clamp된다. 인용이 길면
+// 뒤에 붙는 "라고 말했어요."까지 같이 잘려서 문장이 끊긴 것처럼 보이므로,
+// 인용만 미리 줄여 문장 끝이 항상 남게 한다.
+const EVIDENCE_QUOTE_MAX_LENGTH = 40;
+
+function truncateEvidenceQuote(text: string) {
+  const compact = text.trim().replace(/\s+/g, " ");
+  if (compact.length <= EVIDENCE_QUOTE_MAX_LENGTH) return compact;
+  return `${compact.slice(0, EVIDENCE_QUOTE_MAX_LENGTH - 1)}…`;
+}
 
 type CallMode = "call" | "drawing" | "stickers";
 type CallModeVersion = {
@@ -207,7 +220,7 @@ function CallControlButton({
       aria-disabled={ariaDisabled}
       aria-label={tooltip}
       aria-pressed={isToggle ? active : undefined}
-      className={`parent-call-control${controlClassName ? ` ${controlClassName}` : ""}${feature ? " is-feature" : ""}${active && !danger ? " is-active" : ""}${isToggle && !active ? " is-off" : ""}${danger ? " is-danger" : ""}${!toggle && !danger && !feature ? " is-action" : ""}`}
+      className={`parent-call-control${controlClassName ? ` ${controlClassName}` : ""}${feature ? " is-feature" : ""}${active && !danger ? " is-active" : ""}${isToggle && !active ? " is-off" : ""}${danger ? " is-danger" : ""}${!toggle && !danger && !feature ? " is-action" : ""}${ariaDisabled ? " is-pending" : ""}`}
       onClick={onClick}
       title={tooltip}
       type="button"
@@ -899,13 +912,11 @@ export function ParentVideoCallExperience({
     [isParentViewer, sendCurrentStickerState, sendStickerMessage],
   );
 
-  const clearAnimalFilterForTarget = useCallback(
+  // 카메라가 꺼진 화면은 동물 필터뿐 아니라 배경 스티커까지 모두 초기화합니다.
+  const clearStickersForTarget = useCallback(
     (target: StickerTarget) => {
       const removedStickerIds = stickersRef.current
-        .filter(
-          (sticker) =>
-            sticker.target === target && isAnimalFilter(sticker.optionId),
-        )
+        .filter((sticker) => sticker.target === target)
         .map((sticker) => sticker.id);
       if (removedStickerIds.length === 0) return;
 
@@ -924,10 +935,7 @@ export function ParentVideoCallExperience({
       });
 
       replaceStickers(
-        stickersRef.current.filter(
-          (sticker) =>
-            sticker.target !== target || !isAnimalFilter(sticker.optionId),
-        ),
+        stickersRef.current.filter((sticker) => sticker.target !== target),
       );
       removedStickerIds.forEach((stickerId) => {
         sendStickerMessage({ type: "sticker-delete", stickerId });
@@ -1110,11 +1118,24 @@ export function ParentVideoCallExperience({
 
         if (message.type === "sticker-state") {
           if (isParentViewer || message.participant !== "parent") return;
+          const interactingStickerId = getInteractingStickerId();
+          const interactingSticker = interactingStickerId
+            ? stickersRef.current.find(
+                ({ id }) => id === interactingStickerId,
+              )
+            : undefined;
           const nextStickers = reconcileStickerState(message.stickers
             .map((sticker) => normalizePlacedSticker(sticker, remoteTarget))
             .filter(
               (sticker): sticker is PlacedSticker => sticker !== null,
-            ));
+            ))
+            // 드래그 중인 스티커는 낡은 상태 방송이 위치를 되돌리지 않도록
+            // 로컬 진행 중 버전을 유지합니다.
+            .map((sticker) =>
+              interactingSticker && sticker.id === interactingSticker.id
+                ? interactingSticker
+                : sticker,
+            );
           // 상태 교체가 로컬 스티커를 지우거나 새로 만들면 그 차이를 남깁니다.
           // "방금 붙인 스티커가 사라졌다"가 어느 상태 방송 때문인지 추적하는 근거입니다.
           const nextStickerIds = new Set(nextStickers.map(({ id }) => id));
@@ -1188,6 +1209,11 @@ export function ParentVideoCallExperience({
             remoteTarget,
           );
           if (!sticker) return;
+          if (sticker.id === getInteractingStickerId()) {
+            // 내가 지금 드래그·리사이즈 중인 스티커의 원격 echo(대부분 내
+            // 이동의 지연 복사본)를 적용하면 스티커가 과거 위치로 튕깁니다.
+            return;
+          }
           console.info("[AnimalFilter][Target]", {
             callRoomId: callRoomId ?? null,
             roomName: room.name || null,
@@ -1240,11 +1266,11 @@ export function ParentVideoCallExperience({
           }
           if (isParentViewer) {
             const committed = message.committed ?? !exists;
-            sendStickerMessage(
-              { type: "sticker", sticker, committed },
-              committed,
-            );
+            // 미커밋(드래그 중) 업데이트는 재방송하지 않습니다. 2인 통화에서
+            // 이 재방송은 원 발신자에게만 되돌아가 드래그 중인 스티커를
+            // 과거 위치로 되돌리는 스냅백만 만듭니다.
             if (committed) {
+              sendStickerMessage({ type: "sticker", sticker, committed });
               window.setTimeout(
                 () => sendCurrentStickerState("after-remote-commit"),
                 0,
@@ -1333,13 +1359,13 @@ export function ParentVideoCallExperience({
   ]);
 
   useEffect(() => {
-    if (!isCameraEnabled) clearAnimalFilterForTarget(localTarget);
-  }, [clearAnimalFilterForTarget, isCameraEnabled, localTarget, stickers]);
+    if (!isCameraEnabled) clearStickersForTarget(localTarget);
+  }, [clearStickersForTarget, isCameraEnabled, localTarget, stickers]);
 
   useEffect(() => {
-    if (!remoteCameraEnabled) clearAnimalFilterForTarget(remoteTarget);
+    if (!remoteCameraEnabled) clearStickersForTarget(remoteTarget);
   }, [
-    clearAnimalFilterForTarget,
+    clearStickersForTarget,
     remoteCameraEnabled,
     remoteTarget,
     stickers,
@@ -1648,19 +1674,6 @@ export function ParentVideoCallExperience({
         </div>
       )}
 
-      <div
-        aria-label="통신 상태 바"
-        className="parent-call-session-bar"
-        role="group"
-      >
-        <div className="parent-call-session-meta">
-          <ConnectionIndicator status={connectionStatus} />
-          <time className="parent-call-duration" dateTime={`PT${duration}S`}>
-            {formatCallDuration(duration)}
-          </time>
-        </div>
-      </div>
-
       <DrawingBoard
         callRoomId={callRoomId}
         childId={childId}
@@ -1680,6 +1693,11 @@ export function ParentVideoCallExperience({
         remoteMicrophoneOn={remoteMicrophoneOn}
         remoteName={remoteName}
         remoteProfileImage={remoteProfileImage}
+        sessionOverlay={
+          mode === "drawing" ? (
+            <CallSessionOverlay duration={duration} status={connectionStatus} />
+          ) : null
+        }
         toolbarHost={drawingToolbarHost}
         viewerRole={viewerRole}
       />
@@ -1697,6 +1715,9 @@ export function ParentVideoCallExperience({
           parentName={parentName}
           parentProfileImage={parentProfileImage}
           remoteMicrophoneOn={remoteMicrophoneOn}
+          sessionOverlay={
+            <CallSessionOverlay duration={duration} status={connectionStatus} />
+          }
           stickers={stickers}
           toolbarHost={drawingToolbarHost}
           viewerRole={viewerRole}
@@ -1733,6 +1754,9 @@ export function ParentVideoCallExperience({
                 label="나"
                 microphoneOn={isMicEnabled}
                 profileImage={localProfileImage}
+                sessionOverlay={
+                  <CallSessionOverlay duration={duration} status={connectionStatus} />
+                }
                 stickers={[]}
                 target={localTarget}
               />
@@ -1868,6 +1892,7 @@ type VideoTileProps = {
   label: string;
   microphoneOn: boolean;
   profileImage?: string | null;
+  sessionOverlay?: ReactNode;
   stickers: PlacedSticker[];
   target: StickerTarget;
   tileRef?: Ref<HTMLDivElement>;
@@ -1880,6 +1905,7 @@ function VideoTile({
   label,
   microphoneOn,
   profileImage = null,
+  sessionOverlay = null,
   stickers,
   target,
   tileRef,
@@ -1904,6 +1930,7 @@ function VideoTile({
       </div>
 
       <span className="call-video-name">{label}</span>
+      {isLocal && sessionOverlay}
       <MediaStatusBadge
         enabled={microphoneOn}
         isLocal={isLocal}
@@ -1920,6 +1947,29 @@ function VideoTile({
           <StickerLayer stickers={stickers.filter((sticker) => sticker.target === target)} />
         </div>
       )}
+    </div>
+  );
+}
+
+function CallSessionOverlay({
+  duration,
+  status,
+}: {
+  duration: number;
+  status: ConnectionStatus;
+}) {
+  return (
+    <div
+      aria-label="통신 상태 바"
+      className="parent-call-session-bar is-video-overlay"
+      role="group"
+    >
+      <div className="parent-call-session-meta">
+        <ConnectionIndicator status={status} />
+        <time className="parent-call-duration" dateTime={`PT${duration}S`}>
+          {formatCallDuration(duration)}
+        </time>
+      </div>
     </div>
   );
 }
@@ -1971,7 +2021,8 @@ function ConversationPetPanel({
         </h2>
         {suggestion && !isQuestionSet && suggestion.evidenceText && (
           <p className="conversation-pet-evidence">
-            근거: 아이가 방금 <q>{suggestion.evidenceText}</q>라고 말했어요.
+            아이가 방금 <q>{truncateEvidenceQuote(suggestion.evidenceText)}</q>
+            라고 말했어요.
           </p>
         )}
         {!suggestion && <p>추천이 도착하면 바로 알려드릴게요.</p>}

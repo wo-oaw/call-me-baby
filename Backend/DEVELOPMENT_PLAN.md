@@ -89,7 +89,7 @@ Access Token JSON + refresh_token HttpOnly Cookie
 - `state`, authorization code, loginCode는 검증·일회성·TTL 정책을 적용한다.
 - OAuth 최초 가입 시 provider 동의와 별도로 서비스 약관 동의를 받는다.
 - OAuth exchange 응답은 `parentId`와 `isNewAccount`를 함께 반환해 프론트가 기존 로그인과 탈퇴 후 신규 가입을 구분한다.
-- `OAUTH_FORCE_REAUTHENTICATION=true`이면 Google·Kakao authorization 요청에 `prompt=login`을 사용한다. provider 세션 자체를 백엔드가 삭제하지는 않는다.
+- `OAUTH_FORCE_REAUTHENTICATION=false`를 기본으로 사용하며, 평소에는 provider 자동 로그인을 허용한다. 회원탈퇴 직후에만 재인증 쿠키를 발급하고 다음 OAuth 요청에 Google·Kakao는 `prompt=login`, Naver는 `auth_type=reauthenticate`를 적용한다.
 
 HttpOnly Cookie 방식도 유지한다. Refresh Token은 API request body나 JSON response에 포함하지 않는다.
 
@@ -100,7 +100,7 @@ Cookie name: refresh_token
 Refresh Token Cookie: HttpOnly, 운영 환경 Secure, SameSite=Lax, Path=/api/auth
 ```
 
-MVP에서는 여러 기기 로그인을 허용하고, 로그아웃은 현재 기기의 Refresh Token만 폐기한다. Cookie 인증 요청에는 Spring Security의 `CookieCsrfTokenRepository`를 사용한다. 프론트는 `XSRF-TOKEN` Cookie 값을 `X-XSRF-TOKEN` 헤더로 전송한다.
+동일 부모 계정은 하나의 활성 로그인 세션만 유지한다. 새 OAuth 로그인이 성공하면 기존 Refresh Token을 모두 폐기하고 새 Refresh Token만 발급한다. Access Token에는 세션 ID를 포함하며 요청마다 Redis의 현재 세션과 비교하므로 이전 기기의 Access Token도 즉시 무효화된다. 따라서 이전 기기의 Refresh Token 재발급 요청도 실패한다. 로그아웃은 현재 세션을 폐기하며, Cookie 인증 요청에는 Spring Security의 `CookieCsrfTokenRepository`를 사용한다. 프론트는 `XSRF-TOKEN` Cookie 값을 `X-XSRF-TOKEN` 헤더로 전송한다.
 
 Refresh Token은 32바이트 이상의 암호학적으로 안전한 난수로 발급하고 DB에는 SHA-256 hash만 저장한다. 재발급 요청이 성공하면 기존 토큰을 즉시 폐기하고 같은 token family의 새 토큰을 HttpOnly Cookie로 회전한다. 이미 폐기된 토큰이 다시 제출되면 재사용 공격으로 판단해 해당 token family의 활성 토큰을 모두 폐기하고 `REFRESH_TOKEN_REUSED`를 반환한다. 로그아웃은 현재 Cookie의 토큰만 폐기하며 Cookie를 만료시킨다.
 

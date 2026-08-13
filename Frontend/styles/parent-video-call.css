@@ -421,6 +421,59 @@
   backdrop-filter: blur(8px);
 }
 
+.parent-call-session-bar.is-video-overlay {
+  max-width: calc(100% - 62px);
+  min-height: 30px;
+  position: absolute;
+  z-index: 5;
+  inset: auto auto 13px 13px;
+  border-radius: 999px;
+  pointer-events: none;
+  transform: none;
+}
+
+.parent-call-session-bar.is-video-overlay .parent-call-session-meta {
+  min-height: 30px;
+  gap: 6px;
+  padding: 0 10px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 999px;
+  background: rgba(27, 23, 21, 0.58);
+  box-shadow: 0 3px 12px rgba(20, 17, 15, 0.16);
+  color: #fff;
+  backdrop-filter: blur(8px);
+}
+
+.parent-call-session-bar.is-video-overlay .parent-call-connection-indicator {
+  min-width: 0;
+  height: 28px;
+  gap: 5px;
+}
+
+.parent-call-session-bar.is-video-overlay .parent-call-connection-icon {
+  width: 17px;
+  height: 14px;
+  flex-basis: 17px;
+}
+
+.parent-call-session-bar.is-video-overlay .parent-call-connection-icon > svg {
+  width: 17px;
+  height: 14px;
+}
+
+.parent-call-session-bar.is-video-overlay .parent-call-connection-label,
+.parent-call-session-bar.is-video-overlay .parent-call-duration {
+  color: #fff;
+  font-size: 10px;
+  font-weight: 750;
+}
+
+.parent-call-session-bar.is-video-overlay .parent-call-duration {
+  padding-left: 6px;
+  border-left-color: rgba(255, 255, 255, 0.28);
+}
+
 .call-media-status-badge {
   width: 36px;
   height: 36px;
@@ -677,6 +730,8 @@
 
 /* 대화 추천 선택 영역 */
 .conversation-pet-actions {
+  width: 100%;
+  flex: 0 0 auto;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -702,6 +757,18 @@
   font-size: 12px;
 }
 
+.conversation-pet-evidence {
+  width: 100%;
+  min-height: 0;
+  display: -webkit-box;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
 .conversation-pet-evidence q {
   color: #5f4b19;
   font-weight: 800;
@@ -711,9 +778,14 @@
   width: min(80%, 470px);
 }
 
+/* 패널 높이는 통화 모드에서 사이드 컬럼이 정하므로 창이 낮으면 컨텐츠가 넘친다.
+   질문 목록이 부족분을 흡수해야 아래 '다른 주제 보기'가 잘리지 않는다. */
 .conversation-pet-question-list {
   width: 100%;
+  min-height: 0;
+  flex: 0 1 auto;
   display: grid;
+  overflow-y: auto;
   gap: 8px;
   margin-top: 12px;
   padding: 0;
@@ -755,6 +827,7 @@
 .conversation-pet-panel .conversation-pet-other-topic-card {
   width: 100%;
   min-height: 44px;
+  flex: 0 0 auto;
   justify-content: center;
   margin-top: 9px;
   border-style: dashed;
@@ -884,6 +957,24 @@
   z-index: auto;
   justify-self: auto;
   transform: none;
+}
+
+.parent-call-toolbar > .parent-call-session-bar {
+  width: max-content;
+  min-height: 34px;
+  position: static;
+  inset: auto;
+  flex: 0 0 auto;
+  z-index: 2;
+  transform: none;
+}
+
+.parent-call-toolbar > .parent-call-session-bar .parent-call-session-meta {
+  min-height: 34px;
+  gap: 6px;
+  padding: 0 8px;
+  background: rgba(255, 255, 255, 0.9);
+  box-shadow: 0 4px 14px rgba(67, 49, 24, 0.08);
 }
 
 .parent-call-control {
@@ -1545,9 +1636,9 @@
   border-radius: 14px;
 }
 
-/* Keep the child's 4:3 drawing paper as the visual focus. Soft, low-contrast
-   shapes stay around the outer edge of the mat and never capture input. */
-.call-drawing-layout.is-child-viewer .call-drawing-canvas-stage {
+/* Keep the shared 4:3 drawing paper as the visual focus for both viewers.
+   Soft, low-contrast shapes stay around the outer edge and never capture input. */
+.call-drawing-canvas-stage {
   --drawing-mat-cream: #f8f3e8;
   --drawing-mat-yellow: rgba(248, 218, 137, 0.3);
   --drawing-mat-mint: rgba(177, 220, 199, 0.28);
@@ -1564,15 +1655,15 @@
     var(--drawing-mat-cream);
 }
 
-.call-drawing-layout.is-child-viewer .call-drawing-canvas-stage::before,
-.call-drawing-layout.is-child-viewer .call-drawing-canvas-stage::after {
+.call-drawing-canvas-stage::before,
+.call-drawing-canvas-stage::after {
   content: "";
   position: absolute;
   z-index: 0;
   pointer-events: none;
 }
 
-.call-drawing-layout.is-child-viewer .call-drawing-canvas-stage::before {
+.call-drawing-canvas-stage::before {
   width: clamp(140px, 27cqw, 360px);
   height: clamp(110px, 25cqh, 250px);
   top: clamp(-96px, -9cqh, -38px);
@@ -1582,7 +1673,7 @@
   transform: rotate(-8deg);
 }
 
-.call-drawing-layout.is-child-viewer .call-drawing-canvas-stage::after {
+.call-drawing-canvas-stage::after {
   width: clamp(150px, 29cqw, 390px);
   height: clamp(100px, 23cqh, 230px);
   right: clamp(2%, 9cqw, 14%);
@@ -1592,7 +1683,7 @@
   transform: rotate(7deg);
 }
 
-.call-drawing-layout.is-child-viewer .call-drawing-canvas-wrap {
+.call-drawing-canvas-wrap {
   z-index: 2;
 }
 
@@ -1728,8 +1819,12 @@
   font-weight: 800;
   pointer-events: none;
   opacity: 0.42;
-  transform: translate3d(calc(var(--pointer-x) - 4px), calc(var(--pointer-y) - 2px), 0) scale(0.92);
-  transition-property: opacity, transform, box-shadow;
+  transform: translate3d(var(--pointer-x), var(--pointer-y), 0) scale(0.92);
+  /* transform은 transition 대상에서 제외: 16~32ms 간격의 위치 갱신마다 90ms 트랜지션이
+     재시작되어 빠른 이동 시 커서가 뒤처지고, 레이어 승격/강등 반복으로 윈도우 고배율
+     환경에서 잔상이 남던 문제. will-change로 상시 컴포지터 레이어 유지 */
+  will-change: transform;
+  transition-property: opacity;
   transition-duration: 90ms;
   transition-timing-function: cubic-bezier(0.2, 0, 0, 1);
 }
@@ -2028,6 +2123,14 @@
   transform: scale(0.96);
 }
 
+/* 클릭으로 고른(armed) 스티커는 hover와 같은 노란 상태를 화면에 배치하거나
+   같은 버튼을 다시 누를 때까지 유지합니다. */
+.call-sticker-palette button.is-armed {
+  border-color: #ffd84d;
+  background: #fff8de;
+  transform: translateY(-1px);
+}
+
 .call-sticker-palette button.is-selected {
   border-color: #15b8ad;
   background: #fff;
@@ -2261,7 +2364,8 @@
 }
 
 .call-sticker-history-toolbar {
-  width: min(100%, 448px);
+  width: max-content;
+  max-width: 100%;
   min-width: 0;
   min-height: 68px;
   position: relative;
@@ -2287,13 +2391,13 @@
 }
 
 .call-sticker-history-toolbar button {
-  min-width: 104px;
+  width: 56px;
+  min-width: 56px;
   min-height: 56px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 7px;
-  padding: 0 14px;
+  padding: 0;
   border: 0;
   border-radius: 14px;
   background: #fff7d6;
@@ -2319,8 +2423,7 @@
   transform: scale(0.96);
 }
 
-.call-sticker-history-toolbar button:focus-visible,
-.call-sticker-clear-notice button:focus-visible {
+.call-sticker-history-toolbar button:focus-visible {
   outline: 3px solid rgba(140, 114, 214, 0.5);
   outline-offset: 2px;
 }
@@ -2333,7 +2436,7 @@
 }
 
 .call-sticker-history-toolbar button.is-clear-all {
-  min-width: 128px;
+  min-width: 56px;
   background: #f4f0ff;
   color: #65528f;
   box-shadow: inset 0 0 0 1px rgba(101, 82, 143, 0.12);
@@ -2348,82 +2451,51 @@
   color: #a4a39f;
 }
 
-.call-sticker-history-toolbar svg {
+.call-sticker-history-toolbar img {
   width: 24px;
   height: 24px;
   flex: 0 0 24px;
-  stroke: currentColor;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  stroke-width: 2;
+  object-fit: contain;
 }
 
-.call-sticker-history-toolbar svg.is-flipped {
-  transform: scaleX(-1);
+.call-sticker-history-toolbar img.is-clear-icon {
+  width: 40px;
+  height: 40px;
+  flex-basis: 40px;
 }
 
-.call-sticker-clear-notice {
-  min-height: 64px;
-  position: absolute;
-  z-index: 24;
-  left: 50%;
-  bottom: 108px;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 4px 4px 4px 18px;
-  border-radius: 20px;
-  background: rgba(44, 40, 36, 0.92);
-  color: #fff;
-  font-size: 14px;
-  font-weight: 800;
-  box-shadow: 0 12px 28px rgba(34, 27, 20, 0.2);
-  transform: translateX(-50%);
-  backdrop-filter: blur(12px);
-}
-
-.call-sticker-clear-notice button {
-  min-width: 92px;
-  min-height: 56px;
-  padding: 0 14px;
-  border: 0;
-  border-radius: 16px;
-  background: #ffe58d;
-  color: #4a3c16;
-  font: inherit;
-  font-weight: 900;
-}
-
-.call-sticker-clear-notice button:active:not(:disabled) {
-  transform: scale(0.96);
+.call-sticker-history-toolbar button:disabled img {
+  opacity: 0.38;
 }
 
 @media (max-width: 1120px) and (min-width: 821px) {
   .call-sticker-history-toolbar {
-    width: min(100%, 294px);
     gap: 6px;
   }
 
   .call-sticker-history-toolbar button {
-    min-width: 78px;
-    padding: 0 7px;
-    font-size: 12px;
+    min-width: 56px;
   }
 
   .call-sticker-history-toolbar button.is-clear-all {
-    min-width: 96px;
+    min-width: 56px;
   }
 
-  .call-sticker-history-toolbar svg {
+  .call-sticker-history-toolbar img {
     width: 20px;
     height: 20px;
     flex-basis: 20px;
+  }
+
+  .call-sticker-history-toolbar img.is-clear-icon {
+    width: 34px;
+    height: 34px;
+    flex-basis: 34px;
   }
 }
 
 @media (max-width: 820px) {
   .call-sticker-history-toolbar {
-    width: min(100%, 448px);
     margin-inline: auto;
   }
 }
@@ -2436,20 +2508,19 @@
   .call-sticker-history-toolbar button,
   .call-sticker-history-toolbar button.is-clear-all {
     min-width: 56px;
-    flex: 1 1 0;
-    padding: 0 7px;
-    font-size: 12px;
+    flex: 0 0 56px;
   }
 
-  .call-sticker-history-toolbar svg {
+  .call-sticker-history-toolbar img {
     width: 20px;
     height: 20px;
     flex-basis: 20px;
   }
 
-  .call-sticker-clear-notice {
-    width: calc(100% - 24px);
-    justify-content: space-between;
+  .call-sticker-history-toolbar img.is-clear-icon {
+    width: 34px;
+    height: 34px;
+    flex-basis: 34px;
   }
 }
 
@@ -5121,15 +5192,6 @@
   color: #a4a4a4;
 }
 
-.interest-picker-search > button {
-  min-height: 44px;
-  border-radius: 11px;
-  background: #ffd95a;
-  color: #2b2b2b;
-  font-size: 13px;
-  font-weight: 900;
-}
-
 .interest-picker-limit {
   color: #666;
   font-size: 13px;
@@ -5942,10 +6004,8 @@
     transition-duration: 0ms;
   }
 
-  .call-placed-sticker.has-effect *,
-  .call-placed-sticker.is-pig-nose .call-placed-sticker-emoji {
-    animation: none !important;
-  }
+  /* 스티커 효과 애니메이션은 사용자가 명시적으로 켠 기능이므로 감속 모드에서도 유지
+     (윈도우 배터리 절약/접근성 설정이 reduce를 켜면 풍선·거품이 정지 아이콘이 되던 버그) */
 
   .parent-call-control-icon,
   .parent-call-control-icon > img,
@@ -6016,7 +6076,7 @@
    tools into the document flow before their fixed-size tracks can collide. */
 @media (min-width: 821px) and (max-width: 1160px) {
   .parent-video-call-page {
-    grid-template-rows: auto minmax(0, 1fr) auto;
+    grid-template-rows: minmax(0, 1fr) auto;
     gap: clamp(8px, 1vw, 12px);
   }
 
@@ -6069,6 +6129,27 @@
   .parent-call-control.is-feature {
     height: clamp(88px, 9vw, 98px);
     min-height: clamp(88px, 9vw, 98px);
+  }
+
+  .parent-video-call-page.is-drawing-mode
+    .parent-call-toolbar-group.is-device-group .parent-call-control,
+  .parent-video-call-page.is-drawing-mode
+    .parent-call-control.is-feature {
+    width: 64px;
+    min-width: 64px;
+  }
+
+  .parent-video-call-page.is-drawing-mode
+    .parent-call-toolbar-group.is-device-group .parent-call-control,
+  .parent-video-call-page.is-drawing-mode
+    .parent-call-toolbar-group.is-device-group .parent-call-control-icon,
+  .parent-video-call-page.is-drawing-mode
+    .parent-call-control.is-feature .parent-call-control-icon {
+    width: 64px;
+    min-width: 64px;
+    height: 64px;
+    min-height: 64px;
+    flex-basis: 64px;
   }
 }
 
@@ -6419,8 +6500,8 @@
 
 .call-toolbar-palette > .call-drawing-toolbar {
   width: 100%;
-  max-width: 620px;
-  padding: 10px 12px;
+  max-width: 680px;
+  padding: 12px 14px;
   border: 1px solid rgba(91, 77, 51, 0.12);
   border-radius: 22px;
   background: rgba(255, 254, 250, 0.98);
@@ -6502,8 +6583,7 @@
   transition-timing-function: cubic-bezier(0.2, 0, 0, 1);
 }
 
-.call-drawing-colors > button > span,
-.call-drawing-gradient-color > span {
+.call-drawing-colors > button > .call-drawing-color-swatch {
   width: 36px;
   height: 36px;
   display: block;
@@ -6520,10 +6600,18 @@
 
 .call-drawing-colors > button.is-active,
 .call-drawing-gradient-color.is-active {
-  border-color: #e7ad00;
-  background: #fff4c7;
-  box-shadow: 0 0 0 3px rgba(255, 197, 5, 0.18);
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
   transform: none;
+}
+
+.call-drawing-colors > button.is-active > .call-drawing-color-swatch,
+.call-drawing-gradient-color.is-active > .call-drawing-color-grid-icon {
+  box-shadow:
+    0 0 0 1px #d6d0c7,
+    0 0 0 4px #f2c43d,
+    0 0 0 7px rgba(242, 196, 61, 0.2);
 }
 
 .call-drawing-colors > button:focus-visible,
@@ -6539,42 +6627,43 @@
   flex: 0 0 auto;
 }
 
-.call-drawing-gradient-color > span {
-  background:
-    conic-gradient(
-      from 30deg,
-      #ef4444,
-      #fbbf24,
-      #4f9f45,
-      #22c5d9,
-      #3478bd,
-      #a855f7,
-      #ec4899,
-      #ef4444
-    );
+.call-drawing-color-grid-icon {
+  width: 34px;
+  height: 34px;
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 2px;
+  padding: 4px;
+  border: 3px solid #fff;
+  border-radius: 11px;
+  background: #fff;
+  box-shadow: 0 0 0 1px #d6d0c7;
 }
 
+.call-drawing-color-grid-icon i {
+  display: block;
+  border-radius: 3px;
+}
+
+.call-drawing-color-grid-icon i:nth-child(1) { background: #ec4899; }
+.call-drawing-color-grid-icon i:nth-child(2) { background: #6366f1; }
+.call-drawing-color-grid-icon i:nth-child(3) { background: #22c55e; }
+.call-drawing-color-grid-icon i:nth-child(4) { background: #fbbf24; }
+
 .call-drawing-color-popover {
-  width: 258px;
+  width: 250px;
   position: absolute;
   z-index: 120;
   right: 0;
   bottom: calc(100% + 10px);
   display: grid;
-  gap: 10px;
-  padding: 14px;
+  padding: 13px;
   border: 1px solid #ded7cb;
   border-radius: 18px;
   background: #fffefa;
   box-shadow:
     0 16px 38px rgba(50, 39, 23, 0.18),
     0 3px 10px rgba(50, 39, 23, 0.09);
-}
-
-.call-drawing-color-popover strong {
-  color: #4f493f;
-  font-size: 13px;
-  font-weight: 850;
 }
 
 .call-drawing-extra-colors {
@@ -6600,31 +6689,6 @@
   box-shadow:
     0 0 0 2px #e7ad00,
     0 0 0 5px rgba(255, 197, 5, 0.18);
-}
-
-.call-drawing-custom-color {
-  min-height: 52px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 6px 7px 6px 13px;
-  border-radius: 13px;
-  background: #f5f1e9;
-  color: #595146;
-  font-size: 13px;
-  font-weight: 800;
-  cursor: pointer;
-}
-
-.call-drawing-custom-color input {
-  width: 48px;
-  height: 38px;
-  padding: 2px;
-  border: 0;
-  border-radius: 10px;
-  background: #fff;
-  cursor: pointer;
 }
 
 .call-drawing-tool-row {
@@ -6672,8 +6736,8 @@
 }
 
 .call-drawing-tool img {
-  width: 23px;
-  height: 23px;
+  width: 28px;
+  height: 28px;
   object-fit: contain;
 }
 
@@ -6704,7 +6768,7 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: 0;
   padding: 6px 8px;
   border: 2px solid transparent;
   border-radius: 15px;
@@ -6727,19 +6791,12 @@
 }
 
 .call-drawing-widths .call-drawing-width-preview {
-  width: 38px;
-  min-height: 3px;
+  min-width: 8px;
+  min-height: 8px;
   display: block;
   flex: 0 0 auto;
   border-radius: 999px;
   background: #2f3032;
-}
-
-.call-drawing-widths small {
-  color: #5d574f;
-  font-size: 10px;
-  font-weight: 850;
-  line-height: 1;
 }
 
 .call-drawing-actions {
@@ -6747,8 +6804,8 @@
 }
 
 .call-drawing-actions .call-drawing-tool {
-  width: 78px;
-  min-width: 78px;
+  width: 60px;
+  min-width: 60px;
 }
 
 .call-drawing-colors > button:active:not(:disabled),
@@ -6764,7 +6821,7 @@
     display: grid;
     grid-template-columns: max-content minmax(0, 1fr) max-content;
     align-items: center;
-    gap: clamp(8px, 1vw, 18px);
+    gap: clamp(5px, 0.7vw, 12px);
   }
 
   .parent-video-call-page.is-drawing-mode .parent-call-toolbar-palette {
@@ -6776,7 +6833,7 @@
 
   .parent-video-call-page.is-drawing-mode .call-drawing-toolbar-content {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 72px;
+    grid-template-columns: minmax(0, 1fr) 80px;
     grid-template-rows: auto auto;
     grid-template-areas:
       "colors actions"
@@ -6807,30 +6864,31 @@
     border-left: 1px solid #e8e2d8;
   }
 
-  .parent-video-call-page.is-drawing-mode .call-drawing-group-label {
-    font-size: 10px;
-  }
-
   .parent-video-call-page.is-drawing-mode .call-drawing-colors,
   .parent-video-call-page.is-drawing-mode .call-drawing-tool-row {
-    justify-content: flex-start;
+    justify-content: center;
     gap: 3px;
   }
 
   .parent-video-call-page.is-drawing-mode .call-drawing-colors > button,
   .parent-video-call-page.is-drawing-mode
     .call-drawing-color-picker > .call-drawing-gradient-color {
-    width: 44px;
-    min-width: 44px;
-    height: 48px;
-    min-height: 48px;
-    border-radius: 13px;
+    width: 52px;
+    min-width: 52px;
+    height: 58px;
+    min-height: 58px;
+    border-radius: 15px;
   }
 
-  .parent-video-call-page.is-drawing-mode .call-drawing-colors > button > span,
-  .parent-video-call-page.is-drawing-mode .call-drawing-gradient-color > span {
-    width: 32px;
-    height: 32px;
+  .parent-video-call-page.is-drawing-mode
+    .call-drawing-colors > button > .call-drawing-color-swatch {
+    width: 38px;
+    height: 38px;
+  }
+
+  .parent-video-call-page.is-drawing-mode .call-drawing-color-grid-icon {
+    width: 38px;
+    height: 38px;
   }
 
   .parent-video-call-page.is-drawing-mode .call-drawing-tool-row {
@@ -6838,19 +6896,26 @@
   }
 
   .parent-video-call-page.is-drawing-mode .call-drawing-tool {
-    width: 58px;
-    min-width: 58px;
-    height: 52px;
-    min-height: 52px;
-    border-radius: 13px;
+    width: 68px;
+    min-width: 68px;
+    height: 62px;
+    min-height: 62px;
+    border-radius: 15px;
   }
 
   .parent-video-call-page.is-drawing-mode .call-drawing-tool img {
-    width: 20px;
-    height: 20px;
+    width: 30px;
+    height: 30px;
   }
 
-  .parent-video-call-page.is-drawing-mode .call-drawing-tool > span {
+  .parent-video-call-page.is-drawing-mode
+    .call-drawing-tool-group.is-tool-group .call-drawing-tool img {
+    width: 42px;
+    height: 42px;
+    border-radius: 8px;
+  }
+
+  .parent-video-call-page.is-drawing-mode .call-drawing-tool.has-label > span {
     font-size: 10px;
   }
 
@@ -6859,17 +6924,12 @@
   }
 
   .parent-video-call-page.is-drawing-mode .call-drawing-widths button {
-    width: 55px;
-    min-width: 55px;
-    height: 52px;
-    min-height: 52px;
+    width: 64px;
+    min-width: 64px;
+    height: 62px;
+    min-height: 62px;
     gap: 6px;
-    border-radius: 13px;
-  }
-
-  .parent-video-call-page.is-drawing-mode
-    .call-drawing-widths .call-drawing-width-preview {
-    width: 32px;
+    border-radius: 15px;
   }
 
   .parent-video-call-page.is-drawing-mode .call-drawing-actions {
@@ -6884,14 +6944,20 @@
     .call-drawing-actions .call-drawing-tool {
     width: 100%;
     min-width: 0;
-    height: 52px;
-    min-height: 52px;
+    height: 58px;
+    min-height: 58px;
   }
 
   .parent-video-call-page.is-drawing-mode
     .call-drawing-actions .call-drawing-tool img {
-    width: 18px;
-    height: 18px;
+    width: 22px;
+    height: 22px;
+  }
+
+  .parent-video-call-page.is-drawing-mode
+    .call-drawing-actions .call-drawing-tool.is-danger img {
+    width: 42px;
+    height: 42px;
   }
 }
 
@@ -6903,8 +6969,8 @@
   }
 
   .parent-video-call-page.is-drawing-mode .call-drawing-toolbar-content {
-    grid-template-columns: minmax(0, 1fr) 64px;
-    gap: 6px 7px;
+    grid-template-columns: minmax(0, 1fr) 56px;
+    gap: 5px;
   }
 
   .parent-video-call-page.is-drawing-mode .call-drawing-tool-group {
@@ -6912,7 +6978,7 @@
   }
 
   .parent-video-call-page.is-drawing-mode .call-drawing-tool-group.is-action-group {
-    padding-left: 7px;
+    padding-left: 5px;
   }
 
   .parent-video-call-page.is-drawing-mode .call-drawing-colors,
@@ -6928,30 +6994,40 @@
   .parent-video-call-page.is-drawing-mode .call-drawing-colors > button,
   .parent-video-call-page.is-drawing-mode
     .call-drawing-color-picker > .call-drawing-gradient-color {
-    width: 36px;
-    min-width: 36px;
+    width: 29px;
+    min-width: 29px;
     height: 44px;
     min-height: 44px;
   }
 
-  .parent-video-call-page.is-drawing-mode .call-drawing-colors > button > span,
-  .parent-video-call-page.is-drawing-mode .call-drawing-gradient-color > span {
-    width: 27px;
-    height: 27px;
+  .parent-video-call-page.is-drawing-mode
+    .call-drawing-colors > button > .call-drawing-color-swatch {
+    width: 23px;
+    height: 23px;
+    border-width: 2px;
+  }
+
+  .parent-video-call-page.is-drawing-mode .call-drawing-color-grid-icon {
+    width: 25px;
+    height: 25px;
+    gap: 1px;
+    padding: 3px;
+    border-width: 2px;
+    border-radius: 8px;
   }
 
   .parent-video-call-page.is-drawing-mode .call-drawing-tool {
-    width: 52px;
-    min-width: 52px;
-    height: 48px;
-    min-height: 48px;
+    width: 44px;
+    min-width: 44px;
+    height: 44px;
+    min-height: 44px;
   }
 
   .parent-video-call-page.is-drawing-mode .call-drawing-widths button {
-    width: 50px;
-    min-width: 50px;
-    height: 48px;
-    min-height: 48px;
+    width: 44px;
+    min-width: 44px;
+    height: 44px;
+    min-height: 44px;
   }
 
   .parent-video-call-page.is-drawing-mode
@@ -7004,15 +7080,8 @@
   }
 
   .call-drawing-color-popover {
-    right: 0;
+    right: -28px;
     transform: none;
-  }
-}
-
-@media (max-width: 430px) {
-  .call-drawing-color-popover {
-    right: 50%;
-    transform: translateX(50%);
   }
 }
 
@@ -7250,4 +7319,21 @@
   .call-perf-results dl {
     grid-template-columns: 1fr;
   }
+}
+
+/* 터치 기기: hover 에뮬레이션으로 버튼이 이동해 탭이 무효화되는 것 방지 */
+@media (hover: none), (pointer: coarse) {
+  .conversation-pet-panel button:hover,
+  .call-drawing-side-button:hover,
+  .call-sticker-palette button:hover,
+  .post-call-actions button:hover:not(:disabled),
+  .post-call-saved-content button:hover {
+    transform: none;
+  }
+}
+
+/* 마이크/카메라 토글 처리 중(pending) 시각 피드백: 버튼이 입력을 삼키는 동안 사용자에게 표시 */
+.parent-call-control.is-pending {
+  opacity: 0.55;
+  cursor: progress;
 }

@@ -4,10 +4,25 @@ import {
   useRoomContext,
 } from "@livekit/components-react";
 import { useCallback, useEffect, useRef, type ReactNode } from "react";
-import type { DisconnectReason, MediaDeviceFailure } from "livekit-client";
+import type {
+  AudioCaptureOptions,
+  DisconnectReason,
+  MediaDeviceFailure,
+  RoomOptions,
+} from "livekit-client";
 import type { CallRole } from "../../api/callRooms";
 import { bindCallConnectionEvents } from "./callConnectionEvents";
 import "../../styles/livekit-call.css";
+
+const CALL_AUDIO_CAPTURE_OPTIONS = {
+  autoGainControl: true,
+  echoCancellation: true,
+  noiseSuppression: true,
+} satisfies AudioCaptureOptions;
+
+const CALL_ROOM_OPTIONS = {
+  audioCaptureDefaults: CALL_AUDIO_CAPTURE_OPTIONS,
+} satisfies RoomOptions;
 
 type LiveKitRoomProviderProps = {
   callRoomId?: number;
@@ -123,12 +138,13 @@ export function LiveKitRoomProvider({
       data-participant-role={role}
     >
       <LiveKitRoom
-        audio
+        audio={CALL_AUDIO_CAPTURE_OPTIONS}
         connect={connect}
         onConnected={handleConnected}
         onDisconnected={onDisconnected}
         onError={handleError}
         onMediaDeviceFailure={onMediaDeviceFailure}
+        options={CALL_ROOM_OPTIONS}
         serverUrl={livekitUrl}
         token={livekitToken}
         video

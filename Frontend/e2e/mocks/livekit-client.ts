@@ -34,6 +34,7 @@ export const DisconnectReason = {
 
 export const MediaDeviceFailure = {
   PermissionDenied: "PermissionDenied",
+  NotFound: "NotFound",
 } as const;
 
 export const Track = {

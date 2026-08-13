@@ -23,8 +23,8 @@ class FakeExtractor:
         _, self.interests = load_catalog()
         self.semantic_threshold = 0.60
         self.hybrid_config = {
-            "version": "1.1.0",
-            "semanticCandidatePolicy": "TOP1_THRESHOLD",
+            "version": "1.1.1",
+            "semanticCandidatePolicy": "TOP1_SCORE_AND_MARGIN",
             "minSimilarity": 0.60,
             "singleMentionSemanticMinSimilarity": 0.80,
             "relatedSimilarityThreshold": 0.84,
@@ -55,6 +55,7 @@ def candidate(
     preference: str = "UNKNOWN",
     eligible_reason: str | None = None,
     semantic_similarity: float | None = 0.9,
+    semantic_margin: float = 0.02,
 ) -> dict:
     _, interests = load_catalog()
     interest = interests[interest_key]
@@ -77,8 +78,8 @@ def candidate(
                 "rank": 1,
                 "similarity": semantic_similarity,
                 "top1Similarity": semantic_similarity,
-                "top2Similarity": semantic_similarity - 0.02,
-                "top1Top2Margin": 0.02,
+                "top2Similarity": semantic_similarity - semantic_margin,
+                "top1Top2Margin": semantic_margin,
             }
         ]
         if semantic_similarity is not None
@@ -135,6 +136,26 @@ class TopicPipelineTest(unittest.TestCase):
             relation_scorer=FakeRelationScorer(scores or {}),
             related_similarity_threshold=0.84,
         )
+
+    def test_repeated_noise_is_filtered_before_extraction(self) -> None:
+        pipeline = self.pipeline([candidate("DINOSAURS", alias="공룡")])
+
+        result = pipeline.analyze_event(event("아" * 200), [])
+
+        self.assertEqual([], result["topics"])
+        self.assertFalse(result["speechQuality"]["accepted"])
+        self.assertEqual(
+            "REPEATED_SINGLE_CHARACTER",
+            result["speechQuality"]["reason"],
+        )
+
+    def test_meaningful_speech_with_repetition_is_preserved(self) -> None:
+        pipeline = self.pipeline([candidate("DINOSAURS", alias="공룡")])
+
+        result = pipeline.analyze_event(event("아아 공룡 그렸어"), [])
+
+        self.assertTrue(result["speechQuality"]["accepted"])
+        self.assertEqual(1, len(result["topics"]))
 
     def test_same_catalog_interest_is_not_a_new_relation(self) -> None:
         pipeline = self.pipeline([candidate("DINOSAURS", alias="공룡")])
@@ -253,7 +274,7 @@ class TopicPipelineTest(unittest.TestCase):
             0.01,
             result["analysisPolicy"]["semanticMinTop1Top2Margin"],
         )
-        self.assertEqual("1.1.0", result["analysisPolicy"]["configVersion"])
+        self.assertEqual("1.1.1", result["analysisPolicy"]["configVersion"])
         self.assertEqual(
             "LOG_CALIBRATION",
             result["analysisPolicy"]["thresholdStatus"],
@@ -282,6 +303,61 @@ class TopicPipelineTest(unittest.TestCase):
             "HIGH_SEMANTIC_SIMILARITY",
             topic["realtimeEligibilityReason"],
         )
+
+    def test_low_margin_semantic_topic_is_not_exposed(self) -> None:
+        topic = self.pipeline(
+            [
+                candidate(
+                    "EMOTIONS",
+                    semantic_similarity=0.82,
+                    semantic_margin=0.001,
+                )
+            ]
+        ).analyze_event(event("오늘 감기 걸린 것 같아요"), [])["topics"][0]
+
+        self.assertFalse(topic["realtimePromptEligible"])
+        self.assertEqual("LOW_SEMANTIC_MARGIN", topic["realtimeEligibilityReason"])
+
+    def test_direct_topic_is_ranked_before_higher_semantic_topic(self) -> None:
+        topics = self.pipeline(
+            [
+                candidate("EMOTIONS", semantic_similarity=0.90),
+                candidate("HEALTH_SAFETY", alias="감기", semantic_similarity=None),
+            ]
+        ).analyze_event(event("오늘 감기 걸린 것 같아요"), [])["topics"]
+
+        self.assertEqual("HEALTH_SAFETY", topics[0]["topicKey"])
+        self.assertEqual("감기", topics[0]["topicName"])
+        self.assertEqual("건강·안전", topics[0]["catalogInterestName"])
+
+    def test_semantic_topic_uses_concise_realtime_name(self) -> None:
+        topic = self.pipeline(
+            [candidate("BLOCK_CONSTRUCTION", semantic_similarity=0.90)]
+        ).analyze_event(event("조각을 높이 쌓아 성을 만들었어요"), [])["topics"][0]
+
+        self.assertEqual("블록", topic["topicName"])
+        self.assertEqual("블록·구조물 만들기", topic["catalogInterestName"])
+        self.assertEqual("블록 이야기를 더 이어가 볼까요?", topic["promptText"])
+
+    def test_semantic_topic_uses_curated_name_not_catalog_separator_heuristic(self) -> None:
+        topic = self.pipeline(
+            [candidate("HEALTH_SAFETY", semantic_similarity=0.90)]
+        ).analyze_event(event("몸이 좋지 않아서 병원에 다녀왔어요"), [])["topics"][0]
+
+        self.assertEqual("건강", topic["topicName"])
+        self.assertEqual("건강·안전", topic["catalogInterestName"])
+
+    def test_short_direct_alias_is_allowed_but_short_semantic_is_not(self) -> None:
+        direct = self.pipeline(
+            [candidate("DINOSAURS", alias="공룡", semantic_similarity=None)]
+        ).analyze_event(event("공룡"), [])["topics"][0]
+        semantic = self.pipeline(
+            [candidate("FRIENDS", semantic_similarity=0.90)]
+        ).analyze_event(event("예쁘"), [])["topics"][0]
+
+        self.assertTrue(direct["realtimePromptEligible"])
+        self.assertFalse(semantic["realtimePromptEligible"])
+        self.assertEqual("SHORT_SEMANTIC_ONLY", semantic["realtimeEligibilityReason"])
 
     def test_semantic_ranking_evidence_is_preserved(self) -> None:
         topic = self.pipeline([candidate("DINOSAURS")]).analyze_event(

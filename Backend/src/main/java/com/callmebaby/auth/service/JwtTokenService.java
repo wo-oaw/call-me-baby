@@ -17,6 +17,7 @@ import java.time.Instant;
 public class JwtTokenService {
     private static final String PARENT_ID_CLAIM = "parentId";
     private static final String ROLE_CLAIM = "role";
+    private static final String SESSION_ID_CLAIM = "sid";
     private static final String PARENT_ROLE = "PARENT";
 
     private final JwtEncoder jwtEncoder;
@@ -35,6 +36,10 @@ public class JwtTokenService {
     }
 
     public AccessTokenResponse issueAccessToken(Integer parentId) {
+        return issueAccessToken(parentId, null);
+    }
+
+    public AccessTokenResponse issueAccessToken(Integer parentId, String sessionId) {
         if (parentId == null || parentId <= 0) {
             throw new IllegalArgumentException("Parent id must be positive");
         }
@@ -42,14 +47,17 @@ public class JwtTokenService {
         Instant issuedAt = clock.instant();
         Instant expiresAt = issuedAt.plusSeconds(properties.accessTokenExpirationSeconds());
         String parentIdValue = parentId.toString();
-        JwtClaimsSet claims = JwtClaimsSet.builder()
+        JwtClaimsSet.Builder claimsBuilder = JwtClaimsSet.builder()
                 .issuer(properties.issuer())
                 .subject(parentIdValue)
                 .issuedAt(issuedAt)
                 .expiresAt(expiresAt)
                 .claim(PARENT_ID_CLAIM, parentIdValue)
-                .claim(ROLE_CLAIM, PARENT_ROLE)
-                .build();
+                .claim(ROLE_CLAIM, PARENT_ROLE);
+        if (sessionId != null && !sessionId.isBlank()) {
+            claimsBuilder.claim(SESSION_ID_CLAIM, sessionId);
+        }
+        JwtClaimsSet claims = claimsBuilder.build();
 
         String token = jwtEncoder.encode(JwtEncoderParameters.from(
                 JwsHeader.with(MacAlgorithm.HS256).build(),

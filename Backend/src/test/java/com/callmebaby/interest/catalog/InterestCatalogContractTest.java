@@ -40,7 +40,7 @@ class InterestCatalogContractTest {
         JsonNode catalog = objectMapper.readTree(CATALOG_PATH.toFile());
         String migration = Files.readString(MIGRATION_PATH, StandardCharsets.UTF_8);
 
-        assertThat(catalog.path("version").asText()).isEqualTo("1.0.0");
+        assertThat(catalog.path("version").asText()).isEqualTo("1.1.0");
         assertThat(catalog.path("databaseDefaults").path("isDefault").asBoolean()).isTrue();
         assertThat(catalog.path("databaseDefaults").path("isActive").asBoolean()).isTrue();
 
@@ -50,10 +50,13 @@ class InterestCatalogContractTest {
         );
 
         Map<String, String> expectedInterests = new LinkedHashMap<>();
-        catalog.path("interests").forEach(interest -> expectedInterests.put(
-                interest.path("name").asText(),
-                categoryNamesByCode.get(interest.path("category").asText())
-        ));
+        catalog.path("interests").forEach(interest -> {
+            assertThat(interest.path("realtimeName").asText()).isNotBlank();
+            expectedInterests.put(
+                    interest.path("name").asText(),
+                    categoryNamesByCode.get(interest.path("category").asText())
+            );
+        });
 
         Map<String, String> seededInterests = new LinkedHashMap<>();
         Matcher matcher = CATALOG_ROW.matcher(migration);

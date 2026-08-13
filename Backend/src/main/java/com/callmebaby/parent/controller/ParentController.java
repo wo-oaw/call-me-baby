@@ -1,6 +1,7 @@
 package com.callmebaby.parent.controller;
 
 import com.callmebaby.auth.service.RefreshTokenCookieService;
+import com.callmebaby.auth.service.OAuthReauthenticationCookieService;
 import com.callmebaby.common.exception.BusinessException;
 import com.callmebaby.common.exception.ErrorCode;
 import com.callmebaby.common.response.ApiResponse;
@@ -23,13 +24,16 @@ import org.springframework.web.bind.annotation.RestController;
 public class ParentController {
     private final ParentService parentService;
     private final RefreshTokenCookieService cookieService;
+    private final OAuthReauthenticationCookieService reauthenticationCookieService;
 
     public ParentController(
             ParentService parentService,
-            RefreshTokenCookieService cookieService
+            RefreshTokenCookieService cookieService,
+            OAuthReauthenticationCookieService reauthenticationCookieService
     ) {
         this.parentService = parentService;
         this.cookieService = cookieService;
+        this.reauthenticationCookieService = reauthenticationCookieService;
     }
 
     @GetMapping("/me")
@@ -55,6 +59,7 @@ public class ParentController {
     ) {
         parentService.deactivateMyAccount(currentParentId(authentication));
         response.addHeader("Set-Cookie", cookieService.delete().toString());
+        response.addHeader("Set-Cookie", reauthenticationCookieService.create().toString());
         return ResponseEntity.noContent().build();
     }
 

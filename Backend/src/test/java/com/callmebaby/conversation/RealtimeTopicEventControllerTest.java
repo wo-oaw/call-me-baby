@@ -217,6 +217,33 @@ class RealtimeTopicEventControllerTest {
                 .andExpect(jsonPath("$.error.code").value("AI_SERVICE_UNAVAILABLE"));
     }
 
+    @Test
+    void filtersRepeatedChildNoiseBeforeTranscriptAndTopicAnalysis() throws Exception {
+        Child child = saveChild("Child");
+        CallRoom callRoom = callRoomRepository.save(CallRoom.create(child));
+        String body = """
+                {
+                  "schemaVersion": "1.0",
+                  "eventId": "stt-noise",
+                  "childId": %d,
+                  "utteranceIndex": 1,
+                  "speaker": "CHILD",
+                  "isFinal": true,
+                  "text": "%s"
+                }
+                """.formatted(child.getId(), "아".repeat(200));
+
+        mockMvc.perform(post("/internal/call-rooms/{callRoomId}/stt-events", callRoom.getId())
+                        .header(AiTopicClient.INTERNAL_API_KEY_HEADER, API_KEY)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.eventId").value("stt-noise"))
+                .andExpect(jsonPath("$.data.eligibleTopics.length()").value(0));
+
+        verifyNoInteractions(sttTranscriptStore, aiTopicClient, suggestionService, eventBroker);
+    }
+
     private Child saveChild(String name) {
         Parent parent = parentRepository.save(Parent.create(name + " Parent"));
         return childRepository.save(Child.create(

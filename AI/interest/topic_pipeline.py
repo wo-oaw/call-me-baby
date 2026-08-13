@@ -7,6 +7,7 @@ from typing import Any
 
 from hybrid_interest_extractor import HybridInterestExtractor
 from interest_extractor import Interest, normalize_surface
+from speech_quality import assess_topic_speech
 
 
 SAME_AS_ACTIVE = "SAME_AS_ACTIVE"
@@ -61,6 +62,9 @@ class TopicPipeline:
         )
         self.single_mention_semantic_min_similarity = float(
             hybrid_config.get("singleMentionSemanticMinSimilarity", 0.80)
+        )
+        self.semantic_min_margin = float(
+            hybrid_config.get("minTop1Top2Margin", 0.01)
         )
 
     def _score_catalog_relations(
@@ -142,15 +146,17 @@ class TopicPipeline:
         if event.get("isFinal") is not True:
             raise ValueError("only final STT can be analyzed")
 
-    @staticmethod
-    def _topic_name(candidate: Mapping[str, Any]) -> str:
+    def _topic_name(self, candidate: Mapping[str, Any]) -> str:
         aliases = [
             match
             for match in candidate.get("matchedAliases", [])
             if isinstance(match.get("alias"), str) and match["alias"].strip()
         ]
         if not aliases:
-            return str(candidate["interestName"])
+            interest = self.interests.get(str(candidate["interestKey"]))
+            if interest is not None:
+                return interest.realtime_name
+            return str(candidate["interestName"]).strip()
         best = max(
             aliases,
             key=lambda match: (
@@ -278,6 +284,7 @@ class TopicPipeline:
         self,
         candidate: Mapping[str, Any],
         relation: str,
+        compact_length: int,
     ) -> tuple[bool, str]:
         if candidate.get("eligibleReason") == "PREFERENCE_CONFLICT":
             return False, "PREFERENCE_CONFLICT"
@@ -288,9 +295,14 @@ class TopicPipeline:
             return False, "NO_SUPPORTED_MATCH"
         if match_types & {"DIRECT", "CONTEXT_REQUIRED"}:
             return True, "DIRECT_MATCH"
+        if compact_length < 4:
+            return False, "SHORT_SEMANTIC_ONLY"
         similarity = self._semantic_similarity(candidate)
         if similarity is None or similarity < self.semantic_min_similarity:
             return False, "LOW_SEMANTIC_SIMILARITY"
+        margin = self._semantic_ranking(candidate)["top1Top2Margin"]
+        if margin is None or margin < self.semantic_min_margin:
+            return False, "LOW_SEMANTIC_MARGIN"
         if similarity < self.single_mention_semantic_min_similarity:
             return False, "SEMANTIC_DIAGNOSTIC_ONLY"
         if relation == UNRESOLVED:
@@ -302,6 +314,7 @@ class TopicPipeline:
         text: str,
         candidate: Mapping[str, Any],
         active_interests: Sequence[Mapping[str, Any]],
+        compact_length: int,
     ) -> dict[str, Any]:
         relation, related_active = self._relation_to_active(
             candidate,
@@ -310,6 +323,7 @@ class TopicPipeline:
         eligible, eligibility_reason = self._realtime_eligibility(
             candidate,
             relation,
+            compact_length,
         )
         topic_name = self._topic_name(candidate)
         semantic_similarity = self._semantic_similarity(candidate)
@@ -357,7 +371,12 @@ class TopicPipeline:
         self.validate_event(event)
         normalized_active = self._normalize_active_interests(active_interests)
         text = event["text"].strip()
-        extraction = self.extractor.extract(text)
+        speech_quality = assess_topic_speech(text)
+        extraction = (
+            self.extractor.extract(text)
+            if speech_quality.accepted
+            else {"text": text, "candidates": [], "hybridPolicy": {}}
+        )
         hybrid_policy = extraction.get("hybridPolicy", {})
         if not isinstance(hybrid_policy, Mapping):
             hybrid_policy = {}
@@ -365,7 +384,12 @@ class TopicPipeline:
         if not isinstance(hybrid_config, Mapping):
             hybrid_config = {}
         topics = [
-            self._to_topic(text, candidate, normalized_active)
+            self._to_topic(
+                text,
+                candidate,
+                normalized_active,
+                speech_quality.compact_length,
+            )
             for candidate in extraction["candidates"]
         ]
         relation_priority = {
@@ -378,6 +402,7 @@ class TopicPipeline:
         topics.sort(
             key=lambda topic: (
                 not topic["realtimePromptEligible"],
+                self._match_priority(topic),
                 topic["preference"] != "POSITIVE",
                 relation_priority[topic["relationToActive"]],
                 -(
@@ -396,6 +421,7 @@ class TopicPipeline:
             "callRoomId": event["callRoomId"],
             "childId": event["childId"],
             "utteranceIndex": event["utteranceIndex"],
+            "speechQuality": speech_quality.as_dict(),
             "analysisPolicy": {
                 "purpose": "REALTIME_TOPIC_CANDIDATE",
                 "semanticCandidatePolicy": hybrid_policy.get(
@@ -420,3 +446,14 @@ class TopicPipeline:
             },
             "topics": topics,
         }
+
+    @staticmethod
+    def _match_priority(topic: Mapping[str, Any]) -> int:
+        match_types = set(topic.get("matchTypes", []))
+        if "DIRECT" in match_types:
+            return 0
+        if "CONTEXT_REQUIRED" in match_types:
+            return 1
+        if "SEMANTIC" in match_types:
+            return 2
+        return 3

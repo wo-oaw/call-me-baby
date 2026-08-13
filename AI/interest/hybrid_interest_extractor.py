@@ -207,6 +207,7 @@ class HybridInterestExtractor(MvpInterestExtractor):
             candidates.values(),
             key=lambda candidate: (
                 not candidate["eligibleForPending"],
+                self._match_priority(candidate),
                 -max(
                     (
                         evidence["similarity"]
@@ -219,6 +220,17 @@ class HybridInterestExtractor(MvpInterestExtractor):
             ),
         )
         return result
+
+    @staticmethod
+    def _match_priority(candidate: dict[str, Any]) -> int:
+        match_types = set(candidate.get("matchTypes", []))
+        if "DIRECT" in match_types:
+            return 0
+        if "CONTEXT_REQUIRED" in match_types:
+            return 1
+        if "SEMANTIC" in match_types:
+            return 2
+        return 3
 
 
 def main() -> None:

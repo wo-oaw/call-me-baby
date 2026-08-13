@@ -330,6 +330,7 @@ export function ChildFormPage() {
         title="아이 정보를 삭제할까요?"
         description="삭제한 아이 정보는 다시 복구할 수 없어요."
         confirmLabel="삭제"
+        pending={isSubmitting}
         onCancel={() => setIsDeleteConfirmOpen(false)}
         onConfirm={() => void removeChild()}
       />

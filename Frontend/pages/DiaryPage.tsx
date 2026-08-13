@@ -662,6 +662,7 @@ export function DiaryPage() {
         title={`선택한 그림일기 ${selectedDiaryIds.size}개를 삭제할까요?`}
         description="삭제한 그림일기는 다시 복구할 수 없어요."
         confirmLabel={isDeleting ? "삭제 중..." : "삭제"}
+        pending={isDeleting}
         onCancel={() => {
           if (!isDeleting) setIsDeleteConfirmOpen(false);
         }}

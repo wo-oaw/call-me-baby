@@ -22,9 +22,9 @@ import {
   type CallRole,
   type DrawingSaveResult,
 } from "../../api/callRooms";
-import clearIcon from "../../assets/video-call/drawing/clear.svg";
-import eraserIcon from "../../assets/video-call/drawing/eraser.svg";
-import penIcon from "../../assets/video-call/drawing/pen.svg";
+import clearIcon from "../../assets/video-call/drawing/trash-kids.png";
+import eraserIcon from "../../assets/video-call/drawing/eraser-kids.png";
+import penIcon from "../../assets/video-call/drawing/pen-kids.png";
 import redoIcon from "../../assets/video-call/drawing/redo.svg";
 import undoIcon from "../../assets/video-call/drawing/undo.svg";
 import { MediaStatusBadge } from "./ParentMediaStatus";
@@ -63,6 +63,7 @@ type DrawingBoardProps = {
   remoteName: string;
   remoteMicrophoneOn?: boolean;
   remoteProfileImage?: string | null;
+  sessionOverlay?: ReactNode;
   toolbarHost?: HTMLElement | null;
   viewerRole?: CallRole;
 };
@@ -160,6 +161,10 @@ const DRAWING_POINTER_BROADCAST_INTERVAL = 32;
 const DRAWING_HISTORY_SETTLE_DELAY = 180;
 const DRAWING_CANVAS_WIDTH = 1600;
 const DRAWING_CANVAS_HEIGHT = 1200;
+// pointermove/publish 핫패스에서 매번 URLSearchParams를 만들지 않도록 1회만 판정
+const PERF_MEASUREMENT_ENABLED =
+  typeof window !== "undefined" &&
+  new URLSearchParams(window.location.search).get("perf") === "1";
 type SaveStatus =
   | "idle"
   | "dirty"
@@ -197,6 +202,14 @@ const EXTRA_DRAWING_COLORS = [
   "#84cc16",
   "#fde047",
   "#fb7185",
+  "#be123c",
+  "#c2410c",
+  "#a16207",
+  "#15803d",
+  "#0e7490",
+  "#1d4ed8",
+  "#6d28d9",
+  "#be185d",
 ] as const;
 
 const STROKE_WIDTHS = [3, 7, 13] as const;
@@ -236,6 +249,7 @@ export const DrawingBoard = forwardRef<DrawingBoardHandle, DrawingBoardProps>(
     remoteMicrophoneOn = true,
     remoteName,
     remoteProfileImage = null,
+    sessionOverlay = null,
     toolbarHost = null,
     viewerRole = "PARENT",
   }, ref) {
@@ -334,10 +348,7 @@ export const DrawingBoard = forwardRef<DrawingBoardHandle, DrawingBoardProps>(
     (message: DrawingMessage, reliable = true) => {
       const payload = new TextEncoder().encode(JSON.stringify(message));
       const canvas = canvasRef.current;
-      if (
-        canvas &&
-        new URLSearchParams(window.location.search).get("perf") === "1"
-      ) {
+      if (canvas && PERF_MEASUREMENT_ENABLED) {
         canvas.dataset.perfMessages = String(
           Number(canvas.dataset.perfMessages ?? 0) + 1,
         );
@@ -786,6 +797,11 @@ export const DrawingBoard = forwardRef<DrawingBoardHandle, DrawingBoardProps>(
         }
 
         if (message.type === "pointer") {
+          // 그리기 중에는 신뢰 채널(stroke)이 커서 위치의 단일 소스.
+          // 손실 채널의 pointer가 늦게 도착하면 커서가 뒤로 튀므로 무시한다.
+          if (pointerStatesRef.current[remoteDrawingParticipant]?.active) {
+            return;
+          }
           applyPointerState(remoteDrawingParticipant, {
             x: clampPointerPercent(message.point.x),
             y: clampPointerPercent(message.point.y),
@@ -1271,17 +1287,14 @@ export const DrawingBoard = forwardRef<DrawingBoardHandle, DrawingBoardProps>(
 
   useLayoutEffect(() => {
     const canvas = canvasRef.current;
-    if (
-      canvas &&
-      new URLSearchParams(window.location.search).get("perf") === "1"
-    ) {
+    if (canvas && PERF_MEASUREMENT_ENABLED) {
       canvas.dataset.perfRenders = String(renderCountRef.current);
     }
   });
 
   useEffect(() => {
     const canvas = canvasRef.current;
-    if (!canvas || new URLSearchParams(window.location.search).get("perf") !== "1") {
+    if (!canvas || !PERF_MEASUREMENT_ENABLED) {
       return;
     }
 
@@ -1324,10 +1337,7 @@ export const DrawingBoard = forwardRef<DrawingBoardHandle, DrawingBoardProps>(
 
   const measureInputToPaint = () => {
     const canvas = canvasRef.current;
-    if (
-      !canvas ||
-      new URLSearchParams(window.location.search).get("perf") !== "1"
-    ) {
+    if (!canvas || !PERF_MEASUREMENT_ENABLED) {
       return;
     }
     inputPaintStartedAtRef.current ??= performance.now();
@@ -1738,6 +1748,7 @@ export const DrawingBoard = forwardRef<DrawingBoardHandle, DrawingBoardProps>(
             label="나"
             microphoneOn={microphoneOn}
             profileImage={localProfileImage}
+            sessionOverlay={sessionOverlay}
           />
         </div>
 
@@ -1757,24 +1768,24 @@ export const DrawingBoard = forwardRef<DrawingBoardHandle, DrawingBoardProps>(
           >
           <div aria-label="그림 도구" className="call-drawing-toolbar-content" role="toolbar">
             <div aria-label="색상" className="call-drawing-tool-group is-color-group" role="group">
-              <span className="call-drawing-group-label">색상</span>
               <div className="call-drawing-colors">
                 {DRAWING_COLORS.map((drawingColor) => (
                   <button
                     aria-label={`${DRAWING_COLOR_LABELS[drawingColor]} 색상`}
-                    aria-pressed={color === drawingColor}
-                    className={color === drawingColor ? "is-active" : ""}
+                    aria-pressed={color === drawingColor && !colorPickerOpen}
+                    className={color === drawingColor && !colorPickerOpen ? "is-active" : ""}
                     disabled={canvasInteractionLocked}
                     key={drawingColor}
                     onClick={() => {
                       setColor(drawingColor);
                       setTool("pen");
+                      setColorPickerOpen(false);
                     }}
                     style={{ "--drawing-color": drawingColor } as React.CSSProperties}
                     title={DRAWING_COLOR_LABELS[drawingColor]}
                     type="button"
                   >
-                    <span aria-hidden="true" />
+                    <span aria-hidden="true" className="call-drawing-color-swatch" />
                   </button>
                 ))}
                 <div className="call-drawing-color-picker">
@@ -1782,14 +1793,19 @@ export const DrawingBoard = forwardRef<DrawingBoardHandle, DrawingBoardProps>(
                     aria-controls="drawing-color-popover"
                     aria-expanded={colorPickerOpen}
                     aria-label="더 많은 색상 고르기"
-                    aria-pressed={!DRAWING_COLORS.includes(color as (typeof DRAWING_COLORS)[number])}
-                    className={`call-drawing-gradient-color${!DRAWING_COLORS.includes(color as (typeof DRAWING_COLORS)[number]) ? " is-active" : ""}`}
+                    aria-pressed={colorPickerOpen || !DRAWING_COLORS.includes(color as (typeof DRAWING_COLORS)[number])}
+                    className={`call-drawing-gradient-color${colorPickerOpen || !DRAWING_COLORS.includes(color as (typeof DRAWING_COLORS)[number]) ? " is-active" : ""}`}
                     disabled={canvasInteractionLocked}
                     onClick={() => setColorPickerOpen((open) => !open)}
                     title="더 많은 색상"
                     type="button"
                   >
-                    <span aria-hidden="true" />
+                    <span aria-hidden="true" className="call-drawing-color-grid-icon">
+                      <i />
+                      <i />
+                      <i />
+                      <i />
+                    </span>
                   </button>
                   {colorPickerOpen && (
                     <div
@@ -1802,7 +1818,6 @@ export const DrawingBoard = forwardRef<DrawingBoardHandle, DrawingBoardProps>(
                       }}
                       role="group"
                     >
-                      <strong>색을 골라 보세요</strong>
                       <div className="call-drawing-extra-colors">
                         {EXTRA_DRAWING_COLORS.map((extraColor) => (
                           <button
@@ -1820,18 +1835,6 @@ export const DrawingBoard = forwardRef<DrawingBoardHandle, DrawingBoardProps>(
                           />
                         ))}
                       </div>
-                      <label className="call-drawing-custom-color">
-                        <span>직접 고르기</span>
-                        <input
-                          aria-label="직접 색상 고르기"
-                          onChange={(event) => {
-                            setColor(event.currentTarget.value);
-                            setTool("pen");
-                          }}
-                          type="color"
-                          value={color}
-                        />
-                      </label>
                     </div>
                   )}
                 </div>
@@ -1839,7 +1842,6 @@ export const DrawingBoard = forwardRef<DrawingBoardHandle, DrawingBoardProps>(
             </div>
 
             <div aria-label="도구와 굵기" className="call-drawing-tool-group is-tool-group" role="group">
-              <span className="call-drawing-group-label">도구 · 굵기</span>
               <div className="call-drawing-tool-row">
                 <ToolButton
                   active={tool === "pen"}
@@ -1858,6 +1860,7 @@ export const DrawingBoard = forwardRef<DrawingBoardHandle, DrawingBoardProps>(
                 <div aria-label="선 굵기" className="call-drawing-widths">
                   {STROKE_WIDTHS.map((width, index) => {
                     const widthLabel = ["얇게", "보통", "굵게"][index];
+                    const dotSize = [10, 18, 28][index];
                     return (
                       <button
                         aria-label={`선 굵기 ${widthLabel}`}
@@ -1872,9 +1875,8 @@ export const DrawingBoard = forwardRef<DrawingBoardHandle, DrawingBoardProps>(
                         <span
                           aria-hidden="true"
                           className="call-drawing-width-preview"
-                          style={{ height: width }}
+                          style={{ height: dotSize, width: dotSize }}
                         />
-                        <small>{widthLabel}</small>
                       </button>
                     );
                   })}
@@ -1883,7 +1885,6 @@ export const DrawingBoard = forwardRef<DrawingBoardHandle, DrawingBoardProps>(
             </div>
 
             <div aria-label="실행 기능" className="call-drawing-tool-group is-action-group" role="group">
-              <span className="call-drawing-group-label">실행</span>
               <div className="call-drawing-actions">
                 <ToolButton
                   disabled={canvasInteractionLocked || historyIndex <= 0}
@@ -2008,6 +2009,7 @@ type MiniVideoTileProps = {
   label: string;
   microphoneOn: boolean;
   profileImage?: string | null;
+  sessionOverlay?: ReactNode;
 };
 
 function MiniVideoTile({
@@ -2016,6 +2018,7 @@ function MiniVideoTile({
   label,
   microphoneOn,
   profileImage = null,
+  sessionOverlay = null,
 }: MiniVideoTileProps) {
   return (
     <div className="call-drawing-mini-video" data-livekit-video-slot={isLocal ? "local" : "remote"}>
@@ -2029,6 +2032,7 @@ function MiniVideoTile({
         <RemoteVideo label={label} profileImage={profileImage} />
       )}
       <span>{label}</span>
+      {isLocal && sessionOverlay}
       <MediaStatusBadge
         enabled={microphoneOn}
         isLocal={isLocal}
@@ -2067,7 +2071,6 @@ function ToolButton({
       type="button"
     >
       <img alt="" src={icon} />
-      <span>{label}</span>
     </button>
   );
 }

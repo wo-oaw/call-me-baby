@@ -33,6 +33,7 @@ def codepoint_length(text: str) -> int:
 class Interest:
     key: str
     name: str
+    realtime_name: str
     category_code: str
     category_name: str
     description: str
@@ -90,6 +91,13 @@ def load_catalog(path: Path | str = DEFAULT_CATALOG_PATH) -> tuple[dict[str, str
 
         key = _require_non_empty_string(interest.get("key"), f"interests[{index}].key")
         name = _require_non_empty_string(interest.get("name"), f"interests[{index}].name")
+        realtime_name = _require_non_empty_string(
+            interest.get("realtimeName"), f"interests[{index}].realtimeName"
+        )
+        if any(separator in realtime_name for separator in ("·", ",", "/")):
+            raise CatalogError(
+                f"realtimeName must be a single parent-facing topic: {key}/{realtime_name}"
+            )
         category_code = _require_non_empty_string(
             interest.get("category"), f"interests[{index}].category"
         )
@@ -123,6 +131,7 @@ def load_catalog(path: Path | str = DEFAULT_CATALOG_PATH) -> tuple[dict[str, str
         interests[key] = Interest(
             key=key,
             name=name,
+            realtime_name=realtime_name,
             category_code=category_code,
             category_name=categories[category_code],
             description=description,

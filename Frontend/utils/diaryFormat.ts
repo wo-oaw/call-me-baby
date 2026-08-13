@@ -1,8 +1,19 @@
 export const DIARY_BODY_FALLBACK =
   "그림일기 내용이 아직 생성되지 않았어요.";
 
-export function diaryBody(body: string | null) {
-  return body?.trim() || DIARY_BODY_FALLBACK;
+export const DIARY_BODY_FAILED_FALLBACK =
+  "발화 내용이 부족해서 일기가 생성되지 않았어요.";
+
+export function diaryBody(body: string | null, isGenerationFailed = false) {
+  return (
+    body?.trim() ||
+    (isGenerationFailed ? DIARY_BODY_FAILED_FALLBACK : DIARY_BODY_FALLBACK)
+  );
+}
+
+// 편집 초안용: 본문이 아직 없으면 안내 문구 대신 빈 값으로 시작한다
+export function diaryBodyDraft(body: string | null) {
+  return body?.trim() ?? "";
 }
 
 export function formatDiaryDate(

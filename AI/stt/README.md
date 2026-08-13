@@ -120,6 +120,12 @@ python -m unittest discover -s AI/stt/tests -p "test_*.py"
 ```
 
 필수 환경 변수는 [`.env.example`](.env.example)을 따른다. 로그에는 오디오 원문이나 STT 문장을 남기지 않는다.
+개발 QA에서 STT와 토픽 결과를 연결해 진단할 때만
+`STT_DIAGNOSTIC_RAW_TEXT_ENABLED=true`를 일시적으로 설정할 수 있다. 이 플래그는
+전사 원문, `event_id`, 발화·음성 길이와 Whisper 품질 수치를
+`event=stt_transcription_diagnostic` 로그에 남긴다. 운영 기본값은 `false`이며 QA
+종료 후 즉시 비활성화한다. 전체 확인 명령과 복구 절차는
+[`AI_PIPELINE_OPERATIONS.md`](../AI_PIPELINE_OPERATIONS.md)를 따른다.
 
 ## 현재 서비스와 통합 확인
 

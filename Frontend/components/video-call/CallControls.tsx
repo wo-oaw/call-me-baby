@@ -52,7 +52,7 @@ function CallControl({
       aria-disabled={ariaDisabled}
       aria-label={`${label} ${active ? "끄기" : "켜기"}`}
       aria-pressed={active}
-      className={`livekit-control${active ? " is-active" : " is-off"}`}
+      className={`livekit-control${active ? " is-active" : " is-off"}${ariaDisabled ? " is-pending" : ""}`}
       onClick={onClick}
       type="button"
     >
