@@ -2,6 +2,7 @@ import { Link, useLocation } from "react-router-dom";
 import { useAuth } from "../../auth/AuthContext";
 import { FIGMA_ASSETS } from "../../constants/figmaAssets";
 import { ROUTES } from "../../constants/routes";
+import logo from "../../assets/landing/logo.png";
 
 type HeaderNavItem = {
   label: string;
@@ -35,6 +36,7 @@ function HeaderNavItem({
         <img className="figma-nav-icon-base" src={icon} alt="" />
         <img className="figma-nav-icon-on" src={icon} alt="" />
       </span>
+
       <span>{label}</span>
     </Link>
   );
@@ -43,11 +45,17 @@ function HeaderNavItem({
 export function Header() {
   const location = useLocation();
   const { status } = useAuth();
+
   const isAuthenticated = status === "authenticated";
 
-  const logoDestination = isAuthenticated ? ROUTES.home : ROUTES.landing;
+  const logoDestination = isAuthenticated
+    ? ROUTES.home
+    : ROUTES.landing;
+
   const isActive = (route: string) =>
-    location.pathname === route || location.pathname.startsWith(`${route}/`);
+    location.pathname === route ||
+    location.pathname.startsWith(`${route}/`);
+
   const isCallActive = location.pathname.startsWith("/call");
 
   const navItems: HeaderNavItem[] = [
@@ -78,7 +86,9 @@ export function Header() {
       iconClassName: isAuthenticated
         ? "figma-nav-icon-mypage"
         : "figma-nav-icon-login",
-      icon: isAuthenticated ? FIGMA_ASSETS.myPage : FIGMA_ASSETS.login,
+      icon: isAuthenticated
+        ? FIGMA_ASSETS.myPage
+        : FIGMA_ASSETS.login,
       active: isAuthenticated && isActive(ROUTES.mypage),
     },
   ];
@@ -92,12 +102,18 @@ export function Header() {
           isAuthenticated ? "홈" : "랜딩페이지"
         }으로 이동`}
       >
-        <img src={FIGMA_ASSETS.logo} alt="콜미베이비" />
+        <img src={logo} alt="콜미베이비" />
       </Link>
 
-      <nav className="figma-header-nav" aria-label="주요 메뉴">
+      <nav
+        className="figma-header-nav"
+        aria-label="주요 메뉴"
+      >
         {navItems.map((item) => (
-          <HeaderNavItem key={item.to} {...item} />
+          <HeaderNavItem
+            key={item.to}
+            {...item}
+          />
         ))}
       </nav>
     </header>
