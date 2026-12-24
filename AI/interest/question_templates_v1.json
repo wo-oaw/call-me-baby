@@ -1,0 +1,108 @@
+{
+  "version": "1.1.0",
+  "targetAge": {
+    "min": 3,
+    "max": 7
+  },
+  "common": [
+    {
+      "id": "common_first_thought",
+      "purpose": "FIRST_THOUGHT",
+      "text": "{topic}에 대해 제일 먼저 떠오르는 건 뭐야?"
+    },
+    {
+      "id": "common_detail",
+      "purpose": "DETAIL",
+      "text": "{topicObject} 더 자세히 이야기해 줄래?"
+    },
+    {
+      "id": "common_experience",
+      "purpose": "EXPERIENCE",
+      "text": "{topic}에 대해 기억나는 일이 있으면 들려줄래?"
+    },
+    {
+      "id": "common_curiosity",
+      "purpose": "CURIOSITY",
+      "text": "{topic}에 대해 새로 궁금해진 게 있어?"
+    },
+    {
+      "id": "common_opinion",
+      "purpose": "OPINION",
+      "text": "{topic}에 대해 어떤 생각이 드는지 말해 줄래?"
+    }
+  ],
+  "relations": {
+    "SAME_AS_ACTIVE": [
+      {
+        "id": "same_new_curiosity",
+        "purpose": "DEEPEN",
+        "text": "{topic}에 대해 요즘 더 알고 싶은 게 있어?"
+      }
+    ]
+  },
+  "categories": {
+    "SELF_SOCIAL": [
+      {
+        "id": "self_social_feeling",
+        "purpose": "FEELING",
+        "text": "{topic}에 대해 어떤 마음이 드는지 말해 줄래?"
+      }
+    ],
+    "STORY_CHARACTER": [
+      {
+        "id": "story_memory",
+        "purpose": "STORY",
+        "text": "{topic}에서 기억나는 이야기나 장면을 들려줄래?"
+      }
+    ],
+    "PLAY_BUILD": [
+      {
+        "id": "play_new_rule",
+        "purpose": "PLAY",
+        "text": "{topicObject} 할 때 가장 재미있는 건 뭐야?"
+      }
+    ],
+    "NATURE_SCIENCE": [
+      {
+        "id": "nature_observe",
+        "purpose": "OBSERVE",
+        "text": "{topic}에 대해 자세히 살펴보고 싶은 게 있어?"
+      }
+    ],
+    "LANGUAGE_LEARNING": [
+      {
+        "id": "learning_explain",
+        "purpose": "EXPLAIN",
+        "text": "{topic}에 대해 친구에게 알려 준다면 뭐라고 말하고 싶어?"
+      }
+    ],
+    "ART_EXPRESSION": [
+      {
+        "id": "art_create",
+        "purpose": "CREATE",
+        "text": "{topicObject} 할 때 어떤 걸 표현하고 싶어?"
+      }
+    ],
+    "PHYSICAL_OUTDOOR": [
+      {
+        "id": "physical_try",
+        "purpose": "EXPERIENCE",
+        "text": "{topicObject} 할 때 어떤 순간이 가장 신나?"
+      }
+    ],
+    "DIGITAL_TECH": [
+      {
+        "id": "tech_try",
+        "purpose": "EXPERIENCE",
+        "text": "{topic}에 대해 직접 해 보고 싶은 게 있어?"
+      }
+    ],
+    "PLACE_EXPERIENCE": [
+      {
+        "id": "place_memory",
+        "purpose": "EXPERIENCE",
+        "text": "{topic}에 대해 기억나는 장면이나 일이 있어?"
+      }
+    ]
+  }
+}

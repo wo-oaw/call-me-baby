@@ -1,0 +1,153 @@
+/* 통화 연결 안내 팝업.
+   어두운 통화 화면 위에 서비스의 크림·옐로 시각 언어(variables.css)를
+   그대로 얹는다. 카드가 유일하게 밝은 면이므로 테두리 대신 그림자만으로
+   깊이를 만든다. */
+
+.call-connection-overlay {
+  position: fixed;
+  z-index: 1000;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  overscroll-behavior: contain;
+  background: rgba(24, 20, 14, 0.55);
+  backdrop-filter: blur(6px);
+  animation: call-connection-overlay-in 200ms ease-out;
+}
+
+.call-connection-overlay-card {
+  width: min(100%, 430px);
+  padding: clamp(28px, 5vw, 40px) clamp(24px, 4vw, 36px);
+  border-radius: 28px;
+  background: var(--color-bg-main, #fffcf6);
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.6) inset,
+    0 12px 28px rgba(30, 22, 8, 0.22),
+    0 32px 80px rgba(30, 22, 8, 0.32);
+  color: var(--color-text-primary, #6b5b4a);
+  text-align: center;
+  animation: call-connection-overlay-card-in 280ms cubic-bezier(0.2, 0, 0, 1) backwards;
+}
+
+/* 브랜드 마크(.brand-mark)와 같은 찌그러진 원 — 이 서비스에서 온 팝업임을
+   말해 주는 요소. 아이콘은 상태를 설명하는 보조 신호다. */
+.call-connection-overlay-badge {
+  display: inline-grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  margin-bottom: 18px;
+  border-radius: 50% 50% 45% 55%;
+  background: var(--color-soft-lemon, #ffeeb0);
+  box-shadow: 3px 3px 0 rgba(73, 61, 35, 0.08);
+  color: var(--color-soft-cocoa, #6b5b4a);
+  animation: call-connection-overlay-badge-in 280ms cubic-bezier(0.2, 0, 0, 1) 80ms backwards;
+}
+
+.call-connection-overlay-badge svg {
+  width: 30px;
+  height: 30px;
+}
+
+.call-connection-overlay h2 {
+  margin: 0;
+  color: var(--color-soft-cocoa, #6b5b4a);
+  font-size: clamp(21px, 4vw, 27px);
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  line-height: 1.35;
+  text-wrap: balance;
+}
+
+.call-connection-overlay p {
+  margin: 12px 0 0;
+  color: var(--color-text-secondary, #6b6b6b);
+  font-size: 15px;
+  line-height: 1.7;
+  word-break: keep-all;
+  text-wrap: pretty;
+}
+
+.call-connection-overlay-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 28px;
+}
+
+.call-connection-overlay-action {
+  min-width: 150px;
+  min-height: 52px;
+  padding: 0 24px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--color-primary, #ffd84d);
+  color: var(--color-soft-cocoa, #6b5b4a);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 800;
+  cursor: pointer;
+  touch-action: manipulation;
+  box-shadow: 0 8px 16px rgba(255, 216, 77, 0.25);
+  transition-property: background, box-shadow, scale;
+  transition-duration: 160ms;
+  transition-timing-function: ease;
+}
+
+.call-connection-overlay-action:hover {
+  background: #ffd029;
+}
+
+.call-connection-overlay-action:active {
+  scale: 0.96;
+}
+
+.call-connection-overlay-action.is-secondary {
+  border: 1px solid var(--color-border, #e8e4dc);
+  background: var(--color-surface, #ffffff);
+  color: var(--color-text-secondary, #6b6b6b);
+  box-shadow: none;
+}
+
+.call-connection-overlay-action.is-secondary:hover {
+  background: var(--color-surface-muted, #f8f5ed);
+}
+
+.call-connection-overlay-action:focus-visible {
+  outline: 3px solid rgba(227, 184, 0, 0.55);
+  outline-offset: 3px;
+}
+
+@keyframes call-connection-overlay-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes call-connection-overlay-card-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.97);
+  }
+}
+
+@keyframes call-connection-overlay-badge-in {
+  from {
+    opacity: 0;
+    transform: scale(0.5);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .call-connection-overlay,
+  .call-connection-overlay-card,
+  .call-connection-overlay-badge {
+    animation: none;
+  }
+
+  .call-connection-overlay-action {
+    transition: none;
+  }
+}

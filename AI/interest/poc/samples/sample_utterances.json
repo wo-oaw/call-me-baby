@@ -1,0 +1,57 @@
+[
+  {
+    "id": "block-explicit-preference",
+    "text": "나는 레고로 우주선을 만드는 게 제일 좋아.",
+    "expectedInterestKeys": ["BLOCK_CONSTRUCTION"]
+  },
+  {
+    "id": "dinosaur",
+    "text": "티라노사우루스랑 트리케라톱스가 싸우면 누가 이겨?",
+    "expectedInterestKeys": ["DINOSAURS"]
+  },
+  {
+    "id": "pet",
+    "text": "우리 집 강아지는 공을 잘 물어와.",
+    "expectedInterestKeys": ["PETS"]
+  },
+  {
+    "id": "digital-game",
+    "text": "어제 로블록스에서 친구랑 게임했어.",
+    "expectedInterestKeys": ["DIGITAL_GAMES"]
+  },
+  {
+    "id": "music",
+    "text": "오늘 피아노로 동요를 연주했어.",
+    "expectedInterestKeys": ["MUSIC_INSTRUMENTS", "SINGING_DANCING"]
+  },
+  {
+    "id": "ambiguous-doctor",
+    "text": "나는 커서 의사가 되고 싶어.",
+    "expectedInterestKeys": ["HEALTH_SAFETY", "JOBS_COMMUNITY"]
+  },
+  {
+    "id": "ambiguous-storybook",
+    "text": "동화책 주인공이 마법을 썼어.",
+    "expectedInterestKeys": [
+      "STORY_FAIRYTALE",
+      "BOOK_PICTURE_BOOK",
+      "CHARACTERS_FRANCHISES",
+      "FANTASY_MAGIC_HERO"
+    ]
+  },
+  {
+    "id": "one-character-snow",
+    "text": "오늘은 눈이 많이 와.",
+    "expectedInterestKeys": []
+  },
+  {
+    "id": "negative-still-lexical-candidate",
+    "text": "나는 축구가 싫어.",
+    "expectedInterestKeys": ["BALL_SPORTS"]
+  },
+  {
+    "id": "place-experience",
+    "text": "동물원에서 기린이랑 코끼리를 봤어.",
+    "expectedInterestKeys": ["WILD_ANIMALS", "ZOO_AQUARIUM_FARM"]
+  }
+]

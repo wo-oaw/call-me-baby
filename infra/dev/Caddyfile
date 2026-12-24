@@ -1,0 +1,17 @@
+https://{$DEV_HOST} {
+    @livekit path /rtc /rtc/*
+    reverse_proxy @livekit livekit-dev:7880
+
+    reverse_proxy host.docker.internal:{$DEV_BACKEND_PORT}
+}
+
+https://{$PROD_API_HOST} {
+    @livekit path /rtc /rtc/*
+    reverse_proxy @livekit livekit-prod:7890
+
+    reverse_proxy host.docker.internal:{$PROD_BACKEND_PORT}
+}
+
+https://{$JENKINS_HOST} {
+    reverse_proxy jenkins:8080
+}

@@ -1,0 +1,76 @@
+spring:
+  application:
+    name: callmebaby
+
+  datasource:
+    url: jdbc:h2:mem:callmebaby;MODE=MySQL;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE
+    driver-class-name: org.h2.Driver
+    username: sa
+    password:
+
+  jpa:
+    open-in-view: false
+    defer-datasource-initialization: true
+    hibernate:
+      ddl-auto: create-drop
+
+  flyway:
+    enabled: false
+
+  sql:
+    init:
+      mode: always
+      data-locations: classpath:db/migration/V4__seed_interest_catalog_v1.sql
+
+  h2:
+    console:
+      enabled: true
+      path: /h2-console
+
+  data:
+    redis:
+      host: localhost
+      port: 6379
+
+  security:
+    oauth2:
+      client:
+        registration:
+          kakao:
+            client-id: ${KAKAO_CLIENT_ID:local-kakao-client-id}
+            client-secret: ${KAKAO_CLIENT_SECRET:local-kakao-client-secret}
+            redirect-uri: ${KAKAO_REDIRECT_URI:http://localhost:8080/api/auth/oauth/kakao/callback}
+          naver:
+            client-id: ${NAVER_CLIENT_ID:local-naver-client-id}
+            client-secret: ${NAVER_CLIENT_SECRET:local-naver-client-secret}
+            redirect-uri: ${NAVER_REDIRECT_URI:http://localhost:8080/api/auth/oauth/naver/callback}
+          google:
+            client-id: ${GOOGLE_CLIENT_ID:local-google-client-id}
+            client-secret: ${GOOGLE_CLIENT_SECRET:local-google-client-secret}
+            redirect-uri: ${GOOGLE_REDIRECT_URI:http://localhost:8080/api/auth/oauth/google/callback}
+
+management:
+  endpoint:
+    health:
+      show-details: always
+
+  health:
+    redis:
+      enabled: false
+
+app:
+  jwt:
+    secret: ${JWT_SECRET:callmebaby-dev-jwt-secret-2026-07-23-32-characters}
+  livekit:
+    verification-enabled: true
+    url: ${LIVEKIT_URL:ws://localhost:7880}
+    api-url: ${LIVEKIT_API_URL:}
+    api-key: ${LIVEKIT_API_KEY:devkey}
+    api-secret: ${LIVEKIT_API_SECRET:callmebaby-livekit-local-secret-2026-07-23}
+  s3:
+    bucket-name: ${AWS_S3_BUCKET:callmebaby-diary-images-dev-069129260587-ap-northeast-2-an}
+    region: ${AWS_REGION:ap-northeast-2}
+    presigned-get-expiration-seconds: ${S3_PRESIGNED_GET_EXPIRATION_SECONDS:300}
+    presigned-put-expiration-seconds: ${S3_PRESIGNED_PUT_EXPIRATION_SECONDS:300}
+  h2-console:
+    enabled: true

@@ -1,0 +1,68 @@
+spring:
+  datasource:
+    url: jdbc:mysql://${DB_HOST:localhost}:3306/call_me_baby?serverTimezone=UTC&characterEncoding=UTF-8
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+
+  flyway:
+    enabled: true
+
+  security:
+    oauth2:
+      client:
+        registration:
+          kakao:
+            client-id: ${KAKAO_CLIENT_ID}
+            client-secret: ${KAKAO_CLIENT_SECRET}
+            redirect-uri: ${KAKAO_REDIRECT_URI}
+          naver:
+            client-id: ${NAVER_CLIENT_ID}
+            client-secret: ${NAVER_CLIENT_SECRET}
+            redirect-uri: ${NAVER_REDIRECT_URI}
+          google:
+            client-id: ${GOOGLE_CLIENT_ID}
+            client-secret: ${GOOGLE_CLIENT_SECRET}
+            redirect-uri: ${GOOGLE_REDIRECT_URI}
+
+app:
+  jwt:
+    secret: ${JWT_SECRET}
+  security:
+    csrf-cookie-domain: ${CSRF_COOKIE_DOMAIN:.callmebaby.kro.kr}
+    csrf-cookie-secure: ${CSRF_COOKIE_SECURE:true}
+    csrf-cookie-same-site: ${CSRF_COOKIE_SAME_SITE:Lax}
+  livekit:
+    url: ${LIVEKIT_URL}
+    api-url: ${LIVEKIT_API_URL:}
+    api-key: ${LIVEKIT_API_KEY}
+    api-secret: ${LIVEKIT_API_SECRET}
+    verification-enabled: ${APP_LIVEKIT_VERIFICATION_ENABLED:true}
+  topic-integration:
+    ai:
+      base-url: ${AI_TOPIC_BASE_URL}
+      internal-api-key: ${AI_INTERNAL_API_KEY}
+    agent:
+      internal-api-key: ${REALTIME_AGENT_INTERNAL_API_KEY}
+  stt-agent-manager:
+    enabled: ${STT_AGENT_MANAGER_ENABLED:false}
+    base-url: ${STT_AGENT_MANAGER_BASE_URL:http://localhost:8010}
+    internal-api-key: ${STT_AGENT_MANAGER_INTERNAL_API_KEY:}
+    connect-timeout: ${STT_AGENT_MANAGER_CONNECT_TIMEOUT:2s}
+    read-timeout: ${STT_AGENT_MANAGER_READ_TIMEOUT:5s}
+  diary-ai:
+    enabled: ${AI_DIARY_ENABLED:false}
+    base-url: ${AI_DIARY_BASE_URL:http://localhost:8002}
+    internal-api-key: ${AI_INTERNAL_API_KEY}
+  s3:
+    bucket-name: ${AWS_S3_BUCKET}
+    region: ${AWS_REGION:ap-northeast-2}
+    presigned-get-expiration-seconds: ${S3_PRESIGNED_GET_EXPIRATION_SECONDS:300}
+    presigned-put-expiration-seconds: ${S3_PRESIGNED_PUT_EXPIRATION_SECONDS:300}
+  auth:
+    refresh-token:
+      secure: ${REFRESH_TOKEN_COOKIE_SECURE:true}

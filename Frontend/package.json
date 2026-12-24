@@ -1,0 +1,49 @@
+{
+  "name": "call-me-baby-frontend",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "server": "vite --mode child --host localhost --open",
+    "build": "tsc -b && vite build",
+    "preview": "vite preview",
+    "test:connection-status": "esbuild ./components/video-call/connectionStatus.ts --bundle --platform=node --format=esm --external:livekit-client --outfile=node_modules/.tmp/connectionStatus.mjs && node --test tests/connectionStatus.test.mjs",
+    "test:call-connection-state": "esbuild ./components/video-call/callConnectionState.ts ./components/video-call/callConnectionEvents.ts ./components/video-call/CallConnectionOverlay.tsx --bundle --platform=node --format=esm --jsx=automatic --external:livekit-client --external:react --external:react/* --outbase=. --outdir=node_modules/.tmp && node --test tests/callConnectionState.test.mjs",
+    "test:parent-call-recovery": "esbuild ./api/callRooms.ts ./components/video-call/parentCallRecovery.ts --bundle --platform=node --format=esm --outdir=node_modules/.tmp --define:import.meta.env={} && node --test tests/parentCallRecovery.test.mjs",
+    "test:guest-call-recovery": "esbuild ./api/callRooms.ts ./components/video-call/guestCallRecovery.ts --bundle --platform=node --format=esm --outdir=node_modules/.tmp --define:import.meta.env={} && node --test tests/guestCallRecovery.test.mjs",
+    "test:parent-account": "esbuild ./api/parents.ts --bundle --platform=node --format=esm --outfile=node_modules/.tmp/parents.mjs --define:import.meta.env={} && node --test tests/parentAccount.test.mjs",
+    "test:call-duration": "esbuild ./components/video-call/useCallDuration.ts --bundle --platform=node --format=esm --external:react --outdir=node_modules/.tmp && node --test tests/callDuration.test.mjs",
+    "test:call-lifecycle": "esbuild ./components/video-call/callLifecycleChannel.ts --bundle --platform=node --format=esm --outfile=node_modules/.tmp/callLifecycleChannel.mjs && node --test tests/callLifecycleChannel.test.mjs",
+    "test:desktop-viewport": "esbuild ./components/common/DesktopViewportGuard.tsx --bundle --platform=node --format=esm --external:react --external:react-dom --external:react-dom/* --outfile=node_modules/.tmp/DesktopViewportGuard.mjs && node --test tests/desktopViewportGuard.test.mjs",
+    "test:diary-format": "node --experimental-strip-types --test tests/diaryFormat.test.mjs",
+    "test:canvas-snapshot": "esbuild ./components/video-call/canvasSnapshot.ts --bundle --platform=node --format=esm --outfile=node_modules/.tmp/canvasSnapshot.mjs && node --test tests/canvasSnapshot.test.mjs",
+    "test:sticker-capacity": "esbuild ./components/video-call/StickerStudio.tsx --bundle --platform=node --format=esm --external:react --external:react/* --external:react-dom --external:react-dom/* --external:livekit-client --external:@mediapipe/tasks-vision --loader:.png=dataurl --loader:.webp=dataurl --loader:.svg=dataurl --outfile=node_modules/.tmp/StickerStudio.mjs && node --test tests/stickerCapacity.test.mjs",
+    "test:sticker-history": "esbuild ./components/video-call/stickerHistory.ts --bundle --platform=node --format=esm --outfile=node_modules/.tmp/stickerHistory.mjs && node --test tests/stickerHistory.test.mjs",
+    "test:conversation-suggestions": "esbuild ./hooks/conversationSuggestionQueue.ts --bundle --platform=node --format=esm --outfile=node_modules/.tmp/conversationSuggestionQueue.mjs && esbuild ./api/conversationSuggestions.ts --bundle --platform=node --format=esm --outfile=node_modules/.tmp/conversationSuggestions.mjs --define:import.meta.env={} && node --test tests/conversationSuggestionQueue.test.mjs tests/conversationSuggestions.test.mjs tests/conversationSuggestionLayout.test.mjs",
+    "test": "npm run test:connection-status && npm run test:call-connection-state && npm run test:parent-call-recovery && npm run test:guest-call-recovery && npm run test:parent-account && npm run test:call-duration && npm run test:call-lifecycle && npm run test:desktop-viewport && npm run test:diary-format && npm run test:canvas-snapshot && npm run test:sticker-capacity && npm run test:sticker-history && npm run test:conversation-suggestions",
+    "test:e2e": "npm run test:e2e:mock",
+    "test:e2e:mock": "playwright test --config=playwright.config.ts",
+    "test:e2e:headed": "playwright test --config=playwright.config.ts --headed",
+    "test:e2e:ui": "playwright test --config=playwright.config.ts --ui",
+    "test:e2e:call-reconnect": "playwright test --config=playwright.config.ts e2e/mock/call-reconnect.spec.ts",
+    "test:e2e:integration": "playwright test --config=playwright.integration.config.ts"
+  },
+  "dependencies": {
+    "@livekit/components-react": "^2.9.23",
+    "@mediapipe/tasks-vision": "^1.0.0",
+    "livekit-client": "^2.21.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "react-router-dom": "^6.28.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.62.1",
+    "@types/node": "^22.20.1",
+    "@types/react": "^18.3.12",
+    "@types/react-dom": "^18.3.1",
+    "@vitejs/plugin-react": "^4.3.4",
+    "typescript": "~5.6.3",
+    "vite": "^6.0.5"
+  }
+}

@@ -1,0 +1,45 @@
+default:
+  image: node:22
+
+stages:
+  - test
+  - deploy
+
+e2e_call_regression:
+  stage: test
+  image: mcr.microsoft.com/playwright:v1.62.1-noble
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+      changes:
+        - Frontend/**/*
+        - Frontend/.gitlab-ci.yml
+    - if: '$CI_COMMIT_BRANCH == "develop"'
+      changes:
+        - Frontend/**/*
+        - Frontend/.gitlab-ci.yml
+  script:
+    - npm ci
+    - npm run test:e2e:mock
+  artifacts:
+    when: always
+    expire_in: 7 days
+    paths:
+      - Frontend/playwright-report/
+      - Frontend/test-results/
+  before_script:
+    - cd Frontend
+
+deploy_frontend:
+  stage: deploy
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "develop"'
+      changes:
+        - Frontend/**/*
+        - .gitlab-ci.yml
+  script:
+    - cd Frontend
+    - npm install --global vercel
+    - npm ci
+    - vercel pull --yes --environment=production --token=$VERCEL_TOKEN
+    - vercel build --prod --token=$VERCEL_TOKEN
+    - vercel deploy --prebuilt --prod --token=$VERCEL_TOKEN
